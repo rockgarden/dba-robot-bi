@@ -49,23 +49,8 @@ springdoc:
 
 knife4j:
   enable: true
-  openapi:
-    title: 'SuperSonic API Documentation'
-    description: 'SuperSonic API Documentation'
-    version: v1.0
   setting:
     language: zh-CN
-#  basic:
-#    enable: true
-#    username: test
-#    password: 123456#
-  documents:
-    default:
-      title: ChatBI API Documents
-      description: ChatBI API Documents
+
 self-config:
   is-agent: true
-
-sso:
-  check-ticket-url: http://10.8.55.99:48080/admin-api/authentication/checkTicket
-  client-id: honghu-wenshu
