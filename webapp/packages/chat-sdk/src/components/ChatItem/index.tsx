@@ -881,6 +881,7 @@ const ChatItem: React.FC<Props> = ({
                 question={actualQueryText}
                 parseTimeMs={parseTimeCost?.parseTime}
                 queryTimeMs={data?.queryTimeCost}
+                interpretStreaming={Boolean(data?.interpretStreaming)}
               />
             )}
           </div>

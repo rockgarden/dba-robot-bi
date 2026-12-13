@@ -20,9 +20,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -93,8 +98,10 @@ public class DebugTraceService {
         checkViewPermission(chatQueryDO, user);
 
         List<TraceNode> phases = loadPhases(queryId);
-        long totalCostMs = phases.stream().mapToLong(TraceNode::getCostMs).sum();
-        String status = deriveOverallStatus(phases);
+        Map<String, TraceNode> latestByStage = latestPhasesByStage(phases);
+        long totalCostMs = latestByStage.values().stream()
+                .mapToLong(TraceNode::getCostMs).sum();
+        String status = deriveOverallStatus(latestByStage);
         return QueryDebugTraceResp.builder()
                 .queryId(queryId)
                 .agentId(chatQueryDO.getAgentId())
@@ -141,46 +148,66 @@ public class DebugTraceService {
             }
         }
         List<TraceNode> cached = fallbackCache.getIfPresent(queryId);
-        if (result.isEmpty() && !CollectionUtils.isEmpty(cached)) {
+        if (!CollectionUtils.isEmpty(cached)) {
+            Set<String> seenKeys = new HashSet<>();
+            for (TraceNode existing : result) {
+                seenKeys.add(phaseDedupKey(existing));
+            }
+            boolean mergedAny = false;
             synchronized (cached) {
-                result.addAll(cached);
+                for (TraceNode cachedNode : cached) {
+                    if (cachedNode != null && seenKeys.add(phaseDedupKey(cachedNode))) {
+                        result.add(cachedNode);
+                        mergedAny = true;
+                    }
+                }
+            }
+            if (mergedAny && result.size() > 1) {
+                result.sort(Comparator.comparingLong(TraceNode::getStartTime));
             }
         }
         return result;
     }
 
-    private String deriveOverallStatus(List<TraceNode> phases) {
+    private String phaseDedupKey(TraceNode node) {
+        if (node == null) {
+            return "";
+        }
+        return StringUtils.defaultString(node.getId()) + "|"
+                + StringUtils.defaultString(node.getStage()) + "|"
+                + node.getStartTime() + "|"
+                + node.getCostMs();
+    }
+
+    private Map<String, TraceNode> latestPhasesByStage(List<TraceNode> phases) {
+        Map<String, TraceNode> latestByStage = new LinkedHashMap<>();
         if (CollectionUtils.isEmpty(phases)) {
+            return latestByStage;
+        }
+        int index = 0;
+        for (TraceNode phase : phases) {
+            if (phase == null) {
+                continue;
+            }
+            String key = StringUtils.isNotBlank(phase.getStage())
+                    ? phase.getStage() : "PHASE_" + (index++);
+            latestByStage.put(key, phase);
+        }
+        return latestByStage;
+    }
+
+    private String deriveOverallStatus(Map<String, TraceNode> latestByStage) {
+        if (latestByStage == null || latestByStage.isEmpty()) {
             return "EMPTY";
         }
-        boolean hasFailed = phases.stream().anyMatch(this::containsFailed);
+        boolean hasFailed = latestByStage.values().stream()
+                .anyMatch(phase -> phase.getStatus() == TraceNode.TraceStatus.FAILED);
         if (hasFailed) {
             return "FAILED";
         }
-        boolean hasIntercepted = phases.stream().anyMatch(this::containsIntercepted);
+        boolean hasIntercepted = latestByStage.values().stream()
+                .anyMatch(phase -> phase.getStatus() == TraceNode.TraceStatus.INTERCEPTED);
         return hasIntercepted ? "INTERCEPTED" : "SUCCESS";
-    }
-
-    private boolean containsFailed(TraceNode node) {
-        if (node == null) {
-            return false;
-        }
-        if (node.getStatus() == TraceNode.TraceStatus.FAILED) {
-            return true;
-        }
-        return !CollectionUtils.isEmpty(node.getChildren())
-                && node.getChildren().stream().anyMatch(this::containsFailed);
-    }
-
-    private boolean containsIntercepted(TraceNode node) {
-        if (node == null) {
-            return false;
-        }
-        if (node.getStatus() == TraceNode.TraceStatus.INTERCEPTED) {
-            return true;
-        }
-        return !CollectionUtils.isEmpty(node.getChildren())
-                && node.getChildren().stream().anyMatch(this::containsIntercepted);
     }
 
     String serializeWithSizeLimit(TraceNode root) {

@@ -389,6 +389,7 @@ public class ChatWorkflowEngine {
             List<SemanticQuery> candidateQueries) {
         int limit = Math.min(candidateQueries.size(), MAX_PARALLEL_CANDIDATES);
         List<String> errorMsg = Collections.synchronizedList(new ArrayList<>());
+        List<TraceNode> failedCandidateNodes = Collections.synchronizedList(new ArrayList<>());
         if (StringUtils.isNotBlank(parseResult.getErrorMsg())) {
             errorMsg.add(parseResult.getErrorMsg());
         }
@@ -413,6 +414,10 @@ public class ChatWorkflowEngine {
                     log.warn("Parallel candidate#{} translation failed: {}", rank, outcome.error);
                     PipelineTrace.status(TraceNode.TraceStatus.FAILED);
                     PipelineTrace.summary("候选#" + rank + " 翻译失败");
+                    TraceNode current = com.tencent.supersonic.common.trace.PipelineTraceContext.currentNode();
+                    if (current != null) {
+                        failedCandidateNodes.add(current);
+                    }
                     return null;
                 });
             }), candidateExecutor));
@@ -422,6 +427,10 @@ public class ChatWorkflowEngine {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
         if (!succeededQueries.isEmpty()) {
+            for (TraceNode failedNode : failedCandidateNodes) {
+                failedNode.setStatus(TraceNode.TraceStatus.FALLBACK);
+                failedNode.setSummary(failedNode.getName() + " 翻译失败（已由其他成功候选替代）");
+            }
             List<SemanticParseInfo> succeededParses = new ArrayList<>(succeededQueries.size());
             for (int i = 0; i < succeededQueries.size(); i++) {
                 SemanticParseInfo info = succeededQueries.get(i).getParseInfo();
@@ -643,7 +652,21 @@ public class ChatWorkflowEngine {
             }
             String dataSetName = dataSetSchema.getDataSet() != null ? dataSetSchema.getDataSet().getName() : null;
             SemanticLayerService queryService = ContextUtils.getBean(SemanticLayerService.class);
-            String latestDataTime = queryLatestDataTime(queryService, dataSetId, dataSetName, modelId, partitionBizName);
+            final Long resolvedModelId = modelId;
+            String latestDataTime = PipelineTrace.span("PARSING",
+                    "QueryLatestDataTime#" + dataSetId, "SQL", () -> {
+                        PipelineTrace.attr("dataSetId", dataSetId);
+                        PipelineTrace.attr("partitionBizName", partitionBizName);
+                        String queried = queryLatestDataTime(queryService, dataSetId, dataSetName,
+                                resolvedModelId, partitionBizName);
+                        if (StringUtils.isNotBlank(queried)) {
+                            PipelineTrace.attr("latestDataTime", queried);
+                            PipelineTrace.summary("最新分区时间=" + queried);
+                        } else {
+                            PipelineTrace.summary("未查询到最新分区时间");
+                        }
+                        return queried;
+                    });
             log.info("fillLatestDataTime: dataSetId:{}, dataSetName:{}, partitionBizName:{}, latestDataTime:{}",
                     dataSetId, dataSetName, partitionBizName, latestDataTime);
             if (StringUtils.isNotBlank(latestDataTime)) {

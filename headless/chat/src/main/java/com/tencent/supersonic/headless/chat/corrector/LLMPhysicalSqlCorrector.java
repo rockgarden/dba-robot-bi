@@ -3,6 +3,8 @@ package com.tencent.supersonic.headless.chat.corrector;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.enums.AppModule;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
+import com.tencent.supersonic.common.trace.PipelineTrace;
+import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
@@ -64,6 +66,8 @@ public class LLMPhysicalSqlCorrector extends BaseSemanticCorrector {
         ChatApp chatApp = chatQueryContext.getRequest().getChatAppConfig().get(APP_KEY);
         if (!chatQueryContext.getRequest().getText2SQLType().enableLLM() || Objects.isNull(chatApp)
                 || !chatApp.isEnable()) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("物理 SQL 修正未开启，跳过");
             return;
         }
 

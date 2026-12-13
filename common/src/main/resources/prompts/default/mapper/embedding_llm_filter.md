@@ -6,7 +6,7 @@ module: HEADLESS
 scope: SYSTEM_INTERNAL
 defaultEnable: true
 profile: default
-revision: 1
+revision: 2
 variables:
   required: [userText, retrievedInfo]
   optional: []
@@ -25,7 +25,7 @@ outputContract:
 # 规则
 1. 结合用户查询与召回元数据，准确判断用户实际关心的指标和维度。
 2. 不要原样返回全部召回结果，仅保留与用户查询高度相关的项。
-3. 保证输出质量，剔除与用户意图无关或弱相关的指标/维度。
+3. 保证输出质量，剔除与用户意图无关或弱相关的指标/维度；当用户问及业务实体（如公司、品牌、部门、用户等）且召回列表中同时存在名称类维度（如 `公司名称`、`品牌名称`）与内部标识维度（如 `公司id`、`品牌id`）时，必须优先保留名称类维度，不得仅保留 ID 而丢弃名称。
 4. 必须输出合法的 JSON 数组格式，仅包含召回信息中真实存在的 ID，例如：`["id1", "id2"]`。
 5. 直接输出纯 JSON 数组，不要包含 Markdown 代码块（如 ```json）或任何额外解释说明。
 

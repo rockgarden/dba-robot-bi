@@ -12,6 +12,8 @@ import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.enums.AppModule;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
+import com.tencent.supersonic.common.trace.PipelineTrace;
+import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
@@ -130,12 +132,14 @@ public class PlainTextExecutor implements ChatQueryExecutor {
             log.warn("SMALL_TALK model configuration is missing or incomplete; using fallback answer");
             return null;
         }
+        Prompt prompt = null;
+        long startTime = System.currentTimeMillis();
         try {
             String template = StringUtils.defaultIfBlank(chatApp.getPrompt(), INSTRUCTION);
-            Prompt prompt = buildPrompt(template, capabilityContext, historyDialogue, currentInput);
+            prompt = buildPrompt(template, capabilityContext, historyDialogue, currentInput);
             ChatLanguageModel chatLanguageModel =
                     ModelProvider.getChatModel(boundedModelConfig(modelConfig));
-            long startTime = System.currentTimeMillis();
+            startTime = System.currentTimeMillis();
             Response<AiMessage> response = chatLanguageModel.generate(prompt.toUserMessage());
             String answer = response == null || response.content() == null
                     ? null : response.content().text();
@@ -143,6 +147,12 @@ public class PlainTextExecutor implements ChatQueryExecutor {
                     currentInput, prompt.text(), answer, startTime);
             return answer;
         } catch (Exception e) {
+            KeyPipelineLogUtils.logTimedCall(keyPipelineLog, APP_KEY,
+                    currentInput, prompt == null ? null : prompt.text(),
+                    "EXCEPTION: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    startTime);
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+            PipelineTrace.summary("闲聊模型调用异常，降级为能力摘要回复");
             log.warn("SMALL_TALK LLM generation failed; falling back to structured summary", e);
             return null;
         }

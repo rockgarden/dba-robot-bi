@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -31,8 +32,22 @@ public final class PipelineTraceContext {
     private static final Pattern SK_KEY_PATTERN =
             Pattern.compile("\\bsk-[A-Za-z0-9_\\-]{12,}\\b");
 
+    private static final AtomicLong PHASE_SEQ = new AtomicLong(0);
+
     private static final TransmittableThreadLocal<ThreadState> HOLDER =
-            new TransmittableThreadLocal<>();
+            new TransmittableThreadLocal<>() {
+                @Override
+                protected ThreadState childValue(ThreadState parentValue) {
+                    // Do not share parent's non-thread-safe ArrayDeque across raw/fire-and-forget threads;
+                    // intentional parallel pipeline tasks propagate via PipelineTrace.wrap / PromptScopeContext.wrap.
+                    return null;
+                }
+
+                @Override
+                public ThreadState copy(ThreadState parentValue) {
+                    return null;
+                }
+            };
 
     private PipelineTraceContext() {
     }
@@ -184,6 +199,18 @@ public final class PipelineTraceContext {
         TraceNode node = state.stack.peek();
         if (node != null) {
             node.setStatus(status);
+        }
+    }
+
+    public static void setError(Throwable error) {
+        ThreadState state = HOLDER.get();
+        if (state == null || error == null) {
+            return;
+        }
+        TraceNode node = state.stack.peek();
+        if (node != null) {
+            node.setStatus(TraceNode.TraceStatus.FAILED);
+            node.setError(truncateAndMask(formatError(error), state.session.maxFieldChars));
         }
     }
 
@@ -355,13 +382,15 @@ public final class PipelineTraceContext {
 
         Session(String phase, String name, int maxFieldChars, long startTime) {
             this.maxFieldChars = maxFieldChars;
+            long effectiveStart = startTime > 0 ? startTime : System.currentTimeMillis();
             this.root = TraceNode.builder()
-                    .id("phase-" + phase.toLowerCase(Locale.ROOT))
+                    .id("phase-" + phase.toLowerCase(Locale.ROOT) + "-" + effectiveStart
+                            + "-" + PHASE_SEQ.incrementAndGet())
                     .stage(phase)
                     .name(name)
                     .kind("PHASE")
                     .status(TraceNode.TraceStatus.SUCCESS)
-                    .startTime(startTime > 0 ? startTime : System.currentTimeMillis())
+                    .startTime(effectiveStart)
                     .build();
         }
     }

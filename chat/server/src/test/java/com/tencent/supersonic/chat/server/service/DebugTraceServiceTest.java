@@ -129,4 +129,154 @@ class DebugTraceServiceTest {
         vc.setEnableSimpleMode(true);
         assertFalse(agent.isDebugEnabled());
     }
+
+    @Test
+    void overallStatusReflectsLatestPhaseRootsRatherThanRecoveredChildFailure() {
+        when(chatManageService.getChatQueryDO(100L)).thenReturn(queryDO);
+
+        TraceNode failedChild = TraceNode.builder()
+                .id("n1")
+                .stage("EXECUTING")
+                .name("JdbcExecutor")
+                .kind("SPI")
+                .status(TraceNode.TraceStatus.FAILED)
+                .costMs(30L)
+                .build();
+        TraceNode healedExecutePhase = TraceNode.builder()
+                .id("phase-execute-1")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .costMs(180L)
+                .children(new ArrayList<>(List.of(failedChild)))
+                .build();
+
+        ChatDebugTraceDO row = new ChatDebugTraceDO();
+        row.setQuestionId(100L);
+        row.setPhase("EXECUTE");
+        row.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(healedExecutePhase));
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(row));
+
+        User owner = new User(1L, "alice", "Alice", "", 0, null);
+        QueryDebugTraceResp resp = debugTraceService.getDebugTrace(100L, owner);
+        assertEquals("SUCCESS", resp.getStatus());
+
+        // Earlier failed EXECUTE overridden by later successful EXECUTE (e.g. candidate switch)
+        TraceNode failedExecute = TraceNode.builder()
+                .id("phase-execute-0")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.FAILED)
+                .costMs(50L)
+                .build();
+        ChatDebugTraceDO failedRow = new ChatDebugTraceDO();
+        failedRow.setQuestionId(100L);
+        failedRow.setPhase("EXECUTE");
+        failedRow.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(failedExecute));
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(failedRow, row));
+
+        QueryDebugTraceResp retriedResp = debugTraceService.getDebugTrace(100L, owner);
+        assertEquals("SUCCESS", retriedResp.getStatus());
+        assertEquals(180L, retriedResp.getTotalCostMs());
+    }
+
+    @Test
+    void loadPhasesSortsMergedCacheAndDbChronologicallySoLatestStageWins() {
+        when(chatManageService.getChatQueryDO(100L)).thenReturn(queryDO);
+
+        // Earlier EXECUTE #1 (FAILED, t=2000) fell back to memory cache
+        when(chatDebugTraceMapper.insert(any(ChatDebugTraceDO.class)))
+                .thenThrow(new RuntimeException("Transient DB error"));
+        TraceNode earlierFailedExec = TraceNode.builder()
+                .id("phase-execute-2000-1")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.FAILED)
+                .startTime(2000L)
+                .costMs(50L)
+                .build();
+        debugTraceService.savePhase(100L, "EXECUTE", earlierFailedExec);
+
+        // PARSE (t=1000) and later EXECUTE #2 (SUCCESS, t=3000) are stored in DB
+        TraceNode parseRoot = TraceNode.builder()
+                .id("phase-parse-1000-1")
+                .stage("PARSE")
+                .name("问答解析")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .startTime(1000L)
+                .costMs(100L)
+                .build();
+        TraceNode laterSuccessExec = TraceNode.builder()
+                .id("phase-execute-3000-2")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .startTime(3000L)
+                .costMs(120L)
+                .build();
+        ChatDebugTraceDO parseRow = new ChatDebugTraceDO();
+        parseRow.setQuestionId(100L);
+        parseRow.setPhase("PARSE");
+        parseRow.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(parseRoot));
+        ChatDebugTraceDO execRow = new ChatDebugTraceDO();
+        execRow.setQuestionId(100L);
+        execRow.setPhase("EXECUTE");
+        execRow.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(laterSuccessExec));
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(parseRow, execRow));
+
+        User owner = new User(1L, "alice", "Alice", "", 0, null);
+        QueryDebugTraceResp resp = debugTraceService.getDebugTrace(100L, owner);
+        assertEquals(3, resp.getPhases().size());
+        assertEquals(1000L, resp.getPhases().get(0).getStartTime());
+        assertEquals(2000L, resp.getPhases().get(1).getStartTime());
+        assertEquals(3000L, resp.getPhases().get(2).getStartTime());
+        assertEquals("SUCCESS", resp.getStatus());
+        assertEquals(220L, resp.getTotalCostMs());
+    }
+
+    @Test
+    void loadPhasesMergesFallbackCacheWithDbRows() {
+        when(chatManageService.getChatQueryDO(100L)).thenReturn(queryDO);
+
+        TraceNode parseRoot = TraceNode.builder()
+                .id("phase-parse-1")
+                .stage("PARSE")
+                .name("问答解析")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .startTime(1000L)
+                .costMs(100L)
+                .build();
+        ChatDebugTraceDO dbRow = new ChatDebugTraceDO();
+        dbRow.setQuestionId(100L);
+        dbRow.setPhase("PARSE");
+        dbRow.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(parseRoot));
+
+        // EXECUTE insert fails transiently -> saved to fallbackCache
+        when(chatDebugTraceMapper.insert(any(ChatDebugTraceDO.class)))
+                .thenThrow(new RuntimeException("Transient DB error"));
+        TraceNode execRoot = TraceNode.builder()
+                .id("phase-execute-2")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .startTime(1200L)
+                .costMs(200L)
+                .build();
+        debugTraceService.savePhase(100L, "EXECUTE", execRoot);
+
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(dbRow));
+
+        User owner = new User(1L, "alice", "Alice", "", 0, null);
+        QueryDebugTraceResp resp = debugTraceService.getDebugTrace(100L, owner);
+        assertEquals(2, resp.getPhases().size());
+        assertEquals(300L, resp.getTotalCostMs());
+        assertEquals("SUCCESS", resp.getStatus());
+    }
 }

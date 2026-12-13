@@ -648,7 +648,16 @@ public class NL2SQLParser implements ChatQueryParser {
                 .toLangChainPrompt();
         ChatLanguageModel chatLanguageModel = ModelProvider.getChatModel(modelConfig);
         long startTime = System.currentTimeMillis();
-        Response<AiMessage> response = chatLanguageModel.generate(prompt.toUserMessage());
+        Response<AiMessage> response;
+        try {
+            response = chatLanguageModel.generate(prompt.toUserMessage());
+        } catch (Exception llmEx) {
+            KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "QueryRewrite",
+                    currentMapResult.getQueryText(), prompt.text(),
+                    "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": " + llmEx.getMessage(),
+                    startTime);
+            throw llmEx;
+        }
         String rewrittenQuery = response == null || response.content() == null
                 ? null : StringUtils.trim(response.content().text());
         KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "QueryRewrite",
@@ -662,6 +671,7 @@ public class NL2SQLParser implements ChatQueryParser {
                 rewrittenQuery, currentMapResult.getQueryText(),
                 historyQuestion, lastQuery.getQueryText());
         if (historyEcho) {
+            PipelineTrace.status(TraceNode.TraceStatus.INTERCEPTED);
             PipelineTrace.attr("rewriteRejectedReason", "DEGENERATE_HISTORY_ECHO");
             PipelineTrace.summary("改写结果退化为复读历史问题，已拦截并保留原问题");
             log.warn("REWRITE_MULTI_TURN rejected degenerate history echo: "
@@ -671,6 +681,7 @@ public class NL2SQLParser implements ChatQueryParser {
         }
         if (!unchanged && isInvalidRelativeTimeYearShift(
                 rewrittenQuery, currentMapResult.getQueryText(), currentDate)) {
+            PipelineTrace.status(TraceNode.TraceStatus.INTERCEPTED);
             PipelineTrace.attr("rewriteRejectedReason", "INVALID_RELATIVE_TIME_REWRITE");
             PipelineTrace.summary("改写结果错误推算相对时间年份，已拦截并保留原问题");
             log.warn("REWRITE_MULTI_TURN rejected invalid relative-time year shift: "
@@ -731,7 +742,16 @@ public class NL2SQLParser implements ChatQueryParser {
             return parseIntentOutput(question, null);
         }
         long startTime = System.currentTimeMillis();
-        Response<AiMessage> response = model.generate(prompt.toUserMessage());
+        Response<AiMessage> response;
+        try {
+            response = model.generate(prompt.toUserMessage());
+        } catch (Exception llmEx) {
+            KeyPipelineLogUtils.logTimedCall(keyPipelineLog, logTag,
+                    question, prompt.text(),
+                    "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": " + llmEx.getMessage(),
+                    startTime);
+            throw llmEx;
+        }
         String output = response == null || response.content() == null
                 ? null : response.content().text();
         KeyPipelineLogUtils.logTimedCall(keyPipelineLog, logTag,
@@ -825,8 +845,17 @@ public class NL2SQLParser implements ChatQueryParser {
                     .toLangChainPrompt();
             ChatLanguageModel chatLanguageModel = ModelProvider.getChatModel(modelConfig);
             long startTime = System.currentTimeMillis();
-            Response<AiMessage> response =
-                    chatLanguageModel.generate(prompt.toUserMessage());
+            Response<AiMessage> response;
+            try {
+                response = chatLanguageModel.generate(prompt.toUserMessage());
+            } catch (Exception llmEx) {
+                KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "QueryRewrite",
+                        currentMapResult.getQueryText(), prompt.text(),
+                        "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
+                                + llmEx.getMessage(),
+                        startTime);
+                throw llmEx;
+            }
             String rewrittenQuery = response == null || response.content() == null
                     ? null : StringUtils.trim(response.content().text());
             KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "QueryRewrite",
@@ -838,6 +867,7 @@ public class NL2SQLParser implements ChatQueryParser {
                     && !StringUtils.equals(rewrittenQuery, StringUtils.trim(original))) {
                 if (isDegenerateHistoryEcho(rewrittenQuery, original,
                         historyQuestion, lastQuery.getQueryText())) {
+                    PipelineTrace.status(TraceNode.TraceStatus.INTERCEPTED);
                     PipelineTrace.attr("rewriteRejectedReason", "DEGENERATE_HISTORY_ECHO");
                     PipelineTrace.summary("改写结果退化为复读历史问题，已拦截并保留原问题");
                     log.warn("REWRITE_MULTI_TURN rejected degenerate history echo: "
@@ -846,6 +876,7 @@ public class NL2SQLParser implements ChatQueryParser {
                     return null;
                 }
                 if (isInvalidRelativeTimeYearShift(rewrittenQuery, original, currentDate)) {
+                    PipelineTrace.status(TraceNode.TraceStatus.INTERCEPTED);
                     PipelineTrace.attr("rewriteRejectedReason", "INVALID_RELATIVE_TIME_REWRITE");
                     PipelineTrace.summary("改写结果错误推算相对时间年份，已拦截并保留原问题");
                     log.warn("REWRITE_MULTI_TURN rejected invalid relative-time year shift: "
@@ -862,7 +893,7 @@ public class NL2SQLParser implements ChatQueryParser {
             PipelineTrace.summary("改写后与原问题一致（保留原问题）");
             return null;
         } catch (Exception e) {
-            PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.summary("多轮改写异常，回退原问题: " + e.getMessage());
             log.warn("REWRITE_MULTI_TURN failed during INTENT_ANALYSIS; "
                     + "continuing with the original question", e);
@@ -1382,19 +1413,40 @@ public class NL2SQLParser implements ChatQueryParser {
             childRequest.setDecompositionChild(true);
             childRequest.setPreserveDataSetCandidates(false);
             childRequest.setSkipEmbeddingMapper(false);
-            tasks.add(() -> {
-                try {
-                    List<Text2SQLExemplar> exemplars = recallDynamicExemplars(
-                            parseContext, childRequest, exemplarManager, embeddingConfig,
-                            parserConfig);
-                    ParseResp childResponse = chatLayerService.parse(childRequest);
-                    return new ChildParseOutcome(subQuestion, group, childResponse, exemplars,
-                            null);
-                } catch (Exception e) {
-                    return new ChildParseOutcome(subQuestion, group, null,
-                            Collections.emptyList(), e);
-                }
-            });
+            tasks.add(() -> PipelineTrace.span("PARSING",
+                    "SubQuestion#" + subQuestion.getId(), "SUB_QUESTION", () -> {
+                        PipelineTrace.attr("subQuestionId", subQuestion.getId());
+                        PipelineTrace.attr("dataSetId", subQuestion.getDataSetId());
+                        PipelineTrace.attr("rewrittenQuestion", subQuestion.getRewrittenQuestion());
+                        try {
+                            List<Text2SQLExemplar> exemplars = recallDynamicExemplars(
+                                    parseContext, childRequest, exemplarManager, embeddingConfig,
+                                    parserConfig);
+                            ParseResp childResponse = chatLayerService.parse(childRequest);
+                            int candidateCount = childResponse == null
+                                    || childResponse.getSelectedParses() == null
+                                    ? 0 : childResponse.getSelectedParses().size();
+                            PipelineTrace.attr("candidateCount", candidateCount);
+                            if (childResponse == null
+                                    || childResponse.getState() != ParseResp.ParseState.COMPLETED) {
+                                PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                                PipelineTrace.summary("子问题#" + subQuestion.getId() + " 解析失败: "
+                                        + (childResponse == null ? "响应为空"
+                                                : StringUtils.defaultString(childResponse.getErrorMsg())));
+                            } else {
+                                PipelineTrace.summary("子问题#" + subQuestion.getId() + ": "
+                                        + subQuestion.getRewrittenQuestion());
+                            }
+                            return new ChildParseOutcome(subQuestion, group, childResponse,
+                                    exemplars, null);
+                        } catch (Exception e) {
+                            PipelineTrace.error(e);
+                            PipelineTrace.summary("子问题#" + subQuestion.getId() + " 解析异常: "
+                                    + e.getMessage());
+                            return new ChildParseOutcome(subQuestion, group, null,
+                                    Collections.emptyList(), e);
+                        }
+                    }));
         }
 
         List<ChildParseOutcome> outcomes =
@@ -1862,15 +1914,38 @@ public class NL2SQLParser implements ChatQueryParser {
     private List<Text2SQLExemplar> recallDynamicExemplars(ParseContext parseContext,
             QueryNLReq queryNLReq, ExemplarServiceImpl exemplarManager,
             EmbeddingConfig embeddingConfig, ParserConfig parserConfig) {
-        String memoryCollectionName =
-                embeddingConfig.getMemoryCollectionName(parseContext.getAgent().getId());
-        int exemplarRecallNumber =
-                Integer.parseInt(parserConfig.getParameterValue(PARSER_EXEMPLAR_RECALL_NUMBER));
-        List<Text2SQLExemplar> exemplars = exemplarManager.recallExemplars(memoryCollectionName,
-                queryNLReq.getQueryText(), exemplarRecallNumber);
-        if (CollectionUtils.isNotEmpty(exemplars)) {
-            queryNLReq.getDynamicExemplars().addAll(exemplars);
-        }
-        return exemplars == null ? Collections.emptyList() : exemplars;
+        return PipelineTrace.span("PARSING", "RecallDynamicExemplars", "CACHE", () -> {
+            String memoryCollectionName =
+                    embeddingConfig.getMemoryCollectionName(parseContext.getAgent().getId());
+            int exemplarRecallNumber =
+                    Integer.parseInt(parserConfig.getParameterValue(PARSER_EXEMPLAR_RECALL_NUMBER));
+            PipelineTrace.attr("collectionName", memoryCollectionName);
+            PipelineTrace.attr("topK", exemplarRecallNumber);
+            List<Text2SQLExemplar> exemplars = exemplarManager.recallExemplars(memoryCollectionName,
+                    queryNLReq.getQueryText(), exemplarRecallNumber);
+            List<Text2SQLExemplar> safeExemplars =
+                    exemplars == null ? Collections.emptyList() : exemplars;
+            PipelineTrace.attr("recalledCount", safeExemplars.size());
+            if (CollectionUtils.isNotEmpty(safeExemplars)) {
+                queryNLReq.getDynamicExemplars().addAll(safeExemplars);
+                PipelineTrace.summary("召回 " + safeExemplars.size() + " 条历史记忆示例");
+                List<Map<String, Object>> preview = new ArrayList<>();
+                for (Text2SQLExemplar ex : safeExemplars) {
+                    if (ex == null) {
+                        continue;
+                    }
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("question", ex.getQuestion());
+                    item.put("sql", ex.getSql());
+                    preview.add(item);
+                }
+                if (!preview.isEmpty()) {
+                    PipelineTrace.artifact("召回的 Few-Shot 记忆示例", "json", preview);
+                }
+            } else {
+                PipelineTrace.summary("未召回历史记忆示例");
+            }
+            return safeExemplars;
+        });
     }
 }

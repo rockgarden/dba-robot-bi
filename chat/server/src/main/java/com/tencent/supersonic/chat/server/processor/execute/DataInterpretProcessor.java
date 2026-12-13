@@ -519,13 +519,15 @@ public class DataInterpretProcessor implements ExecuteResultProcessor {
     }
 
     protected void reapplyUnitCompletion(QueryResult queryResult, Agent agent) {
-        try {
-            ChatQueryServiceImpl chatQueryService = ContextUtils.getBean(ChatQueryServiceImpl.class);
-            if (chatQueryService != null) {
-                chatQueryService.completeQueryColumnUnits(queryResult, agent);
+        PipelineTrace.span("POST_PROCESS", "UnitCompletion(PostCorrection)", "PROCESSOR", () -> {
+            try {
+                ChatQueryServiceImpl chatQueryService = ContextUtils.getBean(ChatQueryServiceImpl.class);
+                if (chatQueryService != null) {
+                    chatQueryService.completeQueryColumnUnits(queryResult, agent);
+                }
+            } catch (Exception e) {
+                log.debug("Skip unit completion after P1 result correction: {}", e.getMessage());
             }
-        } catch (Exception e) {
-            log.debug("Skip unit completion after P1 result correction: {}", e.getMessage());
-        }
+        });
     }
 }

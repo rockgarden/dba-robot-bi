@@ -11,9 +11,11 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +29,7 @@ import java.util.regex.Pattern;
  * Helper utilities for DataInterpretProcessor: input extraction, deterministic rule checks,
  * structured response parsing, and streaming state management.
  */
+@Slf4j
 public final class DataInterpretHelper {
 
     public static final String STATUS_PASS = "PASS";
@@ -417,6 +420,14 @@ public final class DataInterpretHelper {
                             + "do NOT report NULL as 0, and classify as STATUS: WARNING.");
                 }
             }
+            if (hasLargeNumericValue(rows)) {
+                int displayedRows = maxRows > 0 ? Math.min(totalRows, maxRows) : totalRows;
+                hints.add("All " + displayedRows
+                        + " row(s) shown in #Data are INCLUDED in the query result — "
+                        + "do NOT claim any row present in #Data was excluded. "
+                        + "Magnitude reference: 1亿 = 100,000,000 (1e8); "
+                        + "verify digit counts carefully before comparing large numbers.");
+            }
         }
         String missingTimeHint = detectMissingTimeFilterHint(
                 resolveQuestion(executeContext), resolveSql(executeContext));
@@ -582,6 +593,28 @@ public final class DataInterpretHelper {
         return "";
     }
 
+    private static boolean hasLargeNumericValue(List<Map<String, Object>> rows) {
+        final double threshold = 100_000_000d;
+        for (Map<String, Object> row : rows) {
+            if (row == null || row.isEmpty()) {
+                continue;
+            }
+            for (Object val : row.values()) {
+                if (val instanceof BigDecimal bd) {
+                    if (bd.abs().compareTo(BigDecimal.valueOf(100_000_000L)) >= 0) {
+                        return true;
+                    }
+                } else if (val instanceof Number num) {
+                    double d = num.doubleValue();
+                    if (!Double.isNaN(d) && !Double.isInfinite(d) && Math.abs(d) >= threshold) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean isChineseText(String text) {
         return StringUtils.isNotBlank(text) && CJK_PATTERN.matcher(text).find();
     }
@@ -625,12 +658,21 @@ public final class DataInterpretHelper {
         }
 
         Matcher warningMatcher = WARNING_LINE_PATTERN.matcher(trimmed);
+        boolean warningHeaderPresent = false;
         String warning = null;
         if (warningMatcher.find()) {
+            warningHeaderPresent = true;
             warning = normalizeWarning(warningMatcher.group(1));
         }
         if (STATUS_PASS.equals(status)) {
             warning = null;
+        } else if (STATUS_MISMATCH.equals(status) && warningHeaderPresent && warning == null) {
+            // 自相矛盾输出（STATUS: MISMATCH 却显式 WARNING: NONE）：降级为 WARNING，避免幻觉误触发防污染回滚
+            log.warn("Downgrading contradictory interpret response: STATUS=MISMATCH with explicit WARNING=NONE");
+            status = STATUS_WARNING;
+            if (RELEVANCE_LOW.equals(relevance)) {
+                relevance = RELEVANCE_PARTIAL;
+            }
         }
 
         summaryMatcher.reset();

@@ -235,4 +235,57 @@ class LLMRequestServiceTest {
         assertTrue(sideInfo.contains("CurrentDate=["));
         assertTrue(sideInfo.contains("LatestDataTime=[2024]"));
     }
+
+    @Test
+    void passesFullSchemaForSmallDatasetAndIgnoresNonFieldMatchesInThreshold() {
+        ParserConfig config = mock(ParserConfig.class);
+        when(config.getParameterValue(PARSER_FIELDS_COUNT_THRESHOLD)).thenReturn("20");
+        when(config.getParameterValue(PARSER_LINKING_VALUE_ENABLE)).thenReturn("false");
+        when(config.getParameterValue(PARSER_STRATEGY_TYPE)).thenReturn("ONE_PASS_SELF_CONSISTENCY");
+        LLMRequestService service = new LLMRequestService();
+        ReflectionTestUtils.setField(service, "parserConfig", config);
+
+        SchemaElement dataSetEl = SchemaElement.builder().id(2L).dataSetId(2L).name("企业数据集")
+                .type(SchemaElementType.DATASET).build();
+        SchemaElement companyName = SchemaElement.builder().id(8L).dataSetId(2L).name("公司名称")
+                .type(SchemaElementType.DIMENSION).build();
+        SchemaElement companyId = SchemaElement.builder().id(13L).dataSetId(2L).name("公司id")
+                .type(SchemaElementType.DIMENSION).build();
+        SchemaElement brandName = SchemaElement.builder().id(14L).dataSetId(2L).name("品牌名称")
+                .type(SchemaElementType.DIMENSION).build();
+        SchemaElement ceo = SchemaElement.builder().id(12L).dataSetId(2L).name("首席执行官")
+                .type(SchemaElementType.DIMENSION).build();
+        SchemaElement profitGrowth = SchemaElement.builder().id(11L).dataSetId(2L).name("利润同比增长")
+                .type(SchemaElementType.METRIC).build();
+        SchemaElement valueMatch = SchemaElement.builder().id(8L).dataSetId(2L).name("公司名称")
+                .type(SchemaElementType.VALUE).build();
+
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDatabaseType("H2");
+        schema.setDataSet(dataSetEl);
+        schema.setDimensions(new HashSet<>(Arrays.asList(companyName, companyId, brandName, ceo)));
+        schema.setMetrics(new HashSet<>(Collections.singletonList(profitGrowth)));
+
+        ChatQueryContext context = new ChatQueryContext(new QueryNLReq());
+        context.setSemanticSchema(new SemanticSchema(Collections.singletonList(schema)));
+        // 模拟 EmbeddingLlmFilter 遗漏 公司名称，但命中了其余字段 + DATASET + VALUE
+        context.getMapInfo().setMatchedElements(2L, new ArrayList<>(Arrays.asList(
+                SchemaElementMatch.builder().word("企业数据集").element(dataSetEl).build(),
+                SchemaElementMatch.builder().word("公司id").element(companyId).build(),
+                SchemaElementMatch.builder().word("品牌名称").element(brandName).build(),
+                SchemaElementMatch.builder().word("首席执行官").element(ceo).build(),
+                SchemaElementMatch.builder().word("利润同比增长").element(profitGrowth).build(),
+                SchemaElementMatch.builder().word("英伟达").element(valueMatch).build())));
+
+        // 1. 中小数据集（总字段数 5 <= 20）：必须传全量字段，保留未被映射的 公司名称
+        LLMReq smallDsReq = service.getLlmReq(context, 2L);
+        assertTrue(smallDsReq.getSchema().getDimensions().stream()
+                .anyMatch(d -> "公司名称".equals(d.getName())));
+
+        // 2. 大数据集阈值场景（总字段数 5 > 4，但去重有效语义字段仅 4 <= 4，DATASET/VALUE 不计入）：仍传全量字段
+        when(config.getParameterValue(PARSER_FIELDS_COUNT_THRESHOLD)).thenReturn("4");
+        LLMReq nonFieldNoiseReq = service.getLlmReq(context, 2L);
+        assertTrue(nonFieldNoiseReq.getSchema().getDimensions().stream()
+                .anyMatch(d -> "公司名称".equals(d.getName())));
+    }
 }

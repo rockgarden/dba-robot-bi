@@ -11,6 +11,7 @@ import com.tencent.supersonic.common.pojo.enums.AggOperatorEnum;
 import com.tencent.supersonic.common.pojo.enums.DatePeriodEnum;
 import com.tencent.supersonic.common.pojo.enums.QueryType;
 import com.tencent.supersonic.common.pojo.enums.RatioOverType;
+import com.tencent.supersonic.common.prompt.PromptScopeContext;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.DateUtils;
 import com.tencent.supersonic.headless.api.pojo.AggregateInfo;
@@ -113,11 +114,13 @@ public class MetricRatioCalcProcessor implements ExecuteResultProcessor {
             });
 
             CompletableFuture<MetricInfo> metricInfoRoll =
-                    CompletableFuture.supplyAsync(() -> queryRatio(user, semanticParseInfo,
-                            ratioMetric.get(), AggOperatorEnum.RATIO_ROLL, queryResult));
+                    CompletableFuture.supplyAsync(PromptScopeContext.wrap(() -> queryRatio(
+                            user, semanticParseInfo, ratioMetric.get(),
+                            AggOperatorEnum.RATIO_ROLL, queryResult)));
             CompletableFuture<MetricInfo> metricInfoOver =
-                    CompletableFuture.supplyAsync(() -> queryRatio(user, semanticParseInfo,
-                            ratioMetric.get(), AggOperatorEnum.RATIO_OVER, queryResult));
+                    CompletableFuture.supplyAsync(PromptScopeContext.wrap(() -> queryRatio(
+                            user, semanticParseInfo, ratioMetric.get(),
+                            AggOperatorEnum.RATIO_OVER, queryResult)));
 
             CompletableFuture.allOf(metricInfoRoll, metricInfoOver).join();
 

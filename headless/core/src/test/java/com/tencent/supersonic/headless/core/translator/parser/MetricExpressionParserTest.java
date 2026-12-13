@@ -63,6 +63,55 @@ class MetricExpressionParserTest {
                 translated);
     }
 
+    @Test
+    void liftsAggregatedMetricFilterFromWhereToHavingAndAddsGroupBy() throws Exception {
+        MetricExpressionParser parser = new MetricExpressionParser();
+        QueryStatement statement = buildSingerStatement(
+                "SELECT genre, js_play_cnt FROM t_3 WHERE genre = 'pop' AND js_play_cnt > 100 ORDER BY js_play_cnt DESC",
+                true);
+
+        parser.parse(statement);
+
+        String preSql = statement.getSqlQuery().getPreMetricExprSql();
+        String translated = statement.getSqlQuery().getSql();
+        assertTrue(preSql.contains("WHERE genre = 'pop'"), "Dimension filter stays in WHERE: " + preSql);
+        assertTrue(preSql.contains("HAVING js_play_cnt > 100"),
+                "Metric filter lifted to HAVING in preMetricExprSql: " + preSql);
+        assertFalse(translated.toLowerCase().contains("where genre = 'pop' and sum("),
+                "Must never place SUM(...) inside WHERE: " + translated);
+        assertTrue(translated.toLowerCase().contains("group by genre"),
+                "Expected auto GROUP BY genre: " + translated);
+        assertTrue(translated.toLowerCase().contains("having sum(js_play_cnt) > 100"),
+                "Expected expanded HAVING sum(js_play_cnt) > 100: " + translated);
+    }
+
+    @Test
+    void liftsMetricOnlyWhereToHavingAndDoesNotSplitMixedOr() throws Exception {
+        MetricExpressionParser parser = new MetricExpressionParser();
+
+        // 1. Metric-only WHERE -> WHERE removed, moved to HAVING + auto GROUP BY
+        QueryStatement metricOnly = buildSingerStatement(
+                "SELECT genre, js_play_cnt FROM t_3 WHERE js_play_cnt > 100 ORDER BY js_play_cnt DESC",
+                true);
+        parser.parse(metricOnly);
+        String translatedMetricOnly = metricOnly.getSqlQuery().getSql();
+        assertFalse(translatedMetricOnly.toUpperCase().contains(" WHERE "),
+                "Empty WHERE must be removed: " + translatedMetricOnly);
+        assertTrue(translatedMetricOnly.toLowerCase().contains("group by genre"),
+                "Expected auto GROUP BY genre: " + translatedMetricOnly);
+        assertTrue(translatedMetricOnly.toLowerCase().contains("having sum(js_play_cnt) > 100"),
+                "Expected HAVING sum(js_play_cnt) > 100: " + translatedMetricOnly);
+
+        // 2. Mixed OR (dimension OR metric) -> must NOT split OR semantics
+        QueryStatement mixedOr = buildSingerStatement(
+                "SELECT genre, js_play_cnt FROM t_3 WHERE genre = 'pop' OR js_play_cnt > 100",
+                true);
+        parser.parse(mixedOr);
+        assertFalse(mixedOr.getSqlQuery().getPreMetricExprSql().toUpperCase().contains("HAVING"),
+                "Mixed OR must not be split into HAVING: "
+                        + mixedOr.getSqlQuery().getPreMetricExprSql());
+    }
+
     private QueryStatement buildSingerStatement(String sql, boolean includeModelMeasures) {
         ModelDetail modelDetail = new ModelDetail();
         modelDetail.setMeasures(includeModelMeasures

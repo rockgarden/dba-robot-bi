@@ -5,6 +5,7 @@ import com.google.common.collect.Lists;
 import com.hankcs.hanlp.seg.common.Term;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
+import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SemanticSchema;
@@ -198,7 +199,9 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                         .get("REWRITE_MULTI_TURN").getChatModelConfig();
             }
             ChatLanguageModel chatLanguageModel = ModelProvider.getChatModel(chatModelConfig);
-            String response = chatLanguageModel.generate(prompt.toUserMessage().singleText());
+            String response = KeyPipelineLogUtils.timedCall(log, "EmbeddingLlmFilter",
+                    chatQueryContext.getRequest().getQueryText(), prompt.text(),
+                    () -> chatLanguageModel.generate(prompt.toUserMessage().singleText()));
             log.info("LLM filter response: {}", response);
 
             if (StringUtils.isBlank(response)) {

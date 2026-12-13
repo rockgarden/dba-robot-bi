@@ -1413,11 +1413,15 @@ class QueryPlanner {
         String skipReason = parser.decomposeSkipReason(parseContext);
         if (skipReason != null) {
             LOGGER.info("QUERY_DECOMPOSE skipped: {}", skipReason);
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("跳过问题拆解: " + skipReason);
             return false;
         }
         if (parseContext.isPlanUncertain() || parseContext.isNoMatchingDataSet()
                 || (parseContext.getIntentResult() != null
                 && parseContext.getIntentResult().isBlocked())) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("前置意图不确定/无匹配/已拦截，跳过问题拆解");
             return false;
         }
         parseContext.setDecompositionWarning(
@@ -1427,6 +1431,8 @@ class QueryPlanner {
         ChatModelConfig modelConfig = decomposeApp.getChatModelConfig();
         if (decomposeApp.getChatModelId() == null || !hasValidModelConfig(modelConfig)) {
             LOGGER.warn("QUERY_DECOMPOSE skipped: enabled app has incomplete model configuration");
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("问题拆解模型配置不完整，跳过");
             return false;
         }
 
@@ -1436,6 +1442,8 @@ class QueryPlanner {
                 && !CollectionUtils.isEmpty(allowedDataSetIds) && allowedDataSetIds.size() < 2) {
             parseContext.setDecompositionWarning(null);
             LOGGER.info("QUERY_DECOMPOSE skipped: agent has fewer than two allowed datasets");
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("助理授权数据集不足 2 个，跳过多数据集拆解");
             return false;
         }
 
@@ -1573,13 +1581,23 @@ class QueryPlanner {
                 return false;
             }
             ChatLanguageModel model = ModelProvider.getChatModel(boundedModelConfig);
+            String decomposeLogTag = isPlannerEnabled(parseContext.getAgent())
+                    ? "QUERY_PLANNER:DECOMPOSE" : "QUERY_DECOMPOSE";
             long startTime = System.currentTimeMillis();
-            Response<AiMessage> response = model.generate(prompt.toUserMessage());
+            Response<AiMessage> response;
+            try {
+                response = model.generate(prompt.toUserMessage());
+            } catch (Exception llmEx) {
+                PipelineTrace.recordLlmCall(decomposeLogTag, queryNLReq.getQueryText(), null,
+                        prompt.text(),
+                        "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
+                                + llmEx.getMessage(),
+                        System.currentTimeMillis() - startTime);
+                throw llmEx;
+            }
             String output = response == null || response.content() == null
                     ? null : response.content().text();
-            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG,
-                    isPlannerEnabled(parseContext.getAgent())
-                            ? "QUERY_PLANNER:DECOMPOSE" : "QUERY_DECOMPOSE",
+            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, decomposeLogTag,
                     queryNLReq.getQueryText(), prompt.text(), output, startTime);
             if (output == null || output.length() > NL2SQLParser.MAX_DECOMPOSE_PROMPT_LENGTH) {
                 LOGGER.warn("QUERY_DECOMPOSE rejected model output because it is empty or oversized");
@@ -1639,6 +1657,8 @@ class QueryPlanner {
             }
             return parsed;
         } catch (Exception e) {
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+            PipelineTrace.summary("问题拆解异常，回退原有解析: " + e.getMessage());
             LOGGER.warn("QUERY_DECOMPOSE failed; falling back to the existing parser path", e);
             return false;
         }
@@ -1648,12 +1668,16 @@ class QueryPlanner {
         String skipReason = parser.intentSkipReason(parseContext);
         if (skipReason != null) {
             LOGGER.info("INTENT_ANALYSIS skipped: {}", skipReason);
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("跳过意图分析: " + skipReason);
             return false;
         }
         ChatApp intentApp = resolveStepApp(parseContext.getAgent(), NL2SQLParser.APP_KEY_INTENT_ANALYSIS);
         ChatModelConfig modelConfig = intentApp.getChatModelConfig();
         if (intentApp.getChatModelId() == null || !hasValidModelConfig(modelConfig)) {
             LOGGER.warn("INTENT_ANALYSIS skipped: enabled app has incomplete model configuration");
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("意图分析模型配置不完整，跳过");
             parser.markIntentUncertain(parseContext);
             return false;
         }
@@ -1938,21 +1962,29 @@ class QueryPlanner {
                 || !parseContext.isAgentEnabled() || !parseContext.enableLLM()
                 || parseContext.getRequest().isDecompositionChild()
                 || parseContext.getRequest().getSelectedParse() != null) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("不满足澄清追问改写条件，跳过");
             return;
         }
         Integer chatId = parseContext.getRequest().getChatId();
         String currentText = StringUtils.trimToNull(parseContext.getRequest().getQueryText());
         if (chatId == null || currentText == null) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("缺少会话 ID 或问句为空，跳过");
             return;
         }
         List<QueryResp> recent = parser.getRecentChatQueries(
                 chatId, parseContext.getRequest().getQueryId(),
                 NL2SQLParser.MAX_CONSECUTIVE_CLARIFICATIONS + 1);
         if (CollectionUtils.isEmpty(recent)) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("无历史对话记录，跳过");
             return;
         }
         QueryResp last = recent.get(0);
         if (!isActiveClarificationQuery(last)) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("上一轮非歧义澄清追问，跳过");
             return;
         }
         int consecutive = 0;
@@ -2080,16 +2112,26 @@ class QueryPlanner {
                             + "Rewritten Question:";
                     ChatLanguageModel model = ModelProvider.getChatModel(bounded);
                     long startTime = System.currentTimeMillis();
-                    Response<AiMessage> response = model.generate(
-                            Prompt.from(promptText).toUserMessage());
-                    String rewritten = response == null || response.content() == null
-                            ? null : StringUtils.trimToNull(response.content().text());
-                    KeyPipelineLogUtils.logTimedCall(PLANNER_LOG,
-                            "QUERY_PLANNER:CLARIFICATION_REWRITE",
-                            userReply, promptText, rewritten, startTime);
-                    if (rewritten != null
-                            && rewritten.length() <= NL2SQLParser.MAX_DECOMPOSE_QUESTION_LENGTH) {
-                        return rewritten;
+                    try {
+                        Response<AiMessage> response = model.generate(
+                                Prompt.from(promptText).toUserMessage());
+                        String rewritten = response == null || response.content() == null
+                                ? null : StringUtils.trimToNull(response.content().text());
+                        KeyPipelineLogUtils.logTimedCall(PLANNER_LOG,
+                                "QUERY_PLANNER:CLARIFICATION_REWRITE",
+                                userReply, promptText, rewritten, startTime);
+                        if (rewritten != null
+                                && rewritten.length() <= NL2SQLParser.MAX_DECOMPOSE_QUESTION_LENGTH) {
+                            return rewritten;
+                        }
+                    } catch (Exception llmEx) {
+                        KeyPipelineLogUtils.logTimedCall(PLANNER_LOG,
+                                "QUERY_PLANNER:CLARIFICATION_REWRITE",
+                                userReply, promptText,
+                                "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
+                                        + llmEx.getMessage(),
+                                startTime);
+                        throw llmEx;
                     }
                 } catch (Exception e) {
                     LOGGER.warn("Clarification follow-up rewrite failed; using fallback merge", e);
@@ -2114,26 +2156,36 @@ class QueryPlanner {
                 || parseContext.getRequest().isDecompositionChild()
                 || parseContext.getRequest().getDataSetId() != null
                 || parseContext.getRequest().getSelectedParse() != null) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("不满足歧义澄清条件，跳过");
             return false;
         }
         if (parseContext.isPlanUncertain() || parseContext.isNoMatchingDataSet()
                 || (parseContext.getIntentResult() != null
                         && parseContext.getIntentResult().isBlocked())) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("前置意图不确定/无匹配/已拦截，跳过歧义澄清");
             return false;
         }
         if (parseContext.getConsecutiveClarificationCount()
                 >= NL2SQLParser.MAX_CONSECUTIVE_CLARIFICATIONS) {
             LOGGER.info("QUERY_CLARIFICATION skipped: consecutive clarification cap ({}) reached",
                     parseContext.getConsecutiveClarificationCount());
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("连续澄清次数已达上限，跳过");
             return false;
         }
         ChatApp clarApp = resolveClarificationApp(parseContext.getAgent());
         if (clarApp == null) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("未开启歧义澄清 (QUERY_CLARIFICATION)，跳过");
             return false;
         }
         ChatModelConfig modelConfig = clarApp.getChatModelConfig();
         if (clarApp.getChatModelId() == null || !hasValidModelConfig(modelConfig)) {
             LOGGER.warn("QUERY_CLARIFICATION skipped: enabled app has incomplete model config");
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("歧义澄清模型配置不完整，跳过");
             return false;
         }
         QueryNLReq queryNLReq = QueryReqConverter.buildDecomposeQueryNLReq(parseContext);
@@ -2192,13 +2244,23 @@ class QueryPlanner {
                 return false;
             }
             ChatLanguageModel model = ModelProvider.getChatModel(bounded);
+            String clarificationLogTag = isPlannerEnabled(parseContext.getAgent())
+                    ? "QUERY_PLANNER:CLARIFICATION" : "QUERY_CLARIFICATION";
             long startTime = System.currentTimeMillis();
-            Response<AiMessage> response = model.generate(prompt.toUserMessage());
+            Response<AiMessage> response;
+            try {
+                response = model.generate(prompt.toUserMessage());
+            } catch (Exception llmEx) {
+                KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, clarificationLogTag,
+                        question, prompt.text(),
+                        "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
+                                + llmEx.getMessage(),
+                        startTime);
+                throw llmEx;
+            }
             String output = response == null || response.content() == null
                     ? null : response.content().text();
-            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG,
-                    isPlannerEnabled(parseContext.getAgent())
-                            ? "QUERY_PLANNER:CLARIFICATION" : "QUERY_CLARIFICATION",
+            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, clarificationLogTag,
                     question, prompt.text(), output, startTime);
             IntentDecision.ClarificationInfo info = parseClarificationOutput(output, question);
             if (info == null) {

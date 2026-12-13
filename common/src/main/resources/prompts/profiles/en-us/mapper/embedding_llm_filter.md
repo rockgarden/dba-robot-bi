@@ -6,7 +6,7 @@ module: HEADLESS
 scope: SYSTEM_INTERNAL
 defaultEnable: true
 profile: en-us
-revision: 1
+revision: 2
 variables:
   required: [userText, retrievedInfo]
   optional: []
@@ -21,7 +21,7 @@ outputContract:
 #Rules:
 1. Accurately determine the metrics and dimensions most relevant to the user's intent.
 2. Do NOT blindly return all recalled items; select only strongly relevant ones.
-3. Exclude metrics or dimensions that are unrelated or weakly related to the query.
+3. Exclude metrics or dimensions that are unrelated or weakly related to the query; when the user asks about a business entity (e.g., company, brand, department, user) and both a human-readable name dimension (e.g., `company_name`, `brand_name`) and an internal ID dimension (e.g., `company_id`, `brand_id`) appear in `#Retrieved Metrics/Dimensions`, ALWAYS prioritize keeping the name dimension instead of keeping only the ID.
 4. Output MUST be a valid JSON array containing only exact IDs from `#Retrieved Metrics/Dimensions`, e.g., `["id1", "id2"]`.
 5. Return ONLY raw JSON without markdown fences or extra text.
 #User Query: {{userText}}

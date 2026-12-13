@@ -273,8 +273,13 @@ public class ExecutionFeedbackCorrector {
             KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "ExecutionFeedbackCorrector",
                     question, promptText, rawAnswer, llmStart);
         } catch (Exception e) {
+            KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "ExecutionFeedbackCorrector",
+                    question, promptText,
+                    "EXCEPTION: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    llmStart);
             log.warn("ExecutionFeedbackCorrector LLM call failed (trigger={}): {}",
                     triggerType, e.getMessage());
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", "LLM_CALL_FAILED");
             PipelineTrace.summary("修正模型调用异常，保留原结果");
@@ -282,6 +287,7 @@ public class ExecutionFeedbackCorrector {
         }
 
         if (S2SqlGuardrailHelper.isAbstentionResponse(rawAnswer)) {
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", "MODEL_ABSTAINED");
             PipelineTrace.summary("模型未提出明确修正 SQL（NONE），保留原结果");
@@ -293,6 +299,7 @@ public class ExecutionFeedbackCorrector {
             candidateSql = S2SqlGuardrailHelper.cleanCandidateSql(rawAnswer);
         }
         if (StringUtils.isBlank(candidateSql)) {
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", "EMPTY_CANDIDATE_SQL");
             PipelineTrace.summary("未能提取有效修正 SQL，保留原结果");
@@ -305,6 +312,7 @@ public class ExecutionFeedbackCorrector {
         if (guardrailReject != null) {
             log.warn("ExecutionFeedbackCorrector rejected candidate SQL [{}] due to {}: {}",
                     candidateSql, guardrailReject, triggerType);
+            PipelineTrace.status(TraceNode.TraceStatus.INTERCEPTED);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", guardrailReject);
             PipelineTrace.attr("candidateSql", candidateSql);
@@ -315,11 +323,13 @@ public class ExecutionFeedbackCorrector {
         // Isolated re-execution (never mutates parseInfo.getSqlInfo() before adoption)
         SemanticQueryResp retryResp;
         long retryStart = System.currentTimeMillis();
+        final String finalCandidateSql = candidateSql;
         try {
-            retryResp = reExecuteIsolated(executeContext, candidateSql);
+            retryResp = runIsolatedReExecuteWithTrace(executeContext, finalCandidateSql);
         } catch (Exception e) {
             log.warn("ExecutionFeedbackCorrector isolated re-execution failed for SQL [{}]: {}",
                     candidateSql, e.getMessage());
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", "REEXECUTE_EXCEPTION");
             PipelineTrace.attr("candidateSql", candidateSql);
@@ -335,6 +345,7 @@ public class ExecutionFeedbackCorrector {
 
         if (retryResp == null || StringUtils.isNotBlank(retryResp.getErrorMsg())) {
             String reason = retryResp == null ? "REEXECUTE_NULL" : "REEXECUTE_ERROR_MSG";
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", reason);
             PipelineTrace.summary("重执行失败(" + reason + ")，保留原结果");
@@ -346,6 +357,7 @@ public class ExecutionFeedbackCorrector {
         String adoptionReject = evaluateAdoption(triggerType, question, candidateSql, retryResp,
                 originalAllNullCount);
         if (adoptionReject != null) {
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
             PipelineTrace.attr("adopted", false);
             PipelineTrace.attr("rejectReason", adoptionReject);
             PipelineTrace.summary("重执行结果未达采纳标准(" + adoptionReject + ")，保留原结果");
@@ -355,10 +367,27 @@ public class ExecutionFeedbackCorrector {
         if (TRIGGER_INTERPRET_MISMATCH.equals(triggerType)) {
             ExecuteContext probeContext = buildProbeContext(executeContext, candidateSql, retryResp);
             try {
-                verifiedOutcome = reInterpretFn.apply(probeContext);
+                verifiedOutcome = PipelineTrace.span("POST_PROCESS", "SecondaryInterpretVerify",
+                        "PROCESSOR", () -> {
+                            DataInterpretHelper.InterpretOutcome outcome =
+                                    reInterpretFn.apply(probeContext);
+                            if (outcome != null) {
+                                PipelineTrace.attr("verifiedStatus", outcome.getStatus());
+                                PipelineTrace.attr("verifiedRelevance", outcome.getRelevance());
+                                PipelineTrace.summary("二次解读校验状态=" + outcome.getStatus());
+                                if (!DataInterpretHelper.STATUS_PASS.equals(outcome.getStatus())) {
+                                    PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                                }
+                            } else {
+                                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                                PipelineTrace.summary("二次解读校验返回空");
+                            }
+                            return outcome;
+                        });
             } catch (Exception e) {
                 log.warn("ExecutionFeedbackCorrector secondary verification failed: {}",
                         e.getMessage());
+                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
                 PipelineTrace.attr("adopted", false);
                 PipelineTrace.attr("rejectReason", "SECONDARY_VERIFY_EXCEPTION");
                 PipelineTrace.summary("二次解读校验异常，保守放弃修正");
@@ -369,6 +398,7 @@ public class ExecutionFeedbackCorrector {
                     || !DataInterpretHelper.STATUS_PASS.equals(verifiedOutcome.getStatus())) {
                 String verifiedStatus = verifiedOutcome == null
                         ? "NULL" : verifiedOutcome.getStatus();
+                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
                 PipelineTrace.attr("adopted", false);
                 PipelineTrace.attr("rejectReason", "SECONDARY_VERIFY_" + verifiedStatus);
                 PipelineTrace.summary("二次解读未收敛为 PASS（" + verifiedStatus + "），保守放弃修正");
@@ -380,7 +410,10 @@ public class ExecutionFeedbackCorrector {
         // Commit adoption atomically across QueryResult, SqlInfo, Exemplar, ChatContext, ChatMemory
         commitAdoption(executeContext, candidateSql, retryResp, retryCostMs);
         PipelineTrace.attr("adopted", true);
-        PipelineTrace.sql("修正后语义 SQL", candidateSql);
+        PipelineTrace.sqlDiff("执行反馈修正 S2SQL 对比", originalSql, candidateSql);
+        if (StringUtils.isNotBlank(retryResp.getSql())) {
+            PipelineTrace.sql("修正后物理 SQL", retryResp.getSql());
+        }
         PipelineTrace.summary("执行反馈修正已采纳（" + triggerType + "，" + originalRowCount
                 + " 行 → " + retriedRowCount + " 行）");
         log.info("ExecutionFeedbackCorrector adopted SQL correction (trigger={}, queryId={}, "
@@ -694,6 +727,39 @@ public class ExecutionFeedbackCorrector {
             years.add(matcher.group(1));
         }
         return years;
+    }
+
+    private SemanticQueryResp runIsolatedReExecuteWithTrace(ExecuteContext executeContext,
+            String candidateSql) throws Exception {
+        if (!PipelineTrace.isActive()) {
+            return reExecuteIsolated(executeContext, candidateSql);
+        }
+        Exception[] caught = new Exception[1];
+        SemanticQueryResp resp = PipelineTrace.span("EXECUTING", "FeedbackReExecute", "SQL", () -> {
+            try {
+                SemanticQueryResp result = reExecuteIsolated(executeContext, candidateSql);
+                int rows = result != null && result.getResultList() != null
+                        ? result.getResultList().size() : 0;
+                PipelineTrace.attr("retriedRowCount", rows);
+                if (result == null || StringUtils.isNotBlank(result.getErrorMsg())) {
+                    PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                    PipelineTrace.summary(result == null ? "隔离重执行返回空"
+                            : "隔离重执行报错: " + result.getErrorMsg());
+                } else {
+                    PipelineTrace.summary("隔离重执行完成 · 返回 " + rows + " 行");
+                }
+                return result;
+            } catch (Exception e) {
+                caught[0] = e;
+                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                PipelineTrace.summary("隔离重执行异常: " + e.getMessage());
+                return null;
+            }
+        });
+        if (caught[0] != null) {
+            throw caught[0];
+        }
+        return resp;
     }
 
     private SemanticQueryResp reExecuteIsolated(ExecuteContext executeContext, String candidateSql)

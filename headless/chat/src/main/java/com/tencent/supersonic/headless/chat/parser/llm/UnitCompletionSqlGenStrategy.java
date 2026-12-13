@@ -112,6 +112,8 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
         // 先过滤出真正缺失单位的 NUMBER 列，优先命中本地缓存与 0ms 确定性规则，避免纯维度列或重复查询调用 LLM
         List<Integer> uncachedIndexes = new ArrayList<>();
         List<Map<String, Object>> uncachedFields = new ArrayList<>();
+        int cacheHitCount = 0;
+        int deterministicHitCount = 0;
         for (int i = 0; i < fields.size(); i++) {
             Map<String, Object> field = fields.get(i);
             if (!needsUnitCompletion(field)) {
@@ -120,6 +122,7 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
             String cacheKey = buildUnitCacheKey(field);
             String cachedUnit = unitCache.getIfPresent(cacheKey);
             if (cachedUnit != null) {
+                cacheHitCount++;
                 if (!NO_UNIT_SENTINEL.equals(cachedUnit)) {
                     field.put("unit", cachedUnit);
                 }
@@ -127,6 +130,7 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
             }
             String deterministicUnit = inferDeterministicUnit(field);
             if (StringUtils.isNotBlank(deterministicUnit)) {
+                deterministicHitCount++;
                 field.put("unit", deterministicUnit);
                 unitCache.put(cacheKey, deterministicUnit);
                 continue;
@@ -135,6 +139,15 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
             uncachedFields.add(field);
         }
         if (uncachedFields.isEmpty()) {
+            if (cacheHitCount > 0 || deterministicHitCount > 0) {
+                PipelineTrace.attr("cacheHitCount", cacheHitCount);
+                PipelineTrace.attr("deterministicHitCount", deterministicHitCount);
+                PipelineTrace.summary("单位补全命中本地缓存(" + cacheHitCount
+                        + ")与确定性规则(" + deterministicHitCount + ")，跳过 LLM");
+            } else {
+                PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+                PipelineTrace.summary("无待补全单位的数值列，跳过");
+            }
             return fields;
         }
 
@@ -200,8 +213,8 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
                 .toLangChainPrompt();
 
         // 调用LLM进行单位补全
+        long startTime = System.currentTimeMillis();
         try {
-            long startTime = System.currentTimeMillis();
             String resultStr = extractor.completeUnits(prompt.toUserMessage().singleText());
             KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "UnitCompletion",
                     schemaJson, prompt.text(), resultStr, startTime);
@@ -230,6 +243,12 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
                 return fields;
             }
         } catch (Exception e) {
+            KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "UnitCompletion",
+                    schemaJson, prompt.text(),
+                    "EXCEPTION: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    startTime);
+            PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+            PipelineTrace.summary("单位补全模型调用异常，保留原字段: " + e.getMessage());
             log.error("Error during unit completion: ", e);
             return fields; // 发生错误时返回原始字段列表
         }
@@ -275,6 +294,7 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
                 field.get("metricBizName") == null ? "" : String.valueOf(field.get("metricBizName")),
                 field.get("bizName") == null ? "" : String.valueOf(field.get("bizName"))
         };
+        boolean explicitNonPercentage = false;
         for (String raw : candidates) {
             if (StringUtils.isBlank(raw)) {
                 continue;
@@ -319,8 +339,83 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
                 default:
                     break;
             }
+            if (isNonPercentageAmountToken(last)) {
+                explicitNonPercentage = true;
+            } else if (isDeterministicPercentageCode(normalized, tokens)) {
+                return "%";
+            }
+        }
+        String comment = field.get("comment") == null ? "" : String.valueOf(field.get("comment"));
+        if (explicitNonPercentage || hasNonPercentageLabelSuffix(name)) {
+            return null;
+        }
+        if (isDeterministicPercentageLabel(name) || isDeterministicPercentageLabel(comment)) {
+            return "%";
         }
         return null;
+    }
+
+    private static boolean isDeterministicPercentageCode(String normalized, String[] tokens) {
+        if (normalized.contains("growth_year_on_year")
+                || normalized.contains("growth_month_on_month")
+                || normalized.contains("growth_rate")) {
+            return true;
+        }
+        for (String token : tokens) {
+            if ("yoy".equals(token) || "mom".equals(token) || "qoq".equals(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNonPercentageAmountToken(String token) {
+        switch (token) {
+            case "amount":
+            case "amt":
+            case "cnt":
+            case "count":
+            case "num":
+            case "volume":
+            case "vol":
+            case "value":
+            case "val":
+            case "yuan":
+            case "usd":
+            case "rmb":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static boolean hasNonPercentageLabelSuffix(String rawLabel) {
+        if (StringUtils.isBlank(rawLabel)) {
+            return false;
+        }
+        String label = rawLabel.trim();
+        for (String excludedSuffix : new String[] {
+                "金额", "万元", "亿元", "额", "量", "数", "元", "个", "台", "件", "人", "次"}) {
+            if (label.endsWith(excludedSuffix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDeterministicPercentageLabel(String rawLabel) {
+        if (StringUtils.isBlank(rawLabel) || hasNonPercentageLabelSuffix(rawLabel)) {
+            return false;
+        }
+        String label = rawLabel.trim();
+        return label.contains("同比增长")
+                || label.contains("环比增长")
+                || label.contains("同比增速")
+                || label.contains("环比增速")
+                || label.contains("增长率")
+                || label.contains("增速")
+                || label.contains("占比")
+                || label.contains("百分比");
     }
 
     void clearCache() {

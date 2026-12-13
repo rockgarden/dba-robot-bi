@@ -179,6 +179,10 @@ public final class PipelineTrace {
         PipelineTraceContext.setStatus(status);
     }
 
+    public static void error(Throwable error) {
+        PipelineTraceContext.setError(error);
+    }
+
     public static void attr(String key, Object value) {
         PipelineTraceContext.putAttr(key, value);
     }

@@ -43,11 +43,17 @@ public class LLMRequestService {
                 Integer.valueOf(parserConfig.getParameterValue(PARSER_FIELDS_COUNT_THRESHOLD));
         log.info("----------fieldCntThreshold: {}", fieldCntThreshold);
 
-        if (queryCtx.getMapInfo().getMatchedElements(dataSetId).size() <= fieldCntThreshold) {
+        List<SchemaElement> allMetrics = queryCtx.getSemanticSchema().getMetrics(dataSetId);
+        List<SchemaElement> allDimensions = queryCtx.getSemanticSchema().getDimensions(dataSetId);
+        int totalFieldCount = (allMetrics == null ? 0 : allMetrics.size())
+                + (allDimensions == null ? 0 : allDimensions.size());
+        int matchedFieldCount = countMatchedSemanticFields(queryCtx, dataSetId);
+
+        if (totalFieldCount <= fieldCntThreshold || matchedFieldCount <= fieldCntThreshold) {
            /* llmSchema.setMetrics(queryCtx.getSemanticSchema().getMetrics());
             llmSchema.setDimensions(queryCtx.getSemanticSchema().getDimensions());*/
-            llmSchema.setMetrics(queryCtx.getSemanticSchema().getMetrics(dataSetId));
-            llmSchema.setDimensions(queryCtx.getSemanticSchema().getDimensions(dataSetId));
+            llmSchema.setMetrics(allMetrics);
+            llmSchema.setDimensions(allDimensions);
         } else {
             llmSchema.setMetrics(getMappedMetrics(queryCtx, dataSetId));
             llmSchema.setDimensions(getMappedDimensions(queryCtx, dataSetId));
@@ -128,6 +134,30 @@ public class LLMRequestService {
                     return elementValue;
                 }).collect(Collectors.toSet());
         return new ArrayList<>(valueMatches);
+    }
+
+    protected int countMatchedSemanticFields(@NotNull ChatQueryContext queryCtx, Long dataSetId) {
+        List<SchemaElementMatch> matchedElements =
+                queryCtx.getMapInfo().getMatchedElements(dataSetId);
+        if (CollectionUtils.isEmpty(matchedElements)) {
+            return 0;
+        }
+        Set<String> uniqueFields = new HashSet<>();
+        for (SchemaElementMatch match : matchedElements) {
+            if (match == null || match.getElement() == null) {
+                continue;
+            }
+            SchemaElementType type = match.getElement().getType();
+            if (SchemaElementType.METRIC.equals(type)
+                    || SchemaElementType.DIMENSION.equals(type)) {
+                String key = type.name() + ":"
+                        + (match.getElement().getId() != null
+                                ? match.getElement().getId()
+                                : match.getElement().getName());
+                uniqueFields.add(key);
+            }
+        }
+        return uniqueFields.size();
     }
 
     protected List<SchemaElement> getMappedMetrics(@NotNull ChatQueryContext queryCtx,

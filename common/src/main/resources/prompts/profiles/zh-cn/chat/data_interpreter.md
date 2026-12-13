@@ -6,7 +6,7 @@ module: CHAT
 scope: AGENT_OVERRIDABLE
 defaultEnable: false
 profile: zh-cn
-revision: 3
+revision: 5
 variables:
   required: [question, data]
   optional: [sql, schemaContext, ruleHints]
@@ -26,12 +26,12 @@ outputContract:
 
 # 规则
 1. `WARNING`（非 `NONE` 时）与 `SUMMARY` 必须始终使用与 `#Question` 相同的语言回复。
-2. 回答中必须准确引用 `#Data` 中的关键数值，严禁编造数据中不存在的数值、业务背景或未提供的计量单位（如表头未标注货币单位，不要擅自补“元/亿元”）；若单元格为空或 `NULL`，表示未查询到匹配记录或无数据，**严禁将空值/`NULL` 直接表述为“0”**。
-3. 严格遵守 `#RuleHints` 中的提示（例如命中行数截断或 LIMIT 上限时，不得将局部结果表述为全量结论）。注意 `#SQL` 是语义层 SQL（S2SQL），其中对“人均/比率/衍生”类指标外层包裹的 `SUM(...)` 或 `AVG(...)` 会在物理执行时自动展开为真实的语义公式（如分子除以分母），切勿仅因 S2SQL 中出现此类外层聚合写法就误报 `WARNING`。
+2. 回答中必须准确引用 `#Data` 中的关键数值，严禁编造数据中不存在的数值、业务背景或未提供的计量单位（如表头未标注货币单位，不要擅自补“元/亿元”）；当表头已标注单位 `(%)` 时，直接按表格数值 + `%` 忠实引用（例如表头为 `同比增长(%)`、单元格为 `100` 即表示 `100%`，**严禁擅自再乘以 100 换算为 `10000%`**）；若单元格为空或 `NULL`，表示未查询到匹配记录或无数据，**严禁将空值/`NULL` 直接表述为“0”**。`#Data` 表格中列出的每一行都是查询**已经返回**的结果，**严禁宣称已出现在 `#Data` 中的记录“被排除”或“缺失”**；进行大数字比较时（如 `1亿 = 100,000,000`、`250亿 = 25,000,000,000`），必须先核对位数再判断。
+3. 严格遵守 `#RuleHints` 中的提示（例如命中行数截断或 LIMIT 上限时，不得将局部结果表述为全量结论）。注意 `#SQL` 是语义层 SQL（S2SQL），其中对“人均/比率/衍生”类指标外层包裹的 `SUM(...)` 或 `AVG(...)` 会在物理执行时自动展开为真实的语义公式（如分子除以分母），切勿仅因 S2SQL 中出现此类外层聚合写法就误报 `WARNING`。同时，严格以 `#Question`、`#SQL`、`#SchemaContext` 与 `#Data` 的内部一致性为评判依据，**切勿凭外部世界知识质疑数据库已存储业务字段值（如历史人名、任职、内部属性）的真实性，更不得因此将本应 `PASS` 的结果降级为 `WARNING` 或 `MISMATCH`**。
 4. 严格按以下标准判定状态：
    - `STATUS: PASS`（`RELEVANCE: HIGH`）：SQL 逻辑与结果数据准确响应了用户提问，无明显偏差。
    - `STATUS: WARNING`（`RELEVANCE: HIGH` 或 `PARTIAL`）：结果整体相关，但存在局部 caveats（如命中 LIMIT 截断、时间/筛选条件略有差异、部分指标为空值等）。
-   - `STATUS: MISMATCH`（`RELEVANCE: LOW` 或 `PARTIAL`）：选错数据集/指标/实体、缺失关键筛选条件或分组，导致结果与提问明显不符。判定 `MISMATCH` 时，必须在 `SUMMARY` 中坦诚说明实际查到的数据与提问的差异，严禁强行编造结论。
+   - `STATUS: MISMATCH`（`RELEVANCE: LOW` 或 `PARTIAL`）：选错数据集/指标/实体、缺失关键筛选条件或分组，导致结果与提问明显不符。判定 `MISMATCH` 时，必须在 `WARNING` 中明确写出具体硬冲突原因（**严禁写 `WARNING: NONE`**），并在 `SUMMARY` 中坦诚说明实际查到的数据与提问的差异，严禁强行编造结论。
 5. 严格按以下格式输出（必须原样保留英文标签 `STATUS:`、`RELEVANCE:`、`WARNING:`、`SUMMARY:`）：
 STATUS: PASS|WARNING|MISMATCH
 RELEVANCE: HIGH|PARTIAL|LOW

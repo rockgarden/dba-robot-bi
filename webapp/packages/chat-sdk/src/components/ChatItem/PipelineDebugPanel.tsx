@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Drawer, Empty, Space, Spin, Switch, Tag, Tooltip } from 'antd';
 import {
   BugOutlined,
@@ -22,6 +22,7 @@ type Props = {
   question?: string;
   parseTimeMs?: number;
   queryTimeMs?: number;
+  interpretStreaming?: boolean;
 };
 
 type FilterMode = 'ALL' | 'LLM' | 'ERROR';
@@ -101,7 +102,8 @@ const TraceTreeRow: React.FC<{
   totalCostMs: number;
   filter: FilterMode;
   hideSkipped: boolean;
-}> = ({ node, depth, totalCostMs, filter, hideSkipped }) => {
+  displayNameSuffix?: string;
+}> = ({ node, depth, totalCostMs, filter, hideSkipped, displayNameSuffix }) => {
   const [expanded, setExpanded] = useState(depth < 1 || node.status === 'FAILED');
   if (!matchesFilter(node, filter, hideSkipped)) {
     return null;
@@ -127,7 +129,10 @@ const TraceTreeRow: React.FC<{
         <Tag color={KIND_COLOR[node.kind] || 'default'} className="ss-debug-kind-tag">
           {node.kind}
         </Tag>
-        <span className="ss-debug-node-name">{node.name}</span>
+        <span className="ss-debug-node-name">
+          {node.name}
+          {displayNameSuffix ? ` ${displayNameSuffix}` : ''}
+        </span>
         {node.summary && (
           <Tooltip title={node.summary}>
             <span className="ss-debug-node-summary">{node.summary}</span>
@@ -161,9 +166,9 @@ const TraceTreeRow: React.FC<{
       )}
 
       {expanded &&
-        node.children?.map(child => (
+        node.children?.map((child, idx) => (
           <TraceTreeRow
-            key={child.id}
+            key={`${child.id}-${idx}`}
             node={child}
             depth={depth + 1}
             totalCostMs={totalCostMs}
@@ -194,6 +199,7 @@ const PipelineDebugPanel: React.FC<Props> = ({
   question,
   parseTimeMs,
   queryTimeMs,
+  interpretStreaming,
 }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -201,6 +207,8 @@ const PipelineDebugPanel: React.FC<Props> = ({
   const [trace, setTrace] = useState<QueryDebugTraceRespType>();
   const [filter, setFilter] = useState<FilterMode>('ALL');
   const [hideSkipped, setHideSkipped] = useState(true);
+  const prevStreamingRef = useRef<boolean>(Boolean(interpretStreaming));
+  const streamRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadTrace = async () => {
     if (!queryId) {
@@ -227,10 +235,61 @@ const PipelineDebugPanel: React.FC<Props> = ({
     loadTrace();
   };
 
+  useEffect(() => {
+    setTrace(undefined);
+    setErrorMsg('');
+  }, [queryId]);
+
+  useEffect(() => {
+    const wasStreaming = prevStreamingRef.current;
+    prevStreamingRef.current = Boolean(interpretStreaming);
+    if (wasStreaming && !interpretStreaming && open && queryId) {
+      if (streamRefreshTimerRef.current) {
+        clearTimeout(streamRefreshTimerRef.current);
+      }
+      streamRefreshTimerRef.current = setTimeout(() => {
+        loadTrace();
+      }, 300);
+    }
+    return () => {
+      if (streamRefreshTimerRef.current) {
+        clearTimeout(streamRefreshTimerRef.current);
+        streamRefreshTimerRef.current = null;
+      }
+    };
+  }, [interpretStreaming, open, queryId]);
+
   const totalCostMs = useMemo(
     () => trace?.totalCostMs || (parseTimeMs || 0) + (queryTimeMs || 0),
     [trace, parseTimeMs, queryTimeMs]
   );
+
+  const barScaleBaseMs = useMemo(() => {
+    const maxPhaseCost = (trace?.phases || []).reduce(
+      (max, phase) => Math.max(max, phase?.costMs || 0),
+      0
+    );
+    return Math.max(totalCostMs, maxPhaseCost);
+  }, [trace, totalCostMs]);
+
+  const phaseDecorations = useMemo(() => {
+    const phases = trace?.phases || [];
+    const stageCounts: Record<string, number> = {};
+    phases.forEach(phase => {
+      if (phase?.stage) {
+        stageCounts[phase.stage] = (stageCounts[phase.stage] || 0) + 1;
+      }
+    });
+    const stageSeen: Record<string, number> = {};
+    return phases.map(phase => {
+      const stage = phase?.stage || '';
+      if (!stage || (stageCounts[stage] || 0) <= 1) {
+        return '';
+      }
+      stageSeen[stage] = (stageSeen[stage] || 0) + 1;
+      return `#${stageSeen[stage]}`;
+    });
+  }, [trace]);
 
   if (!queryId) {
     return null;
@@ -305,6 +364,15 @@ const PipelineDebugPanel: React.FC<Props> = ({
           </div>
         )}
 
+        {interpretStreaming && (
+          <Alert
+            type="info"
+            showIcon
+            message="流式结果解读进行中，完成后将自动刷新 DATA_INTERPRET 阶段"
+            style={{ marginBottom: 12 }}
+          />
+        )}
+
         <div className="ss-debug-toolbar">
           <Space size={6}>
             {(['ALL', 'LLM', 'ERROR'] as FilterMode[]).map(mode => (
@@ -329,14 +397,15 @@ const PipelineDebugPanel: React.FC<Props> = ({
           {!loading && !errorMsg && (!trace?.phases || trace.phases.length === 0) && (
             <Empty description="暂无该查询的流水线调试记录（可能是开启调试前或历史记录）" />
           )}
-          {trace?.phases?.map(phase => (
+          {trace?.phases?.map((phase, idx) => (
             <TraceTreeRow
-              key={phase.id}
+              key={`${phase.id}-${idx}`}
               node={phase}
               depth={0}
-              totalCostMs={totalCostMs}
+              totalCostMs={barScaleBaseMs}
               filter={filter}
               hideSkipped={hideSkipped}
+              displayNameSuffix={phaseDecorations[idx]}
             />
           ))}
         </Spin>

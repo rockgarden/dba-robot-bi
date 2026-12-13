@@ -642,7 +642,7 @@ public class MultiFactQueryPlanner {
         return RewriteOutcome.skipped("unsupported composite expression in multi-fact query: " + expr);
     }
 
-    private boolean bindColumnToBranch(String columnName, FactBranchPlan branch, Ontology ontology,
+    boolean bindColumnToBranch(String columnName, FactBranchPlan branch, Ontology ontology,
             Map<String, List<String>> paths) {
         String normCol = normalize(columnName);
         for (String modelName : branch.getReachableModels()) {
@@ -684,7 +684,7 @@ public class MultiFactQueryPlanner {
         }
     }
 
-    private DimSchemaResp findDimensionInModel(String modelName, String normCol, Ontology ontology) {
+    DimSchemaResp findDimensionInModel(String modelName, String normCol, Ontology ontology) {
         List<DimSchemaResp> dims = ontology.getDimensionMap().get(modelName);
         if (CollectionUtils.isEmpty(dims)) {
             return null;
@@ -699,7 +699,7 @@ public class MultiFactQueryPlanner {
         return null;
     }
 
-    private boolean modelHasRawFieldOrIdentifier(ModelResp model, String normCol) {
+    boolean modelHasRawFieldOrIdentifier(ModelResp model, String normCol) {
         if (model.getIdentifiers() != null) {
             for (Identify id : model.getIdentifiers()) {
                 if (normCol.equals(normalize(id.getFieldName()))
@@ -721,7 +721,7 @@ public class MultiFactQueryPlanner {
         return model.getFieldList().stream().anyMatch(f -> normCol.equals(normalize(f)));
     }
 
-    private DimSchemaResp copyDimWithFields(DimSchemaResp source) {
+    DimSchemaResp copyDimWithFields(DimSchemaResp source) {
         DimSchemaResp copy = new DimSchemaResp();
         copy.setId(source.getId());
         copy.setModelId(source.getModelId());
@@ -765,7 +765,7 @@ public class MultiFactQueryPlanner {
         return !visited.containsAll(metricModelNames);
     }
 
-    private LinkedHashSet<String> computeSafeReachableModels(String startModel, Ontology ontology,
+    LinkedHashSet<String> computeSafeReachableModels(String startModel, Ontology ontology,
             Map<String, List<String>> paths) {
         LinkedHashSet<String> visited = new LinkedHashSet<>();
         Queue<String> queue = new ArrayDeque<>();
@@ -820,7 +820,7 @@ public class MultiFactQueryPlanner {
         return true;
     }
 
-    private boolean canTraverseWithoutFanOut(JoinRelation rel, boolean leftToRight,
+    boolean canTraverseWithoutFanOut(JoinRelation rel, boolean leftToRight,
             Ontology ontology) {
         if (rel == null || CollectionUtils.isEmpty(rel.getJoinCondition())) {
             return false;
@@ -842,7 +842,7 @@ public class MultiFactQueryPlanner {
         return false;
     }
 
-    private IdentifyType resolveIdentifyType(ModelResp model, String fieldName) {
+    IdentifyType resolveIdentifyType(ModelResp model, String fieldName) {
         if (model == null || model.getIdentifiers() == null || StringUtils.isBlank(fieldName)) {
             return null;
         }
@@ -861,7 +861,7 @@ public class MultiFactQueryPlanner {
         return null;
     }
 
-    private boolean isMetricRatioQuery(QueryStatement queryStatement) {
+    boolean isMetricRatioQuery(QueryStatement queryStatement) {
         if (queryStatement.getSqlQuery() != null
                 && "v_metric_tb_tmp".equalsIgnoreCase(queryStatement.getSqlQuery().getTable())) {
             return true;
@@ -875,7 +875,7 @@ public class MultiFactQueryPlanner {
                         || agg.getFunc() == AggOperatorEnum.RATIO_ROLL);
     }
 
-    private PreparedSelect preparePlainSelect(String sql, String datasetTable, boolean supportWith) {
+    PreparedSelect preparePlainSelect(String sql, String datasetTable, boolean supportWith) {
         try {
             Statement stmt = CCJSqlParserUtil.parse(sql);
             if (!(stmt instanceof Select)) {
@@ -1097,12 +1097,12 @@ public class MultiFactQueryPlanner {
         return false;
     }
 
-    private static final class PreparedSelect {
-        private final PlainSelect plainSelect;
-        private final String wrappedCteName;
-        private final String wrappedOuterSql;
+    static final class PreparedSelect {
+        final PlainSelect plainSelect;
+        final String wrappedCteName;
+        final String wrappedOuterSql;
 
-        private PreparedSelect(PlainSelect plainSelect, String wrappedCteName,
+        PreparedSelect(PlainSelect plainSelect, String wrappedCteName,
                 String wrappedOuterSql) {
             this.plainSelect = plainSelect;
             this.wrappedCteName = wrappedCteName;
@@ -1143,7 +1143,7 @@ public class MultiFactQueryPlanner {
         return null;
     }
 
-    private void collectColumnNames(Expression expr, Set<String> columns) {
+    void collectColumnNames(Expression expr, Set<String> columns) {
         if (expr == null) {
             return;
         }
@@ -1157,7 +1157,7 @@ public class MultiFactQueryPlanner {
         });
     }
 
-    private boolean containsSubqueryOrWindow(Expression expr) {
+    boolean containsSubqueryOrWindow(Expression expr) {
         if (expr == null) {
             return false;
         }
@@ -1176,7 +1176,7 @@ public class MultiFactQueryPlanner {
         return found[0];
     }
 
-    private boolean containsAggregateOrSubqueryOrWindow(Expression expr) {
+    boolean containsAggregateOrSubqueryOrWindow(Expression expr) {
         if (expr == null) {
             return false;
         }
@@ -1204,7 +1204,7 @@ public class MultiFactQueryPlanner {
         return found[0];
     }
 
-    private boolean isAggregateFunction(Expression expr) {
+    boolean isAggregateFunction(Expression expr) {
         if (!(expr instanceof Function)) {
             return false;
         }

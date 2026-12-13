@@ -220,6 +220,9 @@ class ChatWorkflowEngineTest {
             TraceNode translatingNode = findNodeByName(root, "SemanticTranslating");
             assertNotNull(translatingNode);
             assertEquals(3, translatingNode.getChildren().size());
+            TraceNode candidate2 = findNodeByName(translatingNode, "Candidate#2");
+            assertNotNull(candidate2);
+            assertEquals(TraceNode.TraceStatus.FALLBACK, candidate2.getStatus());
         } finally {
             pool.shutdownNow();
         }

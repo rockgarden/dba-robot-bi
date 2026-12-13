@@ -8,8 +8,10 @@ import com.tencent.supersonic.common.util.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.Parenthesis;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
@@ -857,7 +859,8 @@ public class SqlReplaceHelper {
         for (PlainSelect plainSelect : plainSelects) {
             if (Objects.nonNull(plainSelect.getFromItem())) {
                 Table table = SqlSelectHelper.getTable(plainSelect.getFromItem());
-                if (table.getName().equals(tableName)) {
+                if (table != null && tableName.equals(table.getName())) {
+                    moveAggregatedMetricsFromWhereToHaving(plainSelect, replace);
                     replacePlainSelectByExpr(plainSelect, replace);
                     removeAggregatedMetricsFromGroupBy(plainSelect, replace);
                     if (SqlSelectHelper.hasAggregateFunction(plainSelect)) {
@@ -867,6 +870,196 @@ public class SqlReplaceHelper {
             }
         }
         return selectStatement.toString();
+    }
+
+    /**
+     * Lifts top-level conjunctive (AND) predicates in WHERE that exclusively filter on aggregated
+     * metrics (e.g. {@code WHERE year_time = 2024 AND revenue > 25000000000} where {@code revenue}
+     * expands to {@code SUM(revenue)}) into HAVING, preventing guaranteed illegal SQL such as
+     * {@code WHERE ... AND SUM(revenue) > ...}.
+     */
+    public static String moveAggregatedMetricsFromWhereToHaving(String tableName, String sql,
+            Map<String, String> replace) {
+        if (StringUtils.isBlank(sql) || CollectionUtils.isEmpty(replace)) {
+            return sql;
+        }
+        Select selectStatement = SqlSelectHelper.getSelect(sql);
+        List<PlainSelect> plainSelectList = extractTopLevelPlainSelects(selectStatement);
+        if (plainSelectList.isEmpty()) {
+            return sql;
+        }
+        boolean modified = false;
+        List<PlainSelect> plainSelects = SqlSelectHelper.getPlainSelects(plainSelectList);
+        for (PlainSelect plainSelect : plainSelects) {
+            if (Objects.nonNull(plainSelect.getFromItem())) {
+                Table table = SqlSelectHelper.getTable(plainSelect.getFromItem());
+                if (table != null && tableName.equals(table.getName())) {
+                    if (moveAggregatedMetricsFromWhereToHaving(plainSelect, replace)) {
+                        modified = true;
+                    }
+                }
+            }
+        }
+        return modified ? selectStatement.toString() : sql;
+    }
+
+    private static List<PlainSelect> extractTopLevelPlainSelects(Select selectStatement) {
+        List<PlainSelect> plainSelectList = new ArrayList<>();
+        if (selectStatement instanceof PlainSelect) {
+            if (!CollectionUtils.isEmpty(selectStatement.getWithItemsList())) {
+                selectStatement.getWithItemsList().forEach(withItem -> {
+                    if (withItem.getSelect() != null
+                            && withItem.getSelect().getPlainSelect() != null) {
+                        plainSelectList.add(withItem.getSelect().getPlainSelect());
+                    }
+                });
+            }
+            plainSelectList.add((PlainSelect) selectStatement);
+        } else if (selectStatement instanceof SetOperationList) {
+            SetOperationList setOperationList = (SetOperationList) selectStatement;
+            if (!CollectionUtils.isEmpty(setOperationList.getSelects())) {
+                for (Select select : setOperationList.getSelects()) {
+                    if (select instanceof PlainSelect) {
+                        plainSelectList.add((PlainSelect) select);
+                    }
+                }
+            }
+            if (!CollectionUtils.isEmpty(setOperationList.getWithItemsList())) {
+                for (WithItem withItem : setOperationList.getWithItemsList()) {
+                    Select select = withItem.getSelect();
+                    if (select instanceof PlainSelect) {
+                        plainSelectList.add((PlainSelect) select);
+                    } else if (select instanceof ParenthesedSelect
+                            && select.getPlainSelect() != null) {
+                        plainSelectList.add(select.getPlainSelect());
+                    }
+                }
+            }
+        }
+        return plainSelectList;
+    }
+
+    private static Set<String> extractAggregatedMetricKeys(Map<String, String> replace) {
+        Set<String> aggregatedMetricKeys = new HashSet<>();
+        if (CollectionUtils.isEmpty(replace)) {
+            return aggregatedMetricKeys;
+        }
+        for (Map.Entry<String, String> entry : replace.entrySet()) {
+            if (StringUtils.isNotBlank(entry.getKey())
+                    && StringUtils.isNotBlank(entry.getValue())
+                    && !SqlSelectFunctionHelper.getAggregateFunctions(entry.getValue()).isEmpty()) {
+                aggregatedMetricKeys.add(
+                        SqlSelectHelper.normalizeIdentifier(entry.getKey()).toLowerCase());
+            }
+        }
+        return aggregatedMetricKeys;
+    }
+
+    private static boolean moveAggregatedMetricsFromWhereToHaving(PlainSelect plainSelect,
+            Map<String, String> replace) {
+        if (Objects.isNull(plainSelect) || Objects.isNull(plainSelect.getWhere())) {
+            return false;
+        }
+        Set<String> aggregatedMetricKeys = extractAggregatedMetricKeys(replace);
+        List<Expression> conjuncts = new ArrayList<>();
+        flattenAndConjuncts(plainSelect.getWhere(), conjuncts);
+
+        List<Expression> remainingWhere = new ArrayList<>();
+        List<Expression> liftedToHaving = new ArrayList<>();
+        for (Expression conjunct : conjuncts) {
+            if (isSafeAggregatedMetricFilter(conjunct, aggregatedMetricKeys)) {
+                liftedToHaving.add(conjunct);
+            } else {
+                remainingWhere.add(conjunct);
+            }
+        }
+        if (liftedToHaving.isEmpty()) {
+            return false;
+        }
+
+        plainSelect.setWhere(joinWithAnd(remainingWhere));
+        Expression existingHaving = plainSelect.getHaving();
+        Expression addedHaving = joinWithAnd(liftedToHaving);
+        if (Objects.isNull(existingHaving)) {
+            plainSelect.setHaving(addedHaving);
+        } else {
+            plainSelect.setHaving(new AndExpression(existingHaving, addedHaving));
+        }
+        return true;
+    }
+
+    private static void flattenAndConjuncts(Expression expr, List<Expression> out) {
+        if (expr == null) {
+            return;
+        }
+        if (expr instanceof Parenthesis) {
+            Expression inner = ((Parenthesis) expr).getExpression();
+            if (inner instanceof AndExpression || inner instanceof Parenthesis) {
+                flattenAndConjuncts(inner, out);
+                return;
+            }
+        }
+        if (expr instanceof AndExpression) {
+            AndExpression and = (AndExpression) expr;
+            flattenAndConjuncts(and.getLeftExpression(), out);
+            flattenAndConjuncts(and.getRightExpression(), out);
+            return;
+        }
+        out.add(expr);
+    }
+
+    private static boolean isSafeAggregatedMetricFilter(Expression expr,
+            Set<String> aggregatedMetricKeys) {
+        if (expr == null) {
+            return false;
+        }
+        boolean[] hasAggOrAggMetric = new boolean[] {false};
+        boolean[] hasBareNonMetricColumn = new boolean[] {false};
+        boolean[] hasSubquery = new boolean[] {false};
+
+        expr.accept(new ExpressionVisitorAdapter() {
+            @Override
+            public void visit(ParenthesedSelect select) {
+                hasSubquery[0] = true;
+            }
+
+            @Override
+            public void visit(Function function) {
+                if (function != null
+                        && !SqlSelectFunctionHelper.getAggregateFunctions(function.toString())
+                                .isEmpty()) {
+                    hasAggOrAggMetric[0] = true;
+                    return;
+                }
+                super.visit(function);
+            }
+
+            @Override
+            public void visit(Column column) {
+                if (column == null || StringUtils.isBlank(column.getColumnName())) {
+                    return;
+                }
+                String normalized = SqlSelectHelper.normalizeIdentifier(column.getColumnName());
+                if (StringUtils.isNotBlank(normalized)
+                        && aggregatedMetricKeys.contains(normalized.toLowerCase())) {
+                    hasAggOrAggMetric[0] = true;
+                } else {
+                    hasBareNonMetricColumn[0] = true;
+                }
+            }
+        });
+        return hasAggOrAggMetric[0] && !hasBareNonMetricColumn[0] && !hasSubquery[0];
+    }
+
+    private static Expression joinWithAnd(List<Expression> expressions) {
+        if (CollectionUtils.isEmpty(expressions)) {
+            return null;
+        }
+        Expression combined = expressions.get(0);
+        for (int i = 1; i < expressions.size(); i++) {
+            combined = new AndExpression(combined, expressions.get(i));
+        }
+        return combined;
     }
 
     private static void removeAggregatedMetricsFromGroupBy(PlainSelect plainSelect,
@@ -881,15 +1074,7 @@ public class SqlReplaceHelper {
                         groupByElement.getGroupByExpressionList().getExpressions())) {
             return;
         }
-        Set<String> aggregatedMetricKeys = new HashSet<>();
-        for (Map.Entry<String, String> entry : replace.entrySet()) {
-            if (StringUtils.isNotBlank(entry.getKey())
-                    && StringUtils.isNotBlank(entry.getValue())
-                    && !SqlSelectFunctionHelper.getAggregateFunctions(entry.getValue()).isEmpty()) {
-                aggregatedMetricKeys.add(
-                        SqlSelectHelper.normalizeIdentifier(entry.getKey()).toLowerCase());
-            }
-        }
+        Set<String> aggregatedMetricKeys = extractAggregatedMetricKeys(replace);
         if (aggregatedMetricKeys.isEmpty()) {
             return;
         }

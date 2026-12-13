@@ -6,7 +6,7 @@ module: CHAT
 scope: AGENT_OVERRIDABLE
 defaultEnable: false
 profile: en-us
-revision: 3
+revision: 5
 variables:
   required: [question, data]
   optional: [sql, schemaContext, ruleHints]
@@ -25,12 +25,12 @@ Given the user question, executed semantic SQL, schema context, rule hints, and 
 
 #Rules:
 1. ALWAYS write `WARNING` (when not `NONE`) and `SUMMARY` in the EXACT same language as `#Question`.
-2. ALWAYS reference concrete key figures from `#Data`. NEVER fabricate numbers, unprovided units, or unsupported business claims; when a cell is blank or `NULL`, state that no matching records/values were found and NEVER report `NULL` as `0`.
-3. Follow `#RuleHints` strictly (e.g., if truncated by LIMIT or row cap, do NOT present partial rows as complete totals). Note that `#SQL` is semantic-layer SQL (S2SQL): derived/ratio/per-capita metrics wrapped in `SUM(...)` or `AVG(...)` in S2SQL are automatically expanded to their canonical semantic formula during physical execution, so do NOT emit a `WARNING` solely due to that S2SQL wrapper syntax.
+2. ALWAYS reference concrete key figures from `#Data`. NEVER fabricate numbers, unprovided units, or unsupported business claims; when a column header already specifies unit `(%)`, quote the cell value directly with `%` (e.g., `100` under `growth(%)` means `100%` — NEVER multiply by 100 again into `10000%`); when a cell is blank or `NULL`, state that no matching records/values were found and NEVER report `NULL` as `0`. Every row shown in `#Data` IS included in the query result — NEVER claim that a row present in `#Data` was excluded or missing; verify digit counts carefully when comparing large numbers (e.g., 100 million = `100,000,000`).
+3. Follow `#RuleHints` strictly (e.g., if truncated by LIMIT or row cap, do NOT present partial rows as complete totals). Note that `#SQL` is semantic-layer SQL (S2SQL): derived/ratio/per-capita metrics wrapped in `SUM(...)` or `AVG(...)` in S2SQL are automatically expanded to their canonical semantic formula during physical execution, so do NOT emit a `WARNING` solely due to that S2SQL wrapper syntax. Judge strictly by internal consistency among `#Question`, `#SQL`, `#SchemaContext`, and `#Data` — NEVER use external world knowledge to question stored database field values (such as historical executive names or internal business attributes), and NEVER downgrade a `PASS` result to `WARNING` or `MISMATCH` for that reason.
 4. Classify strictly:
    - `STATUS: PASS` (`RELEVANCE: HIGH`): SQL and data accurately answer `#Question` without material discrepancies.
    - `STATUS: WARNING` (`RELEVANCE: HIGH` or `PARTIAL`): Broadly relevant with caveats (e.g., LIMIT truncation, minor filter/time caveat, partial coverage, or null metric values).
-   - `STATUS: MISMATCH` (`RELEVANCE: LOW` or `PARTIAL`): Wrong dataset/metric/entity, missing critical filter/grouping, or results do not answer `#Question`. When `MISMATCH`, honestly state the discrepancy in `SUMMARY` instead of fabricating an answer.
+   - `STATUS: MISMATCH` (`RELEVANCE: LOW` or `PARTIAL`): Wrong dataset/metric/entity, missing critical filter/grouping, or results do not answer `#Question`. When `MISMATCH`, you MUST state the concrete discrepancy in `WARNING` (NEVER output `WARNING: NONE`) and honestly explain it in `SUMMARY` instead of fabricating an answer.
 5. Output STRICTLY in the following format (keep the exact labels `STATUS:`, `RELEVANCE:`, `WARNING:`, `SUMMARY:`):
 STATUS: PASS|WARNING|MISMATCH
 RELEVANCE: HIGH|PARTIAL|LOW

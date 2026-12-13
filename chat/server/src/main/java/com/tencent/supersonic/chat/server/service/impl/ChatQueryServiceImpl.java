@@ -252,6 +252,13 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                             + (top.getDataSet() != null ? " · 数据集=" + top.getDataSet().getName() : ""));
                 }
             }
+        } catch (Throwable t) {
+            if (traceScope.isActive()) {
+                PipelineTrace.error(t);
+                PipelineTrace.summary(StringUtils.defaultIfBlank(
+                        t.getMessage(), t.getClass().getSimpleName()));
+            }
+            throw t;
         } finally {
             if (traceScope.isActive()) {
                 TraceNode root = traceScope.finish();
@@ -356,7 +363,9 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                     int rowCount = queryResult.getQueryResults() == null
                             ? 0 : queryResult.getQueryResults().size();
                     PipelineTrace.attr("rowCount", rowCount);
-                    if (queryResult.getQueryState() != QueryState.SUCCESS) {
+                    boolean execFailed = queryResult.getQueryState() != QueryState.SUCCESS
+                            || StringUtils.isNotBlank(queryResult.getErrorMsg());
+                    if (execFailed) {
                         PipelineTrace.status(TraceNode.TraceStatus.FAILED);
                         PipelineTrace.summary(StringUtils.defaultIfBlank(
                                 queryResult.getErrorMsg(), "执行失败"));
@@ -370,6 +379,13 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                     DataInterpretProcessor.markQuerySaved(chatExecuteReq.getQueryId());
                 }
             }
+        } catch (Throwable t) {
+            if (traceScope.isActive()) {
+                PipelineTrace.error(t);
+                PipelineTrace.summary(StringUtils.defaultIfBlank(
+                        t.getMessage(), t.getClass().getSimpleName()));
+            }
+            throw t;
         } finally {
             if (traceScope.isActive()) {
                 TraceNode root = traceScope.finish();
@@ -393,6 +409,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
     public void completeQueryColumnUnits(QueryResult queryResult, Agent agent) {
         if (queryResult == null || CollectionUtils.isEmpty(queryResult.getQueryColumns())) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("无返回列，跳过单位补全");
             return;
         }
         List<Map<String, Object>> resultList = queryResult.getQueryColumns().stream()
@@ -400,6 +418,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                         new TypeReference<Map<String, Object>>() {}))
                 .collect(Collectors.toList());
         if (!UnitCompletionHelper.hasFieldsNeedUnitCompletion(resultList)) {
+            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+            PipelineTrace.summary("无缺失单位的数值列，跳过");
             return;
         }
         ChatApp unitApp = resolveUnitCompletionApp(agent);
@@ -612,23 +632,49 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                                 request.getQueryId(), status);
                     }
                 });
+        return executeSubQuestionGroupsWithTrace(request, parseResponse, 0);
+    }
+
+    private QueryResult executeSubQuestionGroupsWithTrace(ChatParseReq request,
+            ChatParseResp parseResponse, int dependencyDepth) {
         Agent agent = agentService == null || request.getAgentId() == null
                 ? null : agentService.getAgent(request.getAgentId());
-        boolean openRootTrace = !PipelineTrace.isActive() && isAgentDebugEnabled(agent);
+        boolean openRootTrace = !PipelineTrace.isActive()
+                && isAgentDebugEnabled(agent)
+                && !request.isDecompositionChild()
+                && dependencyDepth == 0;
         PipelineTraceContext.SessionScope traceScope =
                 PipelineTrace.open("EXECUTE_DECOMPOSED", "多数据集拆解执行", openRootTrace);
         try {
-            QueryResult decomposed = executeSubQuestionGroups(request, parseResponse, 0);
-            if (PipelineTrace.isActive() && decomposed != null) {
-                PipelineTrace.attr("decompositionStatus", decomposed.getDecompositionStatus());
-                PipelineTrace.summary("拆解执行完成 · 状态=" + decomposed.getDecompositionStatus());
+            QueryResult decomposed = executeSubQuestionGroups(request, parseResponse, dependencyDepth);
+            if (PipelineTrace.isActive()) {
+                if (decomposed == null) {
+                    PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                    PipelineTrace.summary("拆解执行无可用子问题结果");
+                } else {
+                    PipelineTrace.attr("decompositionStatus", decomposed.getDecompositionStatus());
+                    if (decomposed.getQueryState() != QueryState.SUCCESS
+                            && !"SUCCEEDED".equals(decomposed.getDecompositionStatus())) {
+                        PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                    }
+                    PipelineTrace.summary("拆解执行完成 · 状态=" + decomposed.getDecompositionStatus());
+                }
             }
             return decomposed;
+        } catch (Throwable t) {
+            if (traceScope.isActive()) {
+                PipelineTrace.error(t);
+                PipelineTrace.summary(StringUtils.defaultIfBlank(
+                        t.getMessage(), t.getClass().getSimpleName()));
+            }
+            throw t;
         } finally {
             if (traceScope.isActive()) {
                 TraceNode root = traceScope.finish();
                 traceScope.close();
-                persistTracePhase(request.getQueryId(), "EXECUTE_DECOMPOSED", root);
+                persistTracePhase(parseResponse.getQueryId() != null
+                        ? parseResponse.getQueryId() : request.getQueryId(),
+                        "EXECUTE_DECOMPOSED", root);
             } else {
                 traceScope.close();
             }
@@ -676,7 +722,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             return emptyOrFailed;
         }
         if (!CollectionUtils.isEmpty(parseResp.getSubQuestionGroups())) {
-            return executeSubQuestionGroups(chatParseReq, parseResp, dependencyDepth);
+            return executeSubQuestionGroupsWithTrace(chatParseReq, parseResp, dependencyDepth);
         }
         ChatExecuteReq executeReq = new ChatExecuteReq();
         executeReq.setQueryId(parseResp.getQueryId());
@@ -691,8 +737,44 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         QueryResult result = execute(executeReq);
         if (result != null && QueryState.SUCCESS.equals(result.getQueryState())
                 && !CollectionUtils.isEmpty(chatParseReq.getPendingSubQuestions())) {
-            List<QueryResult> dependentResults =
-                    executePendingSubQuestions(chatParseReq, result, dependencyDepth);
+            Agent agent = agentService == null || chatParseReq.getAgentId() == null
+                    ? null : agentService.getAgent(chatParseReq.getAgentId());
+            boolean openDependentTrace = !PipelineTrace.isActive()
+                    && isAgentDebugEnabled(agent)
+                    && !chatParseReq.isDecompositionChild()
+                    && dependencyDepth == 0;
+            PipelineTraceContext.SessionScope depScope =
+                    PipelineTrace.open("EXECUTE_DEPENDENT", "依赖子问题执行", openDependentTrace);
+            List<QueryResult> dependentResults;
+            try {
+                dependentResults = executePendingSubQuestions(chatParseReq, result, dependencyDepth);
+                if (PipelineTrace.isActive()) {
+                    PipelineTrace.attr("dependentCount", dependentResults.size());
+                    boolean allOk = !dependentResults.isEmpty()
+                            && dependentResults.stream().allMatch(this::isResultComplete);
+                    if (!allOk) {
+                        PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                    }
+                    PipelineTrace.summary("依赖子问题执行完成 · 共 " + dependentResults.size() + " 条");
+                }
+            } catch (Throwable t) {
+                if (depScope.isActive()) {
+                    PipelineTrace.error(t);
+                    PipelineTrace.summary(StringUtils.defaultIfBlank(
+                            t.getMessage(), t.getClass().getSimpleName()));
+                }
+                throw t;
+            } finally {
+                if (depScope.isActive()) {
+                    TraceNode root = depScope.finish();
+                    depScope.close();
+                    persistTracePhase(parseResp.getQueryId() != null
+                            ? parseResp.getQueryId() : chatParseReq.getQueryId(),
+                            "EXECUTE_DEPENDENT", root);
+                } else {
+                    depScope.close();
+                }
+            }
             result.setRelatedResults(dependentResults);
             if (dependentResults.isEmpty()) {
                 result.setDecompositionStatus("PARTIAL");
@@ -1026,80 +1108,103 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
         List<QueryResult> results = new ArrayList<>();
         for (SubQuestion subQuestion : pendingQuestions) {
-            QueryResult related = new QueryResult();
-            related.setSubQuestionId(subQuestion.getId());
-            related.setSubQuestionText(subQuestion.getRewrittenQuestion());
-            related.setSubQuestionDataSetId(subQuestion.getDataSetId());
-            try {
-                if (dependencyDepth >= MAX_DEPENDENCY_DEPTH) {
-                    related.setQueryState(QueryState.INVALID);
-                    related.setDecompositionStatus("FAILED");
-                    related.setErrorMsg("Maximum dependent subquestion depth reached");
-                    results.add(related);
-                    continue;
-                }
-                if (!CollectionUtils.isEmpty(upstreamResult.getQueryResults())
-                        && upstreamResult.getQueryResults().size() > 1) {
-                    related.setQueryState(QueryState.INVALID);
-                    related.setDecompositionStatus("FAILED");
-                    related.setErrorMsg("Dependency returned multiple rows; a single value is required");
-                    results.add(related);
-                    continue;
-                }
-                String slotValue = extractDependencySlot(upstreamResult,
-                        subQuestion.getDependencySlot());
-                PipelineTrace.attr("dependencySlot#" + subQuestion.getId(), slotValue);
-                if (StringUtils.isBlank(slotValue)
-                        || slotValue.length() > MAX_DEPENDENCY_SLOT_LENGTH) {
-                    related.setQueryState(QueryState.EMPTY);
-                    related.setDecompositionStatus("SKIPPED");
-                    related.setErrorMsg("Dependency slot value is empty or oversized");
-                    results.add(related);
-                    continue;
-                }
-                String expandedQuestion =
-                        subQuestion.getRewrittenQuestion().replace("{{slot}}", slotValue);
-                PipelineTrace.attr("expandedQuestion#" + subQuestion.getId(), expandedQuestion);
-                if (expandedQuestion.length() > 2000
-                        || expandedQuestion.contains("{{slot}}")) {
-                    related.setQueryState(QueryState.INVALID);
-                    related.setDecompositionStatus("FAILED");
-                    related.setErrorMsg("Dependent subquestion could not be safely expanded");
-                    results.add(related);
-                    continue;
-                }
-                ChatParseReq childRequest = ChatParseReq.builder()
-                        .queryText(expandedQuestion)
-                        .chatId(parentRequest.getChatId())
-                        .agentId(parentRequest.getAgentId())
-                        .dataSetId(subQuestion.getDataSetId())
-                        .user(parentRequest.getUser())
-                        .queryFilters(subQuestion.getQueryFilters())
-                        .saveAnswer(parentRequest.isSaveAnswer())
-                        .decompositionChild(true)
-                        .pendingSubQuestions(subQuestion.getPendingSubQuestions())
-                        .build();
-                QueryResult childResult = parseAndExecute(childRequest, dependencyDepth + 1);
-                if (childResult == null) {
-                    related.setQueryState(QueryState.INVALID);
-                    related.setDecompositionStatus("FAILED");
-                    related.setErrorMsg("Dependent subquestion returned no result");
-                } else {
-                    related = childResult;
-                    related.setSubQuestionId(subQuestion.getId());
-                    related.setSubQuestionText(expandedQuestion);
-                    related.setSubQuestionDataSetId(subQuestion.getDataSetId());
-                    related.setDecompositionStatus(deriveDecompositionStatus(related));
-                }
-            } catch (Exception e) {
-                log.warn("Dependent subquestion {} execution failed", subQuestion.getId(), e);
-                related.setQueryState(QueryState.INVALID);
-                related.setDecompositionStatus("FAILED");
-                related.setErrorMsg("Dependent subquestion execution failed");
-            }
+            QueryResult related = PipelineTrace.span("EXECUTING",
+                    "DependentSubQuestion#" + subQuestion.getId(), "SUB_QUESTION", () -> {
+                        PipelineTrace.attr("subQuestionId", subQuestion.getId());
+                        PipelineTrace.attr("dataSetId", subQuestion.getDataSetId());
+                        PipelineTrace.attr("rewrittenQuestion", subQuestion.getRewrittenQuestion());
+                        QueryResult item = executeSinglePendingSubQuestion(
+                                parentRequest, upstreamResult, subQuestion, dependencyDepth);
+                        PipelineTrace.attr("decompositionStatus", item.getDecompositionStatus());
+                        if ("SKIPPED".equals(item.getDecompositionStatus())) {
+                            PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+                            PipelineTrace.summary(StringUtils.defaultIfBlank(
+                                    item.getErrorMsg(), "依赖子问题已跳过"));
+                        } else if (item.getQueryState() != QueryState.SUCCESS) {
+                            PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                            PipelineTrace.summary(StringUtils.defaultIfBlank(
+                                    item.getErrorMsg(), "依赖子问题执行失败"));
+                        } else {
+                            PipelineTrace.summary("依赖子问题#" + subQuestion.getId() + ": "
+                                    + item.getSubQuestionText());
+                        }
+                        return item;
+                    });
             results.add(related);
         }
         return results;
+    }
+
+    private QueryResult executeSinglePendingSubQuestion(ChatParseReq parentRequest,
+            QueryResult upstreamResult, SubQuestion subQuestion, int dependencyDepth) {
+        QueryResult related = new QueryResult();
+        related.setSubQuestionId(subQuestion.getId());
+        related.setSubQuestionText(subQuestion.getRewrittenQuestion());
+        related.setSubQuestionDataSetId(subQuestion.getDataSetId());
+        try {
+            if (dependencyDepth >= MAX_DEPENDENCY_DEPTH) {
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                related.setErrorMsg("Maximum dependent subquestion depth reached");
+                return related;
+            }
+            if (!CollectionUtils.isEmpty(upstreamResult.getQueryResults())
+                    && upstreamResult.getQueryResults().size() > 1) {
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                related.setErrorMsg("Dependency returned multiple rows; a single value is required");
+                return related;
+            }
+            String slotValue = extractDependencySlot(upstreamResult,
+                    subQuestion.getDependencySlot());
+            PipelineTrace.attr("dependencySlot#" + subQuestion.getId(), slotValue);
+            if (StringUtils.isBlank(slotValue)
+                    || slotValue.length() > MAX_DEPENDENCY_SLOT_LENGTH) {
+                related.setQueryState(QueryState.EMPTY);
+                related.setDecompositionStatus("SKIPPED");
+                related.setErrorMsg("Dependency slot value is empty or oversized");
+                return related;
+            }
+            String expandedQuestion =
+                    subQuestion.getRewrittenQuestion().replace("{{slot}}", slotValue);
+            PipelineTrace.attr("expandedQuestion#" + subQuestion.getId(), expandedQuestion);
+            if (expandedQuestion.length() > 2000
+                    || expandedQuestion.contains("{{slot}}")) {
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                related.setErrorMsg("Dependent subquestion could not be safely expanded");
+                return related;
+            }
+            ChatParseReq childRequest = ChatParseReq.builder()
+                    .queryText(expandedQuestion)
+                    .chatId(parentRequest.getChatId())
+                    .agentId(parentRequest.getAgentId())
+                    .dataSetId(subQuestion.getDataSetId())
+                    .user(parentRequest.getUser())
+                    .queryFilters(subQuestion.getQueryFilters())
+                    .saveAnswer(parentRequest.isSaveAnswer())
+                    .decompositionChild(true)
+                    .pendingSubQuestions(subQuestion.getPendingSubQuestions())
+                    .build();
+            QueryResult childResult = parseAndExecute(childRequest, dependencyDepth + 1);
+            if (childResult == null) {
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                related.setErrorMsg("Dependent subquestion returned no result");
+            } else {
+                related = childResult;
+                related.setSubQuestionId(subQuestion.getId());
+                related.setSubQuestionText(expandedQuestion);
+                related.setSubQuestionDataSetId(subQuestion.getDataSetId());
+                related.setDecompositionStatus(deriveDecompositionStatus(related));
+            }
+        } catch (Exception e) {
+            log.warn("Dependent subquestion {} execution failed", subQuestion.getId(), e);
+            related.setQueryState(QueryState.INVALID);
+            related.setDecompositionStatus("FAILED");
+            related.setErrorMsg("Dependent subquestion execution failed");
+        }
+        return related;
     }
 
     private String deriveDecompositionStatus(QueryResult result) {
@@ -1269,6 +1374,13 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             }
 
             return executeQuery(semanticQuery, user);
+        } catch (Throwable t) {
+            if (traceScope.isActive()) {
+                PipelineTrace.error(t);
+                PipelineTrace.summary(StringUtils.defaultIfBlank(
+                        t.getMessage(), t.getClass().getSimpleName()));
+            }
+            throw t;
         } finally {
             if (traceScope.isActive()) {
                 TraceNode root = traceScope.finish();

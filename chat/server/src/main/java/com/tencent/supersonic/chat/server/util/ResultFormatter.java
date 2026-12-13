@@ -4,6 +4,7 @@ import com.tencent.supersonic.common.pojo.QueryColumn;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -33,7 +34,7 @@ public class ResultFormatter {
             for (QueryColumn column : queryColumns) {
                 String columnKey = column.getBizName();
                 Object value = row.get(columnKey);
-                table.append("| ").append(value != null ? value.toString() : "").append(" ");
+                table.append("| ").append(formatCellValue(value)).append(" ");
             }
             table.append("|\n");
         }
@@ -69,7 +70,7 @@ public class ResultFormatter {
             for (QueryColumn column : queryColumns) {
                 String columnKey = column.getBizName();
                 Object value = row == null ? null : row.get(columnKey);
-                table.append("| ").append(value != null ? value.toString() : "").append(" ");
+                table.append("| ").append(formatCellValue(value)).append(" ");
             }
             table.append("|\n");
         }
@@ -83,6 +84,24 @@ public class ResultFormatter {
                     .append("), so data may be truncated and not represent full totals.]");
         }
         return table.toString();
+    }
+
+    static String formatCellValue(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof BigDecimal) {
+            BigDecimal bd = (BigDecimal) value;
+            if (bd.compareTo(BigDecimal.ZERO) == 0) {
+                return "0";
+            }
+            BigDecimal stripped = bd.stripTrailingZeros();
+            if (Math.abs(stripped.scale()) <= 20) {
+                return stripped.toPlainString();
+            }
+            return stripped.toString();
+        }
+        return value.toString();
     }
 
     private static String formatColumnHeader(QueryColumn column) {

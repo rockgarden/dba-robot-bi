@@ -113,4 +113,60 @@ class PipelineTraceTest {
         assertTrue(truncated.contains("truncated"));
         assertTrue(truncated.length() < 700);
     }
+
+    @Test
+    void rawChildThreadDoesNotInheritParentTraceWhileWrappedDoes() throws Exception {
+        try (PipelineTraceContext.SessionScope scope = PipelineTrace.open("PARSE", "解析", true)) {
+            boolean[] rawActive = new boolean[1];
+            Thread rawThread = new Thread(() -> rawActive[0] = PipelineTrace.isActive());
+            rawThread.start();
+            rawThread.join();
+            assertFalse(rawActive[0], "Raw unwrapped thread must not inherit non-thread-safe trace stack");
+
+            boolean[] wrappedActive = new boolean[1];
+            Thread wrappedThread = new Thread(PipelineTrace.wrap(() -> {
+                wrappedActive[0] = PipelineTrace.isActive();
+                PipelineTrace.span("SUB", "WrappedChild", "RULE", () -> PipelineTrace.attr("ok", true));
+            }));
+            wrappedThread.start();
+            wrappedThread.join();
+            assertTrue(wrappedActive[0]);
+
+            TraceNode root = scope.finish();
+            assertEquals(1, root.getChildren().size());
+            assertEquals("WrappedChild", root.getChildren().get(0).getName());
+        }
+    }
+
+    @Test
+    void repeatedPhaseSessionsProduceUniqueRootIds() {
+        TraceNode first;
+        TraceNode second;
+        try (PipelineTraceContext.SessionScope s1 = PipelineTrace.open("EXECUTE", "执行1", true)) {
+            first = s1.finish();
+        }
+        try (PipelineTraceContext.SessionScope s2 = PipelineTrace.open("EXECUTE", "执行2", true)) {
+            second = s2.finish();
+        }
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first.getId(), second.getId());
+        assertTrue(first.getId().startsWith("phase-execute-"));
+        assertTrue(second.getId().startsWith("phase-execute-"));
+    }
+
+    @Test
+    void errorMarksCurrentNodeFailedAndMasksSecrets() {
+        TraceNode root;
+        try (PipelineTraceContext.SessionScope scope = PipelineTrace.open("PARSE", "解析", true)) {
+            PipelineTrace.error(new RuntimeException("upstream error with sk-1234567890abcdef"));
+            root = scope.finish();
+        }
+        assertNotNull(root);
+        assertEquals(TraceNode.TraceStatus.FAILED, root.getStatus());
+        assertNotNull(root.getError());
+        assertTrue(root.getError().contains("RuntimeException"));
+        assertTrue(root.getError().contains("sk-***"));
+        assertFalse(root.getError().contains("1234567890abcdef"));
+    }
 }

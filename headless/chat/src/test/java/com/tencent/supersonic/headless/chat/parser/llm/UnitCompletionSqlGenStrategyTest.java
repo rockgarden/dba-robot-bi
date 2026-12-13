@@ -198,6 +198,31 @@ class UnitCompletionSqlGenStrategyTest {
         assertFalse(Boolean.TRUE.equals(originalConfig.getJsonFormat()));
     }
 
+    @Test
+    void infersPercentDeterministicallyForGrowthMetricsWithoutFalsePositives() {
+        Map<String, Object> yoyGrowth = field("6", "平均利润同比增长", "平均利润同比增长", "NUMBER", null);
+        yoyGrowth.put("metricBizName", "profit_growth_year_on_year");
+        yoyGrowth.put("comment", "利润同比增长");
+        assertEquals("%", UnitCompletionSqlGenStrategy.inferDeterministicUnit(yoyGrowth));
+
+        Map<String, Object> revenueShare = field("6", "revenue_share", "营收占比", "NUMBER", null);
+        assertEquals("%", UnitCompletionSqlGenStrategy.inferDeterministicUnit(revenueShare));
+
+        Map<String, Object> momRate = field("6", "order_mom", "订单环比", "NUMBER", null);
+        assertEquals("%", UnitCompletionSqlGenStrategy.inferDeterministicUnit(momRate));
+
+        // 金额/数量增量绝不能误判为 %（即使 comment 含“同比增长”）
+        Map<String, Object> yoyAmount = field("6", "profit_growth_yoy_amount", "利润同比增长额", "NUMBER", null);
+        yoyAmount.put("metricBizName", "profit_growth_yoy_amount");
+        yoyAmount.put("comment", "利润同比增长");
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(yoyAmount));
+
+        // 无量纲比率绝不能误判为 %
+        Map<String, Object> peRatio = field("6", "pe_ratio", "市盈率", "NUMBER", null);
+        peRatio.put("metricBizName", "pe_ratio");
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(peRatio));
+    }
+
     private static Map<String, Object> field(String modelId, String bizName, String name,
             String showType, String unit) {
         Map<String, Object> map = new HashMap<>();

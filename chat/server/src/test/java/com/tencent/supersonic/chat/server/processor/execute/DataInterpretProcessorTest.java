@@ -188,6 +188,49 @@ class DataInterpretProcessorTest {
     }
 
     @Test
+    void parseResponseDowngradesContradictoryMismatchWithExplicitWarningNone() {
+        String contradictory = "STATUS: MISMATCH\n"
+                + "RELEVANCE: LOW\n"
+                + "WARNING: NONE\n"
+                + "SUMMARY:\n"
+                + "自相矛盾的幻觉输出。";
+        DataInterpretHelper.InterpretOutcome outcome =
+                DataInterpretHelper.parseResponse(contradictory);
+        assertTrue(outcome.isStructured());
+        assertEquals(DataInterpretHelper.STATUS_WARNING, outcome.getStatus());
+        assertEquals(DataInterpretHelper.RELEVANCE_PARTIAL, outcome.getRelevance());
+        assertNull(outcome.getWarning());
+        assertEquals("自相矛盾的幻觉输出。", outcome.getSummary());
+    }
+
+    @Test
+    void buildRuleHintsAddsLargeNumberMagnitudeAndRowInclusionAnchor() {
+        ExecuteContext largeNumCtx = buildExecuteContext(501L, 51,
+                "2024年哪些公司的年营业额超过250亿？按从高到低排序",
+                "SELECT `公司名称`, SUM(`年营业额`) FROM `企业数据集` WHERE `财年` = 2024 GROUP BY `公司名称`",
+                List.of(buildColumn("公司名称", "company_name", null, "CATEGORY"),
+                        buildColumn("年营业额", "annual_turnover", "元", "NUMBER")),
+                List.of(
+                        Map.of("company_name", "特斯拉", "annual_turnover", 753600000000L),
+                        Map.of("company_name", "谷歌", "annual_turnover", 643200000000L),
+                        Map.of("company_name", "微软", "annual_turnover", 204600000000L)),
+                false);
+        String largeHints = DataInterpretHelper.buildRuleHints(largeNumCtx, 30);
+        assertTrue(largeHints.contains("All 3 row(s) shown in #Data are INCLUDED"));
+        assertTrue(largeHints.contains("1亿 = 100,000,000"));
+
+        ExecuteContext smallNumCtx = buildExecuteContext(502L, 52,
+                "各部门访问次数",
+                "SELECT `部门`, SUM(`访问次数`) FROM `超音数数据集` GROUP BY `部门`",
+                List.of(buildColumn("部门", "dept", null, "CATEGORY"),
+                        buildColumn("访问次数", "pv", "次", "NUMBER")),
+                List.of(Map.of("dept", "sales", "pv", 120)),
+                false);
+        String smallHints = DataInterpretHelper.buildRuleHints(smallNumCtx, 30);
+        assertFalse(smallHints.contains("1亿 = 100,000,000"));
+    }
+
+    @Test
     void syncMismatchDisablesMemoryAndRollsBackChatContext() {
         AtomicReference<String> capturedPrompt = new AtomicReference<>();
         ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
@@ -499,6 +542,25 @@ class DataInterpretProcessorTest {
         verify(memoryService).updateMemory(cap.capture(), any(User.class));
         assertEquals(MemoryStatus.DISABLED, cap.getValue().getStatus());
         assertEquals(MemoryReviewResult.NEGATIVE, cap.getValue().getLlmReviewRet());
+    }
+
+    @Test
+    void reapplyUnitCompletionRunsInIsolatedChildSpanWithoutPollutingParentStatus() {
+        DataInterpretProcessor processor = new DataInterpretProcessor();
+        com.tencent.supersonic.common.trace.TraceNode root;
+        try (com.tencent.supersonic.common.trace.PipelineTraceContext.SessionScope scope =
+                     com.tencent.supersonic.common.trace.PipelineTrace.open("EXECUTE", "执行", true)) {
+            com.tencent.supersonic.common.trace.PipelineTrace.span("POST_PROCESS",
+                    "DataInterpretProcessor", "SPI", () -> {
+                        processor.reapplyUnitCompletion(new QueryResult(), new Agent());
+                    });
+            root = scope.finish();
+        }
+        com.tencent.supersonic.common.trace.TraceNode interpretNode = root.getChildren().get(0);
+        assertEquals(com.tencent.supersonic.common.trace.TraceNode.TraceStatus.SUCCESS,
+                interpretNode.getStatus());
+        assertEquals(1, interpretNode.getChildren().size());
+        assertEquals("UnitCompletion(PostCorrection)", interpretNode.getChildren().get(0).getName());
     }
 
     private static ExecuteContext buildExecuteContext(Long queryId, Integer chatId,

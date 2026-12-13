@@ -506,6 +506,97 @@ class ExecutionFeedbackCorrectorTest {
         assertEquals("MAX_ROUNDS_REACHED", corrector.tryHealPreInterpret(maxedCtx).getRejectReason());
     }
 
+    @Test
+    void traceCapturesSqlDiffReExecuteSpanAndGuardrailOrExceptionStatus() throws Exception {
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(ChatMessage[].class)))
+                .thenReturn(Response.from(AiMessage.from(
+                        "SELECT SUM(sales) FROM sales WHERE year = 2025")));
+
+        SemanticLayerService semanticLayer = mock(SemanticLayerService.class);
+        SemanticQueryResp retriedResp = new SemanticQueryResp();
+        retriedResp.setSql("SELECT SUM(amt) FROM dw_sales WHERE yr = 2025");
+        retriedResp.setColumns(Collections.singletonList(buildMetricCol("销售额", "sales")));
+        retriedResp.setResultList(Collections.singletonList(Collections.singletonMap("sales", 123)));
+        when(semanticLayer.queryByReq(any(QuerySqlReq.class), any(User.class)))
+                .thenReturn(retriedResp);
+
+        StubExecuteCorrectionConfig config = new StubExecuteCorrectionConfig(
+                ExecuteCorrectionConfig.MODE_ON, 1, "EXECUTION_ERROR", false);
+        TestableExecutionFeedbackCorrector corrector = new TestableExecutionFeedbackCorrector(
+                config, model, semanticLayer, null, null, null);
+
+        ExecuteContext ctx = buildContext(701L, 1, "销售额",
+                "SELECT SUM(sales) FROM sales", "SELECT SUM(amt) FROM dw_sales",
+                Collections.emptyList(), Collections.emptyList(),
+                QueryState.INVALID, "syntax err", null);
+
+        com.tencent.supersonic.common.trace.TraceNode root;
+        try (com.tencent.supersonic.common.trace.PipelineTraceContext.SessionScope scope =
+                     com.tencent.supersonic.common.trace.PipelineTrace.open("EXECUTE", "执行", true)) {
+            com.tencent.supersonic.common.trace.PipelineTrace.span("POST_PROCESS",
+                    "ExecutionFeedbackCorrector", "PROCESSOR",
+                    () -> corrector.tryHealPreInterpret(ctx));
+            root = scope.finish();
+        }
+
+        com.tencent.supersonic.common.trace.TraceNode correctorNode = root.getChildren().get(0);
+        assertEquals(com.tencent.supersonic.common.trace.TraceNode.TraceStatus.SUCCESS,
+                correctorNode.getStatus());
+        assertTrue(correctorNode.getArtifacts().stream()
+                .anyMatch(a -> "sql_diff".equals(a.getType())));
+        assertTrue(correctorNode.getArtifacts().stream()
+                .anyMatch(a -> "sql".equals(a.getType()) && "修正后物理 SQL".equals(a.getTitle())));
+        assertTrue(correctorNode.getChildren().stream()
+                .anyMatch(c -> "FeedbackReExecute".equals(c.getName())));
+
+        // Verify guardrail rejection sets INTERCEPTED status
+        ChatLanguageModel badModel = mock(ChatLanguageModel.class);
+        when(badModel.generate(any(ChatMessage[].class)))
+                .thenReturn(Response.from(AiMessage.from("DELETE FROM sales")));
+        TestableExecutionFeedbackCorrector badCorrector = new TestableExecutionFeedbackCorrector(
+                config, badModel, semanticLayer, null, null, null);
+        ExecuteContext ctx2 = buildContext(702L, 1, "销售额",
+                "SELECT SUM(sales) FROM sales", "SELECT SUM(amt) FROM dw_sales",
+                Collections.emptyList(), Collections.emptyList(),
+                QueryState.INVALID, "syntax err", null);
+        com.tencent.supersonic.common.trace.TraceNode root2;
+        try (com.tencent.supersonic.common.trace.PipelineTraceContext.SessionScope scope =
+                     com.tencent.supersonic.common.trace.PipelineTrace.open("EXECUTE", "执行", true)) {
+            com.tencent.supersonic.common.trace.PipelineTrace.span("POST_PROCESS",
+                    "ExecutionFeedbackCorrector", "PROCESSOR",
+                    () -> badCorrector.tryHealPreInterpret(ctx2));
+            root2 = scope.finish();
+        }
+        assertEquals(com.tencent.supersonic.common.trace.TraceNode.TraceStatus.INTERCEPTED,
+                root2.getChildren().get(0).getStatus());
+
+        // Verify LLM exception logs LLM node and sets FALLBACK status
+        ChatLanguageModel errModel = mock(ChatLanguageModel.class);
+        when(errModel.generate(any(ChatMessage[].class)))
+                .thenThrow(new RuntimeException("model timeout"));
+        TestableExecutionFeedbackCorrector errCorrector = new TestableExecutionFeedbackCorrector(
+                config, errModel, semanticLayer, null, null, null);
+        ExecuteContext ctx3 = buildContext(703L, 1, "销售额",
+                "SELECT SUM(sales) FROM sales", "SELECT SUM(amt) FROM dw_sales",
+                Collections.emptyList(), Collections.emptyList(),
+                QueryState.INVALID, "syntax err", null);
+        com.tencent.supersonic.common.trace.TraceNode root3;
+        try (com.tencent.supersonic.common.trace.PipelineTraceContext.SessionScope scope =
+                     com.tencent.supersonic.common.trace.PipelineTrace.open("EXECUTE", "执行", true)) {
+            com.tencent.supersonic.common.trace.PipelineTrace.span("POST_PROCESS",
+                    "ExecutionFeedbackCorrector", "PROCESSOR",
+                    () -> errCorrector.tryHealPreInterpret(ctx3));
+            root3 = scope.finish();
+        }
+        com.tencent.supersonic.common.trace.TraceNode errNode = root3.getChildren().get(0);
+        assertEquals(com.tencent.supersonic.common.trace.TraceNode.TraceStatus.FALLBACK,
+                errNode.getStatus());
+        assertTrue(errNode.getChildren().stream()
+                .anyMatch(c -> "LLM".equals(c.getKind())
+                        && c.getStatus() == com.tencent.supersonic.common.trace.TraceNode.TraceStatus.FAILED));
+    }
+
     private static ExecuteContext buildContext(Long queryId, Integer chatId, String queryText,
             String s2sql, String physicalSql, List<QueryColumn> columns,
             List<Map<String, Object>> rows, QueryState state, String errorMsg,
