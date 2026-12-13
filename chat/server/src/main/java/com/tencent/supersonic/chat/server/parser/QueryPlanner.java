@@ -1455,6 +1455,7 @@ class QueryPlanner {
                             && !StringUtils.equals(queryNLReq.getQueryText(),
                                     parseContext.getRequest().getQueryText())) {
                         parseContext.setRewrittenQueryText(queryNLReq.getQueryText());
+                        parseContext.setResolvedCaliberHint(null);
                     }
                 } finally {
                     parseContext.setSkipRewriteMultiTurn(true);
@@ -1681,6 +1682,7 @@ class QueryPlanner {
             parser.markIntentUncertain(parseContext);
             return false;
         }
+        parseContext.setResolvedCaliberHint(null);
         QueryNLReq queryNLReq = QueryReqConverter.buildDecomposeQueryNLReq(parseContext);
         Set<Long> allowedDataSetIds = queryNLReq.getDataSetIds();
         String question = StringUtils.defaultIfBlank(
@@ -1950,6 +1952,100 @@ class QueryPlanner {
     }
 
     /**
+     * 当 QUERY_CLARIFICATION 判定无需追问放行时，从可选字段 {@code resolved_fields} 中提取经候选
+     * {@link DataSetSchema} 白名单严格校验的口径消歧提示（并将英文 bizName 规范化为标准名称），
+     * 仅在用户原始问句尚未显式写出该标准字段名时返回提示，避免规划层与解析层选指标分裂且对明确问句零噪声。
+     */
+    static String extractResolvedCaliberHint(
+            String output, String question, List<DataSetCandidateInfo> candidates) {
+        if (StringUtils.isBlank(output) || CollectionUtils.isEmpty(candidates)) {
+            return null;
+        }
+        try {
+            String text = output.trim();
+            if (text.startsWith("```")) {
+                int firstNewline = text.indexOf('\n');
+                if (firstNewline > 0 && text.lastIndexOf("```") > firstNewline) {
+                    text = text.substring(firstNewline + 1, text.lastIndexOf("```")).trim();
+                } else {
+                    text = text.replace("```json", "").replace("```", "").trim();
+                }
+            }
+            JSONObject json = JSON.parseObject(text);
+            if (json == null || Boolean.TRUE.equals(json.getBoolean("needs_clarification"))) {
+                return null;
+            }
+            JSONArray rawFields = json.getJSONArray("resolved_fields");
+            if (rawFields == null || rawFields.isEmpty()) {
+                return null;
+            }
+
+            // Build strict whitelist from recalled candidate datasets: normalized name/bizName -> canonical name
+            Map<String, String> schemaWhitelist = new LinkedHashMap<>();
+            for (DataSetCandidateInfo candidate : candidates) {
+                if (candidate == null || candidate.getDataSetSchema() == null) {
+                    continue;
+                }
+                DataSetSchema schema = candidate.getDataSetSchema();
+                registerSchemaFields(schema.getMetrics(), schemaWhitelist);
+                registerSchemaFields(schema.getDimensions(), schemaWhitelist);
+            }
+            if (schemaWhitelist.isEmpty()) {
+                return null;
+            }
+
+            String normalizedQuestion = StringUtils.defaultString(question).toLowerCase(Locale.ROOT);
+            Set<String> resolvedNames = new LinkedHashSet<>();
+            for (int i = 0; i < rawFields.size() && resolvedNames.size() < 4; i++) {
+                String raw = rawFields.getString(i);
+                if (StringUtils.isBlank(raw)) {
+                    continue;
+                }
+                String cleaned = raw.trim()
+                        .replaceAll("^[`\"'\\[\\(（]+|[`\"'\\]\\)）]+$", "")
+                        .trim();
+                if (cleaned.isEmpty()) {
+                    continue;
+                }
+                String canonical = schemaWhitelist.get(cleaned.toLowerCase(Locale.ROOT));
+                if (StringUtils.isBlank(canonical)) {
+                    continue;
+                }
+                if (normalizedQuestion.contains(canonical.toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                resolvedNames.add(canonical);
+            }
+            if (resolvedNames.isEmpty()) {
+                return null;
+            }
+            return "口径消歧参考：优先使用 " + String.join("、", resolvedNames);
+        } catch (Exception e) {
+            LOGGER.debug("Failed to extract resolved_fields from QUERY_CLARIFICATION output: {}",
+                    e.getMessage());
+            return null;
+        }
+    }
+
+    private static void registerSchemaFields(Collection<SchemaElement> elements,
+            Map<String, String> whitelist) {
+        if (CollectionUtils.isEmpty(elements)) {
+            return;
+        }
+        for (SchemaElement element : elements) {
+            if (element == null || StringUtils.isBlank(element.getName())) {
+                continue;
+            }
+            String canonicalName = element.getName().trim();
+            whitelist.putIfAbsent(canonicalName.toLowerCase(Locale.ROOT), canonicalName);
+            if (StringUtils.isNotBlank(element.getBizName())) {
+                whitelist.putIfAbsent(
+                        element.getBizName().trim().toLowerCase(Locale.ROOT), canonicalName);
+            }
+        }
+    }
+
+    /**
      * Step 0.5：澄清追问的下一轮回复合并（CLEAR Rewrite 闭环）。
      * 若紧邻上一轮是系统主动发起的歧义追问，则：
      * 1. 记录连续澄清轮数和澄清历史，防止下一轮陷入重复追问；
@@ -2188,6 +2284,7 @@ class QueryPlanner {
             PipelineTrace.summary("歧义澄清模型配置不完整，跳过");
             return false;
         }
+        parseContext.setResolvedCaliberHint(null);
         QueryNLReq queryNLReq = QueryReqConverter.buildDecomposeQueryNLReq(parseContext);
         String question = StringUtils.trimToNull(queryNLReq.getQueryText());
         if (question == null || question.length() > NL2SQLParser.MAX_DECOMPOSE_QUESTION_LENGTH) {
@@ -2264,6 +2361,13 @@ class QueryPlanner {
                     question, prompt.text(), output, startTime);
             IntentDecision.ClarificationInfo info = parseClarificationOutput(output, question);
             if (info == null) {
+                String caliberHint = extractResolvedCaliberHint(output, question, candidates);
+                if (StringUtils.isNotBlank(caliberHint)) {
+                    parseContext.setResolvedCaliberHint(caliberHint);
+                    PipelineTrace.attr("resolvedCaliberHint", caliberHint);
+                    LOGGER.info("QUERY_CLARIFICATION passed through with verified caliber hint: {}",
+                            caliberHint);
+                }
                 return false;
             }
             if (isFalseMultiRequirementDatasetConflict(parseContext, info)) {

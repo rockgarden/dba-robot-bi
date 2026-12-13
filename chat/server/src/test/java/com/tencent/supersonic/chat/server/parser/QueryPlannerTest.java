@@ -7,6 +7,7 @@ import com.tencent.supersonic.chat.api.pojo.response.ChatParseResp;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResp;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
 import com.tencent.supersonic.chat.server.pojo.ParseContext;
+import com.tencent.supersonic.chat.server.util.QueryReqConverter;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.executor.PlainTextExecutor;
 import com.tencent.supersonic.chat.server.service.ChatManageService;
@@ -1108,5 +1109,99 @@ class QueryPlannerTest {
             assertFalse(parseContext.getResponse().isDecompositionUncertain());
             assertNull(parseContext.getDecompositionWarning());
         }
+    }
+
+    @Test
+    void extractResolvedCaliberHintValidatesWhitelistNormalizesBizNameAndSkipsExplicitTerms() {
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDataSet(SchemaElement.builder().id(2L).dataSetId(2L).name("企业数据集").build());
+        schema.setMetrics(new java.util.HashSet<>(Arrays.asList(
+                SchemaElement.builder().id(5L).name("年营业额").bizName("annual_turnover").build(),
+                SchemaElement.builder().id(8L).name("营收").bizName("revenue").build())));
+        schema.setDimensions(new java.util.HashSet<>(Collections.singletonList(
+                SchemaElement.builder().id(19L).name("财年").bizName("year_time").build())));
+
+        DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+        candidate.setDataSetId(2L);
+        candidate.setDataSetName("企业数据集");
+        candidate.setDataSetSchema(schema);
+        List<DataSetCandidateInfo> candidates = Collections.singletonList(candidate);
+
+        // 1. 英文 bizName 规范化为中文标准名，幻觉词被白名单过滤，模糊词“收入”未含“营收”时输出提示
+        String outputWithBizNameAndNoise = "{\"needs_clarification\":false,\"ambiguity_type\":\"NONE\","
+                + "\"reason\":\"唯一匹配revenue\",\"resolved_fields\":[\"revenue\",\"幻觉字段\",\"year_time\"]}";
+        String hint = QueryPlanner.extractResolvedCaliberHint(
+                outputWithBizNameAndNoise, "2024年哪些公司的收入超过250亿？", candidates);
+        assertEquals("口径消歧参考：优先使用 营收、财年", hint);
+
+        // 2. 用户问句已明确写出标准字段名“营收”时，跳过冗余提示（零噪声）
+        String outputExplicit = "{\"needs_clarification\":false,\"ambiguity_type\":\"NONE\","
+                + "\"reason\":\"明确\",\"resolved_fields\":[\"营收\"]}";
+        assertNull(QueryPlanner.extractResolvedCaliberHint(
+                outputExplicit, "2024年哪些公司的营收超过250亿？", candidates));
+
+        // 3. 旧版自定义 Prompt 不输出 resolved_fields 或 needs_clarification=true 时安全返回 null
+        String legacyOutput = "{\"needs_clarification\":false,\"ambiguity_type\":\"NONE\",\"reason\":\"ok\"}";
+        assertNull(QueryPlanner.extractResolvedCaliberHint(
+                legacyOutput, "2024年哪些公司的收入超过250亿？", candidates));
+
+        String blockedOutput = "{\"needs_clarification\":true,\"ambiguity_type\":\"METRIC_CONFLICT\","
+                + "\"resolved_fields\":[\"营收\"]}";
+        assertNull(QueryPlanner.extractResolvedCaliberHint(
+                blockedOutput, "2024年哪些公司的收入超过250亿？", candidates));
+
+        // 4. QueryReqConverter 仅对单步查询透传 priorExts，拆解子问题不继承
+        Agent agent = new Agent();
+        agent.setId(4);
+        agent.setToolConfig("{\"tools\":[{\"type\":\"DATASET\",\"dataSetIds\":[2]}]}");
+        ParseContext singleCtx = new ParseContext(
+                ChatParseReq.builder().queryText("2024年哪些公司的收入超过250亿？").build(),
+                new ChatParseResp(1L));
+        singleCtx.setAgent(agent);
+        singleCtx.setAgentEnabled(true);
+        singleCtx.setResolvedCaliberHint(hint);
+        assertEquals(hint, QueryReqConverter.buildQueryNLReq(singleCtx).getPriorExts());
+
+        ParseContext childCtx = new ParseContext(
+                ChatParseReq.builder().queryText("子问题").decompositionChild(true).build(),
+                new ChatParseResp(2L));
+        childCtx.setAgent(agent);
+        childCtx.setAgentEnabled(true);
+        childCtx.setResolvedCaliberHint(hint);
+        assertNull(QueryReqConverter.buildQueryNLReq(childCtx).getPriorExts());
+    }
+
+    @Test
+    void resolvedCaliberHintSurvivesSingleStepDecompositionAndClearsOnlyOnRewrite() {
+        Agent agent = new Agent();
+        agent.setId(4);
+        agent.setToolConfig("{\"tools\":[{\"type\":\"DATASET\",\"dataSetIds\":[2]}]}");
+        ChatApp decomposeApp = new ChatApp();
+        decomposeApp.setEnable(true);
+        decomposeApp.setChatModelId(1);
+        ChatModelConfig modelConfig = new ChatModelConfig();
+        modelConfig.setProvider("OPENAI");
+        modelConfig.setBaseUrl("http://localhost:8000/v1");
+        modelConfig.setModelName("test-model");
+        decomposeApp.setChatModelConfig(modelConfig);
+        Map<String, ChatApp> appConfig = new HashMap<>();
+        appConfig.put(NL2SQLParser.APP_KEY_QUERY_DECOMPOSE, decomposeApp);
+        agent.setChatAppConfig(appConfig);
+
+        // 1. QueryClarification 写入 resolvedCaliberHint 后进入 executeDecomposition（单数据集跳过），
+        //    hint 必须保留并透传到 QueryReqConverter.buildQueryNLReq().getPriorExts()
+        String hint = "口径消歧参考：优先使用 营收、公司名称";
+        ParseContext singleCtx = new ParseContext(
+                ChatParseReq.builder().queryText("2024年哪些公司的收入超过250亿？").build(),
+                new ChatParseResp(10L));
+        singleCtx.setAgent(agent);
+        singleCtx.setAgentEnabled(true);
+        singleCtx.setSkipRewriteMultiTurn(true);
+        singleCtx.setResolvedCaliberHint(hint);
+
+        NL2SQLParser parser = new NL2SQLParser();
+        assertFalse(QueryPlanner.executeDecomposition(parser, singleCtx));
+        assertEquals(hint, singleCtx.getResolvedCaliberHint());
+        assertEquals(hint, QueryReqConverter.buildQueryNLReq(singleCtx).getPriorExts());
     }
 }

@@ -13,7 +13,7 @@ variables:
   literals: []
 outputContract:
   type: JSON_OBJECT
-  schema: '{"needs_clarification": false, "ambiguity_type": "NONE|METRIC_CONFLICT|DIMENSION_CONFLICT|TIME_CALIBER|DATASET_CONFLICT|MISSING_SLOT|OTHER", "reason": "...", "clarification_question": "...", "options": [{"label": "...", "value": "...", "description": "..."}]}'
+  schema: '{"needs_clarification": false, "ambiguity_type": "NONE|METRIC_CONFLICT|DIMENSION_CONFLICT|TIME_CALIBER|DATASET_CONFLICT|MISSING_SLOT|OTHER", "reason": "...", "resolved_fields": [], "clarification_question": "...", "options": [{"label": "...", "value": "...", "description": "..."}]}'
   note: "Keep JSON keys and ambiguity_type enum values unchanged across profiles."
 ---
 #任务：在生成 SQL 之前，严格基于【候选数据集 Schema】判断【用户问题】是否存在必须先澄清的高风险语义歧义（先消歧，后解析）。
@@ -32,8 +32,8 @@ outputContract:
    - 仅涉及常规默认行为（如常规时间范围且 Schema 只有单一日期字段）；
    - 【历史澄清记录】显示用户刚刚已经针对同一歧义做过回答或选择，禁止重复追问。
 5. **选项必须可执行且完整**：当 needs_clarification=true 时，必须给出 2~4 个基于真实 Schema 字段生成的候选项；每个选项的 value 必须是融合了原问题与该口径的**完整、清晰、无歧义的查询问句**（使用户点击后可直接查数，无需再次解释）。
-6. 只返回合法 JSON 对象，禁止输出思考推演或 Markdown 代码块之外的多余解释：
-{"needs_clarification": true或false, "ambiguity_type": "NONE"或"METRIC_CONFLICT"或"DIMENSION_CONFLICT"或"TIME_CALIBER"或"DATASET_CONFLICT"或"MISSING_SLOT"或"OTHER", "reason": "不超过30字的判断依据", "clarification_question": "1~2句简洁友好的追问文案（无需追问时为空字符串）", "options": [{"label": "简洁选项名", "value": "融合原问题与该口径的完整查询问句", "description": "简短口径说明"}]}
+6. 只返回合法 JSON 对象，禁止输出思考推演或 Markdown 代码块之外的多余解释（当 needs_clarification=false 且你依据口径描述为模糊词确定了具体对应的指标/维度时，在 resolved_fields 中填入候选 Schema 中真实存在的标准字段名，供下游解析保持口径一致；无需额外指定时填 []）：
+{"needs_clarification": true或false, "ambiguity_type": "NONE"或"METRIC_CONFLICT"或"DIMENSION_CONFLICT"或"TIME_CALIBER"或"DATASET_CONFLICT"或"MISSING_SLOT"或"OTHER", "reason": "不超过30字的判断依据", "resolved_fields": ["候选Schema中真实存在的标准指标或维度名（无需指定时为空数组[]）"], "clarification_question": "1~2句简洁友好的追问文案（无需追问时为空字符串）", "options": [{"label": "简洁选项名", "value": "融合原问题与该口径的完整查询问句", "description": "简短口径说明"}]}
 用户问题：{{question}}
 历史澄清记录：{{clarification_history}}
 候选数据集：

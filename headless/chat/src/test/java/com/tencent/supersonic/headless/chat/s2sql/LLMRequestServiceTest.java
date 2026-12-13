@@ -288,4 +288,53 @@ class LLMRequestServiceTest {
         assertTrue(nonFieldNoiseReq.getSchema().getDimensions().stream()
                 .anyMatch(d -> "公司名称".equals(d.getName())));
     }
+
+    @Test
+    void sortsMetricsDeterministicallyByRelevanceFirstAndPropagatesPriorExts() {
+        ParserConfig config = mock(ParserConfig.class);
+        when(config.getParameterValue(PARSER_FIELDS_COUNT_THRESHOLD)).thenReturn("20");
+        when(config.getParameterValue(PARSER_LINKING_VALUE_ENABLE)).thenReturn("false");
+        when(config.getParameterValue(PARSER_STRATEGY_TYPE)).thenReturn("ONE_PASS_SELF_CONSISTENCY");
+        LLMRequestService service = new LLMRequestService();
+        ReflectionTestUtils.setField(service, "parserConfig", config);
+        PromptHelper promptHelper = new PromptHelper();
+
+        SchemaElement annualTurnover = SchemaElement.builder().id(5L).dataSetId(2L).name("年营业额")
+                .bizName("annual_turnover").type(SchemaElementType.METRIC).build();
+        SchemaElement revenue = SchemaElement.builder().id(8L).dataSetId(2L).name("营收")
+                .bizName("revenue").type(SchemaElementType.METRIC).build();
+        SchemaElement profit = SchemaElement.builder().id(9L).dataSetId(2L).name("利润")
+                .bizName("profit").type(SchemaElementType.METRIC).build();
+        SchemaElement employeeCount = SchemaElement.builder().id(6L).dataSetId(2L).name("员工数")
+                .bizName("employee_count").type(SchemaElementType.METRIC).build();
+
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDatabaseType("H2");
+        schema.setDataSet(SchemaElement.builder().id(2L).dataSetId(2L).name("企业数据集").build());
+        schema.setMetrics(new HashSet<>(Arrays.asList(annualTurnover, revenue, profit, employeeCount)));
+
+        QueryNLReq request = new QueryNLReq();
+        request.setQueryText("2024年哪些公司的收入超过250亿？");
+        request.setPriorExts("口径消歧参考：优先使用 营收");
+        ChatQueryContext context = new ChatQueryContext(request);
+        context.setSemanticSchema(new SemanticSchema(Collections.singletonList(schema)));
+        // 模拟 营收 召回分 0.93 > 年营业额 0.91；员工数与利润未命中
+        context.getMapInfo().setMatchedElements(2L, new ArrayList<>(Arrays.asList(
+                SchemaElementMatch.builder().word("收入").similarity(0.91).element(annualTurnover).build(),
+                SchemaElementMatch.builder().word("收入").similarity(0.93).element(revenue).build())));
+
+        LLMReq llmReq = service.getLlmReq(context, 2L);
+        List<SchemaElement> orderedMetrics = llmReq.getSchema().getMetrics();
+        assertEquals(4, orderedMetrics.size());
+        // 命中项按 similarity 降序排前，未命中项按 name 字典序稳定排列
+        assertEquals("营收", orderedMetrics.get(0).getName());
+        assertEquals("年营业额", orderedMetrics.get(1).getName());
+        assertEquals("利润", orderedMetrics.get(2).getName());
+        assertEquals("员工数", orderedMetrics.get(3).getName());
+
+        // 验证 priorExts 透传并渲染到 SideInfo
+        assertEquals("口径消歧参考：优先使用 营收", llmReq.getPriorExts());
+        String sideInfo = promptHelper.buildSideInformation(llmReq);
+        assertTrue(sideInfo.contains("PriorKnowledge=[口径消歧参考：优先使用 营收]"), sideInfo);
+    }
 }

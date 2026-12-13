@@ -298,6 +298,47 @@ class ExecutionFeedbackCorrectorTest {
     }
 
     @Test
+    void executionErrorAdoptsValidEmptyResultWhenIntentTimeFilterPreserved() throws Exception {
+        ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
+        when(mockModel.generate(any(ChatMessage[].class)))
+                .thenReturn(Response.from(AiMessage.from(
+                        "SELECT region, SUM(sales) FROM sales WHERE year = 2025 GROUP BY region HAVING SUM(sales) > 25000000000")));
+
+        SemanticLayerService mockSemantic = mock(SemanticLayerService.class);
+        SemanticQueryResp validEmptyResp = new SemanticQueryResp();
+        validEmptyResp.setSql("SELECT area, SUM(amt) FROM dw_sales WHERE yr = 2025 GROUP BY area");
+        validEmptyResp.setColumns(Collections.singletonList(buildMetricCol("销售额", "sales")));
+        validEmptyResp.setResultList(Collections.emptyList());
+        when(mockSemantic.queryByReq(any(QuerySqlReq.class), any(User.class)))
+                .thenReturn(validEmptyResp);
+
+        StubExecuteCorrectionConfig config = new StubExecuteCorrectionConfig(
+                ExecuteCorrectionConfig.MODE_ON, 1, "EXECUTION_ERROR", false);
+        TestableExecutionFeedbackCorrector corrector = new TestableExecutionFeedbackCorrector(
+                config, mockModel, mockSemantic, buildSalesSchema(), null, null);
+
+        ExecuteContext ctx = buildContext(4L, 11, "2025年哪些地区的销售额超过250亿？",
+                "SELECT region, sales FROM sales WHERE sales > 25000000000",
+                "SELECT area, SUM(amt) FROM dw_sales WHERE SUM(amt) > 25000000000",
+                Collections.emptyList(), Collections.emptyList(),
+                QueryState.INVALID, "StatementCallback; bad SQL grammar", null);
+
+        ExecutionFeedbackCorrector.CorrectionResult result = corrector.tryHealPreInterpret(ctx);
+
+        assertTrue(result.isTriggered());
+        assertTrue(result.isAdopted(), "rejectReason=" + result.getRejectReason());
+        assertEquals(QueryState.SUCCESS, ctx.getResponse().getQueryState());
+        assertNull(ctx.getResponse().getErrorMsg());
+
+        // Guardrail: if candidate SQL dropped the user's 2025 time filter, still reject even on EXECUTION_ERROR
+        assertEquals("TIME_FILTER_STILL_MISSING", corrector.evaluateAdoption(
+                ExecutionFeedbackCorrector.TRIGGER_EXECUTION_ERROR,
+                "2025年哪些地区的销售额超过250亿？",
+                "SELECT region, SUM(sales) FROM sales GROUP BY region",
+                validEmptyResp, 0));
+    }
+
+    @Test
     void missingTimeFilterAndAllNullMetricsTriggersWorkConservatively() throws Exception {
         ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
         when(mockModel.generate(any(ChatMessage[].class)))

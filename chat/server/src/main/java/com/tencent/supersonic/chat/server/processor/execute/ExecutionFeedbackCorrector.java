@@ -795,7 +795,18 @@ public class ExecutionFeedbackCorrector {
             SemanticQueryResp retryResp, int originalAllNullCount) {
         List<QueryColumn> cols = retryResp.getColumns();
         List<Map<String, Object>> rows = retryResp.getResultList();
-        if (CollectionUtils.isEmpty(cols) || CollectionUtils.isEmpty(rows)) {
+        if (CollectionUtils.isEmpty(cols)) {
+            return "RETRIED_EMPTY_RESULT";
+        }
+        if (CollectionUtils.isEmpty(rows)) {
+            if (TRIGGER_EXECUTION_ERROR.equals(triggerType)) {
+                String missingTimeHint = DataInterpretHelper.detectMissingTimeFilterHint(
+                        question, candidateSql);
+                if (StringUtils.isNotBlank(missingTimeHint)) {
+                    return "TIME_FILTER_STILL_MISSING";
+                }
+                return null;
+            }
             return "RETRIED_EMPTY_RESULT";
         }
         List<String> newAllNullCols = DataInterpretHelper.findAllNullMetricColumns(cols, rows);

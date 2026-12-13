@@ -13,7 +13,7 @@ variables:
   literals: []
 outputContract:
   type: JSON_OBJECT
-  schema: '{"needs_clarification": false, "ambiguity_type": "NONE|METRIC_CONFLICT|DIMENSION_CONFLICT|TIME_CALIBER|DATASET_CONFLICT|MISSING_SLOT|OTHER", "reason": "...", "clarification_question": "...", "options": [{"label": "...", "value": "...", "description": "..."}]}'
+  schema: '{"needs_clarification": false, "ambiguity_type": "NONE|METRIC_CONFLICT|DIMENSION_CONFLICT|TIME_CALIBER|DATASET_CONFLICT|MISSING_SLOT|OTHER", "reason": "...", "resolved_fields": [], "clarification_question": "...", "options": [{"label": "...", "value": "...", "description": "..."}]}'
   note: "Keep JSON keys and ambiguity_type enum values unchanged across profiles."
 ---
 #Task: Before generating SQL, determine strictly from the recalled Candidate Datasets schema whether the User Question has a high-risk semantic ambiguity that must be clarified first (Disambiguate-Before-Parse).
@@ -32,8 +32,8 @@ outputContract:
    - Standard defaults apply and only one date/metric field exists;
    - Clarification History shows the user has already answered this ambiguity; never loop.
 5. **Actionable, Self-Contained Options**: When needs_clarification=true, provide 2 to 4 concise options grounded strictly in Candidate Datasets. Each option's `value` MUST be a complete, self-contained natural-language query combining the original question with that chosen definition so clicking it executes cleanly.
-6. Output ONLY a valid JSON object with no extra text:
-{"needs_clarification": true|false, "ambiguity_type": "NONE"|"METRIC_CONFLICT"|"DIMENSION_CONFLICT"|"TIME_CALIBER"|"DATASET_CONFLICT"|"MISSING_SLOT"|"OTHER", "reason": "brief reason under 20 words", "clarification_question": "1-2 concise sentences asking the user to clarify (empty string when false)", "options": [{"label": "short option label", "value": "complete disambiguated question", "description": "brief caliber description"}]}
+6. Output ONLY a valid JSON object with no extra text (when needs_clarification=false and you disambiguated a colloquial term to specific metric/dimension field(s) based on schema descriptions, list their exact standard names from Candidate Datasets in `resolved_fields` so downstream SQL parsing stays consistent; otherwise use `[]`):
+{"needs_clarification": true|false, "ambiguity_type": "NONE"|"METRIC_CONFLICT"|"DIMENSION_CONFLICT"|"TIME_CALIBER"|"DATASET_CONFLICT"|"MISSING_SLOT"|"OTHER", "reason": "brief reason under 20 words", "resolved_fields": ["exact metric or dimension names from Candidate Datasets, or []"], "clarification_question": "1-2 concise sentences asking the user to clarify (empty string when false)", "options": [{"label": "short option label", "value": "complete disambiguated question", "description": "brief caliber description"}]}
 User Question: {{question}}
 Clarification History: {{clarification_history}}
 Candidate Datasets:

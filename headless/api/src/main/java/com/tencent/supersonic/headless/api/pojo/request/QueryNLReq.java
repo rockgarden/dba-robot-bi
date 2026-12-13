@@ -44,6 +44,7 @@ public class QueryNLReq extends SemanticQueryReq implements Serializable {
     private boolean skipEmbeddingMapper;
     private boolean descriptionMapped;
     private boolean isAgentEnabled = false;
+    private String priorExts;
 
     @Override
     public String toCustomizedString() {

@@ -58,6 +58,8 @@ public class ParseContext {
     private String clarificationHistory;
     /** 连续澄清追问轮数（防无限追问循环护栏） */
     private int consecutiveClarificationCount;
+    /** 澄清放行时经 Schema 白名单校验的口径消歧提示（透传给 LLMSqlParser 避免上下游选指标分裂） */
+    private String resolvedCaliberHint;
 
     public ParseContext(ChatParseReq request, ChatParseResp response) {
         this.request = request;

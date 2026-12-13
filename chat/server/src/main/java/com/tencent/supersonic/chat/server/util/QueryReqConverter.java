@@ -8,6 +8,7 @@ import com.tencent.supersonic.common.pojo.enums.Text2SQLType;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.BeanMapper;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 
 import java.util.Collections;
@@ -29,6 +30,10 @@ public class QueryReqConverter {
         queryNLReq.setAgentEnabled(parseContext.isAgentEnabled());
         queryNLReq.setDecompositionChild(parseContext.getRequest().isDecompositionChild());
         queryNLReq.setPendingSubQuestions(parseContext.getRequest().getPendingSubQuestions());
+        if (!parseContext.getRequest().isDecompositionChild()
+                && StringUtils.isNotBlank(parseContext.getResolvedCaliberHint())) {
+            queryNLReq.setPriorExts(parseContext.getResolvedCaliberHint());
+        }
         return queryNLReq;
     }
 

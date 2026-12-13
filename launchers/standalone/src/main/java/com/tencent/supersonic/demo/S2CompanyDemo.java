@@ -126,9 +126,13 @@ public class S2CompanyDemo extends S2BaseDemo {
         modelDetail.setIdentifiers(identifiers);
 
         List<Measure> measures = new ArrayList<>();
-        measures.add(new Measure("年营业额", "annual_turnover", AggOperatorEnum.SUM.name(), 1));
-        Measure measure = new Measure("员工数", "employee_count", AggOperatorEnum.SUM.name(), 1);
-        measures.add(measure);
+        Measure annualTurnover =
+                new Measure("年营业额", "annual_turnover", AggOperatorEnum.SUM.name(), 1);
+        annualTurnover.setDescription("公司整体年营业额（公司级静态属性，不按财年细分）");
+        measures.add(annualTurnover);
+        Measure employeeCount = new Measure("员工数", "employee_count", AggOperatorEnum.SUM.name(), 1);
+        employeeCount.setDescription("公司员工总人数（公司级静态属性，不按财年细分）");
+        measures.add(employeeCount);
         modelDetail.setMeasures(measures);
 
         modelDetail.setQueryType("sql_query");
@@ -203,8 +207,12 @@ public class S2CompanyDemo extends S2BaseDemo {
         modelDetail.setIdentifiers(identifiers);
 
         List<Measure> measures = new ArrayList<>();
-        measures.add(new Measure("营收", "revenue", AggOperatorEnum.SUM.name(), 1));
-        measures.add(new Measure("利润", "profit", AggOperatorEnum.SUM.name(), 1));
+        Measure revenue = new Measure("营收", "revenue", AggOperatorEnum.SUM.name(), 1);
+        revenue.setDescription("品牌按财年统计的营收金额（可按公司聚合查看各财年营收）");
+        measures.add(revenue);
+        Measure profit = new Measure("利润", "profit", AggOperatorEnum.SUM.name(), 1);
+        profit.setDescription("品牌按财年统计的利润金额（可按公司聚合查看各财年利润）");
+        measures.add(profit);
         measures.add(new Measure("营收同比增长", "revenue_growth_year_on_year",
                 AggOperatorEnum.AVG.name(), 1));
         measures.add(

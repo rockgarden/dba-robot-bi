@@ -9,6 +9,7 @@ import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMReq;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp;
 import com.tencent.supersonic.headless.chat.utils.ComponentFactory;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -52,11 +53,17 @@ public class LLMRequestService {
         if (totalFieldCount <= fieldCntThreshold || matchedFieldCount <= fieldCntThreshold) {
            /* llmSchema.setMetrics(queryCtx.getSemanticSchema().getMetrics());
             llmSchema.setDimensions(queryCtx.getSemanticSchema().getDimensions());*/
-            llmSchema.setMetrics(allMetrics);
-            llmSchema.setDimensions(allDimensions);
+            llmSchema.setMetrics(sortSchemaElementsDeterministically(
+                    allMetrics, queryCtx, dataSetId, SchemaElementType.METRIC));
+            llmSchema.setDimensions(sortSchemaElementsDeterministically(
+                    allDimensions, queryCtx, dataSetId, SchemaElementType.DIMENSION));
         } else {
-            llmSchema.setMetrics(getMappedMetrics(queryCtx, dataSetId));
-            llmSchema.setDimensions(getMappedDimensions(queryCtx, dataSetId));
+            llmSchema.setMetrics(sortSchemaElementsDeterministically(
+                    getMappedMetrics(queryCtx, dataSetId), queryCtx, dataSetId,
+                    SchemaElementType.METRIC));
+            llmSchema.setDimensions(sortSchemaElementsDeterministically(
+                    getMappedDimensions(queryCtx, dataSetId), queryCtx, dataSetId,
+                    SchemaElementType.DIMENSION));
         }
 
         LLMReq llmReq = new LLMReq();
@@ -84,8 +91,80 @@ public class LLMRequestService {
                 LLMReq.SqlGenType.valueOf(parserConfig.getParameterValue(PARSER_STRATEGY_TYPE)));
         llmReq.setChatAppConfig(queryCtx.getRequest().getChatAppConfig());
         llmReq.setDynamicExemplars(queryCtx.getRequest().getDynamicExemplars());
+        if (StringUtils.isNotBlank(queryCtx.getRequest().getPriorExts())) {
+            llmReq.setPriorExts(queryCtx.getRequest().getPriorExts());
+        }
 
         return llmReq;
+    }
+
+    /**
+     * Sorts schema elements into a deterministic, relevance-first order without mutating the
+     * underlying SemanticSchema collections: mapper-matched fields appear first ordered by highest
+     * similarity descending, followed by remaining fields ordered by name and id.
+     */
+    protected List<SchemaElement> sortSchemaElementsDeterministically(
+            List<SchemaElement> elements, ChatQueryContext queryCtx, Long dataSetId,
+            SchemaElementType targetType) {
+        if (CollectionUtils.isEmpty(elements)) {
+            return Collections.emptyList();
+        }
+        Map<String, Double> similarityByKey = new HashMap<>();
+        List<SchemaElementMatch> matchedElements =
+                queryCtx == null || queryCtx.getMapInfo() == null
+                        ? null : queryCtx.getMapInfo().getMatchedElements(dataSetId);
+        if (!CollectionUtils.isEmpty(matchedElements)) {
+            for (SchemaElementMatch match : matchedElements) {
+                if (match == null || match.getElement() == null
+                        || targetType != match.getElement().getType()) {
+                    continue;
+                }
+                String key = schemaElementSortKey(match.getElement());
+                similarityByKey.merge(key, match.getSimilarity(), Math::max);
+            }
+        }
+        List<SchemaElement> sorted = new ArrayList<>(elements);
+        sorted.sort((a, b) -> {
+            if (a == b) {
+                return 0;
+            }
+            if (a == null) {
+                return 1;
+            }
+            if (b == null) {
+                return -1;
+            }
+            Double simA = similarityByKey.get(schemaElementSortKey(a));
+            Double simB = similarityByKey.get(schemaElementSortKey(b));
+            boolean matchedA = simA != null;
+            boolean matchedB = simB != null;
+            if (matchedA != matchedB) {
+                return matchedA ? -1 : 1;
+            }
+            if (matchedA) {
+                int simCmp = Double.compare(simB, simA);
+                if (simCmp != 0) {
+                    return simCmp;
+                }
+            }
+            int nameCmp = StringUtils.defaultString(a.getName())
+                    .compareTo(StringUtils.defaultString(b.getName()));
+            if (nameCmp != 0) {
+                return nameCmp;
+            }
+            long idA = a.getId() == null ? Long.MAX_VALUE : a.getId();
+            long idB = b.getId() == null ? Long.MAX_VALUE : b.getId();
+            return Long.compare(idA, idB);
+        });
+        return sorted;
+    }
+
+    private String schemaElementSortKey(SchemaElement element) {
+        if (element.getId() != null) {
+            return "ID:" + element.getId();
+        }
+        return "NAME:" + StringUtils.defaultString(element.getName()) + "::"
+                + StringUtils.defaultString(element.getBizName());
     }
 
     public LLMResp runText2SQL(LLMReq llmReq) {
