@@ -40,3 +40,15 @@ export { searchRecommend } from './service';
 export { saveConversation, getAllConversations } from './Chat/service';
 
 export { setToken } from './utils/utils';
+
+export {
+  CHAT_APP_PIPELINE_GROUPS,
+  CHAT_APP_BRANCH_GROUPS,
+  formatPipelineStageNumber,
+} from './common/chatAppPipeline';
+
+export type {
+  ChatAppPipelineGroup,
+  ChatAppRuntimeMeta,
+  ChatAppConfigMap,
+} from './common/chatAppPipeline';

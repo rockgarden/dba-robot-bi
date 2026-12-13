@@ -1,4 +1,5 @@
 import { ChatContextType, MsgDataType, ParseTimeCostType, SendMsgParamsType } from '../common/type';
+import { ChatAppConfigMap } from '../common/chatAppPipeline';
 
 export enum MessageTypeEnum {
   TEXT = 'text', // 指标文本
@@ -92,6 +93,7 @@ export type AgentType = {
   enableSearch: number;
   enableFeedback: number;
   toolConfig: string;
+  chatAppConfig?: ChatAppConfigMap;
   visualConfig?: {
     enableSimpleMode?: boolean;
     showDebugInfo?: boolean;

@@ -8,6 +8,7 @@ import {
   QueryDebugTraceRespType,
   SearchRecommendItem,
 } from '../common/type';
+import { ChatAppConfigMap } from '../common/chatAppPipeline';
 import { isMobile } from '../utils/utils';
 
 const DEFAULT_CHAT_ID = 0;
@@ -194,4 +195,10 @@ export function queryDimensionValues(
     elementID,
     value,
   });
+}
+
+export function getChatAppList() {
+  return axios.get<ChatAppConfigMap, Result<ChatAppConfigMap>>(
+    `${prefix}/chat/model/getModelAppList`
+  );
 }

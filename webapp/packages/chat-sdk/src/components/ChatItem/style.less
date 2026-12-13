@@ -2,7 +2,6 @@
 
 @chat-item-prefix-cls: ~'@{supersonic-chat-prefix}-item';
 @filter-item-prefix-cls: ~'@{supersonic-chat-prefix}-filter-item';
-@sql-item-prefix-cls: ~'@{supersonic-chat-prefix}-sql-item';
 @similar-questions-prefix-cls: ~'@{supersonic-chat-prefix}-similar-questions';
 
 .@{chat-item-prefix-cls} {
@@ -566,111 +565,6 @@
     color: var(--chat-blue);
     font-weight: 500;
   }
-}
-
-.@{sql-item-prefix-cls} {
-  position: relative;
-  margin: 2px 0 2px 7px;
-  padding: 2px 0 8px 18px;
-  border-left: 1px solid var(--green);
-  overflow: auto;
-
-  &-toggle-expand-btn {
-    color: var(--text-color-fourth);
-    font-size: 12px;
-    margin-right: 10px;
-    cursor: pointer;
-  }
-
-  &-code {
-    margin-top: 10px !important;
-    padding: 6px 14px 8px !important;
-    border: 1px solid var(--border-color-base) !important;
-    border-radius: 4px !important;
-    background: #f5f8fb !important;
-  }
-
-  &-copy-btn {
-    position: absolute;
-    top: 24px;
-    right: 20px;
-    background: transparent !important;
-    border: 0 !important;
-    color: var(--chat-blue);
-    cursor: pointer;
-  }
-
-  &-schema-row {
-    display: flex;
-    margin-top: 10px;
-
-    &:first-child {
-      margin-top: 0;
-    }
-  }
-
-  &-schema-title {
-    width: 50px;
-    color: var(--text-color);
-    font-weight: 500;
-  }
-
-  &-schema-content {
-    flex: 1;
-    color: var(--text-color);
-  }
-
-  &-few-shot-item {
-    margin-top: 10px;
-
-    &:first-child {
-      margin-top: 4px;
-    }
-  }
-
-  &-few-shot-title {
-    color: var(--text-color);
-    font-weight: 500;
-  }
-
-  &-few-shot-content {
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    row-gap: 2px;
-  }
-
-  &-few-shot-content-item {
-    display: flex;
-    align-items: baseline;
-  }
-
-  &-few-shot-content-title {
-    width: 50px;
-    color: var(--text-color);
-  }
-
-  &-few-shot-content-text {
-    line-height: 24px;
-    color: var(--text-color-secondary);
-  }
-
-  &-few-shot-code {
-    padding: 0 !important;
-    background-color: transparent !important;
-  }
-
-  &-export-log {
-    margin-left: 20px;
-    width: fit-content;
-    font-weight: normal;
-    color: var(--text-color-secondary);
-    font-size: 13px !important;
-  }
-}
-
-.@{sql-item-prefix-cls}-copilot {
-  width: 700px;
 }
 
 .@{similar-questions-prefix-cls} {

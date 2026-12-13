@@ -33,7 +33,6 @@ import ExecuteItem from './ExecuteItem';
 import { isMobile } from '../../utils/utils';
 import classNames from 'classnames';
 import Tools from '../Tools';
-import SqlItem from './SqlItem';
 import PipelineDebugPanel from './PipelineDebugPanel';
 import SimilarQuestionItem from './SimilarQuestionItem';
 import { AgentType } from '../../Chat/type';
@@ -676,12 +675,12 @@ const ChatItem: React.FC<Props> = ({
     Boolean(data?.decompositionStatus) ||
     Boolean(data?.relatedResults?.length);
 
-  const { llmReq, llmResp } = parseInfo?.properties?.CONTEXT || {};
-
   const { register, call } = useMethodRegister(() => message.error('该条消息暂不支持该操作'));
 
   const actualQueryText =
-    llmReq?.queryText || parseInfo?.properties?.CONTEXT?.queryText || msg;
+    parseInfo?.properties?.CONTEXT?.llmReq?.queryText ||
+    parseInfo?.properties?.CONTEXT?.queryText ||
+    msg;
   const effectiveQueryId = parseInfo?.queryId || data?.queryId || questionId;
   return (
     <ChartItemContext.Provider value={{ register, call }}>
@@ -814,25 +813,6 @@ const ChatItem: React.FC<Props> = ({
             {executeMode && (
               <Spin spinning={entitySwitchLoading}>
                 <div style={{ minHeight: 50 }}>
-                  {!isMobile &&
-                    !isDecompositionResult &&
-                    parseInfo?.sqlInfo &&
-                    isDeveloper &&
-                    isDebugMode &&
-                    !isSimpleMode && (
-                      <SqlItem
-                        agentId={agentId}
-                        queryId={parseInfo.queryId}
-                        question={actualQueryText}
-                        llmReq={llmReq}
-                        llmResp={llmResp}
-                        integrateSystem={integrateSystem}
-                        queryMode={parseInfo.queryMode}
-                        sqlInfo={parseInfo.sqlInfo}
-                        sqlTimeCost={parseTimeCost?.sqlTime}
-                        executeErrorMsg={executeErrorMsg}
-                      />
-                    )}
                   {isDecompositionResult ? (
                     <DecompositionResults
                       groups={decompositionGroups}
@@ -882,6 +862,7 @@ const ChatItem: React.FC<Props> = ({
                 parseTimeMs={parseTimeCost?.parseTime}
                 queryTimeMs={data?.queryTimeCost}
                 interpretStreaming={Boolean(data?.interpretStreaming)}
+                chatAppConfig={currentAgent?.chatAppConfig}
               />
             )}
           </div>

@@ -35,6 +35,11 @@ import { getLlmModelAppList, getLlmList } from '../../services/system';
 import MemorySection from './MemorySection';
 import PermissionSection from './PermissionSection';
 import {
+  CHAT_APP_PIPELINE_GROUPS,
+  CHAT_APP_BRANCH_GROUPS,
+  formatPipelineStageNumber,
+} from 'supersonic-chat-sdk';
+import {
   AgentVersion,
   ChatAppVersion,
   getAgentVersionDetail,
@@ -58,48 +63,6 @@ const PROMPT_PROFILE_OPTIONS = [
   { label: '英文 Schema / 语义 (en-us)', value: 'en-us' },
 ];
 const { TextArea } = Input;
-
-const CHAT_APP_PIPELINE_GROUPS: { title: string; description: string; appKeys: string[] }[] = [
-  {
-    title: '问题理解',
-    description: '按需补全多轮对话上下文',
-    appKeys: ['REWRITE_MULTI_TURN'],
-  },
-  {
-    title: '意图与问题规划',
-    description: '识别查询意图、消歧追问、判断数据范围并按需拆解',
-    appKeys: [
-      'QUERY_PLANNER',
-      'INTENT_ANALYSIS',
-      'QUERY_CLARIFICATION',
-      'QUERY_DECOMPOSE_NECESSITY',
-      'QUERY_DECOMPOSE',
-    ],
-  },
-  {
-    title: 'SQL 生成与修正',
-    description: '生成语义 SQL，并按需修正语义或物理 SQL',
-    appKeys: ['S2SQL_PARSER', 'S2SQL_CORRECTOR', 'PHYSICAL_SQL_CORRECTOR'],
-  },
-  {
-    title: '结果与回答',
-    description: '整理查询结果并生成面向用户的回答',
-    appKeys: ['DATA_INTERPRETER', 'UNIT_COMPLETION_PARSER'],
-  },
-];
-
-const CHAT_APP_BRANCH_GROUPS: { title: string; description: string; appKeys: string[] }[] = [
-  {
-    title: '条件分支',
-    description: '只在非数据查询、能力与数据范围咨询或解析异常时触发',
-    appKeys: ['SMALL_TALK', 'REWRITE_ERROR_MESSAGE'],
-  },
-  {
-    title: '记忆旁路',
-    description: '评估记忆内容，不属于每轮查询的必经步骤',
-    appKeys: ['MEMORY_REVIEW'],
-  },
-];
 
 type Props = {
   editAgent?: AgentType;
@@ -380,10 +343,10 @@ const AgentForm: React.FC<Props> = ({
           config = currentAgentChatConfig[key];
         }
         return {
-          label: config.name,
+          label: data[key]?.name || config.name,
           value: key,
           enable: config.enable,
-          description: config.description,
+          description: data[key]?.description || config.description,
           prompt: config.prompt,
         };
       });
@@ -930,7 +893,9 @@ const AgentForm: React.FC<Props> = ({
                 return (
                   <section className={styles.pipelineStage} key={group.title}>
                     <div className={styles.pipelineStageHeader}>
-                      <span className={styles.pipelineStageNumber}>{`0${index + 1}`}</span>
+                      <span className={styles.pipelineStageNumber}>
+                        {formatPipelineStageNumber(index)}
+                      </span>
                       <div>
                         <div className={styles.pipelineStageTitle}>{group.title}</div>
                         <div className={styles.pipelineStageDescription}>{group.description}</div>

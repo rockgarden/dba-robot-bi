@@ -8,7 +8,6 @@ import ChatItem from './index';
 jest.mock('./ExecuteItem', () => () => null);
 jest.mock('./ParseTip', () => () => null);
 jest.mock('./ExpandParseTip', () => () => null);
-jest.mock('./SqlItem', () => () => null);
 jest.mock('./SimilarQuestionItem', () => () => null);
 jest.mock('../Tools', () => () => null);
 

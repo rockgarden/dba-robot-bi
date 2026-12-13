@@ -1,9 +1,19 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as service from '../../service';
-import PipelineDebugPanel from './PipelineDebugPanel';
+import PipelineDebugPanel, { resetChatAppListCache } from './PipelineDebugPanel';
+import { resolveTraceNodeMeta } from './traceNodeMeta';
 
 describe('PipelineDebugPanel', () => {
+  beforeEach(() => {
+    resetChatAppListCache();
+    jest.spyOn(service, 'getChatAppList').mockResolvedValue({
+      code: 200,
+      msg: 'success',
+      data: {},
+    } as any);
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -75,8 +85,235 @@ describe('PipelineDebugPanel', () => {
       expect(spy).toHaveBeenCalledWith(42);
     });
     expect(await screen.findByText('OnePassSCSqlGenStrategy')).toBeInTheDocument();
+    expect(screen.getByText('语义SQL生成')).toBeInTheDocument();
+    expect(screen.getByText('问答配置 · 语义SQL解析')).toBeInTheDocument();
     // Skipped nodes hidden by default
     expect(screen.queryByText('NL2PluginParser')).not.toBeInTheDocument();
+  });
+
+  it('annotates ChatApp-linked nodes with Chinese labels, config tags, and supports CONFIG filter', async () => {
+    jest.spyOn(service, 'getDebugTrace').mockResolvedValue({
+      code: 200,
+      msg: 'success',
+      data: {
+        queryId: 55,
+        agentId: 3,
+        queryText: '它上月销售额是多少',
+        totalCostMs: 500,
+        status: 'SUCCESS',
+        phases: [
+          {
+            id: 'phase-parse',
+            stage: 'PARSE',
+            name: '问答解析',
+            kind: 'PHASE',
+            status: 'SUCCESS',
+            startTime: 1000,
+            costMs: 500,
+            children: [
+              {
+                id: 'n-rewrite',
+                stage: 'PARSING',
+                name: 'MultiTurnRewrite',
+                kind: 'RULE',
+                status: 'SUCCESS',
+                startTime: 1000,
+                costMs: 80,
+                attrs: { rewrittenQuestion: '商品A上月销售额是多少' },
+              },
+              {
+                id: 'n-map',
+                stage: 'MAPPING',
+                name: 'SchemaMapping',
+                kind: 'RULE',
+                status: 'SUCCESS',
+                startTime: 1080,
+                costMs: 40,
+              },
+              {
+                id: 'n-sql',
+                stage: 'PARSING',
+                name: 'OnePassSCSqlGenStrategy',
+                kind: 'LLM',
+                status: 'SUCCESS',
+                startTime: 1120,
+                costMs: 380,
+                attrs: { promptMeta: 'id=S2SQL_PARSER, profile=zh-cn' },
+              },
+            ],
+          },
+        ],
+      },
+    } as any);
+
+    render(<PipelineDebugPanel queryId={55} agentId={3} question="它上月销售额是多少" />);
+    fireEvent.click(screen.getByText('全链路调试'));
+
+    expect(await screen.findByText('多轮对话改写')).toBeInTheDocument();
+    expect(screen.getByText('问答配置 · 01 问题理解')).toBeInTheDocument();
+    expect(screen.getByText('Schema 映射')).toBeInTheDocument();
+    expect(screen.getByText('问答配置 · 语义SQL解析')).toBeInTheDocument();
+
+    // Filter to only Q&A config nodes: hides internal SchemaMapping
+    fireEvent.click(screen.getByText('仅问答配置'));
+    expect(screen.queryByText('Schema 映射')).not.toBeInTheDocument();
+    expect(screen.getByText('多轮对话改写')).toBeInTheDocument();
+    expect(screen.getByText('语义SQL生成')).toBeInTheDocument();
+
+    // Expand node to verify full config path is displayed in details
+    fireEvent.click(screen.getByText('语义SQL生成'));
+    expect(
+      screen.getByText('助理配置 → 问答配置 → 03 SQL 生成与修正 → 语义SQL解析 (S2SQL_PARSER)')
+    ).toBeInTheDocument();
+  });
+
+  it('resolves dynamic span names and promptMeta fallback in resolveTraceNodeMeta', () => {
+    const roundMeta = resolveTraceNodeMeta({
+      id: 'r2',
+      stage: 'PARSING',
+      name: 'Text2SQLRound#2',
+      kind: 'RULE',
+      status: 'SUCCESS',
+      startTime: 0,
+      costMs: 10,
+    });
+    expect(roundMeta.displayName).toBe('语义SQL生成 第2轮');
+    expect(roundMeta.config?.appKey).toBe('S2SQL_PARSER');
+
+    const promptFallback = resolveTraceNodeMeta({
+      id: 'custom-llm',
+      stage: 'PARSING',
+      name: 'CustomLlmTag',
+      kind: 'LLM',
+      status: 'SUCCESS',
+      startTime: 0,
+      costMs: 10,
+      attrs: { promptMeta: 'id=PHYSICAL_SQL_CORRECTOR, profile=zh-cn' },
+    });
+    expect(promptFallback.displayName).toBe('物理SQL修正 LLM');
+    expect(promptFallback.config?.appKey).toBe('PHYSICAL_SQL_CORRECTOR');
+
+    // Disambiguates SPI vs LLM nodes sharing the same class tag
+    const spiCorrector = resolveTraceNodeMeta({
+      id: 'c-spi',
+      stage: 'CORRECTING',
+      name: 'LLMSqlCorrector',
+      kind: 'SPI',
+      status: 'SUCCESS',
+      startTime: 0,
+      costMs: 120,
+    });
+    const llmCorrector = resolveTraceNodeMeta({
+      id: 'c-llm',
+      stage: 'CORRECTING',
+      name: 'LLMSqlCorrector',
+      kind: 'LLM',
+      status: 'SUCCESS',
+      startTime: 0,
+      costMs: 118,
+    });
+    expect(spiCorrector.displayName).toBe('语义SQL修正');
+    expect(llmCorrector.displayName).toBe('语义SQL修正 LLM');
+
+    // Links ExecutionFeedbackCorrector to DATA_INTERPRETER's sub-option
+    const feedbackMeta = resolveTraceNodeMeta({
+      id: 'fb-1',
+      stage: 'POST_PROCESS',
+      name: 'ExecutionFeedbackCorrector',
+      kind: 'PROCESSOR',
+      status: 'SUCCESS',
+      startTime: 0,
+      costMs: 300,
+    });
+    expect(feedbackMeta.config?.appKey).toBe('DATA_INTERPRETER');
+    expect(feedbackMeta.configPathText).toBe(
+      '04 结果与回答 → 结果数据解读 (DATA_INTERPRETER) → 执行结果异常自动修正'
+    );
+  });
+
+  it('dynamically binds ChatApp labels from agent chatAppConfig and backend getChatAppList', async () => {
+    jest.spyOn(service, 'getChatAppList').mockResolvedValue({
+      code: 200,
+      msg: 'success',
+      data: {
+        REWRITE_MULTI_TURN: { name: '上下文多轮改写(后端最新)' },
+        CUSTOM_FUTURE_APP: { name: '未来新增场景' },
+      },
+    } as any);
+    jest.spyOn(service, 'getDebugTrace').mockResolvedValue({
+      code: 200,
+      msg: 'success',
+      data: {
+        queryId: 77,
+        agentId: 3,
+        queryText: '测试动态绑定',
+        totalCostMs: 200,
+        status: 'SUCCESS',
+        phases: [
+          {
+            id: 'phase-parse',
+            stage: 'PARSE',
+            name: '问答解析',
+            kind: 'PHASE',
+            status: 'SUCCESS',
+            startTime: 1000,
+            costMs: 200,
+            children: [
+              {
+                id: 'n-rewrite',
+                stage: 'PARSING',
+                name: 'MultiTurnRewrite',
+                kind: 'RULE',
+                status: 'SUCCESS',
+                startTime: 1000,
+                costMs: 50,
+              },
+              {
+                id: 'n-sql',
+                stage: 'PARSING',
+                name: 'OnePassSCSqlGenStrategy',
+                kind: 'LLM',
+                status: 'SUCCESS',
+                startTime: 1050,
+                costMs: 100,
+              },
+              {
+                id: 'n-future',
+                stage: 'PARSING',
+                name: 'FutureStageLlm',
+                kind: 'LLM',
+                status: 'SUCCESS',
+                startTime: 1150,
+                costMs: 50,
+                attrs: { promptMeta: 'id=CUSTOM_FUTURE_APP, profile=zh-cn' },
+              },
+            ],
+          },
+        ],
+      },
+    } as any);
+
+    render(
+      <PipelineDebugPanel
+        queryId={77}
+        agentId={3}
+        question="测试动态绑定"
+        chatAppConfig={{
+          REWRITE_MULTI_TURN: { name: '落库旧多轮改写名' },
+          S2SQL_PARSER: { name: '自定义语义SQL解析名' },
+        }}
+      />
+    );
+    fireEvent.click(screen.getByText('全链路调试'));
+
+    // Uses agent chatAppConfig fallback when serverChatApps does not contain S2SQL_PARSER
+    expect(await screen.findByText('问答配置 · 自定义语义SQL解析名')).toBeInTheDocument();
+    // Fresh backend getChatAppList name overrides stale persisted agent chatAppConfig name
+    expect(await screen.findByText('上下文多轮改写(后端最新)')).toBeInTheDocument();
+    expect(screen.queryByText('落库旧多轮改写名')).not.toBeInTheDocument();
+    // Automatically recognizes a brand-new backend ChatApp under 其他场景
+    expect(await screen.findByText('未来新增场景 LLM')).toBeInTheDocument();
+    expect(screen.getByText('问答配置 · 未来新增场景')).toBeInTheDocument();
   });
 
   it('renders repeated phases with duplicate ids without React duplicate key warnings', async () => {

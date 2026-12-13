@@ -8,12 +8,15 @@ import {
   ExclamationCircleFilled,
   MinusCircleOutlined,
   ReloadOutlined,
+  SettingOutlined,
   StopOutlined,
 } from '@ant-design/icons';
 import { QueryDebugTraceRespType, TraceNodeType, TraceStatusType } from '../../common/type';
-import { getDebugTrace } from '../../service';
+import { ChatAppConfigMap } from '../../common/chatAppPipeline';
+import { getChatAppList, getDebugTrace } from '../../service';
 import { exportTextFile } from '../../utils/utils';
 import TraceArtifactView from './TraceArtifactView';
+import { resolveTraceNodeMeta } from './traceNodeMeta';
 import './PipelineDebugPanel.less';
 
 type Props = {
@@ -23,9 +26,44 @@ type Props = {
   parseTimeMs?: number;
   queryTimeMs?: number;
   interpretStreaming?: boolean;
+  chatAppConfig?: ChatAppConfigMap;
 };
 
-type FilterMode = 'ALL' | 'LLM' | 'ERROR';
+let cachedServerChatApps: ChatAppConfigMap | undefined;
+let inflightServerChatAppsPromise: Promise<ChatAppConfigMap | undefined> | null = null;
+
+export const resetChatAppListCache = () => {
+  cachedServerChatApps = undefined;
+  inflightServerChatAppsPromise = null;
+};
+
+const fetchServerChatAppsOnce = async (): Promise<ChatAppConfigMap | undefined> => {
+  if (cachedServerChatApps) {
+    return cachedServerChatApps;
+  }
+  if (!inflightServerChatAppsPromise) {
+    inflightServerChatAppsPromise = getChatAppList()
+      .then(res => {
+        if (
+          res?.code === 200 &&
+          res.data &&
+          typeof res.data === 'object' &&
+          Object.keys(res.data).length > 0
+        ) {
+          cachedServerChatApps = res.data;
+          return cachedServerChatApps;
+        }
+        return undefined;
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        inflightServerChatAppsPromise = null;
+      });
+  }
+  return inflightServerChatAppsPromise;
+};
+
+type FilterMode = 'ALL' | 'CONFIG' | 'LLM' | 'ERROR';
 
 const STATUS_META: Record<
   TraceStatusType,
@@ -49,21 +87,32 @@ const KIND_COLOR: Record<string, string> = {
   PROCESSOR: 'lime',
 };
 
-const matchesFilter = (node: TraceNodeType, filter: FilterMode, hideSkipped: boolean): boolean => {
+const matchesFilter = (
+  node: TraceNodeType,
+  filter: FilterMode,
+  hideSkipped: boolean,
+  runtimeChatApps?: ChatAppConfigMap
+): boolean => {
   if (hideSkipped && node.status === 'SKIPPED') {
     return false;
   }
   const selfMatch =
     filter === 'ALL' ||
+    (filter === 'CONFIG' && Boolean(resolveTraceNodeMeta(node, runtimeChatApps).config)) ||
     (filter === 'LLM' && node.kind === 'LLM') ||
     (filter === 'ERROR' && (node.status === 'FAILED' || node.status === 'FALLBACK' || node.status === 'INTERCEPTED'));
   if (selfMatch) {
     return true;
   }
-  return Boolean(node.children?.some(child => matchesFilter(child, filter, hideSkipped)));
+  return Boolean(
+    node.children?.some(child => matchesFilter(child, filter, hideSkipped, runtimeChatApps))
+  );
 };
 
-const formatReadableLog = (trace: QueryDebugTraceRespType): string => {
+const formatReadableLog = (
+  trace: QueryDebugTraceRespType,
+  runtimeChatApps?: ChatAppConfigMap
+): string => {
   const lines: string[] = [
     `=== Supersonic Pipeline Debug Trace ===`,
     `queryId: ${trace.queryId}`,
@@ -74,8 +123,13 @@ const formatReadableLog = (trace: QueryDebugTraceRespType): string => {
   ];
   const walk = (node: TraceNodeType, depth: number) => {
     const indent = '  '.repeat(depth);
+    const nodeMeta = resolveTraceNodeMeta(node, runtimeChatApps);
+    const label = nodeMeta.hasAlias
+      ? `${nodeMeta.displayName} (${nodeMeta.rawName})`
+      : nodeMeta.displayName;
+    const configSuffix = nodeMeta.configPathText ? ` [问答配置: ${nodeMeta.configPathText}]` : '';
     lines.push(
-      `${indent}[${node.stage}/${node.kind}] ${node.name} (${node.status}, ${node.costMs}ms)${
+      `${indent}[${node.stage}/${node.kind}] ${label}${configSuffix} (${node.status}, ${node.costMs}ms)${
         node.summary ? ` - ${node.summary}` : ''
       }`
     );
@@ -103,13 +157,15 @@ const TraceTreeRow: React.FC<{
   filter: FilterMode;
   hideSkipped: boolean;
   displayNameSuffix?: string;
-}> = ({ node, depth, totalCostMs, filter, hideSkipped, displayNameSuffix }) => {
+  runtimeChatApps?: ChatAppConfigMap;
+}> = ({ node, depth, totalCostMs, filter, hideSkipped, displayNameSuffix, runtimeChatApps }) => {
   const [expanded, setExpanded] = useState(depth < 1 || node.status === 'FAILED');
-  if (!matchesFilter(node, filter, hideSkipped)) {
+  if (!matchesFilter(node, filter, hideSkipped, runtimeChatApps)) {
     return null;
   }
 
   const meta = STATUS_META[node.status] || STATUS_META.SUCCESS;
+  const nodeMeta = resolveTraceNodeMeta(node, runtimeChatApps);
   const widthPct = totalCostMs > 0 ? Math.min(100, Math.max(2, (node.costMs / totalCostMs) * 100)) : 0;
   const hasDetails =
     Boolean(node.error) ||
@@ -130,9 +186,19 @@ const TraceTreeRow: React.FC<{
           {node.kind}
         </Tag>
         <span className="ss-debug-node-name">
-          {node.name}
+          {nodeMeta.displayName}
           {displayNameSuffix ? ` ${displayNameSuffix}` : ''}
         </span>
+        {nodeMeta.hasAlias && (
+          <span className="ss-debug-node-raw">{nodeMeta.rawName}</span>
+        )}
+        {nodeMeta.config && nodeMeta.configTagText && (
+          <Tooltip title={`对应助理配置 → 问答配置 → ${nodeMeta.configPathText}`}>
+            <Tag icon={<SettingOutlined />} className="ss-debug-config-tag">
+              {nodeMeta.configTagText}
+            </Tag>
+          </Tooltip>
+        )}
         {node.summary && (
           <Tooltip title={node.summary}>
             <span className="ss-debug-node-summary">{node.summary}</span>
@@ -147,16 +213,25 @@ const TraceTreeRow: React.FC<{
       {expanded && hasDetails && (
         <div className="ss-debug-node-details" style={{ marginLeft: depth * 16 + 24 }}>
           {node.error && <Alert type="error" showIcon message={node.error} style={{ marginBottom: 8 }} />}
-          {node.attrs && Object.keys(node.attrs).length > 0 && (
+          {(nodeMeta.configPathText || (node.attrs && Object.keys(node.attrs).length > 0)) && (
             <div className="ss-debug-kv-list">
-              {Object.entries(node.attrs).map(([k, v]) => (
-                <div className="ss-debug-kv-row" key={k}>
-                  <span className="ss-debug-kv-key">{k}</span>
-                  <span className="ss-debug-kv-val">
-                    {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+              {nodeMeta.configPathText && (
+                <div className="ss-debug-kv-row">
+                  <span className="ss-debug-kv-key">对应问答配置</span>
+                  <span className="ss-debug-kv-val ss-debug-config-val">
+                    助理配置 → 问答配置 → {nodeMeta.configPathText}
                   </span>
                 </div>
-              ))}
+              )}
+              {node.attrs &&
+                Object.entries(node.attrs).map(([k, v]) => (
+                  <div className="ss-debug-kv-row" key={k}>
+                    <span className="ss-debug-kv-key">{k}</span>
+                    <span className="ss-debug-kv-val">
+                      {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                    </span>
+                  </div>
+                ))}
             </div>
           )}
           {node.artifacts?.map((art, idx) => (
@@ -174,6 +249,7 @@ const TraceTreeRow: React.FC<{
             totalCostMs={totalCostMs}
             filter={filter}
             hideSkipped={hideSkipped}
+            runtimeChatApps={runtimeChatApps}
           />
         ))}
     </div>
@@ -200,33 +276,81 @@ const PipelineDebugPanel: React.FC<Props> = ({
   parseTimeMs,
   queryTimeMs,
   interpretStreaming,
+  chatAppConfig,
 }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [trace, setTrace] = useState<QueryDebugTraceRespType>();
+  const [serverChatApps, setServerChatApps] = useState<ChatAppConfigMap | undefined>(
+    cachedServerChatApps
+  );
   const [filter, setFilter] = useState<FilterMode>('ALL');
   const [hideSkipped, setHideSkipped] = useState(true);
   const prevStreamingRef = useRef<boolean>(Boolean(interpretStreaming));
   const streamRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const runtimeChatApps = useMemo<ChatAppConfigMap | undefined>(() => {
+    if (!serverChatApps && !chatAppConfig) {
+      return undefined;
+    }
+    // 后端 /getModelAppList 的 name 反映最新 ChatAppManager 注册名，优先于助理历史落库 JSON 中的旧 name
+    const merged: ChatAppConfigMap = { ...(chatAppConfig || {}) };
+    if (serverChatApps) {
+      Object.entries(serverChatApps).forEach(([key, val]) => {
+        merged[key] = {
+          ...(merged[key] || {}),
+          ...(val || {}),
+          name: val?.name || merged[key]?.name,
+        };
+      });
+    }
+    return merged;
+  }, [serverChatApps, chatAppConfig]);
+
+  const ensureServerChatApps = () => {
+    if (!serverChatApps) {
+      fetchServerChatAppsOnce().then(apps => {
+        if (mountedRef.current && apps) {
+          setServerChatApps(apps);
+        }
+      });
+    }
+  };
 
   const loadTrace = async () => {
     if (!queryId) {
       return;
     }
+    ensureServerChatApps();
     setLoading(true);
     setErrorMsg('');
     try {
       const res = await getDebugTrace(queryId);
+      if (!mountedRef.current) {
+        return;
+      }
       if (res?.code === 200 && res.data) {
         setTrace(res.data);
       } else {
         setErrorMsg(res?.msg || '未能加载全链路调试信息');
       }
     } catch (e: any) {
-      setErrorMsg(e?.response?.data?.msg || e?.message || '暂无权限或调试信息加载失败');
+      if (mountedRef.current) {
+        setErrorMsg(e?.response?.data?.msg || e?.message || '暂无权限或调试信息加载失败');
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -319,7 +443,8 @@ const PipelineDebugPanel: React.FC<Props> = ({
           </Space>
         }
         placement="right"
-        width={760}
+        width={840}
+        styles={{ wrapper: { maxWidth: '92vw' } }}
         open={open}
         onClose={() => setOpen(false)}
         extra={
@@ -334,7 +459,7 @@ const PipelineDebugPanel: React.FC<Props> = ({
                   icon={<DownloadOutlined />}
                   onClick={() =>
                     exportTextFile(
-                      formatReadableLog(trace),
+                      formatReadableLog(trace, runtimeChatApps),
                       buildTraceFileName(agentId, queryId, 'log')
                     )
                   }
@@ -375,14 +500,20 @@ const PipelineDebugPanel: React.FC<Props> = ({
 
         <div className="ss-debug-toolbar">
           <Space size={6}>
-            {(['ALL', 'LLM', 'ERROR'] as FilterMode[]).map(mode => (
+            {(['ALL', 'CONFIG', 'LLM', 'ERROR'] as FilterMode[]).map(mode => (
               <Button
                 key={mode}
                 size="small"
                 type={filter === mode ? 'primary' : 'default'}
                 onClick={() => setFilter(mode)}
               >
-                {mode === 'ALL' ? '全部节点' : mode === 'LLM' ? '仅 LLM' : '仅异常/降级/拦截'}
+                {mode === 'ALL'
+                  ? '全部节点'
+                  : mode === 'CONFIG'
+                    ? '仅问答配置'
+                    : mode === 'LLM'
+                      ? '仅 LLM'
+                      : '仅异常/降级/拦截'}
               </Button>
             ))}
           </Space>
@@ -406,6 +537,7 @@ const PipelineDebugPanel: React.FC<Props> = ({
               filter={filter}
               hideSkipped={hideSkipped}
               displayNameSuffix={phaseDecorations[idx]}
+              runtimeChatApps={runtimeChatApps}
             />
           ))}
         </Spin>
