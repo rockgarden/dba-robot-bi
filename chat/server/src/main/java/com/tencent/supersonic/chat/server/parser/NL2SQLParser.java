@@ -561,6 +561,8 @@ public class NL2SQLParser implements ChatQueryParser {
                         previous.getParseTimeCost().getParseStartTime());
             }
             next.setBizStatus(previous.getBizStatus());
+            next.setDetectedBizStatus(previous.getDetectedBizStatus());
+            next.setShortCircuited(previous.isShortCircuited());
             next.setAgentIntro(previous.getAgentIntro());
             next.setDataScopeIntro(previous.getDataScopeIntro());
             next.setClarification(previous.getClarification());
@@ -713,6 +715,7 @@ public class NL2SQLParser implements ChatQueryParser {
 
     void markIntentUncertain(ParseContext parseContext) {
         parseContext.setPlanUncertain(true);
+        parseContext.getResponse().setDetectedBizStatus(IntentDecision.BizStatus.NEED_CLARIFICATION);
         parseContext.getResponse().setBizStatus(IntentDecision.BizStatus.NEED_CLARIFICATION);
         parseContext.setDecompositionWarning("意图与需求分析未完成，请核对结果是否完整。");
     }
@@ -1101,7 +1104,12 @@ public class NL2SQLParser implements ChatQueryParser {
         IntentDecision.BizStatus current = parseContext.getResponse().getBizStatus();
         if (current == null || current == IntentDecision.BizStatus.NONE) {
             parseContext.setDecompositionWarning(null);
+            if (parseContext.getResponse().getDetectedBizStatus() == null
+                    || parseContext.getResponse().getDetectedBizStatus() == IntentDecision.BizStatus.NONE) {
+                parseContext.getResponse().setDetectedBizStatus(IntentDecision.BizStatus.OUT_OF_SCOPE);
+            }
             parseContext.getResponse().setBizStatus(IntentDecision.BizStatus.OUT_OF_SCOPE);
+            parseContext.getResponse().setShortCircuited(true);
             parseContext.getResponse().setAgentIntro(buildAgentIntro(parseContext.getAgent()));
             parseContext.getResponse()
                     .setDataScopeIntro(buildDataScopeIntro(parseContext.getAgent()));

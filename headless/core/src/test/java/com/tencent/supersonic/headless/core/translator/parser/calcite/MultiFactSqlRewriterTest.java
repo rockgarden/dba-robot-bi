@@ -22,6 +22,7 @@ import com.tencent.supersonic.headless.core.pojo.OntologyQuery;
 import com.tencent.supersonic.headless.core.pojo.QueryStatement;
 import com.tencent.supersonic.headless.core.pojo.SqlQuery;
 import com.tencent.supersonic.headless.core.pojo.StructQuery;
+import com.tencent.supersonic.headless.core.translator.parser.OntologyQueryParser;
 import com.tencent.supersonic.headless.core.translator.parser.RuntimeOptions;
 import com.tencent.supersonic.headless.core.translator.parser.calcite.MultiFactQueryPlanner.DecisionStatus;
 import org.apache.commons.lang3.tuple.Triple;
@@ -61,6 +62,30 @@ class MultiFactSqlRewriterTest {
 
         MultiFactSqlRewriter.RewriteResult res = rewriter.tryRewrite(stmt, newSqlBuilder(ontology));
         assertEquals(DecisionStatus.NOT_APPLICABLE, res.getStatus());
+
+        new OntologyQueryParser().parse(stmt);
+        assertFalse(stmt.isMultiFactRewritten());
+    }
+
+    @Test
+    void testOntologyQueryParser_setsMultiFactRewrittenFlagOnSplit() throws Exception {
+        Ontology ontology = buildVisitsOntology();
+        OntologyQuery oq = buildDualFactOntologyQuery(ontology);
+
+        Map<String, String> metricExprs = new LinkedHashMap<>();
+        metricExprs.put("pv_avg", "count(1) / count(DISTINCT user_name)");
+        metricExprs.put("stay_hours", "SUM (stay_hours)");
+
+        String preSql = "SELECT AVG(pv_avg) AS `人均访问次数`, SUM(stay_hours) AS `总停留时长` "
+                + "FROM t_1 WHERE department = 'sales' "
+                + "AND imp_date >= '2026-11-22' AND imp_date <= '2026-12-06'";
+        QueryStatement stmt = buildStatement(ontology, oq, preSql, metricExprs);
+        stmt.setDataSetId(1L);
+
+        new OntologyQueryParser().parse(stmt);
+
+        assertTrue(stmt.isMultiFactRewritten());
+        assertNotNull(stmt.getOntologyQuery().getSql());
     }
 
     @Test

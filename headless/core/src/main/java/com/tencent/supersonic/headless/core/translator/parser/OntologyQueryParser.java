@@ -55,6 +55,7 @@ public class OntologyQueryParser implements QueryParser {
             }
             if (rewriteResult.getStatus() == MultiFactQueryPlanner.DecisionStatus.SPLITTABLE
                     && StringUtils.isNotBlank(rewriteResult.getSql())) {
+                queryStatement.setMultiFactRewritten(true);
                 queryStatement.getOntologyQuery().setSql(rewriteResult.getSql());
                 if (queryStatement.getSqlQuery() != null) {
                     queryStatement.getSqlQuery().setSimplifiedSql(rewriteResult.getSql());

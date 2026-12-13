@@ -22,4 +22,7 @@ public class SqlInfo implements Serializable {
 
     // Physical SQL corrected by LLM for performance optimization
     private String correctedQuerySQL;
+
+    // Whether physical SQL was rewritten by MultiFactSqlRewriter (skip physical LLM rewrite)
+    private boolean multiFactRewritten;
 }

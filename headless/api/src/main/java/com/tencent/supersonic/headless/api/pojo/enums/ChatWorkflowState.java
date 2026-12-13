@@ -5,9 +5,6 @@ public enum ChatWorkflowState {
     PARSING,
     S2SQL_CORRECTING,
     TRANSLATING,
-    VALIDATING,
-    SQL_CORRECTING,
-    PROCESSING,
     PHYSICAL_SQL_CORRECTING,
     FINISHED
 }

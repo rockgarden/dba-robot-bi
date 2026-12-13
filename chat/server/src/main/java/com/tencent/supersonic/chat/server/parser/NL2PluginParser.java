@@ -16,7 +16,9 @@ public class NL2PluginParser implements ChatQueryParser {
             ComponentFactory.getPluginRecognizers();
 
     public boolean accept(ParseContext parseContext) {
-        return parseContext.getAgent().containsPluginTool();
+        return parseContext != null && parseContext.getAgent() != null
+                && !parseContext.isParsingCompleted()
+                && parseContext.getAgent().containsPluginTool();
     }
 
     @Override

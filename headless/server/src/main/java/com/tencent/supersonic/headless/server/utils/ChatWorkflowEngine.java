@@ -89,7 +89,17 @@ public class ChatWorkflowEngine {
         ParseResp parseResult = queryCtx.getParseResp();
         queryCtx.setChatWorkflowState(initialState);
         while (queryCtx.getChatWorkflowState() != ChatWorkflowState.FINISHED) {
-            switch (queryCtx.getChatWorkflowState()) {
+            ChatWorkflowState currentState = queryCtx.getChatWorkflowState();
+            if (currentState == null) {
+                log.error("ChatWorkflowEngine encountered null workflow state; aborting as FAILED");
+                parseResult.setState(ParseResp.ParseState.FAILED);
+                if (StringUtils.isBlank(parseResult.getErrorMsg())) {
+                    parseResult.setErrorMsg("Unsupported chat workflow state: null");
+                }
+                queryCtx.setChatWorkflowState(ChatWorkflowState.FINISHED);
+                break;
+            }
+            switch (currentState) {
                 case MAPPING:
                     performMapping(queryCtx);
                     if (queryCtx.isNoMatchingDataSet()) {
@@ -143,8 +153,11 @@ public class ChatWorkflowEngine {
                     queryCtx.setChatWorkflowState(ChatWorkflowState.FINISHED);
                     break;
                 default:
-                    if (parseResult.getState().equals(ParseResp.ParseState.PENDING)) {
-                        parseResult.setState(ParseResp.ParseState.COMPLETED);
+                    log.error("ChatWorkflowEngine encountered unsupported workflow state: {}",
+                            currentState);
+                    parseResult.setState(ParseResp.ParseState.FAILED);
+                    if (StringUtils.isBlank(parseResult.getErrorMsg())) {
+                        parseResult.setErrorMsg("Unsupported chat workflow state: " + currentState);
                     }
                     queryCtx.setChatWorkflowState(ChatWorkflowState.FINISHED);
                     break;
@@ -340,6 +353,8 @@ public class ChatWorkflowEngine {
                 if (StringUtils.isNotBlank(outcome.error)) {
                     errorMsg.add(outcome.error);
                 }
+                log.warn("Candidate#{} translation failed (fallback={}): {}",
+                        rank, isFallback, outcome.error);
                 if (rank < candidateQueries.size()) {
                     PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
                     PipelineTrace.summary("候选#" + rank + " 翻译失败，回退至下一候选");
@@ -395,6 +410,7 @@ public class ChatWorkflowEngine {
                     if (StringUtils.isNotBlank(outcome.error)) {
                         errorMsg.add(outcome.error);
                     }
+                    log.warn("Parallel candidate#{} translation failed: {}", rank, outcome.error);
                     PipelineTrace.status(TraceNode.TraceStatus.FAILED);
                     PipelineTrace.summary("候选#" + rank + " 翻译失败");
                     return null;
@@ -441,6 +457,7 @@ public class ChatWorkflowEngine {
             if (explain != null && explain.isOk()) {
                 parseInfo.getSqlInfo().setTranslatedQuerySQL(explain.getQuerySQL());
                 parseInfo.getSqlInfo().setQuerySQL(explain.getQuerySQL());
+                parseInfo.getSqlInfo().setMultiFactRewritten(explain.isMultiFactRewritten());
                 log.info(
                         "SqlInfoProcessor results:\n"
                                 + "Parsed S2SQL: {}\nCorrected S2SQL: {}\nQuery SQL: {}",
@@ -513,7 +530,7 @@ public class ChatWorkflowEngine {
                         return;
                     }
                     String beforeSql = parseInfo.getSqlInfo().getQuerySQL();
-                    if (beforeSql.contains("s2_fact_1")) {
+                    if (parseInfo.getSqlInfo().isMultiFactRewritten()) {
                         PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
                         PipelineTrace.summary("多事实表分治预聚合 SQL 已下推过滤，跳过物理 SQL 改写");
                         return;

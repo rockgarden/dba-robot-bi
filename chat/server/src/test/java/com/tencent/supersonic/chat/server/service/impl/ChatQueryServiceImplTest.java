@@ -451,7 +451,151 @@ class ChatQueryServiceImplTest {
         assertEquals(QueryState.INVALID, result.getQueryState());
         assertEquals(IntentDecision.BizStatus.NON_DATA_QUERY, result.getBizStatus());
         assertEquals("我是数据查询助手", result.getAgentIntro());
+        assertEquals("我是数据查询助手", result.getTextResult());
         verify(executingService, never()).execute(any(ChatExecuteReq.class));
+    }
+
+    @Test
+    void returnsFallbackTextResultForNonDataQueryWhenAgentIntroIsBlank() {
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setBizStatus(IntentDecision.BizStatus.NON_DATA_QUERY);
+        doAnswer(invocation -> parseResponse).when(executingService).parse(any(ChatParseReq.class));
+
+        QueryResult result = executingService.parseAndExecute(request());
+
+        assertEquals(QueryState.INVALID, result.getQueryState());
+        assertEquals(IntentDecision.BizStatus.NON_DATA_QUERY, result.getBizStatus());
+        assertNotNull(result.getTextResult());
+        assertFalse(result.getTextResult().isBlank());
+        verify(executingService, never()).execute(any(ChatExecuteReq.class));
+    }
+
+    @Test
+    void agentDebugEnabledReturnsFalseWhenAgentIsNull() {
+        ChatQueryServiceImpl service = new ChatQueryServiceImpl();
+        assertFalse(service.isAgentDebugEnabled(null));
+
+        Agent defaultAgent = new Agent();
+        assertTrue(service.isAgentDebugEnabled(defaultAgent));
+
+        Agent simpleModeAgent = new Agent();
+        simpleModeAgent.setToolConfig("{\"simpleMode\":true}");
+        assertFalse(service.isAgentDebugEnabled(simpleModeAgent));
+    }
+
+    @Test
+    void parseContextNeedFeedbackHandlesNullAgentAndDecomposedGroups() {
+        ChatParseReq req = request();
+        ChatParseResp resp = new ChatParseResp(7L);
+        resp.setSelectedParses(Arrays.asList(parse(1, 1, 10L), parse(2, 2, 20L)));
+        ParseContext nullAgentCtx = new ParseContext(req, resp);
+        assertFalse(nullAgentCtx.needFeedback());
+
+        Agent feedbackAgent = new Agent();
+        feedbackAgent.setEnableFeedback(1);
+        ParseContext normalCtx = new ParseContext(req, resp);
+        normalCtx.setAgent(feedbackAgent);
+        assertTrue(normalCtx.needFeedback());
+
+        resp.setSubQuestionGroups(Collections.singletonList(
+                group(1, 10L, SubQuestionGroup.GroupStatus.SUCCEEDED)));
+        assertFalse(normalCtx.needFeedback());
+    }
+
+    @Test
+    void parseAndExecuteReturnsEmptyStateWhenNoSelectedParsesWithoutFailure() {
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setState(ParseResp.ParseState.COMPLETED);
+        doAnswer(invocation -> parseResponse).when(executingService).parse(any(ChatParseReq.class));
+
+        QueryResult result = executingService.parseAndExecute(request());
+
+        assertNotNull(result);
+        assertEquals(7L, result.getQueryId());
+        assertEquals(QueryState.EMPTY, result.getQueryState());
+        assertNotNull(result.getErrorMsg());
+        assertFalse(result.getErrorMsg().isBlank());
+        verify(executingService, never()).execute(any(ChatExecuteReq.class));
+    }
+
+    @Test
+    void parseAndExecuteReturnsInvalidStateWhenFailedWithoutErrorMsg() {
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setState(ParseResp.ParseState.FAILED);
+        doAnswer(invocation -> parseResponse).when(executingService).parse(any(ChatParseReq.class));
+
+        QueryResult result = executingService.parseAndExecute(request());
+
+        assertNotNull(result);
+        assertEquals(QueryState.INVALID, result.getQueryState());
+        assertNotNull(result.getErrorMsg());
+        assertFalse(result.getErrorMsg().isBlank());
+        verify(executingService, never()).execute(any(ChatExecuteReq.class));
+    }
+
+    @Test
+    void parseChainShortCircuitsAfterFirstParserProducesCandidate() {
+        ChatManageService manageService = mock(ChatManageService.class);
+        AgentService agentService = mock(AgentService.class);
+        ChatQueryServiceImpl service = new ChatQueryServiceImpl();
+        ReflectionTestUtils.setField(service, "chatManageService", manageService);
+        ReflectionTestUtils.setField(service, "agentService", agentService);
+        when(agentService.getAgent(4)).thenReturn(new Agent());
+
+        ChatQueryParser firstParser = mock(ChatQueryParser.class);
+        ChatQueryParser secondParser = mock(ChatQueryParser.class);
+        when(firstParser.accept(any(ParseContext.class))).thenReturn(true);
+        doAnswer(invocation -> {
+            ParseContext ctx = invocation.getArgument(0);
+            ctx.getResponse().setSelectedParses(Collections.singletonList(parse(1, 1, 10L)));
+            ctx.getResponse().setState(ParseResp.ParseState.COMPLETED);
+            return null;
+        }).when(firstParser).parse(any(ParseContext.class));
+
+        ReflectionTestUtils.setField(service, "chatQueryParsers",
+                Arrays.asList(firstParser, secondParser));
+        ReflectionTestUtils.setField(service, "parseResultProcessors", Collections.emptyList());
+
+        ChatParseResp resp = service.parse(request());
+
+        assertEquals(1, resp.getSelectedParses().size());
+        verify(secondParser, never()).accept(any(ParseContext.class));
+        verify(secondParser, never()).parse(any(ParseContext.class));
+    }
+
+    @Test
+    void parseChainShortCircuitsAfterInterceptionWithEmptyParses() {
+        ChatManageService manageService = mock(ChatManageService.class);
+        AgentService agentService = mock(AgentService.class);
+        ChatQueryServiceImpl service = new ChatQueryServiceImpl();
+        ReflectionTestUtils.setField(service, "chatManageService", manageService);
+        ReflectionTestUtils.setField(service, "agentService", agentService);
+        when(agentService.getAgent(4)).thenReturn(new Agent());
+
+        ChatQueryParser interceptingParser = mock(ChatQueryParser.class);
+        ChatQueryParser trailingParser = mock(ChatQueryParser.class);
+        when(interceptingParser.accept(any(ParseContext.class))).thenReturn(true);
+        doAnswer(invocation -> {
+            ParseContext ctx = invocation.getArgument(0);
+            ctx.getResponse().setDetectedBizStatus(IntentDecision.BizStatus.OUT_OF_SCOPE);
+            ctx.getResponse().setBizStatus(IntentDecision.BizStatus.OUT_OF_SCOPE);
+            ctx.getResponse().setShortCircuited(true);
+            return null;
+        }).when(interceptingParser).parse(any(ParseContext.class));
+
+        ReflectionTestUtils.setField(service, "chatQueryParsers",
+                Arrays.asList(interceptingParser, trailingParser));
+        ReflectionTestUtils.setField(service, "parseResultProcessors", Collections.emptyList());
+
+        ChatParseResp resp = service.parse(request());
+
+        assertTrue(resp.isShortCircuit());
+        assertEquals(IntentDecision.BizStatus.OUT_OF_SCOPE, resp.getDetectedBizStatus());
+        verify(trailingParser, never()).accept(any(ParseContext.class));
+        verify(trailingParser, never()).parse(any(ParseContext.class));
     }
 
     @Test

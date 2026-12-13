@@ -1743,6 +1743,9 @@ class QueryPlanner {
                     && intercept && isSmallTalkEnabled(parseContext.getAgent());
             parseContext.setPlanUncertain(result.isUncertain()
                     || bizStatus == IntentDecision.BizStatus.NEED_CLARIFICATION);
+            boolean shortCircuited = result.isBlocked() && intercept && !routeToPlainText;
+            parseContext.getResponse().setDetectedBizStatus(bizStatus);
+            parseContext.getResponse().setShortCircuited(shortCircuited);
             parseContext.getResponse().setBizStatus(
                     routeToPlainText || (result.isBlocked() && !intercept)
                             ? IntentDecision.BizStatus.NONE : bizStatus);
@@ -2210,7 +2213,9 @@ class QueryPlanner {
             }
             parseContext.setClarificationInfo(info);
             parseContext.setDecompositionWarning(null);
+            parseContext.getResponse().setDetectedBizStatus(IntentDecision.BizStatus.NEED_CLARIFICATION);
             parseContext.getResponse().setBizStatus(IntentDecision.BizStatus.NEED_CLARIFICATION);
+            parseContext.getResponse().setShortCircuited(true);
             parseContext.getResponse().setClarification(info);
             parseContext.getResponse().setState(ParseResp.ParseState.COMPLETED);
             LOGGER.info("QUERY_CLARIFICATION intercepted: type={}, options={}, reason={}",
@@ -2347,8 +2352,12 @@ class QueryPlanner {
                 plan.setRequirementCoverages(context.getIntentResult().getCoverages());
                 plan.setBlocked(plan.isBlocked() || context.getIntentResult().isBlocked());
             }
-            IntentDecision.BizStatus detected = context.getResponse().getBizStatus();
-            if (context.getIntentResult() != null && context.getIntentResult().isBlocked()) {
+            IntentDecision.BizStatus detected = context.getResponse().getDetectedBizStatus();
+            if (detected == null || detected == IntentDecision.BizStatus.NONE) {
+                detected = context.getResponse().getBizStatus();
+            }
+            if ((detected == null || detected == IntentDecision.BizStatus.NONE)
+                    && context.getIntentResult() != null && context.getIntentResult().isBlocked()) {
                 detected = context.getIntentResult().getIntent() == IntentDecision.IntentType.NON_DATA_QUERY
                         ? IntentDecision.BizStatus.NON_DATA_QUERY : IntentDecision.BizStatus.OUT_OF_SCOPE;
             }

@@ -220,6 +220,9 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                 }
             }
             for (ChatQueryParser parser : chatQueryParsers) {
+                if (parseContext.isParsingCompleted()) {
+                    break;
+                }
                 PipelineTrace.runSpi("PARSING", parser,
                         () -> parser.accept(parseContext), () -> parser.parse(parseContext));
             }
@@ -232,6 +235,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             if (PipelineTrace.isActive() && resp != null) {
                 PipelineTrace.attr("parseState", resp.getState());
                 PipelineTrace.attr("bizStatus", resp.getBizStatus());
+                PipelineTrace.attr("detectedBizStatus", resp.getDetectedBizStatus());
+                PipelineTrace.attr("shortCircuited", resp.isShortCircuit());
                 PipelineTrace.attr("selectedParseCount", resp.getSelectedParses().size());
                 if (resp.getState() == ParseResp.ParseState.FAILED) {
                     PipelineTrace.status(TraceNode.TraceStatus.FAILED);
@@ -557,11 +562,14 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             if (parseInfo.getProperties() == null) {
                 continue;
             }
-            Integer subQuestionId =
-                    toInteger(parseInfo.getProperties().get("subQuestionId"));
+            Object rawSubQuestionId = parseInfo.getProperties().get("subQuestionId");
+            Integer subQuestionId = toInteger(rawSubQuestionId);
             if (subQuestionId != null) {
                 parsesBySubQuestion.computeIfAbsent(subQuestionId, ignored -> new ArrayList<>())
                         .add(parseInfo);
+            } else if (rawSubQuestionId != null) {
+                log.warn("Ignoring invalid persisted subQuestionId for queryId={}: {}",
+                        request.getQueryId(), rawSubQuestionId);
             }
         }
         for (SubQuestionGroup group : groups) {
@@ -600,7 +608,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                     try {
                         parseResponse.setBizStatus(IntentDecision.BizStatus.valueOf(status));
                     } catch (IllegalArgumentException ignored) {
-                        log.debug("Ignoring unrecognized persisted bizStatus: {}", status);
+                        log.warn("Ignoring unrecognized persisted bizStatus for queryId={}: {}",
+                                request.getQueryId(), status);
                     }
                 });
         Agent agent = agentService == null || request.getAgentId() == null
@@ -626,8 +635,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         }
     }
 
-    private boolean isAgentDebugEnabled(Agent agent) {
-        return agent == null || agent.isDebugEnabled();
+    boolean isAgentDebugEnabled(Agent agent) {
+        return agent != null && agent.isDebugEnabled();
     }
 
     private void persistTracePhase(Long queryId, String phase, TraceNode root) {
@@ -648,22 +657,23 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             return blocked;
         }
         if (CollectionUtils.isEmpty(parseResp.getSelectedParses())) {
-            if (("FAILED".equals(parseResp.getDecompositionStatus())
-                    || parseResp.getState() == ParseResp.ParseState.FAILED)
-                    && StringUtils.isNotBlank(parseResp.getErrorMsg())) {
-                QueryResult failed = new QueryResult();
-                failed.setQueryId(parseResp.getQueryId());
-                failed.setQueryState(QueryState.INVALID);
-                failed.setDecompositionStatus(parseResp.getDecompositionStatus());
-                failed.setBizStatus(parseResp.getBizStatus());
-                failed.setDecompositionWarning(parseResp.getDecompositionWarning());
-                failed.setErrorMsg(parseResp.getErrorMsg());
-                return failed;
+            boolean parseFailed = "FAILED".equals(parseResp.getDecompositionStatus())
+                    || parseResp.getState() == ParseResp.ParseState.FAILED;
+            QueryResult emptyOrFailed = new QueryResult();
+            emptyOrFailed.setQueryId(parseResp.getQueryId());
+            emptyOrFailed.setQueryState(parseFailed ? QueryState.INVALID : QueryState.EMPTY);
+            emptyOrFailed.setDecompositionStatus(parseResp.getDecompositionStatus());
+            emptyOrFailed.setBizStatus(parseResp.getBizStatus());
+            emptyOrFailed.setDecompositionWarning(parseResp.getDecompositionWarning());
+            emptyOrFailed.setErrorMsg(StringUtils.defaultIfBlank(
+                    parseResp.getErrorMsg(),
+                    parseFailed ? "语义解析失败，请稍后重试。" : "未找到匹配的查询候选。"));
+            if (!parseFailed) {
+                log.info("chatId:{}, agentId:{}, queryText:{}, parse completed with no selectedParses (state={})",
+                        chatParseReq.getChatId(), chatParseReq.getAgentId(),
+                        chatParseReq.getQueryText(), parseResp.getState());
             }
-            log.debug("chatId:{}, agentId:{}, queryText:{}, parseResp.getSelectedParses() is empty",
-                    chatParseReq.getChatId(), chatParseReq.getAgentId(),
-                    chatParseReq.getQueryText());
-            return null;
+            return emptyOrFailed;
         }
         if (!CollectionUtils.isEmpty(parseResp.getSubQuestionGroups())) {
             return executeSubQuestionGroups(chatParseReq, parseResp, dependencyDepth);
@@ -696,11 +706,6 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         return result;
     }
 
-    private boolean isBusinessRejection(IntentDecision.BizStatus bizStatus) {
-        return bizStatus == IntentDecision.BizStatus.NON_DATA_QUERY
-                || bizStatus == IntentDecision.BizStatus.OUT_OF_SCOPE;
-    }
-
     private boolean isActiveClarification(ChatParseResp parseResp) {
         return parseResp != null
                 && parseResp.getBizStatus() == IntentDecision.BizStatus.NEED_CLARIFICATION
@@ -709,9 +714,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     }
 
     private boolean isShortCircuitParse(ChatParseResp parseResp) {
-        return parseResp != null
-                && (isBusinessRejection(parseResp.getBizStatus())
-                        || isActiveClarification(parseResp));
+        return parseResp != null && parseResp.isShortCircuit();
     }
 
     private QueryResult buildBlockedResult(ChatParseResp parseResp) {
@@ -725,6 +728,11 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         blocked.setDecompositionWarning(parseResp.getDecompositionWarning());
         if (isActiveClarification(parseResp)) {
             blocked.setTextResult(parseResp.getClarification().getQuestion());
+        } else if (parseResp.getBizStatus() == IntentDecision.BizStatus.NON_DATA_QUERY) {
+            blocked.setTextResult(StringUtils.firstNonBlank(
+                    parseResp.getAgentIntro(),
+                    parseResp.getErrorMsg(),
+                    "当前问题不属于数据查询范围，请输入您想查询的数据问题。"));
         }
         if (parseResp.getBizStatus() == IntentDecision.BizStatus.OUT_OF_SCOPE
                 && StringUtils.isNotBlank(parseResp.getErrorMsg())) {

@@ -20,7 +20,7 @@ public class PlainTextParser implements ChatQueryParser {
                 || parseContext.getResponse() == null) {
             return false;
         }
-        if (!parseContext.getResponse().getSelectedParses().isEmpty()) {
+        if (parseContext.isParsingCompleted()) {
             return false;
         }
         return !parseContext.getAgent().containsAnyTool() || parseContext.isRouteToPlainText();

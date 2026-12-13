@@ -3,6 +3,7 @@ package com.tencent.supersonic.chat.server.executor;
 import com.tencent.supersonic.chat.api.pojo.request.ChatExecuteReq;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
 import com.tencent.supersonic.chat.server.agent.Agent;
+import com.tencent.supersonic.chat.server.parser.PlainTextParser;
 import com.tencent.supersonic.chat.server.pojo.ChatContext;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.pojo.ExecuteContext;
@@ -24,6 +25,8 @@ import org.mockito.MockedStatic;
 import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -167,6 +170,24 @@ class SqlExecutorTest {
             assertEquals(QueryState.SUCCESS, result.getQueryState());
             verify(memoryService, never()).createMemory(any());
         }
+    }
+
+    @Test
+    void acceptValidatesQueryModeAndExecutableSql() {
+        SqlExecutor executor = new SqlExecutor();
+        assertFalse(executor.accept(null));
+        assertFalse(executor.accept(new ExecuteContext(new ChatExecuteReq())));
+
+        ExecuteContext plainTextCtx = buildExecuteContext(false);
+        plainTextCtx.getParseInfo().setQueryMode(PlainTextParser.QUERY_MODE);
+        assertFalse(executor.accept(plainTextCtx));
+
+        ExecuteContext blankSqlCtx = buildExecuteContext(false);
+        blankSqlCtx.getParseInfo().getSqlInfo().setCorrectedS2SQL("  ");
+        assertFalse(executor.accept(blankSqlCtx));
+
+        ExecuteContext validSqlCtx = buildExecuteContext(false);
+        assertTrue(executor.accept(validSqlCtx));
     }
 
     private ExecuteContext buildExecuteContext(boolean decompositionChild) {

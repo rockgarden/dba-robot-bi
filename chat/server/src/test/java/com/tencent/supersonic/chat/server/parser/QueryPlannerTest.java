@@ -519,6 +519,9 @@ class QueryPlannerTest {
             nl2sqlParser.parse(context);
             assertTrue(context.isRouteToPlainText());
             assertEquals(IntentDecision.BizStatus.NONE, context.getResponse().getBizStatus());
+            assertEquals(IntentDecision.BizStatus.NON_DATA_QUERY,
+                    context.getResponse().getDetectedBizStatus());
+            assertFalse(context.getResponse().isShortCircuit());
             assertTrue(context.getResponse().getSelectedParses().isEmpty());
             org.mockito.Mockito.verify(chatLayerService, org.mockito.Mockito.never())
                     .map(any(QueryNLReq.class));
@@ -565,6 +568,9 @@ class QueryPlannerTest {
             assertFalse(intercepted);
             assertFalse(context.isRouteToPlainText());
             assertEquals(IntentDecision.BizStatus.NONE, context.getResponse().getBizStatus());
+            assertEquals(IntentDecision.BizStatus.NON_DATA_QUERY,
+                    context.getResponse().getDetectedBizStatus());
+            assertFalse(context.getResponse().isShortCircuit());
         }
     }
 

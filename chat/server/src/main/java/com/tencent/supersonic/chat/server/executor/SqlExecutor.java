@@ -2,6 +2,8 @@ package com.tencent.supersonic.chat.server.executor;
 
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryStatus;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
+import com.tencent.supersonic.chat.server.parser.PlainTextParser;
+import com.tencent.supersonic.chat.server.plugin.PluginQueryManager;
 import com.tencent.supersonic.chat.server.pojo.ChatContext;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.pojo.ExecuteContext;
@@ -28,7 +30,16 @@ public class SqlExecutor implements ChatQueryExecutor {
 
     @Override
     public boolean accept(ExecuteContext executeContext) {
-        return true;
+        if (executeContext == null || executeContext.getParseInfo() == null) {
+            return false;
+        }
+        SemanticParseInfo parseInfo = executeContext.getParseInfo();
+        if (PlainTextParser.QUERY_MODE.equals(parseInfo.getQueryMode())
+                || PluginQueryManager.isPluginQuery(parseInfo.getQueryMode())) {
+            return false;
+        }
+        return Objects.nonNull(parseInfo.getSqlInfo())
+                && StringUtils.isNotBlank(parseInfo.getSqlInfo().getCorrectedS2SQL());
     }
 
     @SneakyThrows

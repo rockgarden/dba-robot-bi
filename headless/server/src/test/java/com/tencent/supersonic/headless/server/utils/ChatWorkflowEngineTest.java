@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -222,6 +223,88 @@ class ChatWorkflowEngineTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void testMultiFactRewrittenFlag_skipsPhysicalCorrectorWithoutMagicTableName() {
+        List<String> physicalCorrected = new CopyOnWriteArrayList<>();
+        SemanticQuery q1 = stubQuery("SQL_MULTI_FACT");
+        String physicalSql = "WITH custom_fact_cte AS (SELECT 1) SELECT * FROM custom_fact_cte";
+
+        ChatWorkflowEngine engine = newEngine(
+                ParserConfig.CANDIDATE_STRATEGY_LAZY_FALLBACK,
+                Lists.newArrayList(
+                        recordingSemanticCorrector(new CopyOnWriteArrayList<>()),
+                        recordingPhysicalCorrector(physicalCorrected)),
+                Runnable::run,
+                sql -> SemanticTranslateResp.builder()
+                        .isOk(true)
+                        .querySQL(physicalSql)
+                        .multiFactRewritten(true)
+                        .build());
+
+        ChatQueryContext ctx = buildContext(Collections.singletonList(q1));
+        engine.start(ChatWorkflowState.S2SQL_CORRECTING, ctx);
+
+        assertEquals(ParseResp.ParseState.COMPLETED, ctx.getParseResp().getState());
+        assertTrue(q1.getParseInfo().getSqlInfo().isMultiFactRewritten());
+        assertTrue(physicalCorrected.isEmpty());
+        assertEquals(physicalSql, q1.getParseInfo().getSqlInfo().getQuerySQL());
+    }
+
+    @Test
+    void testPhysicalSqlContainingS2Fact1SubstringWithoutFlag_runsPhysicalCorrector() {
+        List<String> physicalCorrected = new CopyOnWriteArrayList<>();
+        SemanticQuery q1 = stubQuery("SQL_REGULAR");
+        String physicalSql = "SELECT count(*) FROM biz_s2_fact_1_log";
+
+        ChatWorkflowEngine engine = newEngine(
+                ParserConfig.CANDIDATE_STRATEGY_LAZY_FALLBACK,
+                Lists.newArrayList(
+                        recordingSemanticCorrector(new CopyOnWriteArrayList<>()),
+                        recordingPhysicalCorrector(physicalCorrected)),
+                Runnable::run,
+                sql -> SemanticTranslateResp.builder()
+                        .isOk(true)
+                        .querySQL(physicalSql)
+                        .multiFactRewritten(false)
+                        .build());
+
+        ChatQueryContext ctx = buildContext(Collections.singletonList(q1));
+        engine.start(ChatWorkflowState.S2SQL_CORRECTING, ctx);
+
+        assertEquals(ParseResp.ParseState.COMPLETED, ctx.getParseResp().getState());
+        assertFalse(q1.getParseInfo().getSqlInfo().isMultiFactRewritten());
+        assertEquals(Collections.singletonList(physicalSql), physicalCorrected);
+        assertEquals(physicalSql + " /* phys */", q1.getParseInfo().getSqlInfo().getQuerySQL());
+    }
+
+    @Test
+    void testNullWorkflowState_marksFailedInsteadOfSilentlyCompleting() {
+        ChatWorkflowEngine engine = newEngine(
+                ParserConfig.CANDIDATE_STRATEGY_LAZY_FALLBACK,
+                Collections.emptyList(),
+                Runnable::run,
+                sql -> SemanticTranslateResp.builder().isOk(true).querySQL("SELECT 1").build());
+
+        ChatQueryContext ctx = buildContext(Collections.emptyList());
+        engine.start(null, ctx);
+
+        assertEquals(ChatWorkflowState.FINISHED, ctx.getChatWorkflowState());
+        assertEquals(ParseResp.ParseState.FAILED, ctx.getParseResp().getState());
+        assertNotNull(ctx.getParseResp().getErrorMsg());
+        assertTrue(ctx.getParseResp().getErrorMsg().contains("Unsupported chat workflow state"));
+    }
+
+    @Test
+    void testChatWorkflowState_containsOnlyActiveStates() {
+        List<String> names = Lists.newArrayList();
+        for (ChatWorkflowState state : ChatWorkflowState.values()) {
+            names.add(state.name());
+        }
+        assertFalse(names.contains("VALIDATING"));
+        assertFalse(names.contains("SQL_CORRECTING"));
+        assertFalse(names.contains("PROCESSING"));
     }
 
     private ChatWorkflowEngine newEngine(String strategy,

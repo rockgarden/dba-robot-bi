@@ -94,7 +94,15 @@ public class ParseContext {
 
     public boolean enableNL2SQL() {
         return Objects.nonNull(agent) && agent.containsDatasetTool()
-                && response.getSelectedParses().size() == 0;
+                && !isParsingCompleted();
+    }
+
+    /** 当前解析链是否已完成（已命中前置拦截短路或已产出候选解析），调用方应立即中断后续 Parser。 */
+    public boolean isParsingCompleted() {
+        if (response == null) {
+            return false;
+        }
+        return response.isShortCircuit() || !response.getSelectedParses().isEmpty();
     }
 
     public boolean enableLLM() {
@@ -102,7 +110,8 @@ public class ParseContext {
     }
 
     public boolean needFeedback() {
-        return agent.enableFeedback() && !request.isDecompositionChild()
+        return Objects.nonNull(agent) && agent.enableFeedback()
+                && !request.isDecompositionChild()
                 && (Objects.isNull(request.getSelectedParse())
                 && response.getSelectedParses().size() > 1
                 && response.getSubQuestionGroups().isEmpty());

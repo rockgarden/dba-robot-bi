@@ -10,7 +10,8 @@ public class PluginExecutor implements ChatQueryExecutor {
 
     @Override
     public boolean accept(ExecuteContext executeContext) {
-        return PluginQueryManager.isPluginQuery(executeContext.getParseInfo().getQueryMode());
+        return executeContext != null && executeContext.getParseInfo() != null
+                && PluginQueryManager.isPluginQuery(executeContext.getParseInfo().getQueryMode());
     }
 
     @Override
