@@ -5,6 +5,8 @@ import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AggOperatorEnum;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.headless.api.pojo.Dimension;
 import com.tencent.supersonic.headless.api.pojo.DimensionTimeTypeParams;
@@ -111,6 +113,17 @@ class ModelServiceImplTest {
         metric.setBizName("order_amount");
         metric.setDescription("订单商品金额合计");
 
+        ModelDetail modelDetail = new ModelDetail();
+        modelDetail.setTableQuery("dw_order_fact");
+        modelDetail.setIdentifiers(List.of(new Identify("订单ID", "primary", "order_id")));
+        modelDetail.setMeasures(List.of(new Measure("运费", "shipping_fee", "shipping_fee", "sum", "元", 0)));
+        ModelDO modelDO = new ModelDO();
+        modelDO.setId(12L);
+        modelDO.setName("订单模型");
+        modelDO.setBizName("order_model");
+        modelDO.setModelDetail(JsonUtil.toString(modelDetail));
+
+        Mockito.when(modelRepository.getModelById(12L)).thenReturn(modelDO);
         Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
                 .thenReturn(List.of(dimension));
         Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class)))
@@ -121,10 +134,14 @@ class ModelServiceImplTest {
         String result = modelService.mockModelDescription(req, User.getDefaultUser());
 
         Assertions.assertEquals("订单履约及金额分析", result);
+        Assertions.assertEquals("dw_order_fact", req.getTableName());
+        Assertions.assertEquals(1, req.getIdentifiers().size());
+        Assertions.assertEquals(1, req.getMeasures().size());
         Assertions.assertEquals(List.of(dimension), req.getDimensions());
         Assertions.assertEquals(List.of(metric), req.getMetrics());
         MetaFilter expectedFilter = new MetaFilter();
         expectedFilter.setModelIds(Lists.newArrayList(12L));
+        expectedFilter.setStatus(StatusEnum.ONLINE.getCode());
         Mockito.verify(dimensionService).getDimensions(expectedFilter);
         Mockito.verify(metricService).getMetrics(expectedFilter);
         Mockito.verify(aliasGenerateHelper).generateModelDescription(req);
@@ -132,11 +149,59 @@ class ModelServiceImplTest {
 
     @Test
     void mockModelDescriptionRequiresModelId() {
-        ModelServiceImpl modelService = new ModelServiceImpl(null, null, null, null, null, null,
-                null, null, null, null);
+        ModelRepository modelRepository = Mockito.mock(ModelRepository.class);
+        DimensionService dimensionService = Mockito.mock(DimensionService.class);
+        MetricService metricService = Mockito.mock(MetricService.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(modelRepository, null,
+                dimensionService, metricService, null, null, null, null, null, null);
 
-        Assertions.assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(InvalidArgumentException.class,
                 () -> modelService.mockModelDescription(new ModelDescReq(), User.getDefaultUser()));
+
+        ModelDescReq noNameReq = new ModelDescReq();
+        noNameReq.setModelId(12L);
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> modelService.mockModelDescription(noNameReq, User.getDefaultUser()));
+
+        ModelDescReq emptyFieldsReq = new ModelDescReq();
+        emptyFieldsReq.setModelId(12L);
+        emptyFieldsReq.setName("空模型");
+        Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class))).thenReturn(List.of());
+        Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class))).thenReturn(List.of());
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> modelService.mockModelDescription(emptyFieldsReq, User.getDefaultUser()));
+    }
+
+    @Test
+    void mockModelDescriptionThrowsCommonExceptionOnLlmFailureOrBlank() {
+        ModelRepository modelRepository = Mockito.mock(ModelRepository.class);
+        DimensionService dimensionService = Mockito.mock(DimensionService.class);
+        MetricService metricService = Mockito.mock(MetricService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(modelRepository, null,
+                dimensionService, metricService, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DimensionResp dim = new DimensionResp();
+        dim.setName("下单日期");
+        Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
+                .thenReturn(List.of(dim));
+        Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class)))
+                .thenReturn(List.of());
+
+        ModelDescReq req = new ModelDescReq();
+        req.setModelId(12L);
+        req.setName("订单模型");
+
+        Mockito.when(aliasGenerateHelper.generateModelDescription(req)).thenReturn("   ");
+        Assertions.assertThrows(CommonException.class,
+                () -> modelService.mockModelDescription(req, User.getDefaultUser()));
+
+        Mockito.when(aliasGenerateHelper.generateModelDescription(req))
+                .thenThrow(new RuntimeException("llm timeout"));
+        CommonException ex = Assertions.assertThrows(CommonException.class,
+                () -> modelService.mockModelDescription(req, User.getDefaultUser()));
+        Assertions.assertTrue(ex.getMessage().contains("llm timeout"));
     }
 
     @Test

@@ -1,7 +1,7 @@
 // 文件: D:\code\idea\supersonic-en\webapp\packages\supersonic-fe\src\pages\SemanticModel\View\components\DatasetCreateForm.tsx
 
-import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
-import { Form, Input, Select, Spin, Space, Button, Tooltip } from 'antd';
+import { useState, useEffect, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
+import { Alert, Form, Input, Select, Spin, Space, Button, Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import type { Ref } from 'react';
 import styles from '../../components/style.less';
@@ -24,6 +24,14 @@ import ManualCorrectionLock, {
 import FieldLabelWithActions from '../../components/FieldLabelWithActions';
 import useManualCorrectionGenerate from '../../components/useManualCorrectionGenerate';
 import { MANUAL_CORRECTION_KEYS } from '../../constant';
+import {
+  DATASET_DESC_MODEL_SNAPSHOTS_KEY,
+  ModelDescriptionSnapshotMap,
+  buildModelDescriptionSnapshots,
+  detectStaleModelDescriptions,
+  getActiveAssociatedModelIds,
+  resolveSnapshotsForSave,
+} from './datasetDescriptionSync';
 
 const FormItem = Form.Item;
 
@@ -44,6 +52,12 @@ const DatasetCreateForm = forwardRef(
     const [, setSaveLoading] = useState<boolean>(false);
     const [dimensionLoading, setDimensionLoading] = useState<boolean>(false);
     const [descLlmLoading, setDescLlmLoading] = useState<boolean>(false);
+    const [syncedSnapshots, setSyncedSnapshots] = useState<ModelDescriptionSnapshotMap | undefined>(
+      () => datasetItem?.dataSetDetail?.ext?.[DATASET_DESC_MODEL_SNAPSHOTS_KEY],
+    );
+    const [activeModelConfigs, setActiveModelConfigs] = useState<
+      ISemantic.IDatasetModelConfigItem[] | undefined
+    >(() => datasetItem?.dataSetDetail?.dataSetModelConfigs);
     const [selectedModelItem, setSelectedModelItem] = useState<ISemantic.IModelItem | undefined>(
       modelList[0],
     );
@@ -70,7 +84,28 @@ const DatasetCreateForm = forwardRef(
       form.setFieldsValue({
         ...datasetItem,
       });
+      setSyncedSnapshots(datasetItem?.dataSetDetail?.ext?.[DATASET_DESC_MODEL_SNAPSHOTS_KEY]);
+      setActiveModelConfigs(datasetItem?.dataSetDetail?.dataSetModelConfigs);
     }, [datasetItem]);
+
+    const staleModelDescInfo = useMemo(
+      () =>
+        detectStaleModelDescriptions({
+          datasetItem,
+          activeModelConfigs,
+          modelList,
+          currentSnapshots: syncedSnapshots,
+        }),
+      [datasetItem, activeModelConfigs, modelList, syncedSnapshots],
+    );
+
+    const acknowledgeLatestModelSnapshots = () => {
+      const effectiveConfigs = Array.isArray(activeModelConfigs)
+        ? activeModelConfigs
+        : datasetItem?.dataSetDetail?.dataSetModelConfigs;
+      const activeIds = getActiveAssociatedModelIds(effectiveConfigs);
+      setSyncedSnapshots(buildModelDescriptionSnapshots(activeIds, modelList));
+    };
 
     const [dimensionList, setDimensionList] = useState<ISemantic.IDimensionItem[]>();
     const [metricList, setMetricList] = useState<ISemantic.IMetricItem[]>();
@@ -108,7 +143,7 @@ const DatasetCreateForm = forwardRef(
       targetField: 'description',
       generate: async () => {
         const fieldsValue = form.getFieldsValue();
-        const viewModelConfigsMap = configTableRef?.current.getViewModelConfigs() || {};
+        const viewModelConfigsMap = configTableRef?.current?.getViewModelConfigs?.() || {};
         return mockDataSetDescription({
           ...datasetItem,
           ...fieldsValue,
@@ -119,6 +154,9 @@ const DatasetCreateForm = forwardRef(
         });
       },
       setLoading: setDescLlmLoading,
+      onSuccess: () => {
+        acknowledgeLatestModelSnapshots();
+      },
       messages: {
         locked: '数据集描述已锁定，未覆盖',
         success: '数据集描述已生成',
@@ -129,14 +167,40 @@ const DatasetCreateForm = forwardRef(
 
     const handleConfirm = async () => {
       const fieldsValue = await form.validateFields();
-      const viewModelConfigsMap = configTableRef?.current.getViewModelConfigs() || {};
+      const viewModelConfigsMap = configTableRef?.current?.getViewModelConfigs?.() || {};
+      const dataSetModelConfigs = Object.values(
+        viewModelConfigsMap,
+      ) as ISemantic.IDatasetModelConfigItem[];
+      const activeModelIds = getActiveAssociatedModelIds(dataSetModelConfigs);
+      const descriptionChanged =
+        (fieldsValue.description || '').trim() !== (datasetItem?.description || '').trim();
+      const currentStale = detectStaleModelDescriptions({
+        datasetItem,
+        activeModelConfigs: dataSetModelConfigs,
+        modelList,
+        currentSnapshots: syncedSnapshots,
+      });
+      const nextSnapshots = resolveSnapshotsForSave({
+        isCreate: !datasetItem?.id,
+        descriptionChanged,
+        staleResult: currentStale,
+        existingSnapshots: syncedSnapshots,
+        activeModelIds,
+        modelList,
+      });
 
       const queryData: ISemantic.IModelItem = {
         ...datasetItem,
         ...fieldsValue,
         dataSetDetail: {
-          ...fieldsValue.dataSetDetail,
-          dataSetModelConfigs: Object.values(viewModelConfigsMap),
+          ...(datasetItem?.dataSetDetail || {}),
+          ...(fieldsValue.dataSetDetail || {}),
+          ext: {
+            ...(datasetItem?.dataSetDetail?.ext || {}),
+            ...(fieldsValue.dataSetDetail?.ext || {}),
+            [DATASET_DESC_MODEL_SNAPSHOTS_KEY]: nextSnapshots,
+          },
+          dataSetModelConfigs,
         },
         domainId,
       };
@@ -144,6 +208,8 @@ const DatasetCreateForm = forwardRef(
       const { code, msg } = await (!queryData.id ? createView : updateView)(queryData);
       setSaveLoading(false);
       if (code === 200) {
+        setActiveModelConfigs(dataSetModelConfigs);
+        setSyncedSnapshots(nextSnapshots);
         onSubmit?.(queryData);
         message.success('保存成功');
       } else {
@@ -183,6 +249,7 @@ const DatasetCreateForm = forwardRef(
                 metricList={metricList}
                 modelItem={selectedModelItem}
                 viewItem={datasetItem}
+                onConfigsChange={setActiveModelConfigs}
                 ref={configTableRef}
               />
             </Spin>
@@ -257,6 +324,43 @@ const DatasetCreateForm = forwardRef(
               <ManualCorrectionLockField
                 name={['dataSetDetail', 'ext', MANUAL_CORRECTION_KEYS.description]}
               />
+              {staleModelDescInfo.isStale && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 8 }}
+                  message={
+                    manualDescription
+                      ? `关联模型（${staleModelDescInfo.changedModels
+                          .map((m) => m.name)
+                          .join('、')}）的描述已更新；当前数据集描述已人工锁定，请按需核对或解锁后重新生成。`
+                      : `关联模型（${staleModelDescInfo.changedModels
+                          .map((m) => m.name)
+                          .join('、')}）的描述已更新，建议重新生成或核对数据集描述。`
+                  }
+                  action={
+                    <Space size={4}>
+                      {!manualDescription && (
+                        <Button
+                          type="link"
+                          size="small"
+                          loading={descLlmLoading}
+                          onClick={generatorDataSetDescription}
+                        >
+                          立即重新生成
+                        </Button>
+                      )}
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={acknowledgeLatestModelSnapshots}
+                      >
+                        {manualDescription ? '已知晓' : '忽略提醒'}
+                      </Button>
+                    </Space>
+                  }
+                />
+              )}
               <FormItem name="description" noStyle>
                 <Input.TextArea placeholder="请输入数据集描述" rows={3} />
               </FormItem>

@@ -2,6 +2,8 @@ package com.tencent.supersonic.headless.server.utils;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONException;
+import com.tencent.supersonic.headless.api.pojo.Identify;
+import com.tencent.supersonic.headless.api.pojo.Measure;
 import com.tencent.supersonic.headless.api.pojo.SchemaItem;
 import com.tencent.supersonic.headless.api.pojo.request.ModelDescReq;
 import com.tencent.supersonic.headless.api.pojo.response.DimensionResp;
@@ -24,12 +26,13 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -47,7 +50,7 @@ public class AliasGenerateHelper {
     private static final Pattern CODE_FENCE_PATTERN =
             Pattern.compile("^```[a-zA-Z0-9_-]*\\s*\\n?([\\s\\S]*?)\\n?```$");
     private static final Pattern LEADING_DESC_PREFIX_PATTERN = Pattern.compile(
-            "^(?:数据集(?:业务)?描述|业务描述|描述|Dataset\\s+Description|Description)\\s*[:：]\\s*",
+            "^(?:(?:数据集|模型)(?:业务)?描述|业务描述|描述|(?:Dataset|Model)\\s+Description|Description)\\s*[:：]\\s*",
             Pattern.CASE_INSENSITIVE);
 
     public String generateAlias(String mockType, String name, String bizName, String table,
@@ -138,10 +141,10 @@ public class AliasGenerateHelper {
     public String generateDataSetDescription(String name, String bizName,
             List<? extends SchemaItem> models, List<? extends SchemaItem> dimensions,
             List<? extends SchemaItem> metrics, String desc, String customPrompt) {
-        List<? extends SchemaItem> dedupDims = prioritizeSchemaItems(deduplicateSchemaItems(dimensions));
-        List<? extends SchemaItem> dedupMetrics = prioritizeSchemaItems(deduplicateSchemaItems(metrics));
-        String metadataJson = buildDataSetDescriptionMetadataJson(
-                name, bizName, models, dedupDims, dedupMetrics, desc);
+        List<SchemaItem> prioritizedDims = prioritizeSchemaItems(deduplicateSchemaItems(dimensions));
+        List<SchemaItem> prioritizedMetrics = prioritizeSchemaItems(deduplicateSchemaItems(metrics));
+        String metadataJson = serializeDataSetDescriptionMetadataJson(
+                name, bizName, models, prioritizedDims, prioritizedMetrics, desc);
 
         Map<String, Object> variable = new HashMap<>();
         variable.put("metadata", metadataJson);
@@ -150,8 +153,8 @@ public class AliasGenerateHelper {
         variable.put("name", StringUtils.defaultString(name));
         variable.put("bizName", StringUtils.defaultString(bizName));
         variable.put("desc", StringUtils.defaultString(desc));
-        variable.put("dimensions", JSON.toJSONString(toCompactMetadata(dedupDims, MAX_DATASET_DESC_FIELDS)));
-        variable.put("metrics", JSON.toJSONString(toCompactMetadata(dedupMetrics, MAX_DATASET_DESC_FIELDS)));
+        variable.put("dimensions", JSON.toJSONString(toCompactMetadata(prioritizedDims, MAX_DATASET_DESC_FIELDS)));
+        variable.put("metrics", JSON.toJSONString(toCompactMetadata(prioritizedMetrics, MAX_DATASET_DESC_FIELDS)));
 
         RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
                 .render(PROMPT_DATASET_DESC, variable);
@@ -165,6 +168,15 @@ public class AliasGenerateHelper {
     String buildDataSetDescriptionMetadataJson(String name, String bizName,
             List<? extends SchemaItem> models, List<? extends SchemaItem> dimensions,
             List<? extends SchemaItem> metrics, String desc) {
+        List<SchemaItem> prioritizedDims = prioritizeSchemaItems(deduplicateSchemaItems(dimensions));
+        List<SchemaItem> prioritizedMetrics = prioritizeSchemaItems(deduplicateSchemaItems(metrics));
+        return serializeDataSetDescriptionMetadataJson(
+                name, bizName, models, prioritizedDims, prioritizedMetrics, desc);
+    }
+
+    private String serializeDataSetDescriptionMetadataJson(String name, String bizName,
+            List<? extends SchemaItem> models, List<SchemaItem> prioritizedDims,
+            List<SchemaItem> prioritizedMetrics, String desc) {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("name", StringUtils.defaultString(name));
         if (StringUtils.isNotBlank(bizName)) {
@@ -180,8 +192,6 @@ public class AliasGenerateHelper {
             metadata.put("models", modelItems);
         }
 
-        List<? extends SchemaItem> prioritizedDims = prioritizeSchemaItems(deduplicateSchemaItems(dimensions));
-        List<? extends SchemaItem> prioritizedMetrics = prioritizeSchemaItems(deduplicateSchemaItems(metrics));
         metadata.put("dimensions", toCompactMetadata(prioritizedDims, MAX_DATASET_DESC_FIELDS));
         if (prioritizedDims.size() > MAX_DATASET_DESC_FIELDS) {
             metadata.put("totalDimensions", prioritizedDims.size());
@@ -280,12 +290,13 @@ public class AliasGenerateHelper {
                 break;
             }
             Map<String, Object> map = new LinkedHashMap<>();
-            if (StringUtils.isNotBlank(item.getName())) {
-                map.put("name", item.getName().trim());
+            String trimmedName = StringUtils.trimToNull(item.getName());
+            String trimmedBizName = StringUtils.trimToNull(item.getBizName());
+            if (trimmedName != null) {
+                map.put("name", trimmedName);
             }
-            if (StringUtils.isNotBlank(item.getBizName())
-                    && !StringUtils.equals(item.getName(), item.getBizName())) {
-                map.put("bizName", item.getBizName().trim());
+            if (trimmedBizName != null && !StringUtils.equals(trimmedName, trimmedBizName)) {
+                map.put("bizName", trimmedBizName);
             }
             if (item instanceof DimensionResp dim && dim.getType() != null) {
                 String typeName = dim.getType().name();
@@ -339,21 +350,207 @@ public class AliasGenerateHelper {
     }
 
     public String generateModelDescription(ModelDescReq req) {
+        if (req == null) {
+            return "";
+        }
+        List<SchemaItem> prioritizedDims =
+                prioritizeSchemaItems(deduplicateSchemaItems(req.getDimensions()));
+        List<SchemaItem> prioritizedMetrics =
+                prioritizeSchemaItems(deduplicateSchemaItems(req.getMetrics()));
+        String metadataJson = buildModelDescriptionMetadataJson(req, prioritizedDims, prioritizedMetrics);
+
         Map<String, Object> variable = new HashMap<>();
+        variable.put("metadata", metadataJson);
+        variable.put("customPrompt", formatCustomPromptRule(req.getPrompt()));
+        // 兼容外部自定义 v1 覆盖模板的旧变量名（内置 v2 模板仅消费 metadata 与 customPrompt）
         variable.put("name", StringUtils.defaultString(req.getName()));
         variable.put("bizName", StringUtils.defaultString(req.getBizName()));
         variable.put("description", StringUtils.defaultString(req.getDescription()));
-        variable.put("dimensions", JSON.toJSONString(toDescriptionMetadata(req.getDimensions())));
-        variable.put("metrics", JSON.toJSONString(toDescriptionMetadata(req.getMetrics())));
-        variable.put("customPrompt", formatCustomPromptPrefix(req.getPrompt()));
+        variable.put("dimensions",
+                JSON.toJSONString(toCompactMetadata(prioritizedDims, MAX_DATASET_DESC_FIELDS)));
+        variable.put("metrics",
+                JSON.toJSONString(toCompactMetadata(prioritizedMetrics, MAX_DATASET_DESC_FIELDS)));
 
-        Prompt prompt = PromptRegistry.getInstance()
-                .render(PROMPT_MODEL_DESC, variable)
-                .toLangChainPrompt();
-        String response = getChatCompletion(prompt);
-        KeyPipelineLogUtils.logModelCall(keyPipelineLog,
-                "AliasGenerateHelper.generateModelDescription", null, prompt.text(), response);
-        return response != null ? response.trim() : "";
+        RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
+                .render(PROMPT_MODEL_DESC, variable);
+        Prompt prompt = renderedPrompt.toLangChainPrompt();
+        String response = KeyPipelineLogUtils.timedCall(keyPipelineLog,
+                "AliasGenerateHelper.generateModelDescription", req.getName(), renderedPrompt,
+                () -> getChatCompletion(prompt));
+        return cleanPlainDescription(response);
+    }
+
+    String buildModelDescriptionMetadataJson(ModelDescReq req) {
+        List<SchemaItem> prioritizedDims =
+                prioritizeSchemaItems(deduplicateSchemaItems(req.getDimensions()));
+        List<SchemaItem> prioritizedMetrics =
+                prioritizeSchemaItems(deduplicateSchemaItems(req.getMetrics()));
+        return buildModelDescriptionMetadataJson(req, prioritizedDims, prioritizedMetrics);
+    }
+
+    private String buildModelDescriptionMetadataJson(ModelDescReq req,
+            List<SchemaItem> prioritizedDims, List<SchemaItem> prioritizedMetrics) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("name", StringUtils.defaultString(req.getName()));
+        if (StringUtils.isNotBlank(req.getBizName())) {
+            metadata.put("bizName", req.getBizName().trim());
+        }
+        if (StringUtils.isNotBlank(req.getTableName())) {
+            metadata.put("tableName", req.getTableName().trim());
+        }
+        if (StringUtils.isNotBlank(req.getDescription())) {
+            metadata.put("currentDesc", req.getDescription().trim());
+        }
+
+        List<Map<String, Object>> identifierItems =
+                toCompactIdentifiers(req.getIdentifiers(), MAX_DATASET_DESC_FIELDS);
+        if (!identifierItems.isEmpty()) {
+            metadata.put("identifiers", identifierItems);
+        }
+
+        metadata.put("dimensions", toCompactMetadata(prioritizedDims, MAX_DATASET_DESC_FIELDS));
+        if (prioritizedDims.size() > MAX_DATASET_DESC_FIELDS) {
+            metadata.put("totalDimensions", prioritizedDims.size());
+        }
+
+        metadata.put("metrics", toCompactMetadata(prioritizedMetrics, MAX_DATASET_DESC_FIELDS));
+        if (prioritizedMetrics.size() > MAX_DATASET_DESC_FIELDS) {
+            metadata.put("totalMetrics", prioritizedMetrics.size());
+        }
+
+        List<Map<String, Object>> allUnpublishedMeasures =
+                toCompactUnpublishedMeasures(req.getMeasures(), prioritizedMetrics);
+        if (!allUnpublishedMeasures.isEmpty()) {
+            metadata.put("measures", allUnpublishedMeasures.size() > MAX_DATASET_DESC_FIELDS
+                    ? allUnpublishedMeasures.subList(0, MAX_DATASET_DESC_FIELDS)
+                    : allUnpublishedMeasures);
+            if (allUnpublishedMeasures.size() > MAX_DATASET_DESC_FIELDS) {
+                metadata.put("totalMeasures", allUnpublishedMeasures.size());
+            }
+        }
+        return JSON.toJSONString(metadata);
+    }
+
+    private List<Map<String, Object>> toCompactIdentifiers(List<Identify> identifiers, int limit) {
+        if (identifiers == null || identifiers.isEmpty()) {
+            return List.of();
+        }
+        List<Identify> ordered = new ArrayList<>(identifiers.size());
+        List<Identify> secondary = new ArrayList<>();
+        for (Identify id : identifiers) {
+            if (id == null) {
+                continue;
+            }
+            if ("primary".equalsIgnoreCase(id.getType())) {
+                ordered.add(id);
+            } else {
+                secondary.add(id);
+            }
+        }
+        ordered.addAll(secondary);
+
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Identify id : ordered) {
+            if (result.size() >= limit) {
+                break;
+            }
+            String trimmedName = StringUtils.trimToNull(id.getName());
+            String trimmedBizName = StringUtils.trimToNull(id.getBizName());
+            String key = trimmedBizName != null
+                    ? trimmedBizName.toLowerCase()
+                    : StringUtils.defaultString(trimmedName).toLowerCase();
+            if (StringUtils.isBlank(key) || !seen.add(key)) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            if (trimmedName != null) {
+                map.put("name", trimmedName);
+            }
+            if (trimmedBizName != null && !StringUtils.equals(trimmedName, trimmedBizName)) {
+                map.put("bizName", trimmedBizName);
+            }
+            if (StringUtils.isNotBlank(id.getType())) {
+                map.put("type", id.getType().trim());
+            }
+            if (!map.isEmpty()) {
+                result.add(map);
+            }
+        }
+        return result;
+    }
+
+    private List<Map<String, Object>> toCompactUnpublishedMeasures(List<Measure> measures,
+            List<SchemaItem> publishedMetrics) {
+        if (measures == null || measures.isEmpty()) {
+            return List.of();
+        }
+        Set<String> publishedKeys = new HashSet<>();
+        if (publishedMetrics != null) {
+            for (SchemaItem metric : publishedMetrics) {
+                if (metric == null) {
+                    continue;
+                }
+                if (StringUtils.isNotBlank(metric.getBizName())) {
+                    publishedKeys.add(metric.getBizName().trim().toLowerCase());
+                }
+                if (StringUtils.isNotBlank(metric.getName())) {
+                    publishedKeys.add(metric.getName().trim().toLowerCase());
+                }
+            }
+        }
+        // 优先保留带业务描述的未发布度量，再保留其余度量；已创建为指标(isCreateMetric=1)的度量由指标表统一控制上下线，避免已下线指标借由 measures 回流
+        List<Measure> described = new ArrayList<>();
+        List<Measure> others = new ArrayList<>();
+        for (Measure m : measures) {
+            if (m == null || Integer.valueOf(1).equals(m.getIsCreateMetric())) {
+                continue;
+            }
+            if (StringUtils.isNotBlank(m.getDescription())) {
+                described.add(m);
+            } else {
+                others.add(m);
+            }
+        }
+        List<Measure> ordered = new ArrayList<>(described.size() + others.size());
+        ordered.addAll(described);
+        ordered.addAll(others);
+
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Measure measure : ordered) {
+            String trimmedName = StringUtils.trimToNull(measure.getName());
+            String trimmedBizName = StringUtils.trimToNull(measure.getBizName());
+            String bizKey = trimmedBizName != null ? trimmedBizName.toLowerCase() : "";
+            String nameKey = trimmedName != null ? trimmedName.toLowerCase() : "";
+            String dedupKey = StringUtils.isNotBlank(bizKey) ? bizKey : nameKey;
+            if (StringUtils.isBlank(dedupKey)
+                    || (StringUtils.isNotBlank(bizKey) && publishedKeys.contains(bizKey))
+                    || (StringUtils.isNotBlank(nameKey) && publishedKeys.contains(nameKey))
+                    || !seen.add(dedupKey)) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            if (trimmedName != null) {
+                map.put("name", trimmedName);
+            }
+            if (trimmedBizName != null && !StringUtils.equals(trimmedName, trimmedBizName)) {
+                map.put("bizName", trimmedBizName);
+            }
+            if (StringUtils.isNotBlank(measure.getAgg())) {
+                map.put("agg", measure.getAgg().trim());
+            }
+            if (StringUtils.isNotBlank(measure.getUnit())) {
+                map.put("unit", measure.getUnit().trim());
+            }
+            if (StringUtils.isNotBlank(measure.getDescription())) {
+                map.put("description", measure.getDescription().trim());
+            }
+            if (!map.isEmpty()) {
+                result.add(map);
+            }
+        }
+        return result;
     }
 
     private String formatCustomPromptPrefix(String customPrompt) {
@@ -365,19 +562,6 @@ public class AliasGenerateHelper {
             return "Additional requirement: " + customPrompt + "; ";
         }
         return "补充提示词要求: " + customPrompt + "；";
-    }
-
-    private List<Map<String, String>> toDescriptionMetadata(List<SchemaItem> items) {
-        if (items == null) {
-            return List.of();
-        }
-        return items.stream().map(item -> {
-            Map<String, String> metadata = new HashMap<>();
-            metadata.put("name", StringUtils.defaultString(item.getName()));
-            metadata.put("bizName", StringUtils.defaultString(item.getBizName()));
-            metadata.put("description", StringUtils.defaultString(item.getDescription()));
-            return metadata;
-        }).collect(Collectors.toList());
     }
 
     protected String getChatCompletion(Prompt prompt) {

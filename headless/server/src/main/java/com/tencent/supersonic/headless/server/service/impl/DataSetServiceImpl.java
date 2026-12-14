@@ -153,16 +153,29 @@ public class DataSetServiceImpl extends ServiceImpl<DataSetDOMapper, DataSetDO>
                 }
             }
 
-            if (!modelIds.isEmpty() && modelService != null) {
+            Set<Long> resolvedModelIds = new LinkedHashSet<>();
+            for (SchemaItem dim : dimensions) {
+                if (dim instanceof DimensionResp d && d.getModelId() != null) {
+                    resolvedModelIds.add(d.getModelId());
+                }
+            }
+            for (SchemaItem metric : metrics) {
+                if (metric instanceof MetricResp m && m.getModelId() != null) {
+                    resolvedModelIds.add(m.getModelId());
+                }
+            }
+            Set<Long> effectiveModelIds = !resolvedModelIds.isEmpty() ? resolvedModelIds : modelIds;
+
+            if (!effectiveModelIds.isEmpty() && modelService != null) {
                 try {
-                    ModelFilter modelFilter = new ModelFilter(false, new ArrayList<>(modelIds));
+                    ModelFilter modelFilter = new ModelFilter(false, new ArrayList<>(effectiveModelIds));
                     List<ModelResp> modelList = modelService.getModelList(modelFilter);
                     if (!CollectionUtils.isEmpty(modelList)) {
                         models.addAll(modelList);
                     }
                 } catch (Exception e) {
                     log.warn("Failed to fetch model metadata for modelIds={} in mockDataSetDescription",
-                            modelIds, e);
+                            effectiveModelIds, e);
                 }
             }
         }

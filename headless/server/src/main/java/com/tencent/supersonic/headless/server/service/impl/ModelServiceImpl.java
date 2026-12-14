@@ -5,8 +5,10 @@ import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.common.pojo.*;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.EventType;
+import com.tencent.supersonic.common.pojo.enums.ReturnCode;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.headless.api.pojo.*;
@@ -101,16 +103,92 @@ public class ModelServiceImpl implements ModelService {
     @Override
     public String mockModelDescription(ModelDescReq req, User user) {
         if (req == null || req.getModelId() == null) {
-            throw new IllegalArgumentException("modelId is required");
+            throw new InvalidArgumentException("模型ID不能为空");
         }
+
+        // 1) 从 ModelDO 补充模型基本信息与 ModelDetail（物理表名、主外键标识、原始度量）
+        if (modelRepository != null) {
+            try {
+                ModelDO modelDO = modelRepository.getModelById(req.getModelId());
+                if (modelDO != null) {
+                    if (StringUtils.isBlank(req.getName())) {
+                        req.setName(modelDO.getName());
+                    }
+                    if (StringUtils.isBlank(req.getBizName())) {
+                        req.setBizName(modelDO.getBizName());
+                    }
+                    if (StringUtils.isNotBlank(modelDO.getModelDetail())) {
+                        ModelDetail detail = JsonUtil.toObject(modelDO.getModelDetail(), ModelDetail.class);
+                        if (detail != null) {
+                            if (StringUtils.isBlank(req.getTableName())
+                                    && StringUtils.isNotBlank(detail.getTableQuery())) {
+                                req.setTableName(detail.getTableQuery().trim());
+                            }
+                            if (CollectionUtils.isEmpty(req.getIdentifiers())
+                                    && !CollectionUtils.isEmpty(detail.getIdentifiers())) {
+                                req.setIdentifiers(new ArrayList<>(detail.getIdentifiers()));
+                            }
+                            if (CollectionUtils.isEmpty(req.getMeasures())
+                                    && !CollectionUtils.isEmpty(detail.getMeasures())) {
+                                req.setMeasures(new ArrayList<>(detail.getMeasures()));
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to load model detail for modelId={} in mockModelDescription",
+                        req.getModelId(), e);
+            }
+        }
+
+        if (StringUtils.isBlank(req.getName())) {
+            throw new InvalidArgumentException("请先输入模型名称");
+        }
+
+        // 2) 查询模型下在线维度与在线指标（排除已下线字段）
         MetaFilter metaFilter = new MetaFilter();
         metaFilter.setModelIds(Lists.newArrayList(req.getModelId()));
+        metaFilter.setStatus(StatusEnum.ONLINE.getCode());
 
         List<DimensionResp> dimensions = dimensionService.getDimensions(metaFilter);
         List<MetricResp> metrics = metricService.getMetrics(metaFilter);
-        req.setDimensions(new ArrayList<>(dimensions));
-        req.setMetrics(new ArrayList<>(metrics));
-        return aliasGenerateHelper.generateModelDescription(req);
+        req.setDimensions(dimensions != null ? new ArrayList<>(dimensions) : new ArrayList<>());
+        req.setMetrics(metrics != null ? new ArrayList<>(metrics) : new ArrayList<>());
+
+        boolean hasUnpublishedMeasures = !CollectionUtils.isEmpty(req.getMeasures())
+                && req.getMeasures().stream()
+                .anyMatch(m -> m != null && !Integer.valueOf(1).equals(m.getIsCreateMetric()));
+        boolean hasAnyField = !req.getDimensions().isEmpty()
+                || !req.getMetrics().isEmpty()
+                || !CollectionUtils.isEmpty(req.getIdentifiers())
+                || hasUnpublishedMeasures;
+        if (!hasAnyField) {
+            throw new InvalidArgumentException(
+                    "当前模型暂无可用的在线维度、指标、标识或度量，请先配置模型字段后再使用智能填充");
+        }
+
+        log.info("mockModelDescription: modelId={}, name={}, bizName={}, dimCount={}, metricCount={}, idCount={}, measureCount={}",
+                req.getModelId(), req.getName(), req.getBizName(),
+                req.getDimensions().size(), req.getMetrics().size(),
+                req.getIdentifiers() != null ? req.getIdentifiers().size() : 0,
+                req.getMeasures() != null ? req.getMeasures().size() : 0);
+
+        // 3) 调用 LLM 生成描述并透出明确异常
+        try {
+            String generated = aliasGenerateHelper.generateModelDescription(req);
+            if (StringUtils.isBlank(generated)) {
+                throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                        "智能生成模型描述失败：大模型返回空内容，请检查系统默认大模型配置");
+            }
+            return generated;
+        } catch (InvalidArgumentException | CommonException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("mockModelDescription failed, modelId={}", req.getModelId(), e);
+            throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                    "智能生成模型描述失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                            e.getClass().getSimpleName()));
+        }
     }
 
     @Override

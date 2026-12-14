@@ -17,6 +17,7 @@ type Props = {
   metricList?: ISemantic.IMetricItem[];
   tagList?: ISemantic.ITagItem[];
   toolbarSolt?: ReactNode;
+  onConfigsChange?: (configs: ISemantic.IDatasetModelConfigItem[]) => void;
 };
 const ViewModelConfigTransfer = forwardRef(
   (
@@ -28,6 +29,7 @@ const ViewModelConfigTransfer = forwardRef(
       metricList,
       tagList,
       toolbarSolt,
+      onConfigsChange,
     }: Props,
     ref: Ref<any>,
   ) => {
@@ -244,6 +246,7 @@ const ViewModelConfigTransfer = forwardRef(
               }
               setViewModelConfigsMap(submitData);
               setSelectedTransferKeys(selectedKeys);
+              onConfigsChange?.(dataSetModelConfigs);
             }}
             onCancel={() => {}}
           />
@@ -272,6 +275,7 @@ const ViewModelConfigTransfer = forwardRef(
               }
               setViewModelConfigsMap(submitData);
               setSelectedTransferKeys(selectedKeys);
+              onConfigsChange?.(dataSetModelConfigs);
             }}
             onCancel={() => {}}
           />

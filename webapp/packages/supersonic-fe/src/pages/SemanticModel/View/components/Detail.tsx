@@ -111,6 +111,11 @@ const DataSetDetail: React.FC<Props> = () => {
               domainId={selectDomainId!}
               datasetItem={detailData}
               modelList={modelList}
+              onSubmit={() => {
+                if (detailId) {
+                  queryDetailData(detailId);
+                }
+              }}
             />
           </DetailFormWrapper>
         }

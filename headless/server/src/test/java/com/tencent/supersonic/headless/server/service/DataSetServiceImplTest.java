@@ -431,6 +431,7 @@ class DataSetServiceImplTest {
 
         DimensionResp dim = new DimensionResp();
         dim.setId(11L);
+        dim.setModelId(101L);
         dim.setName("流派");
         Mockito.when(dimensionService.getDimensions(any(MetaFilter.class))).thenReturn(List.of(dim));
         Mockito.when(modelService.getModelList(any(MetaFilter.class))).thenReturn(List.of());
@@ -448,8 +449,14 @@ class DataSetServiceImplTest {
         emptyUnselectedModel.setDimensions(List.of());
         emptyUnselectedModel.setMetrics(List.of());
 
+        // 仅勾选了一个已下线维度(999L)的模型，查询 ONLINE 维度后无任何有效字段，不应拉取其模型描述
+        DataSetModelConfig offlineOnlyModel = new DataSetModelConfig();
+        offlineOnlyModel.setId(303L);
+        offlineOnlyModel.setIncludesAll(false);
+        offlineOnlyModel.setDimensions(List.of(999L));
+
         DataSetDetail detail = new DataSetDetail();
-        detail.setDataSetModelConfigs(List.of(activeModel, emptyUnselectedModel));
+        detail.setDataSetModelConfigs(List.of(activeModel, emptyUnselectedModel, offlineOnlyModel));
         DataSetDescMockReq req = new DataSetDescMockReq();
         req.setName("歌手数据集");
         req.setDataSetDetail(detail);

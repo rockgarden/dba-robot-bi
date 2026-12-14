@@ -8,6 +8,12 @@ import { ISemantic } from '../../data';
 import FormItemTitle from '@/components/FormHelper/FormItemTitle';
 import SelectTMEPerson from '@/components/SelectTMEPerson';
 import ViewModelConfigTransfer from './ViewModelConfigTransfer';
+import {
+  DATASET_DESC_MODEL_SNAPSHOTS_KEY,
+  detectStaleModelDescriptions,
+  getActiveAssociatedModelIds,
+  resolveSnapshotsForSave,
+} from './datasetDescriptionSync';
 
 const FormItem = Form.Item;
 
@@ -92,14 +98,41 @@ const ViewCreateFormModal: React.FC<ModelCreateFormModalProps> = ({
 
   const handleConfirm = async () => {
     const fieldsValue = await form.validateFields();
-    const viewModelConfigsMap = configTableRef?.current.getViewModelConfigs() || {};
+    const viewModelConfigsMap = configTableRef?.current?.getViewModelConfigs?.() || {};
+    const dataSetModelConfigs = Object.values(
+      viewModelConfigsMap,
+    ) as ISemantic.IDatasetModelConfigItem[];
+    const activeModelIds = getActiveAssociatedModelIds(dataSetModelConfigs);
+    const existingDataSetDetail = (formVals as any)?.dataSetDetail;
+    const existingSnapshots = existingDataSetDetail?.ext?.[DATASET_DESC_MODEL_SNAPSHOTS_KEY];
+    const descriptionChanged =
+      (fieldsValue.description || '').trim() !== (formVals?.description || '').trim();
+    const currentStale = detectStaleModelDescriptions({
+      datasetItem: formVals,
+      activeModelConfigs: dataSetModelConfigs,
+      modelList,
+      currentSnapshots: existingSnapshots,
+    });
+    const nextSnapshots = resolveSnapshotsForSave({
+      isCreate: !formVals?.id,
+      descriptionChanged,
+      staleResult: currentStale,
+      existingSnapshots,
+      activeModelIds,
+      modelList,
+    });
 
     const queryData: ISemantic.IModelItem = {
       ...formVals,
       ...fieldsValue,
       queryType,
       dataSetDetail: {
-        dataSetModelConfigs: Object.values(viewModelConfigsMap),
+        ...(existingDataSetDetail || {}),
+        ext: {
+          ...(existingDataSetDetail?.ext || {}),
+          [DATASET_DESC_MODEL_SNAPSHOTS_KEY]: nextSnapshots,
+        },
+        dataSetModelConfigs,
       },
       domainId,
     };

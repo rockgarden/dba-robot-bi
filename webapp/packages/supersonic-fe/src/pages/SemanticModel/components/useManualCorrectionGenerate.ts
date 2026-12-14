@@ -37,6 +37,8 @@ type ManualCorrectionGenerateOptions = {
    * 'description'（默认）：直接赋值目标字段并提示成功；生成前校验 name 必填。
    */
   kind?: 'alias' | 'description';
+  /** 成功填充字段后的回调（已锁定时不触发） */
+  onSuccess?: (value: any) => void;
   /** 生成请求抛出异常时的回调，用于补充日志等 */
   onError?: (error: unknown) => void;
 };
@@ -57,6 +59,7 @@ const useManualCorrectionGenerate = ({
   setLoading,
   messages,
   kind = 'description',
+  onSuccess,
   onError,
 }: ManualCorrectionGenerateOptions) => {
   const run = async () => {
@@ -88,6 +91,7 @@ const useManualCorrectionGenerate = ({
           );
         } else {
           form.setFieldValue(targetField, data);
+          onSuccess?.(data);
           if (messages.success) {
             message.success(messages.success);
           }

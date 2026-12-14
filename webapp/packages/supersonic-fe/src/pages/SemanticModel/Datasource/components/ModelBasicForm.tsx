@@ -328,7 +328,7 @@ const ModelBasicForm: React.FC<Props> = ({
                   >
                     <Space size={4}>
                       智能填充
-                      <Tooltip title="将根据模型名称及维度、指标信息，使用大语言模型生成模型描述">
+                      <Tooltip title="将根据模型名称、主外键标识、度量及在线维度与指标元数据，使用大语言模型生成规范的模型描述">
                         <InfoCircleOutlined />
                       </Tooltip>
                     </Space>

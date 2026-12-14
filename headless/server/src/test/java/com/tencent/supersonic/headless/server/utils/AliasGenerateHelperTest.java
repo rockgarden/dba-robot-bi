@@ -3,8 +3,11 @@ package com.tencent.supersonic.headless.server.utils;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.tencent.supersonic.headless.api.pojo.Identify;
+import com.tencent.supersonic.headless.api.pojo.Measure;
 import com.tencent.supersonic.headless.api.pojo.SchemaItem;
 import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
+import com.tencent.supersonic.headless.api.pojo.request.ModelDescReq;
 import com.tencent.supersonic.headless.api.pojo.response.DimensionResp;
 import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
@@ -199,5 +202,78 @@ class AliasGenerateHelperTest {
         assertEquals(AliasGenerateHelper.MAX_DATASET_DESC_FIELDS, dimArr.size());
         assertEquals("数据日期", dimArr.getJSONObject(0).getString("name"));
         assertEquals("流派", dimArr.getJSONObject(1).getString("name"));
+    }
+
+    @Test
+    void buildModelDescriptionMetadataJsonIncludesIdentifiersAndDeduplicatesMeasures() {
+        AliasGenerateHelper helper = new AliasGenerateHelper();
+        ModelDescReq req = new ModelDescReq();
+        req.setName("订单事实模型");
+        req.setBizName("order_fact");
+        req.setTableName("dw_order_fact");
+        req.setDescription("含'单引号'\n已有描述");
+        req.setIdentifiers(List.of(
+                new Identify("订单ID", "primary", "order_id"),
+                new Identify("用户ID", "foreign", "user_id")));
+
+        DimensionResp timeDim = new DimensionResp();
+        timeDim.setName("下单日期");
+        timeDim.setBizName("order_date");
+        timeDim.setType(DimensionType.partition_time);
+        req.setDimensions(List.of(timeDim));
+
+        MetricResp publishedMetric = new MetricResp();
+        publishedMetric.setName("订单金额");
+        publishedMetric.setBizName("order_amount");
+        publishedMetric.setDescription("已支付订单总金额");
+        req.setMetrics(List.of(publishedMetric));
+
+        // order_amount 已作为指标发布，offline_cost(isCreateMetric=1)虽已下线但不得借由 measures 回流；shipping_fee 未发布为指标，应保留
+        req.setMeasures(List.of(
+                new Measure("订单金额", "order_amount", "order_amount", "sum", "元", 1),
+                new Measure("已下线成本", "offline_cost", "offline_cost", "sum", "元", 1),
+                new Measure("运费", "shipping_fee", "shipping_fee", "sum", "元", 0)));
+
+        String json = helper.buildModelDescriptionMetadataJson(req);
+        JSONObject parsed = JSON.parseObject(json);
+        assertEquals("订单事实模型", parsed.getString("name"));
+        assertEquals("dw_order_fact", parsed.getString("tableName"));
+        assertEquals("含'单引号'\n已有描述", parsed.getString("currentDesc"));
+        assertEquals(2, parsed.getJSONArray("identifiers").size());
+        assertEquals("primary", parsed.getJSONArray("identifiers").getJSONObject(0).getString("type"));
+        assertEquals("partition_time", parsed.getJSONArray("dimensions").getJSONObject(0).getString("type"));
+        assertEquals(1, parsed.getJSONArray("metrics").size());
+        JSONArray measures = parsed.getJSONArray("measures");
+        assertEquals(1, measures.size());
+        assertEquals("运费", measures.getJSONObject(0).getString("name"));
+    }
+
+    @Test
+    void generateModelDescriptionRendersCleanPromptAndSanitizesModelPrefix() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            protected String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                return "```text\n模型描述：以订单ID为主键记录交易事实，支持按日期统计订单金额。\n```";
+            }
+        };
+
+        ModelDescReq req = new ModelDescReq();
+        req.setName("订单事实模型");
+        req.setBizName("order_fact");
+        req.setIdentifiers(List.of(new Identify("订单ID", "primary", "order_id")));
+
+        String result = helper.generateModelDescription(req);
+        assertEquals("以订单ID为主键记录交易事实，支持按日期统计订单金额。", result);
+        String promptText = capturedPrompt.get();
+        assertNotNull(promptText);
+        assertTrue(promptText.contains("严禁编造元数据中未出现的指标"));
+        assertFalse(promptText.contains("4. 5."));
+        assertFalse(promptText.contains("7. 补充要求"));
+
+        req.setPrompt("突出订单粒度");
+        helper.generateModelDescription(req);
+        assertTrue(capturedPrompt.get().contains("7. 补充要求：突出订单粒度"));
     }
 }
