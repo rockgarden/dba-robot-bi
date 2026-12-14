@@ -10,8 +10,10 @@ import com.tencent.supersonic.headless.api.pojo.request.MetaBatchReq;
 import com.tencent.supersonic.headless.api.pojo.request.ModelBuildReq;
 import com.tencent.supersonic.headless.api.pojo.request.ModelDescReq;
 import com.tencent.supersonic.headless.api.pojo.request.ModelReq;
+import com.tencent.supersonic.headless.api.pojo.request.ModelSmartFillReq;
 import com.tencent.supersonic.headless.api.pojo.response.DatabaseResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
+import com.tencent.supersonic.headless.api.pojo.response.ModelSmartFillResp;
 import com.tencent.supersonic.headless.api.pojo.response.UnAvailableItemResp;
 import com.tencent.supersonic.headless.server.pojo.ModelFilter;
 import com.tencent.supersonic.headless.server.service.ModelService;
@@ -73,12 +75,11 @@ public class ModelController {
         return true;
     }
 
-    @PostMapping("/smartSave")
-    public Boolean smartSave(@RequestBody ModelReq modelReq, HttpServletRequest request,
-            HttpServletResponse response) throws Exception {
+    @PostMapping("/smartFillFields")
+    public ModelSmartFillResp smartFillFields(@RequestBody ModelSmartFillReq req,
+            HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
-        modelService.smartSave(modelReq, user);
-        return true;
+        return modelService.smartFillFields(req, user);
     }
 
     @DeleteMapping("/deleteModel/{modelId}")

@@ -10,11 +10,13 @@ import { BulbOutlined } from '@ant-design/icons';
 import {
   updateModel,
   createModel,
-  smartSaveModel,
+  smartFillModelFields,
   getColumns,
   getUnAvailableItem,
   getTagObjectList,
 } from '../../service';
+import { MANUAL_CORRECTION_KEYS } from '../../constant';
+import ModelSmartFillWizardModal, { SmartFillFieldDraft } from './ModelSmartFillWizardModal';
 import { useModel } from '@umijs/max';
 import { ISemantic, IDataSource } from '../../data';
 import { isArrayOfValues } from '@/utils/utils';
@@ -149,7 +151,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
     return false;
   };
 
-  const [smartSaveLoading, setSmartSaveLoading] = useState<boolean>(false);
+  const [wizardVisible, setWizardVisible] = useState<boolean>(false);
+  const [autoFillNamesLoading, setAutoFillNamesLoading] = useState<boolean>(false);
 
   const saveModel = async (queryParams: any) => {
     setSaveLoading(true);
@@ -168,20 +171,150 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
     message.error(msg);
   };
 
-  const saveModelWithAI = async (queryParams: any) => {
-    setSmartSaveLoading(true);
-    const { code, msg, data } = await smartSaveModel(queryParams);
-    setSmartSaveLoading(false);
-    if (code === 200) {
-      message.success('智能保存成功！已通过AI自动生成业务口径、别名与模型描述');
-      onSubmit?.({
-        ...queryParams,
-        ...data,
-        resData: data,
-      });
+  const resolveCurrentTableQuery = () => {
+    const vals = { ...formValRef.current, ...form.getFieldsValue() };
+    const { catalog, dbName, tableName } = vals;
+    if (catalog && dbName && tableName) {
+      return `${catalog}.${dbName}.${tableName}`;
+    }
+    if (dbName && tableName) {
+      return `${dbName}.${tableName}`;
+    }
+    return modelItem?.modelDetail?.tableQuery || '';
+  };
+
+  const resolveCurrentQueryType = (): 'table_query' | 'sql_query' => {
+    if (modelItem?.modelDetail?.queryType === 'table_query' || basicInfoFormMode === 'fast') {
+      return 'table_query';
+    }
+    return 'sql_query';
+  };
+
+  const resolveCurrentDatabaseId = () =>
+    databaseId || form.getFieldValue('databaseId') || formDatabaseId || modelItem?.databaseId;
+
+  const handleAutoFillFieldNames = async () => {
+    if (!Array.isArray(fields) || fields.length === 0) {
+      message.warning('当前没有可补全的字段');
       return;
     }
-    message.error(msg);
+    const vals = { ...formValRef.current, ...form.getFieldsValue() };
+    setAutoFillNamesLoading(true);
+    try {
+      const { code, data, msg } = await smartFillModelFields({
+        modelId: isEdit ? modelItem?.id : undefined,
+        databaseId: resolveCurrentDatabaseId(),
+        name: vals.name || modelItem?.name || '',
+        bizName: vals.bizName || modelItem?.bizName || '',
+        description: vals.description || modelItem?.description || '',
+        queryType: resolveCurrentQueryType(),
+        tableQuery: resolveCurrentTableQuery(),
+        sqlQuery: sql || modelItem?.modelDetail?.sqlQuery || '',
+        sqlVariables: sqlParams || modelItem?.modelDetail?.sqlVariables || [],
+        fields: fields.map((f) => ({
+          bizName: f.bizName || f.fieldName,
+          name: f.name || '',
+          comment: f.comment || '',
+          dataType: f.dataType || '',
+          type: f.type,
+          agg: f.agg,
+          dateFormat: f.dateFormat,
+          timeGranularity: f.timeGranularity,
+          isCreateDimension: f.isCreateDimension,
+          isCreateMetric: f.isCreateMetric,
+          description: f.description || '',
+          alias: f.alias || '',
+        })),
+        fillNames: true,
+        fillDescriptions: false,
+        fillAliases: false,
+        includeSampleData: true,
+        overwriteExisting: false,
+      });
+      if (code === 200 && Array.isArray(data?.fields)) {
+        const resultMap = new Map<string, any>();
+        data.fields.forEach((item: any) => {
+          if (item?.bizName) {
+            resultMap.set(item.bizName.toLowerCase(), item);
+          }
+        });
+        let filledCount = 0;
+        setFields((prev) =>
+          prev.map((f) => {
+            const matched = resultMap.get((f.bizName || f.fieldName || '').toLowerCase());
+            if (!matched) {
+              return f;
+            }
+            const nextName = f.name || matched.name || '';
+            if (!f.name && matched.name) {
+              filledCount += 1;
+            }
+            return {
+              ...f,
+              name: nextName,
+              comment: f.comment || matched.rawComment || '',
+              nameSource: matched.nameSource,
+            };
+          }),
+        );
+        if (filledCount > 0) {
+          message.success(`已自动生成 ${filledCount} 个空白字段名称`);
+        } else {
+          message.info('当前所有字段均已有名称');
+        }
+      } else {
+        message.error(msg || '自动生成字段名称失败');
+      }
+    } catch (e) {
+      message.error('自动生成字段名称请求异常，请稍后重试');
+    } finally {
+      setAutoFillNamesLoading(false);
+    }
+  };
+
+  const handleApplyWizardResult = ({
+    fields: wizardFields,
+    selectedBizNames,
+    modelDescription: nextModelDesc,
+  }: {
+    fields: SmartFillFieldDraft[];
+    selectedBizNames: string[];
+    modelDescription?: string;
+  }) => {
+    const selectedSet = new Set(selectedBizNames.map((s) => s.toLowerCase()));
+    const draftMap = new Map<string, SmartFillFieldDraft>();
+    wizardFields.forEach((d) => {
+      draftMap.set(d.bizName.toLowerCase(), d);
+    });
+    setFields((prev) =>
+      prev.map((f) => {
+        const key = (f.bizName || f.fieldName || '').toLowerCase();
+        if (!selectedSet.has(key)) {
+          return f;
+        }
+        const draft = draftMap.get(key);
+        if (!draft) {
+          return f;
+        }
+        return {
+          ...f,
+          name: draft.name || f.name,
+          comment: f.comment || draft.rawComment || '',
+          nameSource: draft.nameSource,
+          description: draft.descriptionLocked ? f.description : draft.description || f.description,
+          alias: draft.aliasLocked ? f.alias : draft.alias || f.alias,
+        };
+      }),
+    );
+    if (typeof nextModelDesc === 'string' && nextModelDesc.trim()) {
+      form.setFieldValue('description', nextModelDesc.trim());
+      updateFormVal({
+        ...formValRef.current,
+        description: nextModelDesc.trim(),
+      });
+    }
+    setWizardVisible(false);
+    message.success('已将向导审阅结果应用到模型表单，请确认后点击「保存」落库');
   };
 
   const getFieldsClassify = (fieldsList: any[]) => {
@@ -199,6 +332,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
           dateFormat,
           // entityNames,
           isTag,
+          description,
+          alias,
         } = item;
         const isCreateDimension = createDimension ? 1 : 0;
         const isCreateMetric = createMetric ? 1 : 0;
@@ -210,6 +345,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
               isCreateDimension,
               name,
               isTag: isTag ? 1 : 0,
+              description,
+              alias,
             });
             break;
           case EnumDataSourceType.TIME:
@@ -219,6 +356,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
               isCreateDimension,
               name,
               dateFormat,
+              description,
+              alias,
               typeParams: {
                 isPrimary: true,
                 timeGranularity: timeGranularity || '',
@@ -232,6 +371,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
               isCreateDimension,
               name,
               dateFormat,
+              description,
+              alias,
               typeParams: {
                 isPrimary: true,
                 timeGranularity: timeGranularity || '',
@@ -246,6 +387,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
               name,
               type,
               tagObjectId: modelItem?.tagObjectId,
+              description,
+              alias,
             });
             break;
           case EnumDataSourceType.MEASURES:
@@ -255,6 +398,8 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
               agg,
               name,
               isCreateMetric,
+              description,
+              alias,
             });
             break;
           default:
@@ -271,7 +416,7 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
     return classify;
   };
 
-  const handleNext = async (saveState: boolean = false, isSmartSave: boolean = false) => {
+  const handleNext = async (saveState: boolean = false) => {
     const fieldsValue = await form.validateFields();
 
     const fieldsClassify = getFieldsClassify(fields);
@@ -316,11 +461,7 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
       if (checkState) {
         return;
       }
-      if (isSmartSave) {
-        saveModelWithAI(queryParams);
-      } else {
-        saveModel(queryParams);
-      }
+      saveModel(queryParams);
     }
   };
 
@@ -382,6 +523,23 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
     };
   };
 
+  const extractShortNameFromComment = (rawComment?: string) => {
+    if (!rawComment || typeof rawComment !== 'string') {
+      return '';
+    }
+    let cleaned = rawComment.trim();
+    if (
+      cleaned.length >= 2 &&
+      ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+        (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+        (cleaned.startsWith('“') && cleaned.endsWith('”')))
+    ) {
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+    const shortPart = cleaned.split(/[：:（(，,。;；\r\n]+/)[0]?.trim() || cleaned;
+    return shortPart.length > 16 ? shortPart.slice(0, 16).trim() : shortPart;
+  };
+
   const initFields = (fieldsClassifyList: any[], columns: IDataSource.IExecuteSqlColumn[]) => {
     if (Array.isArray(columns) && columns.length === 0) {
       setFields(fieldsClassifyList || []);
@@ -396,7 +554,7 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
 
       const fieldType = existingField?.type || defaultTypeInfo.type;
       const classType = existingField?.classType || defaultTypeInfo.classType;
-      const displayName = existingField?.name || comment || '';
+      const displayName = existingField?.name || extractShortNameFromComment(comment) || '';
 
       fieldMap.set(nameEn, {
         ...defaultTypeInfo,
@@ -581,6 +739,9 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
             onSqlChange={(sql) => {
               setSqlFilter(sql);
             }}
+            onAutoFillFieldNames={handleAutoFillFieldNames}
+            autoFillNamesLoading={autoFillNamesLoading}
+            onOpenSmartFillWizard={() => setWizardVisible(true)}
             sql={sqlFilter}
           />
         </div>
@@ -618,6 +779,17 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
 
           <Button
             type="primary"
+            ghost
+            icon={<BulbOutlined />}
+            onClick={() => {
+              setWizardVisible(true);
+            }}
+          >
+            AI 智能补全向导
+          </Button>
+
+          <Button
+            type="primary"
             loading={saveLoading}
             onClick={() => {
               handleNext(true);
@@ -625,20 +797,6 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
           >
             保 存
           </Button>
-
-          {!isEdit && (
-            <Button
-              type="primary"
-              style={{ backgroundColor: '#1890ff', borderColor: '#1890ff' }}
-              icon={<BulbOutlined />}
-              loading={smartSaveLoading}
-              onClick={() => {
-                handleNext(true, true);
-              }}
-            >
-              智能保存
-            </Button>
-          )}
         </>
       );
     }
@@ -710,6 +868,33 @@ const ModelCreateForm: React.FC<CreateFormProps> = ({
         {renderContent()}
       </Form>
       {children}
+
+      <ModelSmartFillWizardModal
+        open={wizardVisible}
+        modelId={isEdit ? modelItem?.id : undefined}
+        databaseId={resolveCurrentDatabaseId()}
+        modelName={form.getFieldValue('name') || formValRef.current?.name || modelItem?.name || ''}
+        modelBizName={
+          form.getFieldValue('bizName') || formValRef.current?.bizName || modelItem?.bizName || ''
+        }
+        modelDescription={
+          form.getFieldValue('description') ||
+          formValRef.current?.description ||
+          modelItem?.description ||
+          ''
+        }
+        modelDescriptionLocked={Boolean(
+          form.getFieldValue(['ext', MANUAL_CORRECTION_KEYS.description]) ||
+            modelItem?.ext?.[MANUAL_CORRECTION_KEYS.description],
+        )}
+        queryType={resolveCurrentQueryType()}
+        tableQuery={resolveCurrentTableQuery()}
+        sqlQuery={sql || modelItem?.modelDetail?.sqlQuery || ''}
+        sqlVariables={sqlParams || modelItem?.modelDetail?.sqlVariables || []}
+        fields={fields}
+        onCancel={() => setWizardVisible(false)}
+        onApply={handleApplyWizardResult}
+      />
 
       <EffectDimensionAndMetricTipsModal
         open={effectTipsModalOpenState}

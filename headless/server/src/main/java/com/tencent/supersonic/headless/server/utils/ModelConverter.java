@@ -112,9 +112,8 @@ public class ModelConverter {
         dimensionReq.setExpr(dim.getExpr());
         dimensionReq.setType(dim.getType().name());
         dimensionReq.setDataType(DataTypeEnums.of(dim.getDataType()));
-        dimensionReq
-                .setDescription(Objects.isNull(dim.getDescription()) ? dimensionReq.getDescription()
-                        : dim.getDescription());
+        dimensionReq.setDescription(StringUtils.isNotBlank(dim.getDescription())
+                ? dim.getDescription() : dimensionReq.getDescription());
         dimensionReq.setTypeParams(dim.getTypeParams());
         return dimensionReq;
     }
@@ -138,7 +137,9 @@ public class ModelConverter {
         DimensionReq dimensionReq = new DimensionReq();
         dimensionReq.setName(identify.getName());
         dimensionReq.setBizName(identify.getBizName());
-        dimensionReq.setDescription(identify.getName());
+        dimensionReq.setDescription(StringUtils.isNotBlank(identify.getDescription())
+                ? identify.getDescription() : identify.getName());
+        dimensionReq.setAlias(identify.getAlias());
         dimensionReq.setSemanticType(SemanticType.CATEGORY.name());
         dimensionReq.setModelId(modelDO.getId());
         dimensionReq.setExpr(identify.getBizName());

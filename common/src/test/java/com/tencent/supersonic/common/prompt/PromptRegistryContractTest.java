@@ -41,7 +41,7 @@ class PromptRegistryContractTest {
             "EMBEDDING_LLM_FILTER",
             // Headless (8)
             "BUILD_DATA_MODEL",
-            "MODEL_SMART_SAVE",
+            "MODEL_FIELD_NAME",
             "DIMENSION_DESC",
             "METRIC_DESC",
             "DATASET_DESC",

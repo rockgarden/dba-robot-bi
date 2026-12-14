@@ -8,6 +8,7 @@ import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.JsonUtil;
+import com.tencent.supersonic.headless.api.pojo.DBColumn;
 import com.tencent.supersonic.headless.api.pojo.Dimension;
 import com.tencent.supersonic.headless.api.pojo.DimensionTimeTypeParams;
 import com.tencent.supersonic.headless.api.pojo.FieldParam;
@@ -20,12 +21,17 @@ import com.tencent.supersonic.headless.api.pojo.MetaFilter;
 import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
 import com.tencent.supersonic.headless.api.pojo.enums.IdentifyType;
 import com.tencent.supersonic.headless.api.pojo.enums.MetricDefineType;
+import com.tencent.supersonic.headless.api.pojo.request.DimensionReq;
 import com.tencent.supersonic.headless.api.pojo.request.MetricReq;
 import com.tencent.supersonic.headless.api.pojo.request.ModelDescReq;
 import com.tencent.supersonic.headless.api.pojo.request.ModelReq;
+import com.tencent.supersonic.headless.api.pojo.request.ModelSmartFillReq;
+import com.tencent.supersonic.headless.api.pojo.response.DatabaseResp;
 import com.tencent.supersonic.headless.api.pojo.response.DimensionResp;
 import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
+import com.tencent.supersonic.headless.api.pojo.response.ModelSmartFillResp;
+import com.tencent.supersonic.headless.api.pojo.response.SemanticQueryResp;
 import com.tencent.supersonic.headless.server.persistence.dataobject.ModelDO;
 import com.tencent.supersonic.headless.server.persistence.repository.DateInfoRepository;
 import com.tencent.supersonic.headless.server.persistence.repository.ModelRepository;
@@ -148,13 +154,17 @@ class ModelServiceImplTest {
     }
 
     @Test
-    void mockModelDescriptionRequiresModelId() {
+    void mockModelDescriptionSupportsDraftModeAndValidatesInputs() {
         ModelRepository modelRepository = Mockito.mock(ModelRepository.class);
         DimensionService dimensionService = Mockito.mock(DimensionService.class);
         MetricService metricService = Mockito.mock(MetricService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
         ModelServiceImpl modelService = new ModelServiceImpl(modelRepository, null,
                 dimensionService, metricService, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
 
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> modelService.mockModelDescription(null, User.getDefaultUser()));
         Assertions.assertThrows(InvalidArgumentException.class,
                 () -> modelService.mockModelDescription(new ModelDescReq(), User.getDefaultUser()));
 
@@ -170,6 +180,21 @@ class ModelServiceImplTest {
         Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class))).thenReturn(List.of());
         Assertions.assertThrows(InvalidArgumentException.class,
                 () -> modelService.mockModelDescription(emptyFieldsReq, User.getDefaultUser()));
+
+        // 新建模型草稿模式（modelId 为空但传入向导审阅后的草稿维度/指标）
+        ModelDescReq draftReq = new ModelDescReq();
+        draftReq.setName("新建歌手模型");
+        draftReq.setTableName("dw_singer");
+        DimensionResp draftDim = new DimensionResp();
+        draftDim.setName("流派");
+        draftDim.setBizName("genre");
+        draftDim.setDescription("音乐流派分类");
+        draftReq.setDimensions(List.of(draftDim));
+        Mockito.when(aliasGenerateHelper.generateModelDescription(draftReq))
+                .thenReturn("记录歌手档案及流派分类信息。");
+
+        String draftResult = modelService.mockModelDescription(draftReq, User.getDefaultUser());
+        Assertions.assertEquals("记录歌手档案及流派分类信息。", draftResult);
     }
 
     @Test
@@ -205,139 +230,251 @@ class ModelServiceImplTest {
     }
 
     @Test
-    void restoreManuallyCorrectedFieldsKeepsOnlyMarkedValues() {
+    void smartFillFieldsUsesDbCommentThenDataInferenceAndGeneratesDescAndAlias() throws Exception {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
         DimensionService dimensionService = Mockito.mock(DimensionService.class);
         MetricService metricService = Mockito.mock(MetricService.class);
-        ModelServiceImpl modelService = new ModelServiceImpl(null, null, dimensionService,
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, dimensionService,
                 metricService, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
 
-        Dimension dimension = new Dimension();
-        dimension.setBizName("order_date");
-        dimension.setDescription("AI dimension description");
-        dimension.setAlias("AI date alias");
-        Measure measure = new Measure();
-        measure.setBizName("order_amount");
-        measure.setDescription("AI metric description");
-        measure.setAlias("AI amount alias");
-        ModelDetail modelDetail = new ModelDetail();
-        modelDetail.setDimensions(List.of(dimension));
-        modelDetail.setMeasures(List.of(measure));
-        ModelReq modelReq = new ModelReq();
-        modelReq.setId(12L);
-        modelReq.setModelDetail(modelDetail);
+        DatabaseResp db = new DatabaseResp();
+        db.setId(5L);
+        db.setType("mysql");
+        when(databaseService.getDatabase(5L, User.getDefaultUser())).thenReturn(db);
+        when(databaseService.getColumns(5L, "", "demo", "t_singer")).thenReturn(List.of(
+                new DBColumn("genre", "VARCHAR", "歌手流派（华语/欧美等）", null),
+                new DBColumn("dl_cnt", "BIGINT", "", null)));
 
-        DimensionResp savedDimension = new DimensionResp();
-        savedDimension.setBizName("order_date");
-        savedDimension.setDescription("Manual dimension description");
-        savedDimension.setAlias("Manual date alias");
-        savedDimension.setExt(Map.of(ManualCorrectionKeys.DESCRIPTION, true));
-        MetricResp savedMetric = new MetricResp();
-        savedMetric.setBizName("order_amount");
-        savedMetric.setDescription("Manual metric description");
-        savedMetric.setAlias("Manual amount alias");
-        savedMetric.setExt(Map.of(ManualCorrectionKeys.ALIAS, true));
-        Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
-                .thenReturn(List.of(savedDimension));
-        Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class)))
-                .thenReturn(List.of(savedMetric));
+        SemanticQueryResp sampleResp = new SemanticQueryResp();
+        sampleResp.setResultList(List.of(
+                Map.of("genre", "华语", "dl_cnt", 120),
+                Map.of("genre", "欧美", "dl_cnt", 340)));
+        when(databaseService.executeSql("SELECT * FROM demo.t_singer LIMIT 5", db))
+                .thenReturn(sampleResp);
 
-        ReflectionTestUtils.invokeMethod(modelService, "restoreManuallyCorrectedFields", modelReq);
+        when(aliasGenerateHelper.inferFieldNames(Mockito.eq("歌手模型"), Mockito.eq("demo.t_singer"),
+                Mockito.anyList())).thenReturn(Map.of("dl_cnt", "下载次数"));
+        when(aliasGenerateHelper.generateDimensionDescription(
+                Mockito.any(AliasGenerateHelper.DimensionDescContext.class)))
+                .thenReturn("标识歌手所属音乐流派，用于分组筛选。");
+        when(aliasGenerateHelper.generateMetricDescription(
+                Mockito.any(AliasGenerateHelper.MetricDescContext.class)))
+                .thenReturn("按 sum 聚合统计歌手作品累计下载次数。");
+        when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("dimension"), Mockito.eq("歌手流派"),
+                Mockito.eq("genre"), Mockito.anyString(), Mockito.anyString()))
+                .thenReturn("音乐流派,曲风");
+        when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("indicator"), Mockito.eq("下载次数"),
+                Mockito.eq("dl_cnt"), Mockito.anyString(), Mockito.anyString()))
+                .thenReturn("下载量,总下载");
 
-        Assertions.assertEquals("Manual dimension description", dimension.getDescription());
-        Assertions.assertEquals("AI date alias", dimension.getAlias());
-        Assertions.assertEquals("AI metric description", measure.getDescription());
-        Assertions.assertEquals("Manual amount alias", measure.getAlias());
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .databaseId(5L)
+                .name("歌手模型")
+                .bizName("singer_model")
+                .queryType("table_query")
+                .tableQuery("demo.t_singer")
+                .fields(List.of(
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("genre")
+                                .dataType("VARCHAR")
+                                .type("categorical")
+                                .isCreateDimension(1)
+                                .build(),
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("dl_cnt")
+                                .dataType("BIGINT")
+                                .type("measures")
+                                .agg("sum")
+                                .isCreateMetric(1)
+                                .build()))
+                .build();
+
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        Assertions.assertEquals(2, resp.getSampledRowCount());
+        Assertions.assertNull(resp.getSamplingWarning());
+        Assertions.assertEquals(2, resp.getFields().size());
+
+        var genreField = resp.getFields().get(0);
+        Assertions.assertEquals("歌手流派", genreField.getName());
+        Assertions.assertEquals("DB_COMMENT", genreField.getNameSource());
+        Assertions.assertEquals("标识歌手所属音乐流派，用于分组筛选。", genreField.getDescription());
+        Assertions.assertTrue(genreField.isDescriptionGenerated());
+        Assertions.assertEquals("音乐流派,曲风", genreField.getAlias());
+        Assertions.assertTrue(genreField.isAliasGenerated());
+
+        var dlField = resp.getFields().get(1);
+        Assertions.assertEquals("下载次数", dlField.getName());
+        Assertions.assertEquals("DATA_INFERRED", dlField.getNameSource());
+        Assertions.assertEquals("按 sum 聚合统计歌手作品累计下载次数。", dlField.getDescription());
+        Assertions.assertEquals("下载量,总下载", dlField.getAlias());
     }
 
     @Test
-    void restoreManuallyCorrectedFieldsFallsBackToStableIdentityWhenBizNameChanges() {
+    void smartFillFieldsRespectsManualLocksAndDegradesOnSamplingError() {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
         DimensionService dimensionService = Mockito.mock(DimensionService.class);
         MetricService metricService = Mockito.mock(MetricService.class);
-        ModelServiceImpl modelService = new ModelServiceImpl(null, null, dimensionService,
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, dimensionService,
                 metricService, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
 
-        Dimension dimension = new Dimension();
-        dimension.setBizName("renamed_order_date");
-        dimension.setExpr("order_date");
-        dimension.setName("下单日期");
-        dimension.setDescription("AI dimension description");
-        dimension.setAlias("AI date alias");
-        Measure measure = new Measure();
-        measure.setBizName("renamed_order_amount");
-        measure.setName("订单金额");
-        measure.setDescription("AI metric description");
-        measure.setAlias("AI amount alias");
-        ModelDetail modelDetail = new ModelDetail();
-        modelDetail.setDimensions(List.of(dimension));
-        modelDetail.setMeasures(List.of(measure));
-        ModelReq modelReq = new ModelReq();
-        modelReq.setId(12L);
-        modelReq.setModelDetail(modelDetail);
+        when(databaseService.getDatabase(5L, User.getDefaultUser()))
+                .thenThrow(new RuntimeException("no db permission"));
 
-        DimensionResp savedDimension = new DimensionResp();
-        savedDimension.setBizName("order_date");
-        savedDimension.setExpr("order_date");
-        savedDimension.setName("旧下单日期");
-        savedDimension.setDescription("Manual dimension description");
-        savedDimension.setAlias("Manual date alias");
-        savedDimension.setExt(Map.of(ManualCorrectionKeys.DESCRIPTION, true));
-        MetricResp savedMetric = new MetricResp();
-        savedMetric.setBizName("order_amount");
-        savedMetric.setName("订单金额");
-        savedMetric.setDescription("Manual metric description");
-        savedMetric.setAlias("Manual amount alias");
-        savedMetric.setExt(Map.of(ManualCorrectionKeys.ALIAS, true));
-        Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
-                .thenReturn(List.of(savedDimension));
-        Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class)))
-                .thenReturn(List.of(savedMetric));
+        DimensionResp savedDim = new DimensionResp();
+        savedDim.setBizName("order_date");
+        savedDim.setDescription("人工锁定描述");
+        savedDim.setAlias("人工锁定别名");
+        savedDim.setExt(Map.of(
+                ManualCorrectionKeys.DESCRIPTION, true,
+                ManualCorrectionKeys.ALIAS, true));
+        when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
+                .thenReturn(List.of(savedDim));
+        when(metricService.getMetrics(Mockito.any(MetaFilter.class))).thenReturn(List.of());
 
-        ReflectionTestUtils.invokeMethod(modelService, "restoreManuallyCorrectedFields", modelReq);
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .modelId(12L)
+                .databaseId(5L)
+                .name("订单模型")
+                .tableQuery("dw_order")
+                .fields(List.of(ModelSmartFillReq.FieldItem.builder()
+                        .bizName("order_date")
+                        .name("下单日期")
+                        .type("partition_time")
+                        .isCreateDimension(1)
+                        .build()))
+                .build();
 
-        Assertions.assertEquals("Manual dimension description", dimension.getDescription());
-        Assertions.assertEquals("AI date alias", dimension.getAlias());
-        Assertions.assertEquals("AI metric description", measure.getDescription());
-        Assertions.assertEquals("Manual amount alias", measure.getAlias());
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        Assertions.assertEquals(0, resp.getSampledRowCount());
+        Assertions.assertNotNull(resp.getSamplingWarning());
+        var field = resp.getFields().get(0);
+        Assertions.assertTrue(field.isDescriptionLocked());
+        Assertions.assertTrue(field.isAliasLocked());
+        Assertions.assertEquals("人工锁定描述", field.getDescription());
+        Assertions.assertEquals("人工锁定别名", field.getAlias());
+        Mockito.verify(aliasGenerateHelper, Mockito.never())
+                .generateDimensionDescription(Mockito.any(AliasGenerateHelper.DimensionDescContext.class));
+        Mockito.verify(aliasGenerateHelper, Mockito.never())
+                .generateCleanAliases(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
+                        Mockito.any());
     }
 
     @Test
-    void restoreManuallyCorrectedFieldsSkipsAmbiguousBizNameMatches() {
+    void updateModelSyncsChangedUnlockedMetadataToExistingDimsAndMetrics() throws Exception {
+        ModelRepository modelRepository = Mockito.mock(ModelRepository.class);
         DimensionService dimensionService = Mockito.mock(DimensionService.class);
         MetricService metricService = Mockito.mock(MetricService.class);
-        ModelServiceImpl modelService = new ModelServiceImpl(null, null, dimensionService,
+        ModelServiceImpl modelService = new ModelServiceImpl(modelRepository,
+                Mockito.mock(DatabaseService.class), dimensionService, metricService,
+                Mockito.mock(DomainService.class), Mockito.mock(UserService.class),
+                Mockito.mock(DataSetService.class), Mockito.mock(DateInfoRepository.class),
+                Mockito.mock(ModelRelaService.class),
+                Mockito.mock(ApplicationEventPublisher.class));
+
+        // 原模型：维度 page 与度量 pv 均无描述/别名，维度 imp_date 已有描述且未改动
+        ModelReq oldReq = mockModelReq();
+        ModelDO oldModelDO = ModelConverter.convert(oldReq, User.getDefaultUser());
+        when(modelRepository.getModelById(1L)).thenReturn(oldModelDO);
+
+        // 已有库中维度/指标：page 未锁定；pv 的 description 被人工锁定但 alias 未锁定
+        DimensionResp savedPage = new DimensionResp();
+        savedPage.setId(101L);
+        savedPage.setModelId(1L);
+        savedPage.setBizName("page");
+        savedPage.setName("页面");
+        savedPage.setType(DimensionType.categorical);
+        savedPage.setDescription("页面");
+
+        MetricResp savedPv = new MetricResp();
+        savedPv.setId(201L);
+        savedPv.setModelId(1L);
+        savedPv.setBizName("s2_pv_uv_statis_pv");
+        savedPv.setName("访问次数");
+        MetricDefineByMeasureParams pvParams = new MetricDefineByMeasureParams();
+        pvParams.setExpr("pv");
+        savedPv.setMetricDefineByMeasureParams(pvParams);
+        savedPv.setDescription("人工锁定旧口径");
+        savedPv.setExt(Map.of(ManualCorrectionKeys.DESCRIPTION, true));
+
+        when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
+                .thenReturn(List.of(savedPage));
+        when(metricService.getMetrics(Mockito.any(MetaFilter.class)))
+                .thenReturn(List.of(savedPv));
+
+        // 编辑后请求：向导为 page 补了描述和别名，为 pv 补了描述和别名
+        ModelReq updatedReq = mockModelReq();
+        updatedReq.getModelDetail().getDimensions().get(1).setDescription("访问页面路径，用于页面维分组");
+        updatedReq.getModelDetail().getDimensions().get(1).setAlias("页面名称,访问页");
+        updatedReq.getModelDetail().getMeasures().get(0).setDescription("AI生成PV口径");
+        updatedReq.getModelDetail().getMeasures().get(0).setAlias("浏览量,点击数");
+
+        modelService.updateModel(updatedReq, User.getDefaultUser());
+
+        // page 未锁定：描述与别名均同步更新到 s2_dimension
+        var dimCaptor = org.mockito.ArgumentCaptor.forClass(DimensionReq.class);
+        Mockito.verify(dimensionService).updateDimension(dimCaptor.capture(), Mockito.any());
+        Assertions.assertEquals(101L, dimCaptor.getValue().getId());
+        Assertions.assertEquals("访问页面路径，用于页面维分组", dimCaptor.getValue().getDescription());
+        Assertions.assertEquals("页面名称,访问页", dimCaptor.getValue().getAlias());
+
+        // pv（前缀 bizName 按 expr 匹配）：description 已锁定保留原值，未锁定的 alias 同步更新
+        var metricCaptor = org.mockito.ArgumentCaptor.forClass(MetricReq.class);
+        Mockito.verify(metricService).updateMetric(metricCaptor.capture(), Mockito.any());
+        Assertions.assertEquals(201L, metricCaptor.getValue().getId());
+        Assertions.assertEquals("人工锁定旧口径", metricCaptor.getValue().getDescription());
+        Assertions.assertEquals("浏览量,点击数", metricCaptor.getValue().getAlias());
+    }
+
+    @Test
+    void smartFillFieldsMatchesPrefixedMetricByExprAndSkipsJoinSqlComments() throws Exception {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
+        DimensionService dimensionService = Mockito.mock(DimensionService.class);
+        MetricService metricService = Mockito.mock(MetricService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, dimensionService,
                 metricService, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
 
-        Dimension dimension = new Dimension();
-        dimension.setBizName("order_date");
-        dimension.setName("下单日期");
-        dimension.setDescription("AI dimension description");
-        dimension.setAlias("AI date alias");
-        ModelDetail modelDetail = new ModelDetail();
-        modelDetail.setDimensions(List.of(dimension));
-        ModelReq modelReq = new ModelReq();
-        modelReq.setId(12L);
-        modelReq.setModelDetail(modelDetail);
+        MetricResp savedPrefixed = new MetricResp();
+        savedPrefixed.setBizName("order_model_pv");
+        MetricDefineByMeasureParams mp = new MetricDefineByMeasureParams();
+        mp.setExpr("pv");
+        savedPrefixed.setMetricDefineByMeasureParams(mp);
+        savedPrefixed.setDescription("已锁定前缀指标口径");
+        savedPrefixed.setExt(Map.of(ManualCorrectionKeys.DESCRIPTION, true));
+        when(dimensionService.getDimensions(Mockito.any(MetaFilter.class))).thenReturn(List.of());
+        when(metricService.getMetrics(Mockito.any(MetaFilter.class))).thenReturn(List.of(savedPrefixed));
 
-        DimensionResp firstSavedDimension = new DimensionResp();
-        firstSavedDimension.setBizName("order_date");
-        firstSavedDimension.setName("下单日期");
-        firstSavedDimension.setDescription("First manual description");
-        firstSavedDimension.setAlias("First manual alias");
-        firstSavedDimension.setExt(Map.of(ManualCorrectionKeys.DESCRIPTION, true));
-        DimensionResp secondSavedDimension = new DimensionResp();
-        secondSavedDimension.setBizName("order_date");
-        secondSavedDimension.setName("下单日期");
-        secondSavedDimension.setDescription("Second manual description");
-        secondSavedDimension.setAlias("Second manual alias");
-        secondSavedDimension.setExt(Map.of(ManualCorrectionKeys.ALIAS, true));
-        Mockito.when(dimensionService.getDimensions(Mockito.any(MetaFilter.class)))
-                .thenReturn(List.of(firstSavedDimension, secondSavedDimension));
-        Mockito.when(metricService.getMetrics(Mockito.any(MetaFilter.class))).thenReturn(List.of());
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .modelId(9L)
+                .databaseId(5L)
+                .name("多表模型")
+                .queryType("sql_query")
+                .sqlQuery("SELECT a.pv FROM db.t1 a JOIN db.t2 b ON a.id = b.id")
+                .includeSampleData(false)
+                .fillAliases(false)
+                .fields(List.of(ModelSmartFillReq.FieldItem.builder()
+                        .bizName("pv")
+                        .name("访问量")
+                        .type("measures")
+                        .agg("sum")
+                        .isCreateMetric(1)
+                        .build()))
+                .build();
 
-        ReflectionTestUtils.invokeMethod(modelService, "restoreManuallyCorrectedFields", modelReq);
-
-        Assertions.assertEquals("AI dimension description", dimension.getDescription());
-        Assertions.assertEquals("AI date alias", dimension.getAlias());
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        // JOIN SQL 不应误拉单表注释
+        Mockito.verify(databaseService, Mockito.never())
+                .getColumns(Mockito.anyLong(), Mockito.any(), Mockito.any(), Mockito.any());
+        // 按 expr 匹配到已锁定的前缀指标，跳过生成
+        Assertions.assertTrue(resp.getFields().get(0).isDescriptionLocked());
+        Assertions.assertEquals("已锁定前缀指标口径", resp.getFields().get(0).getDescription());
+        Mockito.verify(aliasGenerateHelper, Mockito.never())
+                .generateMetricDescription(Mockito.any(AliasGenerateHelper.MetricDescContext.class));
     }
 
     @Test

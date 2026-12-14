@@ -465,8 +465,8 @@ export function updateModel(data: any): Promise<any> {
   });
 }
 
-export function smartSaveModel(data: any): Promise<any> {
-  return request(`${process.env.API_BASE_URL}model/smartSave`, {
+export function smartFillModelFields(data: any): Promise<any> {
+  return request(`${process.env.API_BASE_URL}model/smartFillFields`, {
     method: 'POST',
     data,
   });

@@ -24,7 +24,8 @@
   - 指标详情页 / 创建弹窗：[Metric/components/MetricInfoCreateForm.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/Metric/components/MetricInfoCreateForm.tsx)、[components/MetricInfoCreateForm.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/components/MetricInfoCreateForm.tsx)。
   - 模型基本信息页：[ModelBasicForm.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/Datasource/components/ModelBasicForm.tsx)。
   - 数据集详情页 / 编辑弹窗：[DatasetCreateForm.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/View/components/DatasetCreateForm.tsx)、[ViewCreateFormModal.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/View/components/ViewCreateFormModal.tsx)、[Detail.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/View/components/Detail.tsx)。
-- **不包含**：别名生成（`NAME_ALIAS` / `VALUE_ALIAS`）、模型一键智能建表/保存（`MODEL_SMART_SAVE` / `BUILD_DATA_MODEL`）、以及问答侧的 SQL 解析与解读执行（见 [agent-q&a-pipeline.md](./agent-q&a-pipeline.md)）。
+- **不包含**：独立维度值别名生成（`VALUE_ALIAS`）、批量自动建表（`BUILD_DATA_MODEL`）、以及问答侧的 SQL 解析与解读执行（见 [agent-q&a-pipeline.md](./agent-q&a-pipeline.md)）。
+- **已整合取代**：原黑盒接口 `/api/semantic/model/smartSave`（`MODEL_SMART_SAVE`）已彻底移除，由 **新建/编辑模型「AI 智能补全向导」**（`POST /api/semantic/model/smartFillFields` + `MODEL_FIELD_NAME` + v2 维指/模型描述引擎）全面取代。
 
 ---
 
@@ -36,7 +37,7 @@
 | --- | --- |
 | **语义描述金字塔（Semantic Description Pyramid）** | 四类描述在建模与问答中的层级组织：底层以物理表与字段为事实依据，中间由 **维度/指标** 与 **模型** 双向互为上下文并汇聚，顶层由 **数据集** 跨模型收敛对外暴露业务边界。 |
 | **结构化元数据 JSON（`{{metadata}}`）** | 四类 v2 模板统一的唯一必填业务变量，由 `AliasGenerateHelper` 使用 `JSON.toJSONString(...)` 序列化，彻底消除 v1 伪 JSON 单引号拼接注入与空字段噪音。 |
-| **人工修正锁（`manualDescription`）** | 存储在实体扩展字段（`ext.manualDescription` 或 `dataSetDetail.ext.manualDescription`）中的布尔保护标记。锁定后前端禁用智能填充并在异步回调二次校验防覆盖；模型 `smartSave` 后端同样校验 `ManualCorrectionKeys.DESCRIPTION` 防止 AI 覆盖人工口径。 |
+| **人工修正锁（`manualDescription`）** | 存储在实体扩展字段（`ext.manualDescription` 或 `dataSetDetail.ext.manualDescription`）中的布尔保护标记。锁定后前端禁用智能填充并在异步回调二次校验防覆盖；模型「AI 智能补全向导」（`smartFillFields`）与 `updateModel` 同步已有维指时同样校验 `ManualCorrectionKeys.DESCRIPTION` / `ALIAS`，严禁覆盖人工口径。 |
 | **模型描述快照（`descModelSnapshots`）** | 方案 A 引入的跨层同步基线，存储在 `dataSetDetail.ext.descModelSnapshots`（`Record<modelId, trimmedModelDescription>`），用于精确检测数据集所关联模型的描述是否发生变化。 |
 | **在线字段优先级裁剪（Priority Capping）** | 面向宽表模型/数据集的 Token 预算保护机制：在截断至上限（`40`）之前，按 **时间维度（`time`/`partition_time`）→ 有业务描述的字段 → 其余字段** 稳定排序并去重，同时透出 `totalDimensions` / `totalMetrics` / `totalMeasures` 全量计数。 |
 | **纯文本清洗（`cleanPlainDescription`）** | 对 LLM 原始返回执行的确定性后处理：去除首尾空白、剥离中英文引导前缀（如 `指标业务口径：`、`维度描述：`、`Model Description:`）、剥离 Markdown 代码围栏（```` ``` ````）以及整段对称包裹引号。 |
@@ -435,8 +436,8 @@ function resolveSnapshotsForSave(isCreate, descriptionChanged, staleResult, exis
     - 仅当发生**字段结构变化**（新增/下线了维度或指标，或变更字段数 ≥ 3 / 占比 ≥ 20%）时，在 [ModelBasicForm.tsx](../webapp/packages/supersonic-fe/src/pages/SemanticModel/Datasource/components/ModelBasicForm.tsx) 描述框上方展示一行温和提示，提供「立即重新生成」（未锁定时）与「忽略提醒 / 已知晓」；
     - 复用方案 A 的保活不变量：仅保存模型其他无关字段时不得静默吞掉未确认的结构变化提示；严格尊重 `ext.manualDescription` 人工修正锁。
 
-- [ ] **TODO-2：新建模型「批量补空维指描述 → 生成模型描述」显式向导**
-  - **背景**：新模型冷启动建表时，若包含 20–50 个空描述的维度与指标，人工逐个点击智能填充效率低，且直接生成模型描述时缺乏下层维指口径支撑。
-  - **设计要点**：
-    - 提供由用户**显式触发**的批量初始化向导（弹窗或分步面板），流程为：**① 扫描当前模型下描述为空且未锁定（`manualDescription !== true`）的在线维度/指标 → ② 有界并发调用 `mockDimensionDescription` / `mockMetricDescription` 批量生成草稿 → ③ 列表展示供人工审阅/勾选/微调并保存 → ④ 一键调用 `mockModelDescription` 吸收最新维指口径生成模型描述**；
-    - 强约束：默认**只填空、不覆盖**已有非空描述与人工锁定字段；支持单条失败重试与进度反馈，单批调用受有界并发与限流保护。
+- [x] **TODO-2：新建模型「批量补空维指描述 → 生成模型描述」显式向导（已落地并取代 `smartSave`）**
+  - **已实现能力**：
+    - 彻底移除黑盒 `/api/semantic/model/smartSave`、`ModelSchemaAIHelper` 与 `model_smart_save.md`；
+    - 新增 `POST /api/semantic/model/smartFillFields` + `MODEL_FIELD_NAME` 三套 Profile 模板，支持 **L1 数据库表 Schema 注释提取 → L2 安全只读前 5 行抽样（含 PII 脱敏）推测字段名称**，并有界并发（并发度 4，透传 `PromptScopeContext` 与 MDC）复用 v2 `DIMENSION_DESC` / `METRIC_DESC` 与 `NAME_ALIAS` 批量生成空白维指描述与别名；
+    - 升级 `mockModelDescription` 支持新建草稿模式，在前端 `ModelSmartFillWizardModal` 两步显式审阅后回填表单，通过标准 `createModel` / `updateModel`（含已有未锁定维指同步）原子落库。

@@ -10,6 +10,7 @@ import com.tencent.supersonic.headless.api.pojo.ModelSchema;
 import com.tencent.supersonic.headless.api.pojo.request.*;
 import com.tencent.supersonic.headless.api.pojo.response.DatabaseResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
+import com.tencent.supersonic.headless.api.pojo.response.ModelSmartFillResp;
 import com.tencent.supersonic.headless.api.pojo.response.UnAvailableItemResp;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DimensionDO;
 import com.tencent.supersonic.headless.server.persistence.dataobject.MetricDO;
@@ -29,7 +30,7 @@ public interface ModelService {
 
     ModelResp updateModel(ModelReq datasourceReq, User user) throws Exception;
 
-    ModelResp smartSave(ModelReq datasourceReq, User user) throws Exception;
+    ModelSmartFillResp smartFillFields(ModelSmartFillReq req, User user);
 
     List<ModelResp> getModelList(MetaFilter metaFilter);
 

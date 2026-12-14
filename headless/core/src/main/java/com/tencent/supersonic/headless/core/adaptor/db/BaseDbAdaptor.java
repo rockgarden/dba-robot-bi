@@ -97,9 +97,10 @@ public abstract class BaseDbAdaptor implements DbAdaptor {
     public List<DBColumn> getColumns(ConnectInfo connectInfo, String catalog, String schemaName,
             String tableName) throws SQLException {
         List<DBColumn> dbColumns = new ArrayList<>();
-        // 确保连接会自动关闭
-        try (ResultSet columns =
-                getDatabaseMetaData(connectInfo).getColumns(catalog, schemaName, tableName, null)) {
+        // 确保连接与结果集自动关闭
+        try (Connection connection = getConnection(connectInfo);
+                ResultSet columns = connection.getMetaData().getColumns(catalog, schemaName,
+                        tableName, null)) {
             while (columns.next()) {
                 String columnName = columns.getString("COLUMN_NAME");
                 String dataType = columns.getString("TYPE_NAME");
@@ -161,6 +162,14 @@ public abstract class BaseDbAdaptor implements DbAdaptor {
         } else {
             // 针对其他数据库类型
             properties.setProperty("password", password);
+        }
+
+        // 确保 JDBC 元数据查询能返回列注释 (REMARKS)
+        if (url.startsWith("jdbc:mysql")) {
+            properties.setProperty("useInformationSchema", "true");
+            properties.setProperty("remarks", "true");
+        } else if (url.startsWith("jdbc:oracle")) {
+            properties.setProperty("remarksReporting", "true");
         }
 
         return properties;

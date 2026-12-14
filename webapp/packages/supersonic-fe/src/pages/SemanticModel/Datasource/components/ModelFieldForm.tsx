@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { Checkbox, Form, Input, Select, Space, Switch, Table, Tooltip } from 'antd';
+import { Button, Checkbox, Form, Input, Select, Space, Switch, Table, Tooltip } from 'antd';
 import TableTitleTooltips from '../../components/TableTitleTooltips';
 import { isUndefined } from 'lodash';
-import { ExclamationCircleOutlined } from '@ant-design/icons';
+import {
+  BulbOutlined,
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
 import SqlEditor from '@/components/SqlEditor';
 import { ISemantic } from '../../data';
 import {
@@ -30,6 +35,9 @@ type FieldItem = {
   dateFormat?: string;
   timeGranularity?: string;
   isTag?: number;
+  description?: string;
+  alias?: string;
+  nameSource?: string;
 };
 const { Search } = Input;
 const FormItem = Form.Item;
@@ -42,6 +50,9 @@ type Props = {
   fields: FieldItem[];
   onFieldChange: (fieldName: string, data: Partial<FieldItem>) => void;
   onTagObjectChange?: (tagObjectId: number) => void;
+  onAutoFillFieldNames?: () => void;
+  autoFillNamesLoading?: boolean;
+  onOpenSmartFillWizard?: () => void;
 };
 
 const { Option } = Select;
@@ -51,6 +62,7 @@ const getCreateFieldName = (type: EnumDataSourceType) => {
     EnumDataSourceType.CATEGORICAL,
     EnumDataSourceType.TIME,
     EnumDataSourceType.PARTITION_TIME,
+    EnumDataSourceType.PRIMARY,
     EnumDataSourceType.FOREIGN,
   ].includes(type as EnumDataSourceType)
     ? 'isCreateDimension'
@@ -63,6 +75,9 @@ const ModelFieldForm: React.FC<Props> = ({
   sql,
   onFieldChange,
   onSqlChange,
+  onAutoFillFieldNames,
+  autoFillNamesLoading,
+  onOpenSmartFillWizard,
 }) => {
   const handleFieldChange = (record: FieldItem, fieldName: string, value: any) => {
     onFieldChange(record.bizName, {
@@ -390,6 +405,18 @@ const ModelFieldForm: React.FC<Props> = ({
                 }}
                 placeholder="请填写名称"
               />
+              {(record.description || record.alias) && (
+                <Tooltip
+                  title={
+                    <div>
+                      {record.description && <div>描述：{record.description}</div>}
+                      {record.alias && <div>别名：{record.alias}</div>}
+                    </div>
+                  }
+                >
+                  <InfoCircleOutlined style={{ color: '#1890ff' }} />
+                </Tooltip>
+              )}
             </Space>
           );
         }
@@ -410,7 +437,14 @@ const ModelFieldForm: React.FC<Props> = ({
 
   return (
     <>
-      <div style={{ marginBottom: 10 }}>
+      <div
+        style={{
+          marginBottom: 10,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
         <Search
           allowClear
           // className={styles.search}
@@ -418,6 +452,26 @@ const ModelFieldForm: React.FC<Props> = ({
           placeholder="请输入英文名称进行搜索"
           onSearch={onSearch}
         />
+        <Space>
+          {onAutoFillFieldNames && (
+            <Tooltip title="优先从数据库表注释提取字段名，注释为空时基于前5行抽样数据自动推测">
+              <Button
+                icon={<ThunderboltOutlined />}
+                loading={autoFillNamesLoading}
+                onClick={onAutoFillFieldNames}
+              >
+                自动生成字段名称
+              </Button>
+            </Tooltip>
+          )}
+          {onOpenSmartFillWizard && (
+            <Tooltip title="显式两步向导：批量补全空白字段名、维度/指标描述与别名，审阅后生成模型描述">
+              <Button type="primary" ghost icon={<BulbOutlined />} onClick={onOpenSmartFillWizard}>
+                AI 智能补全向导
+              </Button>
+            </Tooltip>
+          )}
+        </Space>
       </div>
 
       <Table<FieldItem>

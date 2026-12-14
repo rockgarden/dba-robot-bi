@@ -1,7 +1,9 @@
 package com.tencent.supersonic.headless.server.utils;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONException;
+import com.alibaba.fastjson.JSONObject;
 import com.tencent.supersonic.common.pojo.DataFormat;
 import com.tencent.supersonic.common.pojo.enums.SensitiveLevelEnum;
 import com.tencent.supersonic.headless.api.pojo.DimValueMap;
@@ -53,16 +55,40 @@ public class AliasGenerateHelper {
     public static final String PROMPT_METRIC_DESC = "METRIC_DESC";
     public static final String PROMPT_DATASET_DESC = "DATASET_DESC";
     public static final String PROMPT_MODEL_DESC = "MODEL_DESC";
+    public static final String PROMPT_MODEL_FIELD_NAME = "MODEL_FIELD_NAME";
     public static final String PROMPT_NAME_ALIAS = "NAME_ALIAS";
     public static final String PROMPT_VALUE_ALIAS = "VALUE_ALIAS";
     static final int MAX_DATASET_DESC_FIELDS = 40;
     static final int MAX_DIM_VALUE_EXAMPLES = 10;
     static final int MAX_METRIC_REF_ITEMS = 20;
+    public static final int MAX_SAMPLE_VALUES = 5;
+    static final int MAX_FIELD_NAME_BATCH = 25;
+    private static final int MAX_COMMENT_SHORT_NAME_LEN = 16;
+    private static final int MAX_SAMPLE_VALUE_LEN = 64;
+    private static final Pattern CN_MOBILE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+    private static final Pattern CN_ID_CARD_PATTERN =
+            Pattern.compile("^\\d{17}[\\dXx]$");
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^([a-zA-Z0-9._%+-])([a-zA-Z0-9._%+-]*)(@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})$");
+    private static final Pattern COMMENT_SPLIT_PATTERN =
+            Pattern.compile("[：:（(，,。;；\\r\\n]+");
     private static final Pattern CODE_FENCE_PATTERN =
             Pattern.compile("^```[a-zA-Z0-9_-]*\\s*\\n?([\\s\\S]*?)\\n?```$");
     private static final Pattern LEADING_DESC_PREFIX_PATTERN = Pattern.compile(
             "^(?:(?:数据集|模型|指标|维度)(?:业务)?(?:描述|口径)|业务(?:描述|口径)|描述|口径|(?:(?:Dataset|Model|Metric|Dimension)\\s+)?(?:Business\\s+)?(?:Description|Definition))\\s*[:：]\\s*",
             Pattern.CASE_INSENSITIVE);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class FieldNameCandidate {
+        private String bizName;
+        private String dataType;
+        private String semanticRole;
+        private String agg;
+        private List<String> sampleValues;
+    }
 
     @Data
     @Builder
@@ -90,6 +116,8 @@ public class AliasGenerateHelper {
         private String classifications;
         private Integer sensitiveLevel;
         private Integer isTag;
+        private String rawComment;
+        private List<String> sampleValues;
     }
 
     @Data
@@ -116,6 +144,8 @@ public class AliasGenerateHelper {
         private Integer isTag;
         private List<DimValueMap> dimValueMaps;
         private List<String> defaultValues;
+        private String rawComment;
+        private List<String> sampleValues;
     }
 
     public String generateAlias(String mockType, String name, String bizName, String table,
@@ -254,6 +284,13 @@ public class AliasGenerateHelper {
         if (!defaultValues.isEmpty()) {
             metadata.put("defaultValues", defaultValues);
         }
+        if (StringUtils.isNotBlank(context.getRawComment())) {
+            metadata.put("columnComment", context.getRawComment().trim());
+        }
+        List<String> sampleValues = toCompactStrings(context.getSampleValues(), MAX_SAMPLE_VALUES);
+        if (!sampleValues.isEmpty()) {
+            metadata.put("sampleValues", sampleValues);
+        }
         if (StringUtils.isNotBlank(context.getDescription())) {
             metadata.put("currentDesc", context.getDescription().trim());
         }
@@ -365,10 +402,229 @@ public class AliasGenerateHelper {
         if (Integer.valueOf(1).equals(context.getIsTag())) {
             metadata.put("isTag", true);
         }
+        if (StringUtils.isNotBlank(context.getRawComment())) {
+            metadata.put("columnComment", context.getRawComment().trim());
+        }
+        List<String> sampleValues = toCompactStrings(context.getSampleValues(), MAX_SAMPLE_VALUES);
+        if (!sampleValues.isEmpty()) {
+            metadata.put("sampleValues", sampleValues);
+        }
         if (StringUtils.isNotBlank(context.getDescription())) {
             metadata.put("currentDesc", context.getDescription().trim());
         }
         return JSON.toJSONString(metadata);
+    }
+
+    /**
+     * L1 确定性规则：从数据库列注释中提取简洁的展示名称（完整注释仍保留为 rawComment 供后续描述生成）。
+     */
+    public static String extractShortNameFromComment(String comment) {
+        if (StringUtils.isBlank(comment)) {
+            return null;
+        }
+        String cleaned = comment.trim();
+        cleaned = stripSymmetricQuotes(cleaned);
+        if (StringUtils.isBlank(cleaned)) {
+            return null;
+        }
+        String[] parts = COMMENT_SPLIT_PATTERN.split(cleaned, 2);
+        String candidate = parts.length > 0 ? parts[0].trim() : cleaned;
+        if (StringUtils.isBlank(candidate)) {
+            candidate = cleaned;
+        }
+        if (candidate.length() > MAX_COMMENT_SHORT_NAME_LEN) {
+            candidate = candidate.substring(0, MAX_COMMENT_SHORT_NAME_LEN).trim();
+        }
+        return StringUtils.isNotBlank(candidate) ? candidate : null;
+    }
+
+    /**
+     * 对数据库抽样值做单行化、截断与基础 PII 脱敏，避免向大模型发送明文敏感数据或超长文本。
+     */
+    public static String sanitizeSampleValue(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String text = String.valueOf(raw).replaceAll("[\\r\\n\\t]+", " ").trim();
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        if (CN_MOBILE_PATTERN.matcher(text).matches()) {
+            return text.substring(0, 3) + "****" + text.substring(7);
+        }
+        if (CN_ID_CARD_PATTERN.matcher(text).matches()) {
+            return text.substring(0, 4) + "**********" + text.substring(14);
+        }
+        Matcher emailMatcher = EMAIL_PATTERN.matcher(text);
+        if (emailMatcher.matches()) {
+            return emailMatcher.group(1) + "***" + emailMatcher.group(3);
+        }
+        if (text.length() > MAX_SAMPLE_VALUE_LEN) {
+            return text.substring(0, MAX_SAMPLE_VALUE_LEN) + "...";
+        }
+        return text;
+    }
+
+    /**
+     * L2 批量字段命名：结合字段英文名、数据类型、语义角色与真实抽样值，分批调用 MODEL_FIELD_NAME 推测中文名称。
+     */
+    public Map<String, String> inferFieldNames(String modelName, String tableName,
+            List<FieldNameCandidate> candidates) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (candidates == null || candidates.isEmpty()) {
+            return result;
+        }
+        for (int start = 0; start < candidates.size(); start += MAX_FIELD_NAME_BATCH) {
+            int end = Math.min(start + MAX_FIELD_NAME_BATCH, candidates.size());
+            List<FieldNameCandidate> batch = candidates.subList(start, end);
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            if (StringUtils.isNotBlank(modelName)) {
+                metadata.put("modelName", modelName.trim());
+            }
+            if (StringUtils.isNotBlank(tableName)) {
+                metadata.put("tableName", tableName.trim());
+            }
+            List<Map<String, Object>> fieldItems = new ArrayList<>(batch.size());
+            for (FieldNameCandidate c : batch) {
+                if (c == null || StringUtils.isBlank(c.getBizName())) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("bizName", c.getBizName().trim());
+                if (StringUtils.isNotBlank(c.getDataType())) {
+                    item.put("dataType", c.getDataType().trim());
+                }
+                if (StringUtils.isNotBlank(c.getSemanticRole())) {
+                    item.put("semanticRole", c.getSemanticRole().trim());
+                }
+                if (StringUtils.isNotBlank(c.getAgg())) {
+                    item.put("agg", c.getAgg().trim());
+                }
+                List<String> samples = toCompactStrings(c.getSampleValues(), MAX_SAMPLE_VALUES);
+                if (!samples.isEmpty()) {
+                    item.put("sampleValues", samples);
+                }
+                fieldItems.add(item);
+            }
+            if (fieldItems.isEmpty()) {
+                continue;
+            }
+            metadata.put("fields", fieldItems);
+
+            Map<String, Object> vars = new HashMap<>();
+            vars.put("metadata", JSON.toJSONString(metadata));
+            RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
+                    .render(PROMPT_MODEL_FIELD_NAME, vars);
+            Prompt prompt = renderedPrompt.toLangChainPrompt();
+            String response = KeyPipelineLogUtils.timedCall(keyPipelineLog,
+                    "AliasGenerateHelper.inferFieldNames",
+                    StringUtils.defaultIfBlank(modelName, tableName),
+                    renderedPrompt, () -> getChatCompletion(prompt));
+            parseFieldNameBatchResponse(response, result);
+        }
+        return result;
+    }
+
+    private void parseFieldNameBatchResponse(String response, Map<String, String> target) {
+        if (StringUtils.isBlank(response)) {
+            return;
+        }
+        try {
+            String json = extractJsonStringFromAiMessage(response);
+            JSONArray array = JSON.parseArray(json);
+            if (array == null) {
+                return;
+            }
+            for (int i = 0; i < array.size(); i++) {
+                JSONObject obj = array.getJSONObject(i);
+                if (obj == null) {
+                    continue;
+                }
+                String bizName = StringUtils.trimToNull(obj.getString("bizName"));
+                String name = StringUtils.trimToNull(obj.getString("name"));
+                if (bizName != null && name != null) {
+                    target.put(bizName, stripSymmetricQuotes(name));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse MODEL_FIELD_NAME response: {}", response, e);
+        }
+    }
+
+    /**
+     * 生成去重且过滤掉原始名称/英文名的逗号分隔别名串。
+     */
+    public String generateCleanAliases(String mockType, String name, String bizName, String table,
+            String desc) {
+        Map<String, Object> variable = new HashMap<>();
+        variable.put("table", StringUtils.defaultString(table));
+        variable.put("name", StringUtils.defaultString(name));
+        variable.put("field", StringUtils.defaultString(bizName));
+        variable.put("type", StringUtils.defaultString(mockType));
+        variable.put("desc", StringUtils.defaultString(desc));
+
+        RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
+                .render(PROMPT_NAME_ALIAS, variable);
+        Prompt prompt = renderedPrompt.toLangChainPrompt();
+        String response = KeyPipelineLogUtils.timedCall(keyPipelineLog,
+                "AliasGenerateHelper.generateCleanAliases",
+                StringUtils.defaultIfBlank(name, bizName),
+                renderedPrompt, () -> getChatCompletion(prompt));
+        if (StringUtils.isBlank(response)) {
+            return "";
+        }
+        try {
+            String json = extractJsonStringFromAiMessage(response);
+            JSONArray array = JSON.parseArray(json);
+            if (array == null || array.isEmpty()) {
+                return "";
+            }
+            Set<String> seen = new HashSet<>();
+            List<String> cleaned = new ArrayList<>();
+            String trimmedName = StringUtils.trimToEmpty(name);
+            String trimmedBiz = StringUtils.trimToEmpty(bizName);
+            for (int i = 0; i < array.size(); i++) {
+                String rawItem = StringUtils.trimToNull(array.getString(i));
+                if (rawItem == null) {
+                    continue;
+                }
+                String item = stripSymmetricQuotes(rawItem);
+                if (StringUtils.isBlank(item)
+                        || item.equalsIgnoreCase(trimmedName)
+                        || item.equalsIgnoreCase(trimmedBiz)) {
+                    continue;
+                }
+                if (seen.add(item.toLowerCase())) {
+                    cleaned.add(item);
+                }
+                if (cleaned.size() >= 4) {
+                    break;
+                }
+            }
+            return String.join(",", cleaned);
+        } catch (Exception e) {
+            log.warn("Failed to parse alias JSON for name={}, bizName={}: {}", name, bizName,
+                    response, e);
+            return "";
+        }
+    }
+
+    private static String stripSymmetricQuotes(String text) {
+        if (text == null || text.length() < 2) {
+            return text;
+        }
+        String cleaned = text.trim();
+        if (cleaned.length() >= 2) {
+            char first = cleaned.charAt(0);
+            char last = cleaned.charAt(cleaned.length() - 1);
+            boolean symmetricPair = (first == '"' && last == '"')
+                    || (first == '\'' && last == '\'')
+                    || (first == '“' && last == '”');
+            if (symmetricPair && cleaned.indexOf(last, 1) == cleaned.length() - 1) {
+                return cleaned.substring(1, cleaned.length() - 1).trim();
+            }
+        }
+        return cleaned;
     }
 
     static String formatSensitiveLevel(Integer sensitiveLevel) {

@@ -10,12 +10,14 @@ import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
 import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.prompt.PromptScopeContext;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.headless.api.pojo.*;
 import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
 import com.tencent.supersonic.headless.api.pojo.enums.MetricDefineType;
 import com.tencent.supersonic.headless.api.pojo.request.*;
 import com.tencent.supersonic.headless.api.pojo.response.*;
+import com.tencent.supersonic.headless.core.utils.SqlVariableParseUtils;
 import com.tencent.supersonic.headless.server.modeller.SemanticModeller;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DateInfoDO;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DimensionDO;
@@ -32,8 +34,8 @@ import com.tencent.supersonic.headless.server.utils.ModelConverter;
 import com.tencent.supersonic.headless.server.utils.NameCheckUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.MDC;
 import org.springframework.beans.BeanUtils;
-import com.tencent.supersonic.headless.server.utils.ModelSchemaAIHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
@@ -44,8 +46,8 @@ import org.springframework.util.CollectionUtils;
 import java.sql.SQLException;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.tencent.supersonic.common.pojo.DimensionConstants.DIMENSION_TIME_FORMAT;
@@ -74,14 +76,34 @@ public class ModelServiceImpl implements ModelService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    @Autowired
-    private ModelSchemaAIHelper modelSchemaAIHelper;
+    private static final int SMART_FILL_SAMPLE_ROWS = 5;
+    private static final int SMART_FILL_CONCURRENCY = 4;
+    private static final Pattern SAFE_TABLE_IDENT_PATTERN =
+            Pattern.compile("^[a-zA-Z0-9_`\"\\-\\.]+$");
+    private static final Pattern SIMPLE_FROM_TABLE_PATTERN =
+            Pattern.compile("(?is)\\bfrom\\s+([a-zA-Z0-9_`\"\\.]+)\\b");
+    private static final Pattern JOIN_KEYWORD_PATTERN =
+            Pattern.compile("(?is)\\bjoin\\b");
 
     @Autowired
     private AliasGenerateHelper aliasGenerateHelper;
 
     ExecutorService executor =
             new ThreadPoolExecutor(0, 5, 5L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+
+    private final ThreadPoolExecutor smartFillExecutor = createSmartFillExecutor();
+
+    private static ThreadPoolExecutor createSmartFillExecutor() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                SMART_FILL_CONCURRENCY, SMART_FILL_CONCURRENCY, 30L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), r -> {
+                    Thread t = new Thread(r, "model-smart-fill");
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
 
     public ModelServiceImpl(ModelRepository modelRepository, DatabaseService databaseService,
             @Lazy DimensionService dimensionService, @Lazy MetricService metricService,
@@ -102,12 +124,17 @@ public class ModelServiceImpl implements ModelService {
 
     @Override
     public String mockModelDescription(ModelDescReq req, User user) {
-        if (req == null || req.getModelId() == null) {
-            throw new InvalidArgumentException("模型ID不能为空");
+        if (req == null) {
+            throw new InvalidArgumentException("模型信息不能为空");
         }
 
-        // 1) 从 ModelDO 补充模型基本信息与 ModelDetail（物理表名、主外键标识、原始度量）
-        if (modelRepository != null) {
+        boolean hasDraftFields = !CollectionUtils.isEmpty(req.getDimensions())
+                || !CollectionUtils.isEmpty(req.getMetrics())
+                || !CollectionUtils.isEmpty(req.getIdentifiers())
+                || !CollectionUtils.isEmpty(req.getMeasures());
+
+        // 1) 若传入 modelId，从 ModelDO 补充模型基本信息与 ModelDetail（物理表名、主外键标识、原始度量）
+        if (req.getModelId() != null && modelRepository != null) {
             try {
                 ModelDO modelDO = modelRepository.getModelById(req.getModelId());
                 if (modelDO != null) {
@@ -145,15 +172,24 @@ public class ModelServiceImpl implements ModelService {
             throw new InvalidArgumentException("请先输入模型名称");
         }
 
-        // 2) 查询模型下在线维度与在线指标（排除已下线字段）
-        MetaFilter metaFilter = new MetaFilter();
-        metaFilter.setModelIds(Lists.newArrayList(req.getModelId()));
-        metaFilter.setStatus(StatusEnum.ONLINE.getCode());
+        // 2) 若有 modelId 且未携带向导实时草稿维指，则查询模型下在线维度与在线指标（排除已下线字段）
+        if (req.getModelId() != null && !hasDraftFields) {
+            MetaFilter metaFilter = new MetaFilter();
+            metaFilter.setModelIds(Lists.newArrayList(req.getModelId()));
+            metaFilter.setStatus(StatusEnum.ONLINE.getCode());
 
-        List<DimensionResp> dimensions = dimensionService.getDimensions(metaFilter);
-        List<MetricResp> metrics = metricService.getMetrics(metaFilter);
-        req.setDimensions(dimensions != null ? new ArrayList<>(dimensions) : new ArrayList<>());
-        req.setMetrics(metrics != null ? new ArrayList<>(metrics) : new ArrayList<>());
+            List<DimensionResp> dimensions = dimensionService.getDimensions(metaFilter);
+            List<MetricResp> metrics = metricService.getMetrics(metaFilter);
+            req.setDimensions(dimensions != null ? new ArrayList<>(dimensions) : new ArrayList<>());
+            req.setMetrics(metrics != null ? new ArrayList<>(metrics) : new ArrayList<>());
+        } else {
+            if (req.getDimensions() == null) {
+                req.setDimensions(new ArrayList<>());
+            }
+            if (req.getMetrics() == null) {
+                req.setMetrics(new ArrayList<>());
+            }
+        }
 
         boolean hasUnpublishedMeasures = !CollectionUtils.isEmpty(req.getMeasures())
                 && req.getMeasures().stream()
@@ -167,8 +203,8 @@ public class ModelServiceImpl implements ModelService {
                     "当前模型暂无可用的在线维度、指标、标识或度量，请先配置模型字段后再使用智能填充");
         }
 
-        log.info("mockModelDescription: modelId={}, name={}, bizName={}, dimCount={}, metricCount={}, idCount={}, measureCount={}",
-                req.getModelId(), req.getName(), req.getBizName(),
+        log.info("mockModelDescription: modelId={}, draftMode={}, name={}, bizName={}, dimCount={}, metricCount={}, idCount={}, measureCount={}",
+                req.getModelId(), hasDraftFields, req.getName(), req.getBizName(),
                 req.getDimensions().size(), req.getMetrics().size(),
                 req.getIdentifiers() != null ? req.getIdentifiers().size() : 0,
                 req.getMeasures() != null ? req.getMeasures().size() : 0);
@@ -229,6 +265,9 @@ public class ModelServiceImpl implements ModelService {
          * checkParams(modelReq); checkRelations(modelReq);
          */
         ModelDO modelDO = modelRepository.getModelById(modelReq.getId());
+        ModelDetail oldModelDetail = StringUtils.isNotBlank(modelDO.getModelDetail())
+                ? JsonUtil.toObject(modelDO.getModelDetail(), ModelDetail.class)
+                : null;
         ModelConverter.convert(modelDO, modelReq, user);
         modelRepository.updateModel(modelDO);
         // create or update dimension
@@ -237,145 +276,743 @@ public class ModelServiceImpl implements ModelService {
         // create or update metric
         List<MetricReq> metricReqs = ModelConverter.convertMetricList(modelDO);
         metricService.alterMetricBatch(metricReqs, modelDO.getId(), user);
+        // 同步向导/编辑态中显式更新且未锁定的已有维指描述与别名到 s2_dimension / s2_metric
+        syncChangedMetadataToExistingDimsAndMetrics(modelDO, oldModelDetail, user);
         sendEvent(modelDO, EventType.UPDATE, user);
         return ModelConverter.convert(modelDO);
     }
 
-    @Override
-    @Transactional
-    public ModelResp smartSave(ModelReq modelReq, User user) throws Exception {
-        if (modelSchemaAIHelper != null) {
-            modelSchemaAIHelper.enrichModelReqByAI(modelReq);
+    private void syncChangedMetadataToExistingDimsAndMetrics(ModelDO modelDO,
+            ModelDetail oldModelDetail, User user) {
+        if (modelDO == null || modelDO.getId() == null
+                || StringUtils.isBlank(modelDO.getModelDetail())
+                || dimensionService == null || metricService == null) {
+            return;
         }
-        if (modelReq.getId() != null && modelReq.getId() > 0) {
-            restoreManuallyCorrectedFields(modelReq);
+        ModelDetail newModelDetail = JsonUtil.toObject(modelDO.getModelDetail(), ModelDetail.class);
+        if (newModelDetail == null) {
+            return;
         }
-        if (modelReq.getId() != null && modelReq.getId() > 0) {
-            return updateModel(modelReq, user);
-        } else {
-            return createModel(modelReq, user);
+        Map<String, Dimension> oldDimMap = new HashMap<>();
+        if (oldModelDetail != null && !CollectionUtils.isEmpty(oldModelDetail.getDimensions())) {
+            for (Dimension d : oldModelDetail.getDimensions()) {
+                if (d != null && StringUtils.isNotBlank(d.getBizName())) {
+                    oldDimMap.put(d.getBizName().trim().toLowerCase(), d);
+                }
+            }
         }
-    }
+        Map<String, Identify> oldIdMap = new HashMap<>();
+        if (oldModelDetail != null && !CollectionUtils.isEmpty(oldModelDetail.getIdentifiers())) {
+            for (Identify id : oldModelDetail.getIdentifiers()) {
+                if (id != null && StringUtils.isNotBlank(id.getBizName())) {
+                    oldIdMap.put(id.getBizName().trim().toLowerCase(), id);
+                }
+            }
+        }
+        Map<String, Measure> oldMeasureMap = new HashMap<>();
+        if (oldModelDetail != null && !CollectionUtils.isEmpty(oldModelDetail.getMeasures())) {
+            for (Measure m : oldModelDetail.getMeasures()) {
+                if (m != null && StringUtils.isNotBlank(m.getBizName())) {
+                    oldMeasureMap.put(m.getBizName().trim().toLowerCase(), m);
+                }
+            }
+        }
 
-    private void restoreManuallyCorrectedFields(ModelReq modelReq) {
-        ModelDetail modelDetail = modelReq.getModelDetail();
-        if (modelDetail == null) {
+        // 收集本次显式变更了 description 或 alias 的维度/标识
+        Map<String, String[]> changedDimMeta = new LinkedHashMap<>();
+        if (!CollectionUtils.isEmpty(newModelDetail.getDimensions())) {
+            for (Dimension d : newModelDetail.getDimensions()) {
+                if (d == null || StringUtils.isBlank(d.getBizName())) {
+                    continue;
+                }
+                String key = d.getBizName().trim().toLowerCase();
+                Dimension old = oldDimMap.get(key);
+                String nextDesc = StringUtils.trimToNull(d.getDescription());
+                String nextAlias = StringUtils.trimToNull(d.getAlias());
+                String oldDesc = old != null ? StringUtils.trimToNull(old.getDescription()) : null;
+                String oldAlias = old != null ? StringUtils.trimToNull(old.getAlias()) : null;
+                boolean descChanged = nextDesc != null && !StringUtils.equals(nextDesc, oldDesc);
+                boolean aliasChanged = nextAlias != null && !StringUtils.equals(nextAlias, oldAlias);
+                if (descChanged || aliasChanged) {
+                    changedDimMeta.put(key,
+                            new String[] {descChanged ? nextDesc : null,
+                                    aliasChanged ? nextAlias : null});
+                }
+            }
+        }
+        if (!CollectionUtils.isEmpty(newModelDetail.getIdentifiers())) {
+            for (Identify id : newModelDetail.getIdentifiers()) {
+                if (id == null || StringUtils.isBlank(id.getBizName())) {
+                    continue;
+                }
+                String key = id.getBizName().trim().toLowerCase();
+                Identify old = oldIdMap.get(key);
+                String nextDesc = StringUtils.trimToNull(id.getDescription());
+                String nextAlias = StringUtils.trimToNull(id.getAlias());
+                String oldDesc = old != null ? StringUtils.trimToNull(old.getDescription()) : null;
+                String oldAlias = old != null ? StringUtils.trimToNull(old.getAlias()) : null;
+                boolean descChanged = nextDesc != null && !StringUtils.equals(nextDesc, oldDesc);
+                boolean aliasChanged = nextAlias != null && !StringUtils.equals(nextAlias, oldAlias);
+                if (descChanged || aliasChanged) {
+                    changedDimMeta.put(key,
+                            new String[] {descChanged ? nextDesc : null,
+                                    aliasChanged ? nextAlias : null});
+                }
+            }
+        }
+
+        // 收集本次显式变更了 description 或 alias 的度量/指标
+        Map<String, String[]> changedMetricMeta = new LinkedHashMap<>();
+        if (!CollectionUtils.isEmpty(newModelDetail.getMeasures())) {
+            for (Measure m : newModelDetail.getMeasures()) {
+                if (m == null || StringUtils.isBlank(m.getBizName())) {
+                    continue;
+                }
+                String key = m.getBizName().trim().toLowerCase();
+                Measure old = oldMeasureMap.get(key);
+                String nextDesc = StringUtils.trimToNull(m.getDescription());
+                String nextAlias = StringUtils.trimToNull(m.getAlias());
+                String oldDesc = old != null ? StringUtils.trimToNull(old.getDescription()) : null;
+                String oldAlias = old != null ? StringUtils.trimToNull(old.getAlias()) : null;
+                boolean descChanged = nextDesc != null && !StringUtils.equals(nextDesc, oldDesc);
+                boolean aliasChanged = nextAlias != null && !StringUtils.equals(nextAlias, oldAlias);
+                if (descChanged || aliasChanged) {
+                    changedMetricMeta.put(key,
+                            new String[] {descChanged ? nextDesc : null,
+                                    aliasChanged ? nextAlias : null});
+                }
+            }
+        }
+
+        if (changedDimMeta.isEmpty() && changedMetricMeta.isEmpty()) {
             return;
         }
 
-        MetaFilter metaFilter = new MetaFilter();
-        metaFilter.setModelIds(Lists.newArrayList(modelReq.getId()));
+        MetaFilter filter = new MetaFilter();
+        filter.setModelIds(Lists.newArrayList(modelDO.getId()));
 
-        List<DimensionResp> savedDimensions = dimensionService.getDimensions(metaFilter);
-        Set<DimensionResp> matchedDimensions =
-                Collections.newSetFromMap(new IdentityHashMap<>());
-        if (!CollectionUtils.isEmpty(modelDetail.getDimensions())) {
-            for (Dimension dimension : modelDetail.getDimensions()) {
-                DimensionResp savedDimension = findSavedItem("dimension",
-                        dimension.getBizName(), dimension.getExpr(), dimension.getName(),
-                        savedDimensions, DimensionResp::getBizName, DimensionResp::getExpr,
-                        DimensionResp::getName, saved -> hasManualCorrection(saved.getExt()));
-                if (savedDimension == null) {
+        if (!changedDimMeta.isEmpty()) {
+            List<DimensionResp> savedDims = dimensionService.getDimensions(filter);
+            if (!CollectionUtils.isEmpty(savedDims)) {
+                for (DimensionResp saved : savedDims) {
+                    if (saved == null || saved.getId() == null
+                            || StringUtils.isBlank(saved.getBizName())) {
+                        continue;
+                    }
+                    String[] patch = changedDimMeta.get(saved.getBizName().trim().toLowerCase());
+                    if (patch == null) {
+                        continue;
+                    }
+                    String targetDesc = patch[0];
+                    String targetAlias = patch[1];
+                    boolean applyDesc = targetDesc != null
+                            && !isManuallyCorrected(saved.getExt(), ManualCorrectionKeys.DESCRIPTION)
+                            && !StringUtils.equals(targetDesc, StringUtils.trimToNull(saved.getDescription()));
+                    boolean applyAlias = targetAlias != null
+                            && !isManuallyCorrected(saved.getExt(), ManualCorrectionKeys.ALIAS)
+                            && !StringUtils.equals(targetAlias, StringUtils.trimToNull(saved.getAlias()));
+                    if (!applyDesc && !applyAlias) {
+                        continue;
+                    }
+                    try {
+                        DimensionReq updateReq = new DimensionReq();
+                        BeanUtils.copyProperties(saved, updateReq);
+                        if (saved.getType() != null) {
+                            updateReq.setType(saved.getType().name());
+                        }
+                        if (applyDesc) {
+                            updateReq.setDescription(targetDesc);
+                        }
+                        if (applyAlias) {
+                            updateReq.setAlias(targetAlias);
+                        }
+                        dimensionService.updateDimension(updateReq, user);
+                    } catch (Exception e) {
+                        log.warn("Failed to sync updated metadata to existing dimension id={}, bizName={}",
+                                saved.getId(), saved.getBizName(), e);
+                    }
+                }
+            }
+        }
+
+        if (!changedMetricMeta.isEmpty()) {
+            List<MetricResp> savedMetrics = metricService.getMetrics(filter);
+            if (!CollectionUtils.isEmpty(savedMetrics)) {
+                for (MetricResp saved : savedMetrics) {
+                    if (saved == null || saved.getId() == null) {
+                        continue;
+                    }
+                    String[] patch = null;
+                    if (StringUtils.isNotBlank(saved.getBizName())) {
+                        patch = changedMetricMeta.get(saved.getBizName().trim().toLowerCase());
+                    }
+                    if (patch == null
+                            && saved.getMetricDefineByMeasureParams() != null
+                            && StringUtils.isNotBlank(saved.getMetricDefineByMeasureParams().getExpr())) {
+                        patch = changedMetricMeta.get(
+                                saved.getMetricDefineByMeasureParams().getExpr().trim().toLowerCase());
+                    }
+                    if (patch == null) {
+                        continue;
+                    }
+                    String targetDesc = patch[0];
+                    String targetAlias = patch[1];
+                    boolean applyDesc = targetDesc != null
+                            && !isManuallyCorrected(saved.getExt(), ManualCorrectionKeys.DESCRIPTION)
+                            && !StringUtils.equals(targetDesc, StringUtils.trimToNull(saved.getDescription()));
+                    boolean applyAlias = targetAlias != null
+                            && !isManuallyCorrected(saved.getExt(), ManualCorrectionKeys.ALIAS)
+                            && !StringUtils.equals(targetAlias, StringUtils.trimToNull(saved.getAlias()));
+                    if (!applyDesc && !applyAlias) {
+                        continue;
+                    }
+                    try {
+                        MetricReq updateReq = new MetricReq();
+                        BeanUtils.copyProperties(saved, updateReq);
+                        if (applyDesc) {
+                            updateReq.setDescription(targetDesc);
+                        }
+                        if (applyAlias) {
+                            updateReq.setAlias(targetAlias);
+                        }
+                        metricService.updateMetric(updateReq, user);
+                    } catch (Exception e) {
+                        log.warn("Failed to sync updated metadata to existing metric id={}, bizName={}",
+                                saved.getId(), saved.getBizName(), e);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public ModelSmartFillResp smartFillFields(ModelSmartFillReq req, User user) {
+        if (req == null || CollectionUtils.isEmpty(req.getFields())) {
+            throw new InvalidArgumentException("请先配置模型字段后再使用智能补全");
+        }
+        boolean fillNames = !Boolean.FALSE.equals(req.getFillNames());
+        boolean fillDescriptions = !Boolean.FALSE.equals(req.getFillDescriptions());
+        boolean fillAliases = !Boolean.FALSE.equals(req.getFillAliases());
+        boolean includeSampleData = !Boolean.FALSE.equals(req.getIncludeSampleData());
+        boolean overwriteExisting = Boolean.TRUE.equals(req.getOverwriteExisting());
+        Set<String> targetSet = CollectionUtils.isEmpty(req.getTargetBizNames())
+                ? null
+                : req.getTargetBizNames().stream()
+                        .filter(StringUtils::isNotBlank)
+                        .map(s -> s.trim().toLowerCase())
+                        .collect(Collectors.toSet());
+
+        // 1) 从数据库 Schema 补齐缺失的列注释（table_query 直接读表，sql_query 尝试单表反查）
+        Map<String, String> dbCommentMap = loadSchemaColumnComments(req);
+
+        // 2) 安全只读抽样前 5 行数据（校验用户库权限 + ReadOnlySqlValidator + PII 脱敏）
+        Map<String, List<String>> sampleValueMap = new HashMap<>();
+        int sampledRowCount = 0;
+        String samplingWarning = null;
+        if (includeSampleData && req.getDatabaseId() != null && databaseService != null) {
+            SampleOutcome outcome = sampleSourceRows(req, user);
+            sampleValueMap = outcome.samplesByColumn;
+            sampledRowCount = outcome.rowCount;
+            samplingWarning = outcome.warning;
+        }
+
+        // 3) 编辑态读取已有维度/指标的人工修正锁与历史描述/别名
+        Map<String, DimensionResp> savedDimMap = new HashMap<>();
+        Map<String, MetricResp> savedMetricMap = new HashMap<>();
+        if (req.getModelId() != null && dimensionService != null && metricService != null) {
+            try {
+                MetaFilter filter = new MetaFilter();
+                filter.setModelIds(Lists.newArrayList(req.getModelId()));
+                List<DimensionResp> dims = dimensionService.getDimensions(filter);
+                if (!CollectionUtils.isEmpty(dims)) {
+                    for (DimensionResp d : dims) {
+                        if (StringUtils.isNotBlank(d.getBizName())) {
+                            savedDimMap.put(d.getBizName().trim().toLowerCase(), d);
+                        }
+                    }
+                }
+                List<MetricResp> metrics = metricService.getMetrics(filter);
+                if (!CollectionUtils.isEmpty(metrics)) {
+                    for (MetricResp m : metrics) {
+                        if (StringUtils.isNotBlank(m.getBizName())) {
+                            savedMetricMap.put(m.getBizName().trim().toLowerCase(), m);
+                        }
+                        if (m.getMetricDefineByMeasureParams() != null
+                                && StringUtils.isNotBlank(
+                                        m.getMetricDefineByMeasureParams().getExpr())) {
+                            savedMetricMap.putIfAbsent(
+                                    m.getMetricDefineByMeasureParams().getExpr().trim()
+                                            .toLowerCase(),
+                                    m);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to load saved dimensions/metrics for modelId={} in smartFillFields",
+                        req.getModelId(), e);
+            }
+        }
+
+        // 4) 阶段 1：组装各字段初始态并执行 L1 表注释名称提取，收集需 L2 推测的空名字段
+        List<ModelSmartFillResp.FieldFillResult> results = new ArrayList<>(req.getFields().size());
+        List<AliasGenerateHelper.FieldNameCandidate> nameCandidates = new ArrayList<>();
+        Map<String, ModelSmartFillReq.FieldItem> itemByKey = new LinkedHashMap<>();
+
+        for (ModelSmartFillReq.FieldItem item : req.getFields()) {
+            if (item == null || StringUtils.isBlank(item.getBizName())) {
+                continue;
+            }
+            String bizName = item.getBizName().trim();
+            String key = bizName.toLowerCase();
+            itemByKey.put(key, item);
+
+            String rawComment = StringUtils.isNotBlank(item.getComment())
+                    ? item.getComment().trim()
+                    : dbCommentMap.get(key);
+            List<String> samples = sampleValueMap.getOrDefault(key, List.of());
+
+            boolean isMeasure = "measures".equalsIgnoreCase(StringUtils.trim(item.getType()));
+            Map<String, Object> savedExt = null;
+            String savedDesc = null;
+            String savedAlias = null;
+            if (isMeasure) {
+                MetricResp saved = savedMetricMap.get(key);
+                if (saved != null) {
+                    savedExt = saved.getExt();
+                    savedDesc = saved.getDescription();
+                    savedAlias = saved.getAlias();
+                }
+            } else {
+                DimensionResp saved = savedDimMap.get(key);
+                if (saved != null) {
+                    savedExt = saved.getExt();
+                    savedDesc = saved.getDescription();
+                    savedAlias = saved.getAlias();
+                }
+            }
+            boolean descLocked = isManuallyCorrected(savedExt, ManualCorrectionKeys.DESCRIPTION);
+            boolean aliasLocked = isManuallyCorrected(savedExt, ManualCorrectionKeys.ALIAS);
+            String currentDesc = StringUtils.isNotBlank(item.getDescription())
+                    ? item.getDescription().trim()
+                    : StringUtils.trimToEmpty(savedDesc);
+            String currentAlias = StringUtils.isNotBlank(item.getAlias())
+                    ? item.getAlias().trim()
+                    : StringUtils.trimToEmpty(savedAlias);
+
+            ModelSmartFillResp.FieldFillResult fieldResult = ModelSmartFillResp.FieldFillResult
+                    .builder()
+                    .bizName(bizName)
+                    .name(StringUtils.trimToEmpty(item.getName()))
+                    .nameSource(StringUtils.isNotBlank(item.getName()) ? "EXISTING" : "UNRESOLVED")
+                    .rawComment(rawComment)
+                    .sampleValues(samples)
+                    .description(currentDesc)
+                    .descriptionLocked(descLocked)
+                    .alias(currentAlias)
+                    .aliasLocked(aliasLocked)
+                    .status("SKIPPED")
+                    .build();
+
+            boolean inTarget = targetSet == null || targetSet.contains(key);
+            if (inTarget && fillNames && (overwriteExisting || StringUtils.isBlank(fieldResult.getName()))) {
+                String fromComment = AliasGenerateHelper.extractShortNameFromComment(rawComment);
+                if (StringUtils.isNotBlank(fromComment)) {
+                    fieldResult.setName(fromComment);
+                    fieldResult.setNameSource("DB_COMMENT");
+                    fieldResult.setStatus("SUCCESS");
+                } else {
+                    nameCandidates.add(AliasGenerateHelper.FieldNameCandidate.builder()
+                            .bizName(bizName)
+                            .dataType(item.getDataType())
+                            .semanticRole(item.getType())
+                            .agg(item.getAgg())
+                            .sampleValues(samples)
+                            .build());
+                }
+            }
+            results.add(fieldResult);
+        }
+
+        // L2：对无注释的空名字段批量调用 MODEL_FIELD_NAME 结合样例数据推测中文名
+        if (!nameCandidates.isEmpty() && aliasGenerateHelper != null) {
+            try {
+                Map<String, String> inferred = aliasGenerateHelper.inferFieldNames(
+                        req.getName(), req.getTableQuery(), nameCandidates);
+                Map<String, String> inferredLower = new HashMap<>();
+                inferred.forEach((k, v) -> {
+                    if (StringUtils.isNotBlank(k) && StringUtils.isNotBlank(v)) {
+                        inferredLower.put(k.trim().toLowerCase(), v.trim());
+                    }
+                });
+                for (ModelSmartFillResp.FieldFillResult r : results) {
+                    if ("UNRESOLVED".equals(r.getNameSource())
+                            || (overwriteExisting && !"DB_COMMENT".equals(r.getNameSource())
+                                    && (targetSet == null
+                                            || targetSet.contains(r.getBizName().toLowerCase())))) {
+                        String guessed = inferredLower.get(r.getBizName().toLowerCase());
+                        if (StringUtils.isNotBlank(guessed)) {
+                            r.setName(guessed);
+                            r.setNameSource(CollectionUtils.isEmpty(r.getSampleValues())
+                                    ? "NAME_INFERRED" : "DATA_INFERRED");
+                            r.setStatus("SUCCESS");
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Batch field name inference failed for model={}", req.getName(), e);
+                for (ModelSmartFillResp.FieldFillResult r : results) {
+                    if ("UNRESOLVED".equals(r.getNameSource())) {
+                        r.setStatus("FAILED");
+                        r.setErrorMsg("字段名称推测失败："
+                                + StringUtils.defaultIfBlank(e.getMessage(),
+                                        e.getClass().getSimpleName()));
+                    }
+                }
+            }
+        }
+
+        // 5) 阶段 2：有界并发批量生成空白维指描述（复用 v2 引擎）与别名（NAME_ALIAS）
+        if ((fillDescriptions || fillAliases) && aliasGenerateHelper != null) {
+            Map<String, String> mdcSnapshot = MDC.getCopyOfContextMap();
+            List<CompletableFuture<Void>> futures = new ArrayList<>();
+            for (ModelSmartFillResp.FieldFillResult fieldResult : results) {
+                String key = fieldResult.getBizName().toLowerCase();
+                if (targetSet != null && !targetSet.contains(key)) {
                     continue;
                 }
-                matchedDimensions.add(savedDimension);
-                if (isManuallyCorrected(savedDimension.getExt(), ManualCorrectionKeys.DESCRIPTION)) {
-                    dimension.setDescription(savedDimension.getDescription());
-                }
-                if (isManuallyCorrected(savedDimension.getExt(), ManualCorrectionKeys.ALIAS)) {
-                    dimension.setAlias(savedDimension.getAlias());
-                }
-            }
-        }
-        logUnmatchedManualItems("dimension", savedDimensions, matchedDimensions,
-                saved -> hasManualCorrection(saved.getExt()), DimensionResp::getBizName,
-                DimensionResp::getName);
-
-        List<MetricResp> savedMetrics = metricService.getMetrics(metaFilter);
-        Set<MetricResp> matchedMetrics = Collections.newSetFromMap(new IdentityHashMap<>());
-        if (!CollectionUtils.isEmpty(modelDetail.getMeasures())) {
-            for (Measure measure : modelDetail.getMeasures()) {
-                MetricResp savedMetric = findSavedItem("metric", measure.getBizName(),
-                        measure.getExpr(), measure.getName(), savedMetrics, MetricResp::getBizName,
-                        metric -> metric.getMetricDefineByMeasureParams() == null ? null
-                                : metric.getMetricDefineByMeasureParams().getExpr(),
-                        MetricResp::getName, saved -> hasManualCorrection(saved.getExt()));
-                if (savedMetric == null) {
+                ModelSmartFillReq.FieldItem item = itemByKey.get(key);
+                if (item == null || !isFastCreateField(item)) {
                     continue;
                 }
-                matchedMetrics.add(savedMetric);
-                if (isManuallyCorrected(savedMetric.getExt(), ManualCorrectionKeys.DESCRIPTION)) {
-                    measure.setDescription(savedMetric.getDescription());
+                boolean needDesc = fillDescriptions && !fieldResult.isDescriptionLocked()
+                        && (overwriteExisting || StringUtils.isBlank(fieldResult.getDescription()));
+                boolean needAlias = fillAliases && !fieldResult.isAliasLocked()
+                        && (overwriteExisting || StringUtils.isBlank(fieldResult.getAlias()));
+                if (!needDesc && !needAlias) {
+                    continue;
                 }
-                if (isManuallyCorrected(savedMetric.getExt(), ManualCorrectionKeys.ALIAS)) {
-                    measure.setAlias(savedMetric.getAlias());
+                Runnable task = PromptScopeContext.wrap(() -> {
+                    if (mdcSnapshot != null) {
+                        MDC.setContextMap(mdcSnapshot);
+                    }
+                    try {
+                        fillSingleFieldSemantics(req, item, fieldResult, needDesc, needAlias);
+                    } finally {
+                        MDC.clear();
+                    }
+                });
+                futures.add(CompletableFuture.runAsync(task, smartFillExecutor));
+            }
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        }
+
+        log.info("smartFillFields: modelId={}, name={}, totalFields={}, sampledRows={}, fillNames={}, fillDescriptions={}, fillAliases={}",
+                req.getModelId(), req.getName(), results.size(), sampledRowCount, fillNames,
+                fillDescriptions, fillAliases);
+
+        return ModelSmartFillResp.builder()
+                .sampledRowCount(sampledRowCount)
+                .samplingWarning(samplingWarning)
+                .fields(results)
+                .build();
+    }
+
+    private void fillSingleFieldSemantics(ModelSmartFillReq req, ModelSmartFillReq.FieldItem item,
+            ModelSmartFillResp.FieldFillResult result, boolean needDesc, boolean needAlias) {
+        String effectiveName = StringUtils.defaultIfBlank(result.getName(), result.getBizName());
+        boolean isMeasure = "measures".equalsIgnoreCase(StringUtils.trim(item.getType()));
+        List<String> errors = new ArrayList<>();
+        boolean anyGenerated = false;
+
+        if (needDesc) {
+            try {
+                String generatedDesc;
+                if (isMeasure) {
+                    Measure measure = new Measure();
+                    measure.setName(effectiveName);
+                    measure.setBizName(result.getBizName());
+                    measure.setAgg(item.getAgg());
+                    measure.setExpr(result.getBizName());
+                    AliasGenerateHelper.MetricDescContext ctx = AliasGenerateHelper.MetricDescContext
+                            .builder()
+                            .name(effectiveName)
+                            .bizName(result.getBizName())
+                            .alias(result.getAlias())
+                            .description(result.getDescription())
+                            .modelName(req.getName())
+                            .modelBizName(req.getBizName())
+                            .modelDescription(req.getDescription())
+                            .tableName(req.getTableQuery())
+                            .metricType("ATOMIC")
+                            .defineType(MetricDefineType.MEASURE.name())
+                            .expr(result.getBizName())
+                            .measures(List.of(measure))
+                            .rawComment(result.getRawComment())
+                            .sampleValues(result.getSampleValues())
+                            .build();
+                    generatedDesc = aliasGenerateHelper.generateMetricDescription(ctx);
+                } else {
+                    String dimType = normalizeSmartFillDimensionType(item.getType());
+                    DimensionTimeTypeParams timeParams =
+                            ("time".equalsIgnoreCase(dimType)
+                                    || "partition_time".equalsIgnoreCase(dimType))
+                                            ? new DimensionTimeTypeParams("true",
+                                                    StringUtils.defaultIfBlank(
+                                                            item.getTimeGranularity(), "day"))
+                                            : null;
+                    AliasGenerateHelper.DimensionDescContext ctx =
+                            AliasGenerateHelper.DimensionDescContext.builder()
+                                    .name(effectiveName)
+                                    .bizName(result.getBizName())
+                                    .alias(result.getAlias())
+                                    .description(result.getDescription())
+                                    .modelName(req.getName())
+                                    .modelBizName(req.getBizName())
+                                    .modelDescription(req.getDescription())
+                                    .tableName(req.getTableQuery())
+                                    .type(dimType)
+                                    .semanticType(
+                                            "primary".equalsIgnoreCase(item.getType())
+                                                    || "foreign".equalsIgnoreCase(item.getType())
+                                                            ? "ID" : null)
+                                    .expr(result.getBizName())
+                                    .dataType(item.getDataType())
+                                    .timeFormat(item.getDateFormat())
+                                    .typeParams(timeParams)
+                                    .rawComment(result.getRawComment())
+                                    .sampleValues(result.getSampleValues())
+                                    .build();
+                    generatedDesc = aliasGenerateHelper.generateDimensionDescription(ctx);
+                }
+                if (StringUtils.isNotBlank(generatedDesc)) {
+                    result.setDescription(generatedDesc);
+                    result.setDescriptionGenerated(true);
+                    anyGenerated = true;
+                } else {
+                    errors.add("描述生成返回空");
+                }
+            } catch (Exception e) {
+                log.warn("smartFillFields description failed for bizName={}", result.getBizName(),
+                        e);
+                errors.add("描述生成失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                        e.getClass().getSimpleName()));
+            }
+        }
+
+        if (needAlias) {
+            try {
+                String mockType = isMeasure ? "indicator" : "dimension";
+                String tableContext = StringUtils.defaultIfBlank(req.getName(),
+                        StringUtils.defaultString(req.getTableQuery()));
+                String generatedAlias = aliasGenerateHelper.generateCleanAliases(
+                        mockType, effectiveName, result.getBizName(), tableContext,
+                        result.getDescription());
+                if (StringUtils.isNotBlank(generatedAlias)) {
+                    result.setAlias(generatedAlias);
+                    result.setAliasGenerated(true);
+                    anyGenerated = true;
+                } else {
+                    errors.add("别名生成返回空");
+                }
+            } catch (Exception e) {
+                log.warn("smartFillFields alias failed for bizName={}", result.getBizName(), e);
+                errors.add("别名生成失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                        e.getClass().getSimpleName()));
+            }
+        }
+
+        if (errors.isEmpty()) {
+            result.setStatus("SUCCESS");
+        } else if (anyGenerated || "DB_COMMENT".equals(result.getNameSource())
+                || "DATA_INFERRED".equals(result.getNameSource())
+                || "NAME_INFERRED".equals(result.getNameSource())) {
+            result.setStatus("PARTIAL");
+            result.setErrorMsg(String.join("；", errors));
+        } else {
+            result.setStatus("FAILED");
+            result.setErrorMsg(String.join("；", errors));
+        }
+    }
+
+    private boolean isFastCreateField(ModelSmartFillReq.FieldItem item) {
+        if (item == null || StringUtils.isBlank(item.getType())) {
+            return false;
+        }
+        String type = item.getType().trim().toLowerCase();
+        if ("measures".equals(type)) {
+            return Integer.valueOf(1).equals(item.getIsCreateMetric());
+        }
+        if ("primary".equals(type) || "foreign".equals(type)) {
+            return item.getIsCreateDimension() == null
+                    || Integer.valueOf(1).equals(item.getIsCreateDimension());
+        }
+        if ("categorical".equals(type) || "time".equals(type) || "partition_time".equals(type)) {
+            return Integer.valueOf(1).equals(item.getIsCreateDimension());
+        }
+        return false;
+    }
+
+    private String normalizeSmartFillDimensionType(String type) {
+        if ("time".equalsIgnoreCase(type)) {
+            return DimensionType.time.name();
+        }
+        if ("partition_time".equalsIgnoreCase(type)) {
+            return DimensionType.partition_time.name();
+        }
+        return DimensionType.categorical.name();
+    }
+
+    private Map<String, String> loadSchemaColumnComments(ModelSmartFillReq req) {
+        Map<String, String> commentMap = new HashMap<>();
+        if (req.getDatabaseId() == null || databaseService == null) {
+            return commentMap;
+        }
+        boolean anyMissingComment = req.getFields().stream()
+                .anyMatch(f -> f != null && StringUtils.isBlank(f.getComment()));
+        if (!anyMissingComment) {
+            return commentMap;
+        }
+        String tableTarget = resolveTableTargetForComments(req);
+        if (StringUtils.isBlank(tableTarget)) {
+            return commentMap;
+        }
+        try {
+            String cleaned = tableTarget.replace("`", "").replace("\"", "").trim();
+            String[] parts = cleaned.split("\\.");
+            String catalog = "";
+            String db = "";
+            String table;
+            if (parts.length == 3) {
+                catalog = parts[0];
+                db = parts[1];
+                table = parts[2];
+            } else if (parts.length == 2) {
+                db = parts[0];
+                table = parts[1];
+            } else {
+                table = parts[0];
+            }
+            List<DBColumn> columns =
+                    databaseService.getColumns(req.getDatabaseId(), catalog, db, table);
+            if (!CollectionUtils.isEmpty(columns)) {
+                for (DBColumn col : columns) {
+                    if (col != null && StringUtils.isNotBlank(col.getColumnName())
+                            && StringUtils.isNotBlank(col.getComment())) {
+                        commentMap.put(col.getColumnName().trim().toLowerCase(),
+                                col.getComment().trim());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch DB column comments for databaseId={}, table={}",
+                    req.getDatabaseId(), tableTarget, e);
+        }
+        return commentMap;
+    }
+
+    private String resolveTableTargetForComments(ModelSmartFillReq req) {
+        if (StringUtils.isNotBlank(req.getTableQuery())) {
+            return req.getTableQuery().trim();
+        }
+        if (StringUtils.isNotBlank(req.getSqlQuery())) {
+            if (JOIN_KEYWORD_PATTERN.matcher(req.getSqlQuery()).find()) {
+                return null;
+            }
+            Matcher matcher = SIMPLE_FROM_TABLE_PATTERN.matcher(req.getSqlQuery());
+            if (matcher.find()) {
+                String candidate = matcher.group(1);
+                if (!matcher.find()) {
+                    return candidate;
                 }
             }
         }
-        logUnmatchedManualItems("metric", savedMetrics, matchedMetrics,
-                saved -> hasManualCorrection(saved.getExt()), MetricResp::getBizName,
-                MetricResp::getName);
+        return null;
     }
 
-    private <T> T findSavedItem(String itemType, String bizName, String expr, String name,
-            List<T> savedItems, Function<T, String> bizNameGetter, Function<T, String> exprGetter,
-            Function<T, String> nameGetter, Predicate<T> hasManualCorrection) {
-        T match = findUniqueMatch(itemType, "bizName", bizName, savedItems, bizNameGetter);
-        if (match != null) {
-            return match;
-        }
-
-        match = findUniqueMatch(itemType, "expression", expr, savedItems, exprGetter);
-        if (match != null) {
-            logFallbackMatch(itemType, "expression", bizName, hasManualCorrection.test(match));
-            return match;
-        }
-
-        match = findUniqueMatch(itemType, "name", name, savedItems, nameGetter);
-        if (match != null) {
-            logFallbackMatch(itemType, "name", bizName, hasManualCorrection.test(match));
-        }
-        return match;
+    private static class SampleOutcome {
+        Map<String, List<String>> samplesByColumn = new HashMap<>();
+        int rowCount = 0;
+        String warning;
     }
 
-    private <T> T findUniqueMatch(String itemType, String identityType, String identity,
-            List<T> savedItems, Function<T, String> identityGetter) {
-        if (StringUtils.isBlank(identity) || CollectionUtils.isEmpty(savedItems)) {
-            return null;
-        }
-        List<T> matches = savedItems.stream()
-                .filter(saved -> identity.equals(identityGetter.apply(saved)))
-                .collect(Collectors.toList());
-        if (matches.size() > 1) {
-            log.warn("Cannot uniquely match saved {} by {} '{}': {} records share this identity",
-                    itemType, identityType, identity, matches.size());
-            return null;
-        }
-        return matches.isEmpty() ? null : matches.get(0);
-    }
-
-    private void logFallbackMatch(String itemType, String identityType, String bizName,
-            boolean hasManualCorrection) {
-        if (hasManualCorrection) {
-            log.warn("Matched manually corrected {} by {} because bizName '{}' did not match",
-                    itemType, identityType, bizName);
-        }
-    }
-
-    private <T> void logUnmatchedManualItems(String itemType, List<T> savedItems,
-            Set<T> matchedItems, Predicate<T> hasManualCorrection,
-            Function<T, String> bizNameGetter, Function<T, String> nameGetter) {
-        for (T saved : savedItems) {
-            if (hasManualCorrection.test(saved) && !matchedItems.contains(saved)) {
-                log.warn("Could not match manually corrected {} during smart save: bizName='{}', name='{}'",
-                        itemType, bizNameGetter.apply(saved), nameGetter.apply(saved));
+    private SampleOutcome sampleSourceRows(ModelSmartFillReq req, User user) {
+        SampleOutcome outcome = new SampleOutcome();
+        try {
+            DatabaseResp databaseResp = user != null
+                    ? databaseService.getDatabase(req.getDatabaseId(), user)
+                    : databaseService.getDatabase(req.getDatabaseId());
+            if (databaseResp == null) {
+                outcome.warning = "未找到对应数据源，已跳过样例数据采样";
+                return outcome;
             }
+            String sampleSql = buildSampleSql(req, databaseResp.getType());
+            if (StringUtils.isBlank(sampleSql)) {
+                return outcome;
+            }
+            SemanticQueryResp queryResp = databaseService.executeSql(sampleSql, databaseResp);
+            if (queryResp == null || CollectionUtils.isEmpty(queryResp.getResultList())) {
+                return outcome;
+            }
+            List<Map<String, Object>> rows = queryResp.getResultList();
+            outcome.rowCount = Math.min(rows.size(), SMART_FILL_SAMPLE_ROWS);
+            Map<String, LinkedHashSet<String>> colSets = new HashMap<>();
+            for (int i = 0; i < outcome.rowCount; i++) {
+                Map<String, Object> row = rows.get(i);
+                if (row == null) {
+                    continue;
+                }
+                for (Map.Entry<String, Object> entry : row.entrySet()) {
+                    if (StringUtils.isBlank(entry.getKey())) {
+                        continue;
+                    }
+                    String sanitized = AliasGenerateHelper.sanitizeSampleValue(entry.getValue());
+                    if (StringUtils.isBlank(sanitized)) {
+                        continue;
+                    }
+                    LinkedHashSet<String> vals = colSets.computeIfAbsent(
+                            entry.getKey().trim().toLowerCase(), k -> new LinkedHashSet<>());
+                    if (vals.size() < AliasGenerateHelper.MAX_SAMPLE_VALUES) {
+                        vals.add(sanitized);
+                    }
+                }
+            }
+            colSets.forEach((k, v) -> outcome.samplesByColumn.put(k, new ArrayList<>(v)));
+        } catch (Exception e) {
+            log.warn("Sample data query failed in smartFillFields (databaseId={}): {}",
+                    req.getDatabaseId(), e.getMessage());
+            outcome.warning = "样例数据采样失败，已自动降级为仅基于字段元信息推测";
         }
+        return outcome;
     }
 
-    private boolean hasManualCorrection(Map<String, Object> ext) {
-        return isManuallyCorrected(ext, ManualCorrectionKeys.DESCRIPTION)
-                || isManuallyCorrected(ext, ManualCorrectionKeys.ALIAS);
+    private String buildSampleSql(ModelSmartFillReq req, String dbType) {
+        boolean isOracle = dbType != null && dbType.toLowerCase().contains("oracle");
+        if (StringUtils.isNotBlank(req.getTableQuery())
+                && !"sql_query".equalsIgnoreCase(req.getQueryType())) {
+            String table = req.getTableQuery().trim();
+            if (!SAFE_TABLE_IDENT_PATTERN.matcher(table).matches()) {
+                return null;
+            }
+            return isOracle
+                    ? "SELECT * FROM " + table + " WHERE ROWNUM <= " + SMART_FILL_SAMPLE_ROWS
+                    : "SELECT * FROM " + table + " LIMIT " + SMART_FILL_SAMPLE_ROWS;
+        }
+        if (StringUtils.isNotBlank(req.getSqlQuery())) {
+            String sql = SqlVariableParseUtils.parse(req.getSqlQuery(),
+                    req.getSqlVariables() != null ? req.getSqlVariables() : Lists.newArrayList(),
+                    Lists.newArrayList()).trim();
+            if (sql.endsWith(";")) {
+                sql = sql.substring(0, sql.length() - 1).trim();
+            }
+            if (StringUtils.isBlank(sql)) {
+                return null;
+            }
+            return isOracle
+                    ? "SELECT * FROM (" + sql + ") s2_sample WHERE ROWNUM <= "
+                            + SMART_FILL_SAMPLE_ROWS
+                    : "SELECT * FROM (" + sql + ") s2_sample LIMIT " + SMART_FILL_SAMPLE_ROWS;
+        }
+        return null;
     }
 
     private boolean isManuallyCorrected(Map<String, Object> ext, String field) {

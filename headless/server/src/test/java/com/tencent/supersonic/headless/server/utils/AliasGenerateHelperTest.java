@@ -432,4 +432,54 @@ class AliasGenerateHelperTest {
         assertFalse(promptText.contains("4. 5."));
         assertFalse(promptText.contains("7. 补充要求"));
     }
+
+    @Test
+    void extractShortNameFromCommentAndSanitizeSampleValues() {
+        assertEquals("用户状态",
+                AliasGenerateHelper.extractShortNameFromComment("用户状态（0禁用，1正常）"));
+        assertEquals("支付方式",
+                AliasGenerateHelper.extractShortNameFromComment("“支付方式：1微信 2支付宝”"));
+        assertEquals("歌手流派", AliasGenerateHelper.extractShortNameFromComment("  歌手流派  "));
+        assertEquals(null, AliasGenerateHelper.extractShortNameFromComment("   "));
+
+        assertEquals("138****5678", AliasGenerateHelper.sanitizeSampleValue("13812345678"));
+        assertEquals("1101**********123X",
+                AliasGenerateHelper.sanitizeSampleValue("11010119900101123X"));
+        assertEquals("a***@example.com",
+                AliasGenerateHelper.sanitizeSampleValue("alice@example.com"));
+        String longVal = "a".repeat(80);
+        String sanitized = AliasGenerateHelper.sanitizeSampleValue(longVal);
+        assertEquals(67, sanitized.length());
+        assertTrue(sanitized.endsWith("..."));
+    }
+
+    @Test
+    void inferFieldNamesAndGenerateCleanAliases() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            protected String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                if (prompt.text().contains("MODEL_FIELD_NAME")
+                        || prompt.text().contains("sampleValues")) {
+                    return "```json\n[{\"bizName\":\"stat_cd\",\"name\":\"支付状态\"}]\n```";
+                }
+                return "[\"支付状态\", \"stat_cd\", \"订单状态\", \"付款状态\", \"订单状态\"]";
+            }
+        };
+
+        var inferred = helper.inferFieldNames("订单模型", "dw_order",
+                List.of(AliasGenerateHelper.FieldNameCandidate.builder()
+                        .bizName("stat_cd")
+                        .dataType("VARCHAR")
+                        .semanticRole("categorical")
+                        .sampleValues(List.of("已支付", "待支付"))
+                        .build()));
+        assertEquals("支付状态", inferred.get("stat_cd"));
+        assertTrue(capturedPrompt.get().contains("已支付"));
+
+        String aliases = helper.generateCleanAliases(
+                "dimension", "支付状态", "stat_cd", "订单模型", "订单支付状态");
+        assertEquals("订单状态,付款状态", aliases);
+    }
 }
