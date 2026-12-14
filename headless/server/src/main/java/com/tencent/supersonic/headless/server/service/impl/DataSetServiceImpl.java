@@ -8,14 +8,17 @@ import com.tencent.supersonic.common.jsqlparser.SqlSelectHelper;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.QueryType;
+import com.tencent.supersonic.common.pojo.enums.ReturnCode;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.BeanMapper;
 import com.tencent.supersonic.headless.api.pojo.DataSetDetail;
 import com.tencent.supersonic.headless.api.pojo.DataSetModelConfig;
 import com.tencent.supersonic.headless.api.pojo.MetaFilter;
 import com.tencent.supersonic.headless.api.pojo.QueryConfig;
+import com.tencent.supersonic.headless.api.pojo.SchemaItem;
 import com.tencent.supersonic.headless.api.pojo.request.*;
 import com.tencent.supersonic.headless.api.pojo.response.DataSetAuthResp;
 import com.tencent.supersonic.headless.api.pojo.response.DataSetResp;
@@ -25,6 +28,7 @@ import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DataSetDO;
 import com.tencent.supersonic.headless.server.persistence.mapper.DataSetDOMapper;
+import com.tencent.supersonic.headless.server.pojo.ModelFilter;
 import com.tencent.supersonic.headless.server.service.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -62,99 +66,159 @@ public class DataSetServiceImpl extends ServiceImpl<DataSetDOMapper, DataSetDO>
     @Autowired
     private com.tencent.supersonic.headless.server.utils.AliasGenerateHelper aliasGenerateHelper;
 
-    // 位置: D:\code\idea\supersonic-en\headless\server\src\main\java\com\tencent\supersonic\headless\server\service\impl\DataSetServiceImpl.java
-
     @Override
     public String mockDataSetDescription(DataSetDescMockReq req, User user) {
-        if (req == null) {
-            return "";
+        if (req == null || StringUtils.isBlank(req.getName())) {
+            throw new InvalidArgumentException("请先输入数据集名称");
         }
-        try {
-            // 1) 优先收集前端直接传入的维度/指标名称
-            List<String> dimensionNames = new ArrayList<>();
-            if (!CollectionUtils.isEmpty(req.getDimensionNames())) {
-                dimensionNames.addAll(req.getDimensionNames());
-            }
 
-            List<String> metricNames = new ArrayList<>();
-            if (!CollectionUtils.isEmpty(req.getMetricNames())) {
-                metricNames.addAll(req.getMetricNames());
-            }
+        List<SchemaItem> models = new ArrayList<>();
+        List<SchemaItem> dimensions = new ArrayList<>();
+        List<SchemaItem> metrics = new ArrayList<>();
+        Set<Long> modelIds = new LinkedHashSet<>();
+        Set<Long> fetchedDimIds = new LinkedHashSet<>();
+        Set<Long> fetchedMetricIds = new LinkedHashSet<>();
+        Set<Long> explicitDimIds = new LinkedHashSet<>();
+        Set<Long> explicitMetricIds = new LinkedHashSet<>();
 
-            // 2) 从 dataSetDetail 中解析维度/指标 ID，再查名称
-            if (req.getDataSetDetail() != null
-                    && !CollectionUtils.isEmpty(req.getDataSetDetail().getDataSetModelConfigs())) {
-                List<Long> dimIds = new ArrayList<>();
-                List<Long> metricIds = new ArrayList<>();
+        // 1) 从 dataSetDetail 解析关联模型与维度/指标完整元数据（includesAll 直接复用查询结果，避免二次查库）
+        if (req.getDataSetDetail() != null
+                && !CollectionUtils.isEmpty(req.getDataSetDetail().getDataSetModelConfigs())) {
+            for (DataSetModelConfig config : req.getDataSetDetail().getDataSetModelConfigs()) {
+                if (config == null) {
+                    continue;
+                }
+                boolean includesAll = Boolean.TRUE.equals(config.getIncludesAll())
+                        && config.getId() != null;
+                boolean hasExplicitFields = !CollectionUtils.isEmpty(config.getDimensions())
+                        || !CollectionUtils.isEmpty(config.getMetrics());
+                if (config.getId() != null && (includesAll || hasExplicitFields)) {
+                    modelIds.add(config.getId());
+                }
+                if (includesAll) {
+                    try {
+                        MetaFilter modelFilter = new MetaFilter();
+                        modelFilter.setModelIds(Lists.newArrayList(config.getId()));
+                        modelFilter.setStatus(StatusEnum.ONLINE.getCode());
 
-                for (DataSetModelConfig config : req.getDataSetDetail().getDataSetModelConfigs()) {
-                    if (Boolean.TRUE.equals(config.getIncludesAll())) {
-                        // includesAll=true: 展开该模型下全部在线维度/指标
-                        try {
-                            MetaFilter modelFilter = new MetaFilter();
-                            modelFilter.setModelIds(Lists.newArrayList(config.getId()));
-                            modelFilter.setStatus(StatusEnum.ONLINE.getCode());
-
-                            List<DimensionResp> allDims = dimensionService.getDimensions(modelFilter);
-                            if (!CollectionUtils.isEmpty(allDims)) {
-                                dimIds.addAll(allDims.stream()
-                                        .map(DimensionResp::getId).collect(Collectors.toList()));
+                        List<DimensionResp> allDims = dimensionService.getDimensions(modelFilter);
+                        if (!CollectionUtils.isEmpty(allDims)) {
+                            for (DimensionResp dim : allDims) {
+                                if (dim.getId() == null || fetchedDimIds.add(dim.getId())) {
+                                    dimensions.add(dim);
+                                }
                             }
-                            List<MetricResp> allMetrics = metricService.getMetrics(modelFilter);
-                            if (!CollectionUtils.isEmpty(allMetrics)) {
-                                metricIds.addAll(allMetrics.stream()
-                                        .map(MetricResp::getId).collect(Collectors.toList()));
-                            }
-                        } catch (Exception e) {
-                            log.warn("Failed to expand includesAll for modelId={} in mockDataSetDescription",
-                                    config.getId(), e);
                         }
+                        List<MetricResp> allMetrics = metricService.getMetrics(modelFilter);
+                        if (!CollectionUtils.isEmpty(allMetrics)) {
+                            for (MetricResp metric : allMetrics) {
+                                if (metric.getId() == null || fetchedMetricIds.add(metric.getId())) {
+                                    metrics.add(metric);
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.warn("Failed to expand includesAll for modelId={} in mockDataSetDescription",
+                                config.getId(), e);
                     }
-
+                } else {
                     if (!CollectionUtils.isEmpty(config.getDimensions())) {
-                        dimIds.addAll(config.getDimensions());
+                        explicitDimIds.addAll(config.getDimensions());
                     }
                     if (!CollectionUtils.isEmpty(config.getMetrics())) {
-                        metricIds.addAll(config.getMetrics());
-                    }
-                }
-
-                if (dimensionNames.isEmpty() && !dimIds.isEmpty()) {
-                    MetaFilter filter = new MetaFilter();
-                    filter.setIds(dimIds);
-                    List<DimensionResp> dimensions = dimensionService.getDimensions(filter);
-                    if (!CollectionUtils.isEmpty(dimensions)) {
-                        dimensionNames.addAll(dimensions.stream()
-                                .map(DimensionResp::getName).collect(Collectors.toList()));
-                    }
-                }
-
-                if (metricNames.isEmpty() && !metricIds.isEmpty()) {
-                    MetaFilter filter = new MetaFilter();
-                    filter.setIds(metricIds);
-                    List<MetricResp> metrics = metricService.getMetrics(filter);
-                    if (!CollectionUtils.isEmpty(metrics)) {
-                        metricNames.addAll(metrics.stream()
-                                .map(MetricResp::getName).collect(Collectors.toList()));
+                        explicitMetricIds.addAll(config.getMetrics());
                     }
                 }
             }
 
-            log.info("mockDataSetDescription: name={}, bizName={}, dimCount={}, metricCount={}",
-                    req.getName(), req.getBizName(), dimensionNames.size(), metricNames.size());
+            explicitDimIds.removeAll(fetchedDimIds);
+            if (!explicitDimIds.isEmpty()) {
+                MetaFilter filter = new MetaFilter();
+                filter.setIds(new ArrayList<>(explicitDimIds));
+                filter.setStatus(StatusEnum.ONLINE.getCode());
+                List<DimensionResp> explicitDims = dimensionService.getDimensions(filter);
+                if (!CollectionUtils.isEmpty(explicitDims)) {
+                    dimensions.addAll(explicitDims);
+                }
+            }
 
-            // 3) 调用 LLM 生成描述
-            return aliasGenerateHelper.generateDataSetDescription(
+            explicitMetricIds.removeAll(fetchedMetricIds);
+            if (!explicitMetricIds.isEmpty()) {
+                MetaFilter filter = new MetaFilter();
+                filter.setIds(new ArrayList<>(explicitMetricIds));
+                filter.setStatus(StatusEnum.ONLINE.getCode());
+                List<MetricResp> explicitMetrics = metricService.getMetrics(filter);
+                if (!CollectionUtils.isEmpty(explicitMetrics)) {
+                    metrics.addAll(explicitMetrics);
+                }
+            }
+
+            if (!modelIds.isEmpty() && modelService != null) {
+                try {
+                    ModelFilter modelFilter = new ModelFilter(false, new ArrayList<>(modelIds));
+                    List<ModelResp> modelList = modelService.getModelList(modelFilter);
+                    if (!CollectionUtils.isEmpty(modelList)) {
+                        models.addAll(modelList);
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to fetch model metadata for modelIds={} in mockDataSetDescription",
+                            modelIds, e);
+                }
+            }
+        }
+
+        // 2) 兼容直接传入 dimensionNames / metricNames 的调用方（仅补充未查到的项）
+        appendFallbackNames(dimensions, req.getDimensionNames());
+        appendFallbackNames(metrics, req.getMetricNames());
+
+        if (dimensions.isEmpty() && metrics.isEmpty()) {
+            throw new InvalidArgumentException("请先在「关联模型配置」中选择至少一个维度或指标后再使用智能填充");
+        }
+
+        log.info("mockDataSetDescription: name={}, bizName={}, modelCount={}, dimCount={}, metricCount={}",
+                req.getName(), req.getBizName(), models.size(), dimensions.size(), metrics.size());
+
+        // 3) 调用 LLM 生成描述并透出明确异常
+        try {
+            String generated = aliasGenerateHelper.generateDataSetDescription(
                     req.getName(),
                     req.getBizName(),
-                    dimensionNames,
-                    metricNames,
+                    models,
+                    dimensions,
+                    metrics,
                     req.getDescription(),
                     req.getPrompt()
             );
+            if (StringUtils.isBlank(generated)) {
+                throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                        "智能生成数据集描述失败：大模型返回空内容，请检查系统默认大模型配置");
+            }
+            return generated;
+        } catch (InvalidArgumentException | CommonException e) {
+            throw e;
         } catch (Exception e) {
             log.error("mockDataSetDescription failed, req={}", req, e);
-            return "";
+            throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                    "智能生成数据集描述失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                            e.getClass().getSimpleName()));
+        }
+    }
+
+    private void appendFallbackNames(List<SchemaItem> target, List<String> names) {
+        if (CollectionUtils.isEmpty(names)) {
+            return;
+        }
+        Set<String> existingNames = target.stream()
+                .map(SchemaItem::getName)
+                .filter(StringUtils::isNotBlank)
+                .map(String::trim)
+                .collect(Collectors.toSet());
+        for (String name : names) {
+            if (StringUtils.isNotBlank(name) && existingNames.add(name.trim())) {
+                SchemaItem item = new SchemaItem();
+                item.setName(name.trim());
+                target.add(item);
+            }
         }
     }
 

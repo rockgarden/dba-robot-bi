@@ -1,6 +1,24 @@
 package com.tencent.supersonic.headless.server.utils;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.tencent.supersonic.headless.api.pojo.SchemaItem;
+import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
+import com.tencent.supersonic.headless.api.pojo.response.DimensionResp;
+import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
+import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
+import dev.langchain4j.model.input.Prompt;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AliasGenerateHelperTest {
 
@@ -47,5 +65,139 @@ class AliasGenerateHelperTest {
                         + "  \"作者信息\"\n" + "]\n" + "\n"
                         + "This answer conforms to the format described in the JSON-schema";
         AliasGenerateHelper.extractJsonStringFromAiMessage(testJson4);
+    }
+
+    @Test
+    void buildDataSetDescriptionMetadataJsonIncludesModelsRichFieldsDeduplicatesAndCaps() {
+        AliasGenerateHelper helper = new AliasGenerateHelper();
+
+        ModelResp model = new ModelResp();
+        model.setName("艺人主表模型");
+        model.setBizName("singer_model");
+        model.setDescription("存储歌手基础档案与活跃统计");
+
+        DimensionResp timeDim = new DimensionResp();
+        timeDim.setName("数据日期");
+        timeDim.setBizName("imp_date");
+        timeDim.setType(DimensionType.partition_time);
+        timeDim.setDescription("按天分区日期");
+
+        DimensionResp dupWithoutDesc = new DimensionResp();
+        dupWithoutDesc.setName("数据日期");
+        dupWithoutDesc.setBizName("imp_date");
+
+        List<SchemaItem> metrics = new ArrayList<>();
+        for (int i = 1; i <= AliasGenerateHelper.MAX_DATASET_DESC_FIELDS + 5; i++) {
+            MetricResp m = new MetricResp();
+            m.setName("指标" + i);
+            m.setBizName("metric_" + i);
+            m.setDescription("口径说明" + i);
+            metrics.add(m);
+        }
+
+        String json = helper.buildDataSetDescriptionMetadataJson(
+                "歌手数据集",
+                "singer_ds",
+                List.of(model),
+                List.of(dupWithoutDesc, timeDim),
+                metrics,
+                "已有描述含'单引号'\n和换行");
+
+        JSONObject parsed = JSON.parseObject(json);
+        assertEquals("歌手数据集", parsed.getString("name"));
+        assertEquals("singer_ds", parsed.getString("bizName"));
+        assertEquals("已有描述含'单引号'\n和换行", parsed.getString("currentDesc"));
+
+        JSONArray models = parsed.getJSONArray("models");
+        assertEquals(1, models.size());
+        assertEquals("存储歌手基础档案与活跃统计", models.getJSONObject(0).getString("description"));
+
+        JSONArray dims = parsed.getJSONArray("dimensions");
+        assertEquals(1, dims.size());
+        assertEquals("partition_time", dims.getJSONObject(0).getString("type"));
+        assertEquals("按天分区日期", dims.getJSONObject(0).getString("description"));
+
+        JSONArray metricArr = parsed.getJSONArray("metrics");
+        assertEquals(AliasGenerateHelper.MAX_DATASET_DESC_FIELDS, metricArr.size());
+        assertEquals(AliasGenerateHelper.MAX_DATASET_DESC_FIELDS + 5,
+                parsed.getIntValue("totalMetrics"));
+    }
+
+    @Test
+    void generateDataSetDescriptionRendersCleanPromptAndSanitizesOutput() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            protected String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                return "```markdown\n数据集描述：“面向艺人业务主题，支持按流派、活跃区域分析活跃度与播放量。”\n```";
+            }
+        };
+
+        DimensionResp dim = new DimensionResp();
+        dim.setName("流派");
+        dim.setBizName("genre");
+        MetricResp metric = new MetricResp();
+        metric.setName("活跃度");
+        metric.setBizName("activeness");
+
+        String result = helper.generateDataSetDescription(
+                "歌手数据集", "singer", List.of(), List.of(dim), List.of(metric), "", "");
+
+        assertEquals("面向艺人业务主题，支持按流派、活跃区域分析活跃度与播放量。", result);
+        String promptText = capturedPrompt.get();
+        assertNotNull(promptText);
+        assertTrue(promptText.contains("严禁编造元数据中未出现的指标"));
+        assertFalse(promptText.contains("4. 5."));
+        assertFalse(promptText.contains("7. 补充要求"));
+
+        helper.generateDataSetDescription(
+                "歌手数据集", "singer", List.of(), List.of(dim), List.of(metric), "", "突出时间粒度");
+        assertTrue(capturedPrompt.get().contains("7. 补充要求：突出时间粒度"));
+    }
+
+    @Test
+    void cleanPlainDescriptionStripsFencesPrefixesAndWrappingQuotes() {
+        assertEquals("纯文本描述", AliasGenerateHelper.cleanPlainDescription("  纯文本描述  "));
+        assertEquals("支持营收分析", AliasGenerateHelper.cleanPlainDescription("数据集描述：支持营收分析"));
+        assertEquals("支持营收分析",
+                AliasGenerateHelper.cleanPlainDescription("数据集描述：\n```text\n支持营收分析\n```"));
+        assertEquals("Supports revenue analytics.",
+                AliasGenerateHelper.cleanPlainDescription("```\nDescription: \"Supports revenue analytics.\"\n```"));
+        // 句内多组引号不得被误拆首尾
+        assertEquals("“歌手”与“专辑”指标数据集",
+                AliasGenerateHelper.cleanPlainDescription("“歌手”与“专辑”指标数据集"));
+        assertEquals("", AliasGenerateHelper.cleanPlainDescription("   "));
+    }
+
+    @Test
+    void buildDataSetDescriptionMetadataJsonPrioritizesTimeAndDescribedDimensionsBeforeCapping() {
+        AliasGenerateHelper helper = new AliasGenerateHelper();
+        List<SchemaItem> dims = new ArrayList<>();
+        for (int i = 1; i <= AliasGenerateHelper.MAX_DATASET_DESC_FIELDS + 5; i++) {
+            DimensionResp d = new DimensionResp();
+            d.setName("字段" + i);
+            d.setBizName("col_" + i);
+            dims.add(d);
+        }
+        DimensionResp described = new DimensionResp();
+        described.setName("流派");
+        described.setBizName("genre");
+        described.setDescription("音乐流派分类");
+        dims.add(described);
+
+        DimensionResp lateTimeDim = new DimensionResp();
+        lateTimeDim.setName("数据日期");
+        lateTimeDim.setBizName("imp_date");
+        lateTimeDim.setType(DimensionType.partition_time);
+        dims.add(lateTimeDim);
+
+        String json = helper.buildDataSetDescriptionMetadataJson(
+                "宽表数据集", "wide_ds", List.of(), dims, List.of(), "");
+        JSONObject parsed = JSON.parseObject(json);
+        JSONArray dimArr = parsed.getJSONArray("dimensions");
+        assertEquals(AliasGenerateHelper.MAX_DATASET_DESC_FIELDS, dimArr.size());
+        assertEquals("数据日期", dimArr.getJSONObject(0).getString("name"));
+        assertEquals("流派", dimArr.getJSONObject(1).getString("name"));
     }
 }

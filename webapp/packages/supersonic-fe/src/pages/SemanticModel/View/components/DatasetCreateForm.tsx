@@ -244,7 +244,7 @@ const DatasetCreateForm = forwardRef(
                       >
                         <Space>
                           智能填充
-                          <Tooltip title="将根据数据集名称、英文名、包含的维度和指标，使用AI大模型生成规范的数据集业务描述">
+                          <Tooltip title="将根据数据集名称、关联模型及已选维度与指标的语义元数据，使用AI大模型生成规范的数据集业务描述">
                             <InfoCircleOutlined />
                           </Tooltip>
                         </Space>

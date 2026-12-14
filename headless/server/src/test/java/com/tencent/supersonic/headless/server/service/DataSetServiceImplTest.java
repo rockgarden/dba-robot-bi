@@ -4,15 +4,28 @@ import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
+import com.tencent.supersonic.common.pojo.enums.StatusEnum;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.headless.api.pojo.DataSetDetail;
+import com.tencent.supersonic.headless.api.pojo.DataSetModelConfig;
+import com.tencent.supersonic.headless.api.pojo.MetaFilter;
+import com.tencent.supersonic.headless.api.pojo.SchemaItem;
+import com.tencent.supersonic.headless.api.pojo.request.DataSetDescMockReq;
 import com.tencent.supersonic.headless.api.pojo.response.DataSetAuthResp;
 import com.tencent.supersonic.headless.api.pojo.response.DataSetResp;
+import com.tencent.supersonic.headless.api.pojo.response.DimensionResp;
 import com.tencent.supersonic.headless.api.pojo.response.DomainResp;
+import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DataSetDO;
 import com.tencent.supersonic.headless.server.persistence.mapper.DataSetDOMapper;
+import com.tencent.supersonic.headless.server.pojo.ModelFilter;
 import com.tencent.supersonic.headless.server.service.impl.DataSetServiceImpl;
+import com.tencent.supersonic.headless.server.utils.AliasGenerateHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -295,5 +308,162 @@ class DataSetServiceImplTest {
         Assertions.assertEquals("销售数据集", result.get(0).getName());
         Assertions.assertEquals("无域数据集", result.get(1).getName());
         Assertions.assertNull(result.get(1).getDomainName());
+    }
+
+    @Test
+    void mockDataSetDescription_requiresNameAndSelectedFields() {
+        DataSetServiceImpl service = new DataSetServiceImpl();
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> service.mockDataSetDescription(new DataSetDescMockReq(), user("alice")));
+
+        DataSetDescMockReq noFieldsReq = new DataSetDescMockReq();
+        noFieldsReq.setName("歌手数据集");
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> service.mockDataSetDescription(noFieldsReq, user("alice")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mockDataSetDescription_includesAllAvoidsDoubleQueryAndPassesRichMetadata() {
+        DataSetServiceImpl service = new DataSetServiceImpl();
+        DimensionService dimensionService = Mockito.mock(DimensionService.class);
+        MetricService metricService = Mockito.mock(MetricService.class);
+        ModelService modelService = Mockito.mock(ModelService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ReflectionTestUtils.setField(service, "dimensionService", dimensionService);
+        ReflectionTestUtils.setField(service, "metricService", metricService);
+        ReflectionTestUtils.setField(service, "modelService", modelService);
+        ReflectionTestUtils.setField(service, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DimensionResp dim = new DimensionResp();
+        dim.setId(11L);
+        dim.setName("流派");
+        dim.setBizName("genre");
+        dim.setDescription("音乐流派分类");
+
+        MetricResp metric = new MetricResp();
+        metric.setId(21L);
+        metric.setName("活跃度");
+        metric.setBizName("activeness");
+        metric.setDescription("歌手近期活跃度评分");
+
+        ModelResp model = new ModelResp();
+        model.setId(101L);
+        model.setName("歌手基础模型");
+        model.setBizName("singer_model");
+        model.setDescription("歌手档案与热度数据");
+
+        Mockito.when(dimensionService.getDimensions(any(MetaFilter.class))).thenReturn(List.of(dim));
+        Mockito.when(metricService.getMetrics(any(MetaFilter.class))).thenReturn(List.of(metric));
+        Mockito.when(modelService.getModelList(any(MetaFilter.class))).thenReturn(List.of(model));
+        Mockito.when(aliasGenerateHelper.generateDataSetDescription(
+                Mockito.eq("歌手数据集"), Mockito.eq("singer_ds"),
+                any(), any(), any(), Mockito.eq("旧描述"), Mockito.isNull()))
+                .thenReturn("面向歌手主题的分析数据集");
+
+        DataSetModelConfig modelConfig = new DataSetModelConfig();
+        modelConfig.setId(101L);
+        modelConfig.setIncludesAll(true);
+        DataSetDetail detail = new DataSetDetail();
+        detail.setDataSetModelConfigs(List.of(modelConfig));
+
+        DataSetDescMockReq req = new DataSetDescMockReq();
+        req.setName("歌手数据集");
+        req.setBizName("singer_ds");
+        req.setDescription("旧描述");
+        req.setDataSetDetail(detail);
+
+        String result = service.mockDataSetDescription(req, user("alice"));
+
+        Assertions.assertEquals("面向歌手主题的分析数据集", result);
+        // includesAll=true 仅查一次维度与一次指标，不再按 ID 二次查库
+        Mockito.verify(dimensionService, Mockito.times(1)).getDimensions(any(MetaFilter.class));
+        Mockito.verify(metricService, Mockito.times(1)).getMetrics(any(MetaFilter.class));
+        Mockito.verify(modelService, Mockito.times(1)).getModelList(any(MetaFilter.class));
+
+        ArgumentCaptor<List<SchemaItem>> modelsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<SchemaItem>> dimsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<SchemaItem>> metricsCaptor = ArgumentCaptor.forClass(List.class);
+        Mockito.verify(aliasGenerateHelper).generateDataSetDescription(
+                Mockito.eq("歌手数据集"), Mockito.eq("singer_ds"),
+                modelsCaptor.capture(), dimsCaptor.capture(), metricsCaptor.capture(),
+                Mockito.eq("旧描述"), Mockito.isNull());
+        Assertions.assertEquals("歌手基础模型", modelsCaptor.getValue().get(0).getName());
+        Assertions.assertEquals("音乐流派分类", dimsCaptor.getValue().get(0).getDescription());
+        Assertions.assertEquals("歌手近期活跃度评分", metricsCaptor.getValue().get(0).getDescription());
+    }
+
+    @Test
+    void mockDataSetDescription_throwsCommonExceptionWhenLlmFailsOrReturnsBlank() {
+        DataSetServiceImpl service = new DataSetServiceImpl();
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ReflectionTestUtils.setField(service, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DataSetDescMockReq req = new DataSetDescMockReq();
+        req.setName("歌手数据集");
+        req.setMetricNames(List.of("活跃度"));
+
+        Mockito.when(aliasGenerateHelper.generateDataSetDescription(
+                any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn("   ");
+        Assertions.assertThrows(CommonException.class,
+                () -> service.mockDataSetDescription(req, user("alice")));
+
+        Mockito.when(aliasGenerateHelper.generateDataSetDescription(
+                any(), any(), any(), any(), any(), any(), any()))
+                .thenThrow(new RuntimeException("default llm missing"));
+        CommonException ex = Assertions.assertThrows(CommonException.class,
+                () -> service.mockDataSetDescription(req, user("alice")));
+        Assertions.assertTrue(ex.getMessage().contains("default llm missing"));
+    }
+
+    @Test
+    void mockDataSetDescription_ignoresEmptyUnselectedModelsAndFiltersOnlineExplicitFields() {
+        DataSetServiceImpl service = new DataSetServiceImpl();
+        DimensionService dimensionService = Mockito.mock(DimensionService.class);
+        MetricService metricService = Mockito.mock(MetricService.class);
+        ModelService modelService = Mockito.mock(ModelService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ReflectionTestUtils.setField(service, "dimensionService", dimensionService);
+        ReflectionTestUtils.setField(service, "metricService", metricService);
+        ReflectionTestUtils.setField(service, "modelService", modelService);
+        ReflectionTestUtils.setField(service, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DimensionResp dim = new DimensionResp();
+        dim.setId(11L);
+        dim.setName("流派");
+        Mockito.when(dimensionService.getDimensions(any(MetaFilter.class))).thenReturn(List.of(dim));
+        Mockito.when(modelService.getModelList(any(MetaFilter.class))).thenReturn(List.of());
+        Mockito.when(aliasGenerateHelper.generateDataSetDescription(
+                any(), any(), any(), any(), any(), any(), any())).thenReturn("已生成");
+
+        DataSetModelConfig activeModel = new DataSetModelConfig();
+        activeModel.setId(101L);
+        activeModel.setIncludesAll(false);
+        activeModel.setDimensions(List.of(11L));
+
+        DataSetModelConfig emptyUnselectedModel = new DataSetModelConfig();
+        emptyUnselectedModel.setId(202L);
+        emptyUnselectedModel.setIncludesAll(false);
+        emptyUnselectedModel.setDimensions(List.of());
+        emptyUnselectedModel.setMetrics(List.of());
+
+        DataSetDetail detail = new DataSetDetail();
+        detail.setDataSetModelConfigs(List.of(activeModel, emptyUnselectedModel));
+        DataSetDescMockReq req = new DataSetDescMockReq();
+        req.setName("歌手数据集");
+        req.setDataSetDetail(detail);
+
+        Assertions.assertEquals("已生成", service.mockDataSetDescription(req, user("alice")));
+
+        ArgumentCaptor<MetaFilter> dimFilterCaptor = ArgumentCaptor.forClass(MetaFilter.class);
+        Mockito.verify(dimensionService).getDimensions(dimFilterCaptor.capture());
+        Assertions.assertEquals(StatusEnum.ONLINE.getCode(), dimFilterCaptor.getValue().getStatus());
+
+        ArgumentCaptor<MetaFilter> modelFilterCaptor = ArgumentCaptor.forClass(MetaFilter.class);
+        Mockito.verify(modelService).getModelList(modelFilterCaptor.capture());
+        Assertions.assertEquals(List.of(101L), modelFilterCaptor.getValue().getIds());
+        Assertions.assertInstanceOf(ModelFilter.class, modelFilterCaptor.getValue());
+        Assertions.assertEquals(Boolean.FALSE, ((ModelFilter) modelFilterCaptor.getValue()).getIncludesDetail());
     }
 }
