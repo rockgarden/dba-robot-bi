@@ -152,10 +152,23 @@ const MetricInfoCreateForm: React.FC<CreateFormProps> = ({
     generate: async () => {
       const fieldsValue = form.getFieldsValue();
       const aliasVal = fieldsValue.alias;
+      const activeDefineType = defineType || METRIC_DEFINE_TYPE.MEASURE;
+      const activeParamsKey = queryParamsTypeParamsKey[activeDefineType];
       return mockMetricDescription({
         ...metricItem,
         ...fieldsValue,
+        modelId: isEdit ? metricItem?.modelId || modelId : modelId,
+        ext: {
+          ...(metricItem?.ext || {}),
+          ...(fieldsValue.ext || {}),
+        },
         alias: Array.isArray(aliasVal) ? aliasVal.join(',') : aliasVal || '',
+        dataFormat: fieldsValue.dataFormatType ? fieldsValue.dataFormat : undefined,
+        metricDefineType: activeDefineType,
+        [activeParamsKey]: {
+          ...(metricItem?.[activeParamsKey] || {}),
+          ...exprTypeParamsState[activeDefineType],
+        },
       });
     },
     setLoading: setDescLlmLoading,
@@ -752,7 +765,7 @@ const MetricInfoCreateForm: React.FC<CreateFormProps> = ({
                     >
                       <Space>
                         智能填充
-                        <Tooltip title="将根据指标中文名、英文名、别名，使用AI大模型智能生成规范的业务口径">
+                        <Tooltip title="将根据指标名称、所属模型上下文、计算表达式/度量定义及数据格式，使用AI大模型生成规范的业务口径">
                           <InfoCircleOutlined />
                         </Tooltip>
                       </Space>

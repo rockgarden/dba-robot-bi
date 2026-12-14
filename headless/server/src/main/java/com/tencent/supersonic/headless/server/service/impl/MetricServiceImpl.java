@@ -10,6 +10,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.tencent.supersonic.common.pojo.Aggregator;
 import com.tencent.supersonic.common.pojo.DataEvent;
+import com.tencent.supersonic.common.pojo.DataFormat;
 import com.tencent.supersonic.common.pojo.DataItem;
 import com.tencent.supersonic.common.pojo.DateConf;
 import com.tencent.supersonic.common.pojo.Filter;
@@ -17,19 +18,29 @@ import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.EventType;
 import com.tencent.supersonic.common.pojo.enums.QueryType;
+import com.tencent.supersonic.common.pojo.enums.ReturnCode;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.BeanMapper;
 import com.tencent.supersonic.headless.api.pojo.DrillDownDimension;
+import com.tencent.supersonic.headless.api.pojo.Field;
+import com.tencent.supersonic.headless.api.pojo.FieldParam;
 import com.tencent.supersonic.headless.api.pojo.Measure;
 import com.tencent.supersonic.headless.api.pojo.MetaFilter;
+import com.tencent.supersonic.headless.api.pojo.MetricDefineByFieldParams;
+import com.tencent.supersonic.headless.api.pojo.MetricDefineByMeasureParams;
+import com.tencent.supersonic.headless.api.pojo.MetricDefineByMetricParams;
 import com.tencent.supersonic.headless.api.pojo.MetricParam;
 import com.tencent.supersonic.headless.api.pojo.MetricQueryDefaultConfig;
+import com.tencent.supersonic.headless.api.pojo.ModelDetail;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
 import com.tencent.supersonic.headless.api.pojo.SchemaItem;
 import com.tencent.supersonic.headless.api.pojo.enums.MapModeEnum;
 import com.tencent.supersonic.headless.api.pojo.enums.MetricDefineType;
+import com.tencent.supersonic.headless.api.pojo.enums.MetricType;
 import com.tencent.supersonic.headless.api.pojo.request.MetaBatchReq;
 import com.tencent.supersonic.headless.api.pojo.request.MetricBaseReq;
 import com.tencent.supersonic.headless.api.pojo.request.MetricReq;
@@ -576,18 +587,354 @@ public class MetricServiceImpl extends ServiceImpl<MetricDOMapper, MetricDO>
     }
 
     @Override
-    public String mockMetricDescription(MetricBaseReq metricReq, User user) {
-        String customPrompt = null;
-        if (metricReq.getExt() != null && metricReq.getExt().containsKey("prompt")) {
-            customPrompt = String.valueOf(metricReq.getExt().get("prompt"));
+    public String mockMetricDescription(MetricReq metricReq, User user) {
+        if (metricReq == null) {
+            throw new InvalidArgumentException("指标信息不能为空");
         }
-        return aliasGenerateHelper.generateMetricDescription(
-                metricReq.getName(),
-                metricReq.getBizName(),
-                metricReq.getAlias(),
-                metricReq.getDescription(),
-                customPrompt
-        );
+
+        // 1) 若传入已有指标 ID，则加载数据库记录用于兜底未传字段（请求中的当前编辑值优先）
+        MetricResp saved = null;
+        if (metricReq.getId() != null) {
+            try {
+                saved = getMetric(metricReq.getId());
+            } catch (Exception e) {
+                log.warn("Failed to load saved metric id={} in mockMetricDescription",
+                        metricReq.getId(), e);
+            }
+        }
+
+        String name = StringUtils.isNotBlank(metricReq.getName()) ? metricReq.getName()
+                : (saved != null ? saved.getName() : null);
+        String bizName = StringUtils.isNotBlank(metricReq.getBizName()) ? metricReq.getBizName()
+                : (saved != null ? saved.getBizName() : null);
+        if (StringUtils.isBlank(name) && StringUtils.isBlank(bizName)) {
+            throw new InvalidArgumentException("请先输入指标名称");
+        }
+
+        Long modelId = metricReq.getModelId() != null ? metricReq.getModelId()
+                : (saved != null ? saved.getModelId() : null);
+        String alias = metricReq.getAlias() != null ? metricReq.getAlias()
+                : (saved != null ? saved.getAlias() : null);
+        String description = metricReq.getDescription() != null ? metricReq.getDescription()
+                : (saved != null ? saved.getDescription() : null);
+
+        String customPrompt = extractCustomPrompt(metricReq.getExt());
+
+        // 2) 加载所属模型上下文（模型名称/描述/物理表名/度量/字段）
+        ModelResp modelResp = null;
+        if (modelId != null && modelService != null) {
+            try {
+                modelResp = modelService.getModel(modelId);
+            } catch (Exception e) {
+                log.warn("Failed to load modelId={} in mockMetricDescription", modelId, e);
+            }
+        }
+        ModelDetail modelDetail = modelResp != null ? modelResp.getModelDetail() : null;
+        String tableName = modelDetail != null && StringUtils.isNotBlank(modelDetail.getTableQuery())
+                ? modelDetail.getTableQuery().trim()
+                : null;
+
+        // 3) 确定指标定义方式与计算参数（优先使用前端实时编辑的定义参数；仅当请求完全未传定义参数时回退库中记录）
+        boolean hasAnyReqDefineParamObj = metricReq.getMetricDefineByMeasureParams() != null
+                || metricReq.getMetricDefineByFieldParams() != null
+                || metricReq.getMetricDefineByMetricParams() != null;
+        MetricDefineType defineType = null;
+        MetricDefineByMeasureParams measureParams = null;
+        MetricDefineByFieldParams fieldParams = null;
+        MetricDefineByMetricParams metricParams = null;
+        if (hasAnyReqDefineParamObj) {
+            defineType = metricReq.getMetricDefineType();
+            if (defineType == null) {
+                if (metricReq.getMetricDefineByMeasureParams() != null) {
+                    defineType = MetricDefineType.MEASURE;
+                } else if (metricReq.getMetricDefineByMetricParams() != null) {
+                    defineType = MetricDefineType.METRIC;
+                } else if (metricReq.getMetricDefineByFieldParams() != null) {
+                    defineType = MetricDefineType.FIELD;
+                }
+            }
+            measureParams = metricReq.getMetricDefineByMeasureParams();
+            fieldParams = metricReq.getMetricDefineByFieldParams();
+            metricParams = metricReq.getMetricDefineByMetricParams();
+        } else if (saved != null) {
+            defineType = saved.getMetricDefineType();
+            measureParams = saved.getMetricDefineByMeasureParams();
+            fieldParams = saved.getMetricDefineByFieldParams();
+            metricParams = saved.getMetricDefineByMetricParams();
+        }
+
+        String expr = null;
+        String filterSql = null;
+        String metricType = null;
+        String effectiveDefineType = null;
+        List<Measure> enrichedMeasures = new ArrayList<>();
+        List<SchemaItem> referencedMetrics = new ArrayList<>();
+        List<Field> enrichedFields = new ArrayList<>();
+
+        if (MetricDefineType.MEASURE.equals(defineType) && hasEffectiveMeasureParams(measureParams)) {
+            effectiveDefineType = defineType.name();
+            expr = measureParams.getExpr();
+            filterSql = StringUtils.isNotBlank(measureParams.getFilterSql())
+                    ? measureParams.getFilterSql()
+                    : getSavedFilterSqlIfSameDefineType(saved, defineType);
+            metricType = MetricType.isDerived(defineType, measureParams)
+                    ? MetricType.DERIVED.name() : MetricType.ATOMIC.name();
+            enrichedMeasures = enrichMeasuresFromModel(measureParams.getMeasures(), modelDetail);
+        } else if (MetricDefineType.METRIC.equals(defineType)
+                && hasEffectiveMetricParams(metricParams)) {
+            effectiveDefineType = defineType.name();
+            expr = metricParams.getExpr();
+            filterSql = StringUtils.isNotBlank(metricParams.getFilterSql())
+                    ? metricParams.getFilterSql()
+                    : getSavedFilterSqlIfSameDefineType(saved, defineType);
+            metricType = MetricType.DERIVED.name();
+            referencedMetrics = resolveReferencedMetrics(metricParams.getMetrics(), modelId);
+        } else if (MetricDefineType.FIELD.equals(defineType)
+                && hasEffectiveFieldParams(fieldParams)) {
+            effectiveDefineType = defineType.name();
+            expr = fieldParams.getExpr();
+            filterSql = StringUtils.isNotBlank(fieldParams.getFilterSql())
+                    ? fieldParams.getFilterSql()
+                    : getSavedFilterSqlIfSameDefineType(saved, defineType);
+            metricType = MetricType.DERIVED.name();
+            enrichedFields = enrichFieldsFromModel(fieldParams.getFields(), modelDetail);
+        } else if (!hasAnyReqDefineParamObj && saved != null
+                && StringUtils.isNotBlank(saved.getType())) {
+            metricType = saved.getType();
+        }
+
+        String dataFormatType = metricReq.getDataFormatType() != null
+                ? metricReq.getDataFormatType()
+                : (saved != null ? saved.getDataFormatType() : null);
+        DataFormat dataFormat = metricReq.getDataFormat() != null
+                ? metricReq.getDataFormat()
+                : (saved != null ? saved.getDataFormat() : null);
+        String classifications = metricReq.getClassifications();
+        if (classifications == null && saved != null && !CollectionUtils.isEmpty(saved.getClassifications())) {
+            classifications = StringUtils.join(saved.getClassifications(), ",");
+        }
+        Integer sensitiveLevel = metricReq.getSensitiveLevel() != null
+                ? metricReq.getSensitiveLevel()
+                : (saved != null ? saved.getSensitiveLevel() : null);
+        // 仅在精简调用未传名称/标识时回退库中 isTag，避免编辑页手动关闭标签开关被库值覆盖
+        Integer isTag = metricReq.getIsTag() == 1 ? 1
+                : (StringUtils.isBlank(metricReq.getName())
+                        && StringUtils.isBlank(metricReq.getBizName())
+                        && saved != null && saved.getIsTag() == 1 ? 1 : 0);
+
+        AliasGenerateHelper.MetricDescContext context = AliasGenerateHelper.MetricDescContext.builder()
+                .name(name)
+                .bizName(bizName)
+                .alias(alias)
+                .description(description)
+                .customPrompt(customPrompt)
+                .modelName(modelResp != null ? modelResp.getName() : null)
+                .modelBizName(modelResp != null ? modelResp.getBizName() : null)
+                .modelDescription(modelResp != null ? modelResp.getDescription() : null)
+                .tableName(tableName)
+                .metricType(metricType)
+                .defineType(effectiveDefineType)
+                .expr(expr)
+                .filterSql(filterSql)
+                .measures(enrichedMeasures)
+                .referencedMetrics(referencedMetrics)
+                .fields(enrichedFields)
+                .dataFormatType(dataFormatType)
+                .dataFormat(dataFormat)
+                .classifications(classifications)
+                .sensitiveLevel(sensitiveLevel)
+                .isTag(isTag)
+                .build();
+
+        log.info("mockMetricDescription: id={}, modelId={}, name={}, bizName={}, defineType={}, hasExpr={}",
+                metricReq.getId(), modelId, name, bizName, context.getDefineType(),
+                StringUtils.isNotBlank(expr));
+
+        try {
+            String generated = aliasGenerateHelper.generateMetricDescription(context);
+            if (StringUtils.isBlank(generated)) {
+                throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                        "智能生成指标业务口径失败：大模型返回空内容，请检查系统默认大模型配置");
+            }
+            return generated;
+        } catch (InvalidArgumentException | CommonException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("mockMetricDescription failed, id={}, name={}", metricReq.getId(), name, e);
+            throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                    "智能生成指标业务口径失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                            e.getClass().getSimpleName()));
+        }
+    }
+
+    private boolean hasEffectiveMeasureParams(MetricDefineByMeasureParams params) {
+        return params != null && (StringUtils.isNotBlank(params.getExpr())
+                || StringUtils.isNotBlank(params.getFilterSql())
+                || !CollectionUtils.isEmpty(params.getMeasures()));
+    }
+
+    private boolean hasEffectiveMetricParams(MetricDefineByMetricParams params) {
+        return params != null && (StringUtils.isNotBlank(params.getExpr())
+                || StringUtils.isNotBlank(params.getFilterSql())
+                || !CollectionUtils.isEmpty(params.getMetrics()));
+    }
+
+    private boolean hasEffectiveFieldParams(MetricDefineByFieldParams params) {
+        return params != null && (StringUtils.isNotBlank(params.getExpr())
+                || StringUtils.isNotBlank(params.getFilterSql())
+                || !CollectionUtils.isEmpty(params.getFields()));
+    }
+
+    private String getSavedFilterSqlIfSameDefineType(MetricResp saved, MetricDefineType defineType) {
+        if (saved == null || defineType == null || !defineType.equals(saved.getMetricDefineType())) {
+            return null;
+        }
+        if (MetricDefineType.MEASURE.equals(defineType)
+                && saved.getMetricDefineByMeasureParams() != null) {
+            return saved.getMetricDefineByMeasureParams().getFilterSql();
+        }
+        if (MetricDefineType.METRIC.equals(defineType)
+                && saved.getMetricDefineByMetricParams() != null) {
+            return saved.getMetricDefineByMetricParams().getFilterSql();
+        }
+        if (MetricDefineType.FIELD.equals(defineType)
+                && saved.getMetricDefineByFieldParams() != null) {
+            return saved.getMetricDefineByFieldParams().getFilterSql();
+        }
+        return null;
+    }
+
+    private String extractCustomPrompt(Map<String, Object> ext) {
+        if (ext == null) {
+            return null;
+        }
+        Object promptObj = ext.get("prompt");
+        if (promptObj == null) {
+            return null;
+        }
+        String text = String.valueOf(promptObj).trim();
+        return StringUtils.isNotBlank(text) ? text : null;
+    }
+
+    private List<Measure> enrichMeasuresFromModel(List<Measure> reqMeasures,
+            ModelDetail modelDetail) {
+        if (CollectionUtils.isEmpty(reqMeasures)) {
+            return new ArrayList<>();
+        }
+        Map<String, Measure> modelMeasureMap = new HashMap<>();
+        if (modelDetail != null && !CollectionUtils.isEmpty(modelDetail.getMeasures())) {
+            for (Measure m : modelDetail.getMeasures()) {
+                if (m != null && StringUtils.isNotBlank(m.getBizName())) {
+                    modelMeasureMap.put(m.getBizName().trim().toLowerCase(), m);
+                }
+            }
+        }
+        List<Measure> result = new ArrayList<>(reqMeasures.size());
+        for (Measure reqMeasure : reqMeasures) {
+            if (reqMeasure == null) {
+                continue;
+            }
+            Measure modelMeasure = StringUtils.isNotBlank(reqMeasure.getBizName())
+                    ? modelMeasureMap.get(reqMeasure.getBizName().trim().toLowerCase())
+                    : null;
+            Measure merged = new Measure();
+            merged.setName(StringUtils.defaultIfBlank(reqMeasure.getName(),
+                    modelMeasure != null ? modelMeasure.getName() : null));
+            merged.setBizName(StringUtils.defaultIfBlank(reqMeasure.getBizName(),
+                    modelMeasure != null ? modelMeasure.getBizName() : null));
+            merged.setAgg(StringUtils.defaultIfBlank(reqMeasure.getAgg(),
+                    modelMeasure != null ? modelMeasure.getAgg() : null));
+            merged.setExpr(StringUtils.defaultIfBlank(reqMeasure.getExpr(),
+                    modelMeasure != null ? modelMeasure.getExpr() : null));
+            merged.setUnit(StringUtils.defaultIfBlank(reqMeasure.getUnit(),
+                    modelMeasure != null ? modelMeasure.getUnit() : null));
+            merged.setConstraint(StringUtils.defaultIfBlank(reqMeasure.getConstraint(),
+                    modelMeasure != null ? modelMeasure.getConstraint() : null));
+            merged.setDescription(StringUtils.defaultIfBlank(reqMeasure.getDescription(),
+                    modelMeasure != null ? modelMeasure.getDescription() : null));
+            result.add(merged);
+        }
+        return result;
+    }
+
+    private List<SchemaItem> resolveReferencedMetrics(List<MetricParam> metricParams,
+            Long modelId) {
+        if (CollectionUtils.isEmpty(metricParams)) {
+            return new ArrayList<>();
+        }
+        Map<Long, MetricResp> byId = new HashMap<>();
+        Map<String, MetricResp> byBizName = new HashMap<>();
+        if (modelId != null) {
+            try {
+                MetaFilter filter = new MetaFilter(Lists.newArrayList(modelId));
+                List<MetricResp> modelMetrics = getMetrics(filter);
+                if (!CollectionUtils.isEmpty(modelMetrics)) {
+                    for (MetricResp m : modelMetrics) {
+                        if (m.getId() != null) {
+                            byId.put(m.getId(), m);
+                        }
+                        if (StringUtils.isNotBlank(m.getBizName())) {
+                            byBizName.put(m.getBizName().trim().toLowerCase(), m);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to resolve referenced metrics for modelId={}", modelId, e);
+            }
+        }
+        List<SchemaItem> result = new ArrayList<>(metricParams.size());
+        for (MetricParam param : metricParams) {
+            if (param == null) {
+                continue;
+            }
+            MetricResp matched = param.getId() != null ? byId.get(param.getId()) : null;
+            if (matched == null && StringUtils.isNotBlank(param.getBizName())) {
+                matched = byBizName.get(param.getBizName().trim().toLowerCase());
+            }
+            if (matched == null && param.getId() != null) {
+                try {
+                    matched = getMetric(param.getId());
+                } catch (Exception e) {
+                    log.warn("Failed to load referenced metric id={}", param.getId(), e);
+                }
+            }
+            if (matched != null) {
+                result.add(matched);
+            } else if (StringUtils.isNotBlank(param.getBizName())) {
+                SchemaItem fallback = new SchemaItem();
+                fallback.setBizName(param.getBizName().trim());
+                fallback.setName(param.getBizName().trim());
+                result.add(fallback);
+            }
+        }
+        return result;
+    }
+
+    private List<Field> enrichFieldsFromModel(List<FieldParam> fieldParams,
+            ModelDetail modelDetail) {
+        if (CollectionUtils.isEmpty(fieldParams)) {
+            return new ArrayList<>();
+        }
+        Map<String, String> fieldTypeMap = new HashMap<>();
+        if (modelDetail != null && !CollectionUtils.isEmpty(modelDetail.getFields())) {
+            for (Field f : modelDetail.getFields()) {
+                if (f != null && StringUtils.isNotBlank(f.getFieldName())) {
+                    fieldTypeMap.put(f.getFieldName().trim().toLowerCase(), f.getDataType());
+                }
+            }
+        }
+        List<Field> result = new ArrayList<>(fieldParams.size());
+        for (FieldParam fp : fieldParams) {
+            if (fp == null || StringUtils.isBlank(fp.getFieldName())) {
+                continue;
+            }
+            String fieldName = fp.getFieldName().trim();
+            result.add(Field.builder()
+                    .fieldName(fieldName)
+                    .dataType(fieldTypeMap.get(fieldName.toLowerCase()))
+                    .build());
+        }
+        return result;
     }
 
     @Override

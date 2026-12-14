@@ -203,9 +203,20 @@ const DimensionInfoModal: React.FC<CreateFormProps> = ({
     },
     generate: async () => {
       const fieldsValue = form.getFieldsValue();
+      const rawType = fieldsValue.type || dimensionItem?.type;
       return mockDimensionDescription({
         ...dimensionItem,
         ...fieldsValue,
+        modelId: isEdit ? dimensionItem?.modelId || modelId : modelId,
+        ext: {
+          ...(dimensionItem?.ext || {}),
+          ...(fieldsValue.ext || {}),
+        },
+        type: rawType ? normalizeDimensionType(rawType) : rawType,
+        dimValueMaps:
+          dimensionValueSettingList.length > 0
+            ? dimensionValueSettingList
+            : dimensionItem?.dimValueMaps,
         alias: Array.isArray(fieldsValue.alias) ? fieldsValue.alias.join(',') : fieldsValue.alias,
       });
     },
@@ -388,7 +399,7 @@ const DimensionInfoModal: React.FC<CreateFormProps> = ({
                   >
                     <Space>
                       智能填充
-                      <Tooltip title="将根据维度名称、别名、类型、敏感度及已有描述，使用AI大模型生成规范的业务维度描述">
+                      <Tooltip title="将根据维度名称、表达式、类型、所属模型上下文及取值配置，使用AI大模型生成规范的业务维度描述">
                         <InfoCircleOutlined />
                       </Tooltip>
                     </Space>

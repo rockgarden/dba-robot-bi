@@ -13,11 +13,16 @@ import com.tencent.supersonic.common.pojo.DataItem;
 import com.tencent.supersonic.common.pojo.ModelRela;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.EventType;
+import com.tencent.supersonic.common.pojo.enums.ReturnCode;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
+import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.headless.api.pojo.DimValueMap;
+import com.tencent.supersonic.headless.api.pojo.Dimension;
+import com.tencent.supersonic.headless.api.pojo.DimensionTimeTypeParams;
+import com.tencent.supersonic.headless.api.pojo.Field;
 import com.tencent.supersonic.headless.api.pojo.MetaFilter;
 import com.tencent.supersonic.headless.api.pojo.ModelDetail;
 import com.tencent.supersonic.headless.api.pojo.enums.ModelDefineType;
@@ -372,19 +377,212 @@ public class DimensionServiceImpl extends ServiceImpl<DimensionDOMapper, Dimensi
 
     @Override
     public String mockDimensionDescription(DimensionReq dimensionReq, User user) {
-        String customPrompt = null;
-        if (dimensionReq.getExt() != null && dimensionReq.getExt().containsKey("prompt")) {
-            customPrompt = String.valueOf(dimensionReq.getExt().get("prompt"));
+        if (dimensionReq == null) {
+            throw new InvalidArgumentException("维度信息不能为空");
         }
-        return aliasGenerateHelper.generateDimensionDescription(
-                dimensionReq.getName(),
-                dimensionReq.getBizName(),
-                dimensionReq.getAlias(),
-                dimensionReq.getType(),
-                dimensionReq.getSensitiveLevel(),
-                dimensionReq.getDescription(),
-                customPrompt
-        );
+
+        // 1) 若传入已有维度 ID，则加载数据库记录用于兜底未传字段（请求中的当前编辑值优先）
+        DimensionResp saved = null;
+        if (dimensionReq.getId() != null) {
+            try {
+                saved = getDimension(dimensionReq.getId());
+            } catch (Exception e) {
+                log.warn("Failed to load saved dimension id={} in mockDimensionDescription",
+                        dimensionReq.getId(), e);
+            }
+        }
+
+        String name = StringUtils.isNotBlank(dimensionReq.getName()) ? dimensionReq.getName()
+                : (saved != null ? saved.getName() : null);
+        String bizName = StringUtils.isNotBlank(dimensionReq.getBizName())
+                ? dimensionReq.getBizName()
+                : (saved != null ? saved.getBizName() : null);
+        if (StringUtils.isBlank(name) && StringUtils.isBlank(bizName)) {
+            throw new InvalidArgumentException("请先输入维度名称");
+        }
+
+        Long modelId = dimensionReq.getModelId() != null ? dimensionReq.getModelId()
+                : (saved != null ? saved.getModelId() : null);
+        String alias = dimensionReq.getAlias() != null ? dimensionReq.getAlias()
+                : (saved != null ? saved.getAlias() : null);
+        String type = StringUtils.isNotBlank(dimensionReq.getType()) ? dimensionReq.getType()
+                : (saved != null && saved.getType() != null ? saved.getType().name() : null);
+        String expr = StringUtils.isNotBlank(dimensionReq.getExpr()) ? dimensionReq.getExpr()
+                : (saved != null ? saved.getExpr() : null);
+        // DimensionReq.semanticType 默认值为 "CATEGORY" 且前端表单为隐藏不可编辑项，
+        // 已有维度若库中为 ID/DATE 等非默认语义类型，不得被请求默认值覆盖
+        String semanticType = dimensionReq.getSemanticType();
+        if (saved != null && StringUtils.isNotBlank(saved.getSemanticType())
+                && (StringUtils.isBlank(semanticType)
+                        || "CATEGORY".equalsIgnoreCase(semanticType.trim()))) {
+            semanticType = saved.getSemanticType();
+        }
+        String dataType = dimensionReq.getDataType() != null
+                && !"unknown".equalsIgnoreCase(dimensionReq.getDataType().getType())
+                        ? dimensionReq.getDataType().getType()
+                        : (saved != null && saved.getDataType() != null
+                                && !"unknown".equalsIgnoreCase(saved.getDataType().getType())
+                                        ? saved.getDataType().getType()
+                                        : null);
+        String description = dimensionReq.getDescription() != null ? dimensionReq.getDescription()
+                : (saved != null ? saved.getDescription() : null);
+        Integer sensitiveLevel = dimensionReq.getSensitiveLevel() != null
+                ? dimensionReq.getSensitiveLevel()
+                : (saved != null ? saved.getSensitiveLevel() : null);
+        DimensionTimeTypeParams typeParams = dimensionReq.getTypeParams() != null
+                ? dimensionReq.getTypeParams()
+                : (saved != null ? saved.getTypeParams() : null);
+        List<DimValueMap> dimValueMaps = !CollectionUtils.isEmpty(dimensionReq.getDimValueMaps())
+                ? dimensionReq.getDimValueMaps()
+                : (saved != null ? saved.getDimValueMaps() : null);
+        List<String> defaultValues = !CollectionUtils.isEmpty(dimensionReq.getDefaultValues())
+                ? dimensionReq.getDefaultValues()
+                : (saved != null ? saved.getDefaultValues() : null);
+        Integer isTag = saved != null && saved.getIsTag() == 1 ? 1 : 0;
+
+        String customPrompt = extractExtString(dimensionReq.getExt(), "prompt");
+        String timeFormat = extractExtString(dimensionReq.getExt(), "time_format");
+        if (StringUtils.isBlank(timeFormat) && saved != null) {
+            timeFormat = extractExtString(saved.getExt(), "time_format");
+        }
+
+        // 2) 加载所属模型上下文（模型名称/描述/物理表名，并补充字段 dataType / dateFormat）
+        ModelResp modelResp = null;
+        if (modelId != null && modelService != null) {
+            try {
+                modelResp = modelService.getModel(modelId);
+            } catch (Exception e) {
+                log.warn("Failed to load modelId={} in mockDimensionDescription", modelId, e);
+            }
+        }
+        ModelDetail modelDetail = modelResp != null ? modelResp.getModelDetail() : null;
+        String tableName = modelDetail != null && StringUtils.isNotBlank(modelDetail.getTableQuery())
+                ? modelDetail.getTableQuery().trim()
+                : null;
+        if (modelDetail != null) {
+            Dimension matchedModelDim = findMatchingModelDimension(modelDetail, bizName, expr);
+            if (matchedModelDim != null) {
+                if (StringUtils.isBlank(type) && matchedModelDim.getType() != null) {
+                    type = matchedModelDim.getType().name();
+                }
+                if (StringUtils.isBlank(dataType) && StringUtils.isNotBlank(matchedModelDim.getDataType())) {
+                    dataType = matchedModelDim.getDataType();
+                }
+                boolean isTimeDim = "time".equalsIgnoreCase(StringUtils.trim(type))
+                        || "partition_time".equalsIgnoreCase(StringUtils.trim(type));
+                if (isTimeDim) {
+                    if (StringUtils.isBlank(timeFormat)
+                            && StringUtils.isNotBlank(matchedModelDim.getDateFormat())) {
+                        timeFormat = matchedModelDim.getDateFormat();
+                    }
+                    if (typeParams == null && matchedModelDim.getTypeParams() != null) {
+                        typeParams = matchedModelDim.getTypeParams();
+                    }
+                }
+            }
+            if (StringUtils.isBlank(dataType)) {
+                dataType = findMatchingFieldDataType(modelDetail, expr, bizName);
+            }
+        }
+
+        AliasGenerateHelper.DimensionDescContext context =
+                AliasGenerateHelper.DimensionDescContext.builder()
+                        .name(name)
+                        .bizName(bizName)
+                        .alias(alias)
+                        .description(description)
+                        .customPrompt(customPrompt)
+                        .modelName(modelResp != null ? modelResp.getName() : null)
+                        .modelBizName(modelResp != null ? modelResp.getBizName() : null)
+                        .modelDescription(modelResp != null ? modelResp.getDescription() : null)
+                        .tableName(tableName)
+                        .type(type)
+                        .semanticType(semanticType)
+                        .expr(expr)
+                        .dataType(dataType)
+                        .timeFormat(timeFormat)
+                        .typeParams(typeParams)
+                        .sensitiveLevel(sensitiveLevel)
+                        .isTag(isTag)
+                        .dimValueMaps(dimValueMaps)
+                        .defaultValues(defaultValues)
+                        .build();
+
+        log.info("mockDimensionDescription: id={}, modelId={}, name={}, bizName={}, type={}, hasExpr={}, valueMapCount={}",
+                dimensionReq.getId(), modelId, name, bizName, type, StringUtils.isNotBlank(expr),
+                dimValueMaps != null ? dimValueMaps.size() : 0);
+
+        try {
+            String generated = aliasGenerateHelper.generateDimensionDescription(context);
+            if (StringUtils.isBlank(generated)) {
+                throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                        "智能生成维度描述失败：大模型返回空内容，请检查系统默认大模型配置");
+            }
+            return generated;
+        } catch (InvalidArgumentException | CommonException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("mockDimensionDescription failed, id={}, name={}", dimensionReq.getId(),
+                    name, e);
+            throw new CommonException(ReturnCode.SYSTEM_ERROR.getCode(),
+                    "智能生成维度描述失败：" + StringUtils.defaultIfBlank(e.getMessage(),
+                            e.getClass().getSimpleName()));
+        }
+    }
+
+    private String extractExtString(Map<String, Object> ext, String key) {
+        if (ext == null || key == null) {
+            return null;
+        }
+        Object val = ext.get(key);
+        if (val == null) {
+            return null;
+        }
+        String text = String.valueOf(val).trim();
+        return StringUtils.isNotBlank(text) ? text : null;
+    }
+
+    private Dimension findMatchingModelDimension(ModelDetail modelDetail, String bizName,
+            String expr) {
+        if (modelDetail == null || CollectionUtils.isEmpty(modelDetail.getDimensions())) {
+            return null;
+        }
+        for (Dimension d : modelDetail.getDimensions()) {
+            if (d == null) {
+                continue;
+            }
+            if (StringUtils.isNotBlank(bizName)
+                    && StringUtils.equalsIgnoreCase(bizName.trim(), StringUtils.trim(d.getBizName()))) {
+                return d;
+            }
+        }
+        if (StringUtils.isNotBlank(expr)) {
+            for (Dimension d : modelDetail.getDimensions()) {
+                if (d != null && StringUtils.equalsIgnoreCase(expr.trim(),
+                        StringUtils.trim(d.getExpr()))) {
+                    return d;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String findMatchingFieldDataType(ModelDetail modelDetail, String expr, String bizName) {
+        if (modelDetail == null || CollectionUtils.isEmpty(modelDetail.getFields())) {
+            return null;
+        }
+        for (Field f : modelDetail.getFields()) {
+            if (f == null || StringUtils.isBlank(f.getFieldName())
+                    || StringUtils.isBlank(f.getDataType())) {
+                continue;
+            }
+            String fn = f.getFieldName().trim();
+            if ((StringUtils.isNotBlank(expr) && fn.equalsIgnoreCase(expr.trim()))
+                    || (StringUtils.isNotBlank(bizName) && fn.equalsIgnoreCase(bizName.trim()))) {
+                return f.getDataType().trim();
+            }
+        }
+        return null;
     }
 
     @Override

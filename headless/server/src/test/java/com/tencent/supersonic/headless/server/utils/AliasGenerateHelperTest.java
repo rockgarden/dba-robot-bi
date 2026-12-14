@@ -3,6 +3,10 @@ package com.tencent.supersonic.headless.server.utils;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.tencent.supersonic.common.pojo.DataFormat;
+import com.tencent.supersonic.common.pojo.enums.SensitiveLevelEnum;
+import com.tencent.supersonic.headless.api.pojo.DimValueMap;
+import com.tencent.supersonic.headless.api.pojo.DimensionTimeTypeParams;
 import com.tencent.supersonic.headless.api.pojo.Identify;
 import com.tencent.supersonic.headless.api.pojo.Measure;
 import com.tencent.supersonic.headless.api.pojo.SchemaItem;
@@ -167,6 +171,10 @@ class AliasGenerateHelperTest {
                 AliasGenerateHelper.cleanPlainDescription("数据集描述：\n```text\n支持营收分析\n```"));
         assertEquals("Supports revenue analytics.",
                 AliasGenerateHelper.cleanPlainDescription("```\nDescription: \"Supports revenue analytics.\"\n```"));
+        assertEquals("Total valid downloads.",
+                AliasGenerateHelper.cleanPlainDescription("Business Definition: Total valid downloads."));
+        assertEquals("Total valid downloads.",
+                AliasGenerateHelper.cleanPlainDescription("Metric Business Definition: Total valid downloads."));
         // 句内多组引号不得被误拆首尾
         assertEquals("“歌手”与“专辑”指标数据集",
                 AliasGenerateHelper.cleanPlainDescription("“歌手”与“专辑”指标数据集"));
@@ -275,5 +283,153 @@ class AliasGenerateHelperTest {
         req.setPrompt("突出订单粒度");
         helper.generateModelDescription(req);
         assertTrue(capturedPrompt.get().contains("7. 补充要求：突出订单粒度"));
+    }
+
+    @Test
+    void buildMetricDescriptionMetadataJsonIncludesFormulaModelMeasuresAndFormat() {
+        AliasGenerateHelper helper = new AliasGenerateHelper();
+        DataFormat dataFormat = new DataFormat();
+        dataFormat.setDecimalPlaces(2);
+        dataFormat.setNeedMultiply100(true);
+
+        Measure measure = new Measure("下载次数", "downloads", "downloads", "sum", "次", 1);
+        measure.setConstraint("status = 'valid'");
+        measure.setDescription("有效下载原始度量");
+
+        AliasGenerateHelper.MetricDescContext context =
+                AliasGenerateHelper.MetricDescContext.builder()
+                        .name("下载转化率")
+                        .bizName("download_rate")
+                        .alias("下载率,转化率")
+                        .description("已有口径含'单引号'\n和换行")
+                        .modelName("歌手内容模型")
+                        .modelBizName("singer_content")
+                        .tableName("dw_singer_content")
+                        .modelDescription("记录歌手作品曝光与下载行为")
+                        .metricType("DERIVED")
+                        .defineType("MEASURE")
+                        .expr("downloads / impressions")
+                        .filterSql("is_test = 0")
+                        .measures(List.of(measure))
+                        .dataFormatType("percent")
+                        .dataFormat(dataFormat)
+                        .classifications("核心指标,增长")
+                        .sensitiveLevel(SensitiveLevelEnum.HIGH.getCode())
+                        .isTag(0)
+                        .build();
+
+        String json = helper.buildMetricDescriptionMetadataJson(context);
+        JSONObject parsed = JSON.parseObject(json);
+        assertEquals("下载转化率", parsed.getString("name"));
+        assertEquals("download_rate", parsed.getString("bizName"));
+        assertEquals("已有口径含'单引号'\n和换行", parsed.getString("currentDesc"));
+        assertEquals("DERIVED", parsed.getString("metricType"));
+        assertEquals("MEASURE", parsed.getString("defineType"));
+        assertEquals("downloads / impressions", parsed.getString("expr"));
+        assertEquals("is_test = 0", parsed.getString("filterSql"));
+        assertEquals("HIGH", parsed.getString("sensitiveLevel"));
+        assertEquals("percent", parsed.getString("dataFormatType"));
+        assertEquals(2, parsed.getJSONObject("dataFormat").getIntValue("decimalPlaces"));
+        assertTrue(parsed.getJSONObject("dataFormat").getBooleanValue("needMultiply100"));
+        assertEquals("歌手内容模型", parsed.getJSONObject("model").getString("name"));
+        assertEquals("dw_singer_content", parsed.getJSONObject("model").getString("tableName"));
+        assertEquals("sum", parsed.getJSONArray("measures").getJSONObject(0).getString("agg"));
+        assertEquals("次", parsed.getJSONArray("measures").getJSONObject(0).getString("unit"));
+        assertFalse(parsed.containsKey("isTag"));
+    }
+
+    @Test
+    void generateMetricDescriptionRendersCleanPromptAndSanitizesPrefix() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            protected String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                return "```text\n指标业务口径：“统计歌手内容模型中的有效总下载次数（按 downloads 字段求和）。”\n```";
+            }
+        };
+
+        AliasGenerateHelper.MetricDescContext context =
+                AliasGenerateHelper.MetricDescContext.builder()
+                        .name("下载量")
+                        .bizName("downloads")
+                        .defineType("MEASURE")
+                        .expr("downloads")
+                        .sensitiveLevel(SensitiveLevelEnum.LOW.getCode())
+                        .build();
+
+        String result = helper.generateMetricDescription(context);
+        assertEquals("统计歌手内容模型中的有效总下载次数（按 downloads 字段求和）。", result);
+        String promptText = capturedPrompt.get();
+        assertNotNull(promptText);
+        assertTrue(promptText.contains("严禁编造元数据中未出现的计算公式"));
+        assertFalse(promptText.contains("4. 5."));
+        assertFalse(promptText.contains("7. 补充要求"));
+
+        context.setCustomPrompt("强调去重口径");
+        helper.generateMetricDescription(context);
+        assertTrue(capturedPrompt.get().contains("7. 补充要求：强调去重口径"));
+    }
+
+    @Test
+    void buildDimensionDescriptionMetadataJsonIncludesExprModelTimeAndValueExamples() {
+        AliasGenerateHelper helper = new AliasGenerateHelper();
+        List<DimValueMap> valueMaps = new ArrayList<>();
+        for (int i = 1; i <= AliasGenerateHelper.MAX_DIM_VALUE_EXAMPLES + 3; i++) {
+            DimValueMap vm = new DimValueMap();
+            vm.setTechName("code_" + i);
+            vm.setBizName("渠道" + i);
+            valueMaps.add(vm);
+        }
+
+        AliasGenerateHelper.DimensionDescContext timeContext =
+                AliasGenerateHelper.DimensionDescContext.builder()
+                        .name("数据日期")
+                        .bizName("imp_date")
+                        .modelName("歌手模型")
+                        .tableName("dw_singer")
+                        .type("partition_time")
+                        .semanticType("CATEGORY")
+                        .expr("imp_date")
+                        .dataType("VARCHAR")
+                        .timeFormat("yyyy-MM-dd")
+                        .typeParams(new DimensionTimeTypeParams("true", "day"))
+                        .sensitiveLevel(SensitiveLevelEnum.MID.getCode())
+                        .dimValueMaps(valueMaps)
+                        .build();
+
+        String json = helper.buildDimensionDescriptionMetadataJson(timeContext);
+        JSONObject parsed = JSON.parseObject(json);
+        assertEquals("数据日期", parsed.getString("name"));
+        assertEquals("partition_time", parsed.getString("type"));
+        assertFalse(parsed.containsKey("semanticType"));
+        assertEquals("yyyy-MM-dd", parsed.getString("timeFormat"));
+        assertEquals("day", parsed.getString("timeGranularity"));
+        assertTrue(parsed.getBooleanValue("isPrimaryTime"));
+        assertEquals("MID", parsed.getString("sensitiveLevel"));
+        assertEquals("歌手模型", parsed.getJSONObject("model").getString("name"));
+        assertEquals(AliasGenerateHelper.MAX_DIM_VALUE_EXAMPLES,
+                parsed.getJSONArray("valueExamples").size());
+    }
+
+    @Test
+    void generateDimensionDescriptionRendersCleanPromptAndSanitizesPrefix() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            protected String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                return "维度描述：标识歌手所属音乐流派，用于按流派筛选与分组统计。";
+            }
+        };
+
+        String result = helper.generateDimensionDescription(
+                "流派", "genre", "风格", "categorical", 0, "", null);
+        assertEquals("标识歌手所属音乐流派，用于按流派筛选与分组统计。", result);
+        String promptText = capturedPrompt.get();
+        assertNotNull(promptText);
+        assertTrue(promptText.contains("\"sensitiveLevel\":\"LOW\""));
+        assertFalse(promptText.contains("4. 5."));
+        assertFalse(promptText.contains("7. 补充要求"));
     }
 }

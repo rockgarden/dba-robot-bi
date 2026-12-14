@@ -2,6 +2,11 @@ package com.tencent.supersonic.headless.server.utils;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONException;
+import com.tencent.supersonic.common.pojo.DataFormat;
+import com.tencent.supersonic.common.pojo.enums.SensitiveLevelEnum;
+import com.tencent.supersonic.headless.api.pojo.DimValueMap;
+import com.tencent.supersonic.headless.api.pojo.DimensionTimeTypeParams;
+import com.tencent.supersonic.headless.api.pojo.Field;
 import com.tencent.supersonic.headless.api.pojo.Identify;
 import com.tencent.supersonic.headless.api.pojo.Measure;
 import com.tencent.supersonic.headless.api.pojo.SchemaItem;
@@ -18,6 +23,10 @@ import com.tencent.supersonic.common.langchain4j.provider.ModelProvider;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
 import com.tencent.supersonic.common.prompt.RenderedPrompt;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -47,11 +56,67 @@ public class AliasGenerateHelper {
     public static final String PROMPT_NAME_ALIAS = "NAME_ALIAS";
     public static final String PROMPT_VALUE_ALIAS = "VALUE_ALIAS";
     static final int MAX_DATASET_DESC_FIELDS = 40;
+    static final int MAX_DIM_VALUE_EXAMPLES = 10;
+    static final int MAX_METRIC_REF_ITEMS = 20;
     private static final Pattern CODE_FENCE_PATTERN =
             Pattern.compile("^```[a-zA-Z0-9_-]*\\s*\\n?([\\s\\S]*?)\\n?```$");
     private static final Pattern LEADING_DESC_PREFIX_PATTERN = Pattern.compile(
-            "^(?:(?:数据集|模型)(?:业务)?描述|业务描述|描述|(?:Dataset|Model)\\s+Description|Description)\\s*[:：]\\s*",
+            "^(?:(?:数据集|模型|指标|维度)(?:业务)?(?:描述|口径)|业务(?:描述|口径)|描述|口径|(?:(?:Dataset|Model|Metric|Dimension)\\s+)?(?:Business\\s+)?(?:Description|Definition))\\s*[:：]\\s*",
             Pattern.CASE_INSENSITIVE);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MetricDescContext {
+        private String name;
+        private String bizName;
+        private String alias;
+        private String description;
+        private String customPrompt;
+        private String modelName;
+        private String modelBizName;
+        private String modelDescription;
+        private String tableName;
+        private String metricType;
+        private String defineType;
+        private String expr;
+        private String filterSql;
+        private List<Measure> measures;
+        private List<SchemaItem> referencedMetrics;
+        private List<Field> fields;
+        private String dataFormatType;
+        private DataFormat dataFormat;
+        private String classifications;
+        private Integer sensitiveLevel;
+        private Integer isTag;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DimensionDescContext {
+        private String name;
+        private String bizName;
+        private String alias;
+        private String description;
+        private String customPrompt;
+        private String modelName;
+        private String modelBizName;
+        private String modelDescription;
+        private String tableName;
+        private String type;
+        private String semanticType;
+        private String expr;
+        private String dataType;
+        private String timeFormat;
+        private DimensionTimeTypeParams typeParams;
+        private Integer sensitiveLevel;
+        private Integer isTag;
+        private List<DimValueMap> dimValueMaps;
+        private List<String> defaultValues;
+    }
 
     public String generateAlias(String mockType, String name, String bizName, String table,
             String desc) {
@@ -88,42 +153,390 @@ public class AliasGenerateHelper {
 
     public String generateDimensionDescription(String name, String bizName, String alias,
             String type, Integer sensitiveLevel, String desc, String customPrompt) {
+        return generateDimensionDescription(DimensionDescContext.builder()
+                .name(name)
+                .bizName(bizName)
+                .alias(alias)
+                .type(type)
+                .sensitiveLevel(sensitiveLevel)
+                .description(desc)
+                .customPrompt(customPrompt)
+                .build());
+    }
+
+    public String generateDimensionDescription(DimensionDescContext context) {
+        if (context == null) {
+            return "";
+        }
+        String metadataJson = buildDimensionDescriptionMetadataJson(context);
+
         Map<String, Object> variable = new HashMap<>();
-        variable.put("name", name != null ? name : "");
-        variable.put("field", bizName != null ? bizName : "");
-        variable.put("alias", alias != null ? alias : "");
-        variable.put("type", type != null ? type : "");
-        variable.put("sensitiveLevel", sensitiveLevel != null ? sensitiveLevel : 0);
-        variable.put("desc", desc != null ? desc : "");
+        variable.put("metadata", metadataJson);
+        variable.put("customPrompt", formatCustomPromptRule(context.getCustomPrompt()));
+        // 兼容外部自定义 v1 覆盖模板的旧变量名（内置 v2 模板仅消费 metadata 与 customPrompt）
+        variable.put("name", StringUtils.defaultString(context.getName()));
+        variable.put("field", StringUtils.defaultString(context.getBizName()));
+        variable.put("alias", StringUtils.defaultString(context.getAlias()));
+        variable.put("type", StringUtils.defaultString(context.getType()));
+        variable.put("sensitiveLevel",
+                StringUtils.defaultString(formatSensitiveLevel(context.getSensitiveLevel()), "LOW"));
+        variable.put("desc", StringUtils.defaultString(context.getDescription()));
 
-        variable.put("customPrompt", formatCustomPromptPrefix(customPrompt));
+        RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
+                .render(PROMPT_DIMENSION_DESC, variable);
+        Prompt prompt = renderedPrompt.toLangChainPrompt();
+        String response = KeyPipelineLogUtils.timedCall(keyPipelineLog,
+                "AliasGenerateHelper.generateDimensionDescription",
+                StringUtils.defaultIfBlank(context.getName(), context.getBizName()),
+                renderedPrompt, () -> getChatCompletion(prompt));
+        return cleanPlainDescription(response);
+    }
 
-        Prompt prompt = PromptRegistry.getInstance()
-                .render(PROMPT_DIMENSION_DESC, variable)
-                .toLangChainPrompt();
-        String response = getChatCompletion(prompt);
-        KeyPipelineLogUtils.logModelCall(keyPipelineLog,
-                "AliasGenerateHelper.generateDimensionDescription", null, prompt.text(), response);
-        return response != null ? response.trim() : "";
+    String buildDimensionDescriptionMetadataJson(DimensionDescContext context) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (StringUtils.isNotBlank(context.getName())) {
+            metadata.put("name", context.getName().trim());
+        }
+        if (StringUtils.isNotBlank(context.getBizName())) {
+            metadata.put("bizName", context.getBizName().trim());
+        }
+        if (StringUtils.isNotBlank(context.getAlias())) {
+            metadata.put("alias", context.getAlias().trim());
+        }
+        Map<String, Object> modelContext = buildParentModelContext(
+                context.getModelName(), context.getModelBizName(),
+                context.getTableName(), context.getModelDescription());
+        if (!modelContext.isEmpty()) {
+            metadata.put("model", modelContext);
+        }
+        if (StringUtils.isNotBlank(context.getType())) {
+            metadata.put("type", context.getType().trim());
+        }
+        boolean isTimeDim = isTimeTypeString(context.getType());
+        if (StringUtils.isNotBlank(context.getSemanticType())
+                && !(isTimeDim && "CATEGORY".equalsIgnoreCase(context.getSemanticType().trim()))) {
+            metadata.put("semanticType", context.getSemanticType().trim());
+        }
+        if (StringUtils.isNotBlank(context.getExpr())) {
+            metadata.put("expr", context.getExpr().trim());
+        }
+        if (StringUtils.isNotBlank(context.getDataType())) {
+            metadata.put("dataType", context.getDataType().trim());
+        }
+        if (isTimeDim) {
+            if (StringUtils.isNotBlank(context.getTimeFormat())) {
+                metadata.put("timeFormat", context.getTimeFormat().trim());
+            }
+            if (context.getTypeParams() != null) {
+                if (StringUtils.isNotBlank(context.getTypeParams().getTimeGranularity())) {
+                    metadata.put("timeGranularity",
+                            context.getTypeParams().getTimeGranularity().trim());
+                }
+                if ("true".equalsIgnoreCase(context.getTypeParams().getIsPrimary())) {
+                    metadata.put("isPrimaryTime", true);
+                }
+            }
+        }
+        String sensitiveLabel = formatSensitiveLevel(context.getSensitiveLevel());
+        if (sensitiveLabel != null) {
+            metadata.put("sensitiveLevel", sensitiveLabel);
+        }
+        if (Integer.valueOf(1).equals(context.getIsTag())) {
+            metadata.put("isTag", true);
+        }
+        List<Map<String, Object>> valueExamples = toCompactDimValueExamples(
+                context.getDimValueMaps(), MAX_DIM_VALUE_EXAMPLES);
+        if (!valueExamples.isEmpty()) {
+            metadata.put("valueExamples", valueExamples);
+        }
+        List<String> defaultValues = toCompactStrings(
+                context.getDefaultValues(), MAX_DIM_VALUE_EXAMPLES);
+        if (!defaultValues.isEmpty()) {
+            metadata.put("defaultValues", defaultValues);
+        }
+        if (StringUtils.isNotBlank(context.getDescription())) {
+            metadata.put("currentDesc", context.getDescription().trim());
+        }
+        return JSON.toJSONString(metadata);
     }
 
     public String generateMetricDescription(String name, String bizName, String alias,
             String desc, String customPrompt) {
+        return generateMetricDescription(MetricDescContext.builder()
+                .name(name)
+                .bizName(bizName)
+                .alias(alias)
+                .description(desc)
+                .customPrompt(customPrompt)
+                .build());
+    }
+
+    public String generateMetricDescription(MetricDescContext context) {
+        if (context == null) {
+            return "";
+        }
+        String metadataJson = buildMetricDescriptionMetadataJson(context);
+
         Map<String, Object> variable = new HashMap<>();
-        variable.put("name", name != null ? name : "");
-        variable.put("bizName", bizName != null ? bizName : "");
-        variable.put("alias", alias != null ? alias : "");
-        variable.put("desc", desc != null ? desc : "");
+        variable.put("metadata", metadataJson);
+        variable.put("customPrompt", formatCustomPromptRule(context.getCustomPrompt()));
+        // 兼容外部自定义 v1 覆盖模板的旧变量名（内置 v2 模板仅消费 metadata 与 customPrompt）
+        variable.put("name", StringUtils.defaultString(context.getName()));
+        variable.put("bizName", StringUtils.defaultString(context.getBizName()));
+        variable.put("alias", StringUtils.defaultString(context.getAlias()));
+        variable.put("desc", StringUtils.defaultString(context.getDescription()));
 
-        variable.put("customPrompt", formatCustomPromptPrefix(customPrompt));
+        RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
+                .render(PROMPT_METRIC_DESC, variable);
+        Prompt prompt = renderedPrompt.toLangChainPrompt();
+        String response = KeyPipelineLogUtils.timedCall(keyPipelineLog,
+                "AliasGenerateHelper.generateMetricDescription",
+                StringUtils.defaultIfBlank(context.getName(), context.getBizName()),
+                renderedPrompt, () -> getChatCompletion(prompt));
+        return cleanPlainDescription(response);
+    }
 
-        Prompt prompt = PromptRegistry.getInstance()
-                .render(PROMPT_METRIC_DESC, variable)
-                .toLangChainPrompt();
-        String response = getChatCompletion(prompt);
-        KeyPipelineLogUtils.logModelCall(keyPipelineLog,
-                "AliasGenerateHelper.generateMetricDescription", null, prompt.text(), response);
-        return response != null ? response.trim() : "";
+    String buildMetricDescriptionMetadataJson(MetricDescContext context) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (StringUtils.isNotBlank(context.getName())) {
+            metadata.put("name", context.getName().trim());
+        }
+        if (StringUtils.isNotBlank(context.getBizName())) {
+            metadata.put("bizName", context.getBizName().trim());
+        }
+        if (StringUtils.isNotBlank(context.getAlias())) {
+            metadata.put("alias", context.getAlias().trim());
+        }
+        Map<String, Object> modelContext = buildParentModelContext(
+                context.getModelName(), context.getModelBizName(),
+                context.getTableName(), context.getModelDescription());
+        if (!modelContext.isEmpty()) {
+            metadata.put("model", modelContext);
+        }
+        if (StringUtils.isNotBlank(context.getMetricType())) {
+            metadata.put("metricType", context.getMetricType().trim());
+        }
+        if (StringUtils.isNotBlank(context.getDefineType())) {
+            metadata.put("defineType", context.getDefineType().trim());
+        }
+        if (StringUtils.isNotBlank(context.getExpr())) {
+            metadata.put("expr", context.getExpr().trim());
+        }
+        if (StringUtils.isNotBlank(context.getFilterSql())) {
+            metadata.put("filterSql", context.getFilterSql().trim());
+        }
+        List<Map<String, Object>> measureItems = toCompactReferencedMeasures(
+                context.getMeasures(), MAX_METRIC_REF_ITEMS);
+        if (!measureItems.isEmpty()) {
+            metadata.put("measures", measureItems);
+        }
+        List<Map<String, Object>> metricItems = toCompactMetadata(
+                deduplicateSchemaItems(context.getReferencedMetrics()), MAX_METRIC_REF_ITEMS);
+        if (!metricItems.isEmpty()) {
+            metadata.put("referencedMetrics", metricItems);
+        }
+        List<Map<String, Object>> fieldItems = toCompactFields(
+                context.getFields(), MAX_METRIC_REF_ITEMS);
+        if (!fieldItems.isEmpty()) {
+            metadata.put("fields", fieldItems);
+        }
+        if (StringUtils.isNotBlank(context.getDataFormatType())) {
+            metadata.put("dataFormatType", context.getDataFormatType().trim());
+            if (context.getDataFormat() != null) {
+                Map<String, Object> fmt = new LinkedHashMap<>();
+                if (context.getDataFormat().getDecimalPlaces() != null) {
+                    fmt.put("decimalPlaces", context.getDataFormat().getDecimalPlaces());
+                }
+                if (context.getDataFormat().isNeedMultiply100()) {
+                    fmt.put("needMultiply100", true);
+                }
+                if (!fmt.isEmpty()) {
+                    metadata.put("dataFormat", fmt);
+                }
+            }
+        }
+        if (StringUtils.isNotBlank(context.getClassifications())) {
+            metadata.put("classifications", context.getClassifications().trim());
+        }
+        String sensitiveLabel = formatSensitiveLevel(context.getSensitiveLevel());
+        if (sensitiveLabel != null) {
+            metadata.put("sensitiveLevel", sensitiveLabel);
+        }
+        if (Integer.valueOf(1).equals(context.getIsTag())) {
+            metadata.put("isTag", true);
+        }
+        if (StringUtils.isNotBlank(context.getDescription())) {
+            metadata.put("currentDesc", context.getDescription().trim());
+        }
+        return JSON.toJSONString(metadata);
+    }
+
+    static String formatSensitiveLevel(Integer sensitiveLevel) {
+        if (sensitiveLevel == null) {
+            return null;
+        }
+        for (SensitiveLevelEnum level : SensitiveLevelEnum.values()) {
+            if (level.getCode().equals(sensitiveLevel)) {
+                return level.name();
+            }
+        }
+        return String.valueOf(sensitiveLevel);
+    }
+
+    private boolean isTimeTypeString(String type) {
+        if (StringUtils.isBlank(type)) {
+            return false;
+        }
+        String normalized = type.trim();
+        return "time".equalsIgnoreCase(normalized) || "partition_time".equalsIgnoreCase(normalized);
+    }
+
+    private Map<String, Object> buildParentModelContext(String modelName, String modelBizName,
+            String tableName, String modelDescription) {
+        Map<String, Object> model = new LinkedHashMap<>();
+        String trimmedName = StringUtils.trimToNull(modelName);
+        String trimmedBizName = StringUtils.trimToNull(modelBizName);
+        if (trimmedName != null) {
+            model.put("name", trimmedName);
+        }
+        if (trimmedBizName != null && !StringUtils.equals(trimmedName, trimmedBizName)) {
+            model.put("bizName", trimmedBizName);
+        }
+        if (StringUtils.isNotBlank(tableName)) {
+            model.put("tableName", tableName.trim());
+        }
+        if (StringUtils.isNotBlank(modelDescription)) {
+            model.put("description", modelDescription.trim());
+        }
+        return model;
+    }
+
+    private List<Map<String, Object>> toCompactReferencedMeasures(List<Measure> measures,
+            int limit) {
+        if (measures == null || measures.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Measure m : measures) {
+            if (m == null) {
+                continue;
+            }
+            if (result.size() >= limit) {
+                break;
+            }
+            String trimmedName = StringUtils.trimToNull(m.getName());
+            String trimmedBizName = StringUtils.trimToNull(m.getBizName());
+            String key = trimmedBizName != null ? trimmedBizName.toLowerCase()
+                    : StringUtils.defaultString(trimmedName).toLowerCase();
+            if (StringUtils.isBlank(key) || !seen.add(key)) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            if (trimmedName != null) {
+                map.put("name", trimmedName);
+            }
+            if (trimmedBizName != null && !StringUtils.equals(trimmedName, trimmedBizName)) {
+                map.put("bizName", trimmedBizName);
+            }
+            if (StringUtils.isNotBlank(m.getAgg())) {
+                map.put("agg", m.getAgg().trim());
+            }
+            if (StringUtils.isNotBlank(m.getExpr())
+                    && !StringUtils.equals(m.getExpr().trim(), trimmedBizName)) {
+                map.put("expr", m.getExpr().trim());
+            }
+            if (StringUtils.isNotBlank(m.getUnit())) {
+                map.put("unit", m.getUnit().trim());
+            }
+            if (StringUtils.isNotBlank(m.getConstraint())) {
+                map.put("constraint", m.getConstraint().trim());
+            }
+            if (StringUtils.isNotBlank(m.getDescription())) {
+                map.put("description", m.getDescription().trim());
+            }
+            if (!map.isEmpty()) {
+                result.add(map);
+            }
+        }
+        return result;
+    }
+
+    private List<Map<String, Object>> toCompactFields(List<Field> fields, int limit) {
+        if (fields == null || fields.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Field f : fields) {
+            if (f == null || StringUtils.isBlank(f.getFieldName())) {
+                continue;
+            }
+            if (result.size() >= limit) {
+                break;
+            }
+            String fieldName = f.getFieldName().trim();
+            if (!seen.add(fieldName.toLowerCase())) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("fieldName", fieldName);
+            if (StringUtils.isNotBlank(f.getDataType())) {
+                map.put("dataType", f.getDataType().trim());
+            }
+            result.add(map);
+        }
+        return result;
+    }
+
+    private List<Map<String, Object>> toCompactDimValueExamples(List<DimValueMap> maps,
+            int limit) {
+        if (maps == null || maps.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (DimValueMap item : maps) {
+            if (item == null) {
+                continue;
+            }
+            if (result.size() >= limit) {
+                break;
+            }
+            Map<String, Object> entry = new LinkedHashMap<>();
+            if (StringUtils.isNotBlank(item.getTechName())) {
+                entry.put("techName", item.getTechName().trim());
+            }
+            if (StringUtils.isNotBlank(item.getBizName())) {
+                entry.put("bizName", item.getBizName().trim());
+            } else if (StringUtils.isNotBlank(item.getValue())) {
+                entry.put("value", item.getValue().trim());
+            }
+            if (!entry.isEmpty()) {
+                result.add(entry);
+            }
+        }
+        return result;
+    }
+
+    private List<String> toCompactStrings(List<String> values, int limit) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seen = new HashSet<>();
+        List<String> result = new ArrayList<>();
+        for (String v : values) {
+            if (StringUtils.isBlank(v)) {
+                continue;
+            }
+            if (result.size() >= limit) {
+                break;
+            }
+            String trimmed = v.trim();
+            if (seen.add(trimmed)) {
+                result.add(trimmed);
+            }
+        }
+        return result;
     }
 
     public String generateDataSetDescription(String name, String bizName, List<String> dimensions,
@@ -551,17 +964,6 @@ public class AliasGenerateHelper {
             }
         }
         return result;
-    }
-
-    private String formatCustomPromptPrefix(String customPrompt) {
-        if (StringUtils.isBlank(customPrompt)) {
-            return "";
-        }
-        String profile = PromptRegistry.getInstance().getActiveProfile();
-        if (profile != null && profile.toLowerCase().startsWith("en")) {
-            return "Additional requirement: " + customPrompt + "; ";
-        }
-        return "补充提示词要求: " + customPrompt + "；";
     }
 
     protected String getChatCompletion(Prompt prompt) {

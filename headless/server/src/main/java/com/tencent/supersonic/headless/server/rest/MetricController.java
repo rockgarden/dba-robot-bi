@@ -100,7 +100,7 @@ public class MetricController {
     }
 
     @PostMapping("/mockMetricDescription")
-    public String mockMetricDescription(@RequestBody MetricBaseReq metricReq,
+    public String mockMetricDescription(@RequestBody MetricReq metricReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
         return metricService.mockMetricDescription(metricReq, user);

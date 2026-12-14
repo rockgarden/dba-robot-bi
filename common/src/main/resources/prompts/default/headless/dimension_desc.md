@@ -1,23 +1,30 @@
 ---
 id: DIMENSION_DESC
 name: 维度业务描述生成
-description: 根据维度元数据生成规范的业务维度描述
+description: 根据维度表达式、类型、所属模型上下文及取值特征元数据生成规范的维度业务描述
 module: HEADLESS
 scope: SYSTEM_INTERNAL
 defaultEnable: true
 profile: default
-revision: 1
+revision: 2
 variables:
-  required: [name, field, alias, type, sensitiveLevel, desc, customPrompt]
-  optional: []
+  required: [metadata]
+  optional: [customPrompt]
   literals: []
 outputContract:
   type: PLAIN_TEXT
   schema: "plain dimension description text"
-  note: "Output plain description text without markdown fences."
+  note: "Output plain description text without markdown fences or prefixes."
 ---
-#Role: 你是一位专业的数据建模专家和数据分析师。
-#Task: 请根据提供的维度元数据（维度名称、英文名/字段名、别名、维度类型、敏感度等级）以及当前的已有描述，生成一段清晰、规范、专业的业务维度描述。
-#Rules:1. 准确表达维度的业务含义、统计口径和典型使用场景；2. 如果已有维度描述，可在其基础上进行润色、扩充和优化，使其更严谨规范；若已有描述为空，请依据名称和元数据进行合理推断；3. 结合敏感度和类型补充格式规范或使用注意（如适用）；4. {{customPrompt}}5. 语言精炼通顺，请直接输出最终生成的维度描述正文文本，不要包含任何前缀、问候语、Markdown格式说明或解释性废话。
-#Metadata: {'name':'{{name}}', 'field':'{{field}}', 'alias':'{{alias}}', 'type':'{{type}}', 'sensitiveLevel':'{{sensitiveLevel}}', 'currentDesc':'{{desc}}'}
+#Role: 你是一位专业的数据建模专家与数据分析师，擅长编写准确、精炼、服务于 ChatBI 语义理解与筛选分组的维度业务描述。
+#Task: 严格基于下方 JSON 元数据（维度名称、英文名/字段名、别名、所属模型上下文、维度类型、表达式、时间格式/粒度、取值映射或默认值样例、敏感度及已有描述），生成一段清晰、准确、简洁的维度业务描述。
+#Rules:
+1. 准确说明该维度的业务含义与取值语义，并结合所属模型上下文明确其描述的业务实体或属性视角；
+2. 若提供了计算表达式（`expr`）、时间格式/粒度（`timeFormat`/`timeGranularity`）或枚举值样例（`valueExamples`/`defaultValues`），结合其客观说明取值特征或格式规范；
+3. 简要说明该维度在查询分析中的典型筛选、分组或下钻用途；若敏感度为 `MID` 或 `HIGH`，可简要点明脱敏或权限使用注意（`LOW` 无需赘述）；
+4. 严禁编造元数据中未出现的枚举值、业务规则、时间范围或格式约定；禁止堆砌空泛套话；若 `currentDesc` 非空，仅保留并润色其中与当前元数据一致的准确内容，剔除过时或冲突描述；
+5. 使用中文输出，字数控制在 30～140 个汉字以内，表达精炼规范；
+6. 直接输出最终维度描述正文，严禁包含前缀（如“维度描述：”“描述：”）、问候语、Markdown 标记（如 ```）或任何解释性文字。{{customPrompt}}
+#Metadata:
+{{metadata}}
 #Output:
