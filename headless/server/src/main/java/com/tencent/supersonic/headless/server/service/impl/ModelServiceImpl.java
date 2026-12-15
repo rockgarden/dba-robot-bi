@@ -673,6 +673,11 @@ public class ModelServiceImpl implements ModelService {
 
         // 5) 阶段 2：有界并发批量生成空白维指描述（复用 v2 引擎）与别名（NAME_ALIAS）
         if ((fillDescriptions || fillAliases) && aliasGenerateHelper != null) {
+            List<String> modelFieldNames = results.stream()
+                    .map(r -> StringUtils.defaultIfBlank(r.getName(), r.getBizName()))
+                    .filter(StringUtils::isNotBlank)
+                    .distinct()
+                    .collect(Collectors.toList());
             Map<String, String> mdcSnapshot = MDC.getCopyOfContextMap();
             List<CompletableFuture<Void>> futures = new ArrayList<>();
             for (ModelSmartFillResp.FieldFillResult fieldResult : results) {
@@ -696,7 +701,8 @@ public class ModelServiceImpl implements ModelService {
                         MDC.setContextMap(mdcSnapshot);
                     }
                     try {
-                        fillSingleFieldSemantics(req, item, fieldResult, needDesc, needAlias);
+                        fillSingleFieldSemantics(req, item, fieldResult, needDesc, needAlias,
+                                modelFieldNames);
                     } finally {
                         MDC.clear();
                     }
@@ -704,6 +710,9 @@ public class ModelServiceImpl implements ModelService {
                 futures.add(CompletableFuture.runAsync(task, smartFillExecutor));
             }
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            if (fillAliases) {
+                resolveCrossFieldAliasConflicts(req.getName(), results);
+            }
         }
 
         log.info("smartFillFields: modelId={}, name={}, totalFields={}, sampledRows={}, fillNames={}, fillDescriptions={}, fillAliases={}",
@@ -717,8 +726,128 @@ public class ModelServiceImpl implements ModelService {
                 .build();
     }
 
+    private void resolveCrossFieldAliasConflicts(String modelName,
+            List<ModelSmartFillResp.FieldFillResult> results) {
+        if (CollectionUtils.isEmpty(results)) {
+            return;
+        }
+        // 1) 收集所有字段的保留名（name/bizName）以及非本次新生成字段（锁定/既有）的受保护别名
+        Map<String, String> nameOwner = new HashMap<>();
+        Map<String, String> protectedAliasOwner = new HashMap<>();
+        for (ModelSmartFillResp.FieldFillResult r : results) {
+            if (r == null || StringUtils.isBlank(r.getBizName())) {
+                continue;
+            }
+            String fieldKey = r.getBizName().trim().toLowerCase();
+            nameOwner.putIfAbsent(fieldKey, fieldKey);
+            if (StringUtils.isNotBlank(r.getName())) {
+                nameOwner.putIfAbsent(r.getName().trim().toLowerCase(), fieldKey);
+            }
+            if (!r.isAliasGenerated() && StringUtils.isNotBlank(r.getAlias())) {
+                for (String token : splitAliasTokens(r.getAlias())) {
+                    protectedAliasOwner.putIfAbsent(token.toLowerCase(), fieldKey);
+                }
+            }
+        }
+
+        // 2) 对本次新生成别名的字段，先剔除与其他字段名/受保护别名冲突的项，并统计碰撞竞争者
+        Map<ModelSmartFillResp.FieldFillResult, List<String>> candidateMap = new LinkedHashMap<>();
+        Map<String, List<ModelSmartFillResp.FieldFillResult>> aliasClaimants = new HashMap<>();
+        int removedCount = 0;
+
+        for (ModelSmartFillResp.FieldFillResult r : results) {
+            if (r == null || !r.isAliasGenerated() || StringUtils.isBlank(r.getAlias())) {
+                continue;
+            }
+            String fieldKey = r.getBizName().trim().toLowerCase();
+            List<String> kept = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (String token : splitAliasTokens(r.getAlias())) {
+                String lower = token.toLowerCase();
+                if (!seen.add(lower)) {
+                    continue;
+                }
+                String ownerByName = nameOwner.get(lower);
+                if (ownerByName != null && !ownerByName.equals(fieldKey)) {
+                    removedCount++;
+                    continue;
+                }
+                String ownerByProtected = protectedAliasOwner.get(lower);
+                if (ownerByProtected != null && !ownerByProtected.equals(fieldKey)) {
+                    removedCount++;
+                    continue;
+                }
+                kept.add(token);
+                aliasClaimants.computeIfAbsent(lower, k -> new ArrayList<>()).add(r);
+            }
+            candidateMap.put(r, kept);
+        }
+
+        // 3) 消解多个新生成字段之间的别名碰撞：若仅单一字段中文名直接包含该别名则保留给它，否则全部剔除以避免路由歧义
+        Map<String, String> resolvedWinner = new HashMap<>();
+        for (Map.Entry<String, List<ModelSmartFillResp.FieldFillResult>> entry : aliasClaimants
+                .entrySet()) {
+            List<ModelSmartFillResp.FieldFillResult> claimants = entry.getValue();
+            if (claimants.size() <= 1) {
+                continue;
+            }
+            String lowerAlias = entry.getKey();
+            List<ModelSmartFillResp.FieldFillResult> strictMatches = new ArrayList<>();
+            for (ModelSmartFillResp.FieldFillResult c : claimants) {
+                String cName = StringUtils.trimToEmpty(c.getName()).toLowerCase();
+                if (StringUtils.isNotBlank(cName) && cName.contains(lowerAlias)) {
+                    strictMatches.add(c);
+                }
+            }
+            if (strictMatches.size() == 1) {
+                resolvedWinner.put(lowerAlias,
+                        strictMatches.get(0).getBizName().trim().toLowerCase());
+            } else {
+                resolvedWinner.put(lowerAlias, "");
+            }
+        }
+
+        for (Map.Entry<ModelSmartFillResp.FieldFillResult, List<String>> entry : candidateMap
+                .entrySet()) {
+            ModelSmartFillResp.FieldFillResult r = entry.getKey();
+            String fieldKey = r.getBizName().trim().toLowerCase();
+            List<String> finalAliases = new ArrayList<>();
+            for (String token : entry.getValue()) {
+                String lower = token.toLowerCase();
+                if (resolvedWinner.containsKey(lower)
+                        && !fieldKey.equals(resolvedWinner.get(lower))) {
+                    removedCount++;
+                    continue;
+                }
+                finalAliases.add(token);
+            }
+            r.setAlias(String.join(",", finalAliases));
+        }
+
+        if (removedCount > 0) {
+            log.info("smartFillFields resolved {} cross-field alias conflict(s) for model={}",
+                    removedCount, modelName);
+        }
+    }
+
+    private List<String> splitAliasTokens(String aliasStr) {
+        if (StringUtils.isBlank(aliasStr)) {
+            return Collections.emptyList();
+        }
+        String[] parts = aliasStr.split("[,，;；、]");
+        List<String> tokens = new ArrayList<>();
+        for (String part : parts) {
+            String trimmed = StringUtils.trimToNull(part);
+            if (trimmed != null) {
+                tokens.add(trimmed);
+            }
+        }
+        return tokens;
+    }
+
     private void fillSingleFieldSemantics(ModelSmartFillReq req, ModelSmartFillReq.FieldItem item,
-            ModelSmartFillResp.FieldFillResult result, boolean needDesc, boolean needAlias) {
+            ModelSmartFillResp.FieldFillResult result, boolean needDesc, boolean needAlias,
+            List<String> modelFieldNames) {
         String effectiveName = StringUtils.defaultIfBlank(result.getName(), result.getBizName());
         boolean isMeasure = "measures".equalsIgnoreCase(StringUtils.trim(item.getType()));
         List<String> errors = new ArrayList<>();
@@ -753,13 +882,21 @@ public class ModelServiceImpl implements ModelService {
                     generatedDesc = aliasGenerateHelper.generateMetricDescription(ctx);
                 } else {
                     String dimType = normalizeSmartFillDimensionType(item.getType());
-                    DimensionTimeTypeParams timeParams =
-                            ("time".equalsIgnoreCase(dimType)
-                                    || "partition_time".equalsIgnoreCase(dimType))
-                                            ? new DimensionTimeTypeParams("true",
-                                                    StringUtils.defaultIfBlank(
-                                                            item.getTimeGranularity(), "day"))
-                                            : null;
+                    boolean isTimeDim = "time".equalsIgnoreCase(dimType)
+                            || "partition_time".equalsIgnoreCase(dimType);
+                    String effectiveTimeFormat = item.getDateFormat();
+                    String effectiveTimeGranularity =
+                            StringUtils.defaultIfBlank(item.getTimeGranularity(), "day");
+                    if (isTimeDim) {
+                        String[] inferred = inferTimeFormatAndGranularity(result.getSampleValues());
+                        if (inferred != null) {
+                            effectiveTimeFormat = inferred[0];
+                            effectiveTimeGranularity = inferred[1];
+                        }
+                    }
+                    DimensionTimeTypeParams timeParams = isTimeDim
+                            ? new DimensionTimeTypeParams("true", effectiveTimeGranularity)
+                            : null;
                     AliasGenerateHelper.DimensionDescContext ctx =
                             AliasGenerateHelper.DimensionDescContext.builder()
                                     .name(effectiveName)
@@ -777,7 +914,7 @@ public class ModelServiceImpl implements ModelService {
                                                             ? "ID" : null)
                                     .expr(result.getBizName())
                                     .dataType(item.getDataType())
-                                    .timeFormat(item.getDateFormat())
+                                    .timeFormat(effectiveTimeFormat)
                                     .typeParams(timeParams)
                                     .rawComment(result.getRawComment())
                                     .sampleValues(result.getSampleValues())
@@ -806,7 +943,7 @@ public class ModelServiceImpl implements ModelService {
                         StringUtils.defaultString(req.getTableQuery()));
                 String generatedAlias = aliasGenerateHelper.generateCleanAliases(
                         mockType, effectiveName, result.getBizName(), tableContext,
-                        result.getDescription());
+                        result.getDescription(), modelFieldNames);
                 if (StringUtils.isNotBlank(generatedAlias)) {
                     result.setAlias(generatedAlias);
                     result.setAliasGenerated(true);
@@ -860,6 +997,45 @@ public class ModelServiceImpl implements ModelService {
             return DimensionType.partition_time.name();
         }
         return DimensionType.categorical.name();
+    }
+
+    static String[] inferTimeFormatAndGranularity(List<String> sampleValues) {
+        if (CollectionUtils.isEmpty(sampleValues)) {
+            return null;
+        }
+        List<String> samples = sampleValues.stream()
+                .map(StringUtils::trimToNull)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (samples.isEmpty()) {
+            return null;
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{4}$"))) {
+            return new String[] {"yyyy", "year"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{4}-\\d{2}$"))) {
+            return new String[] {"yyyy-MM", "month"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{4}/\\d{2}$"))) {
+            return new String[] {"yyyy/MM", "month"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{6}$"))) {
+            return new String[] {"yyyyMM", "month"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{4}-\\d{2}-\\d{2}$"))) {
+            return new String[] {"yyyy-MM-dd", "day"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{4}/\\d{2}/\\d{2}$"))) {
+            return new String[] {"yyyy/MM/dd", "day"};
+        }
+        if (samples.stream().allMatch(s -> s.matches("^\\d{8}$"))) {
+            return new String[] {"yyyyMMdd", "day"};
+        }
+        if (samples.stream()
+                .allMatch(s -> s.matches("^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$"))) {
+            return new String[] {"yyyy-MM-dd HH:mm:ss", "day"};
+        }
+        return null;
     }
 
     private Map<String, String> loadSchemaColumnComments(ModelSmartFillReq req) {
@@ -949,7 +1125,28 @@ public class ModelServiceImpl implements ModelService {
             if (StringUtils.isBlank(sampleSql)) {
                 return outcome;
             }
-            SemanticQueryResp queryResp = databaseService.executeSql(sampleSql, databaseResp);
+            SemanticQueryResp queryResp;
+            try {
+                queryResp = databaseService.executeSql(sampleSql, databaseResp);
+            } catch (Exception firstEx) {
+                String fallbackSql = buildUnqualifiedTableSampleSql(req, databaseResp.getType());
+                if (StringUtils.isNotBlank(fallbackSql) && !fallbackSql.equals(sampleSql)) {
+                    log.info("Sample query failed with qualified table (databaseId={}, sql={}), "
+                                    + "retrying with unqualified table: {}",
+                            req.getDatabaseId(), sampleSql, fallbackSql);
+                    try {
+                        queryResp = databaseService.executeSql(fallbackSql, databaseResp);
+                    } catch (Exception fallbackEx) {
+                        log.warn("Unqualified fallback sample query also failed "
+                                        + "(databaseId={}, fallbackSql={}): {}",
+                                req.getDatabaseId(), fallbackSql,
+                                extractRootCauseMessage(fallbackEx));
+                        throw firstEx;
+                    }
+                } else {
+                    throw firstEx;
+                }
+            }
             if (queryResp == null || CollectionUtils.isEmpty(queryResp.getResultList())) {
                 return outcome;
             }
@@ -979,10 +1176,52 @@ public class ModelServiceImpl implements ModelService {
             colSets.forEach((k, v) -> outcome.samplesByColumn.put(k, new ArrayList<>(v)));
         } catch (Exception e) {
             log.warn("Sample data query failed in smartFillFields (databaseId={}): {}",
-                    req.getDatabaseId(), e.getMessage());
+                    req.getDatabaseId(), extractRootCauseMessage(e));
             outcome.warning = "样例数据采样失败，已自动降级为仅基于字段元信息推测";
         }
         return outcome;
+    }
+
+    private String buildUnqualifiedTableSampleSql(ModelSmartFillReq req, String dbType) {
+        if (!isUnqualifiedTableFallbackSupported(dbType)
+                || StringUtils.isBlank(req.getTableQuery())
+                || "sql_query".equalsIgnoreCase(req.getQueryType())) {
+            return null;
+        }
+        String table = req.getTableQuery().trim();
+        int lastDot = table.lastIndexOf('.');
+        if (lastDot < 0 || lastDot >= table.length() - 1) {
+            return null;
+        }
+        String bareTable = table.substring(lastDot + 1).trim();
+        if (!SAFE_TABLE_IDENT_PATTERN.matcher(bareTable).matches()) {
+            return null;
+        }
+        return "SELECT * FROM " + bareTable + " LIMIT " + SMART_FILL_SAMPLE_ROWS;
+    }
+
+    private boolean isUnqualifiedTableFallbackSupported(String dbType) {
+        if (StringUtils.isBlank(dbType)) {
+            return false;
+        }
+        String normalized = dbType.trim().toLowerCase();
+        return "h2".equals(normalized) || "duckdb".equals(normalized);
+    }
+
+    private String extractRootCauseMessage(Throwable throwable) {
+        if (throwable == null) {
+            return "";
+        }
+        Throwable root = throwable;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String topMsg = StringUtils.defaultString(throwable.getMessage());
+        String rootMsg = StringUtils.defaultString(root.getMessage());
+        if (root != throwable && StringUtils.isNotBlank(rootMsg) && !topMsg.contains(rootMsg)) {
+            return topMsg + " | rootCause: " + rootMsg;
+        }
+        return StringUtils.isNotBlank(topMsg) ? topMsg : throwable.getClass().getSimpleName();
     }
 
     private String buildSampleSql(ModelSmartFillReq req, String dbType) {

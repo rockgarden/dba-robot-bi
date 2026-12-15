@@ -24,16 +24,24 @@ public final class PromptRenderer {
         if (definition == null) {
             throw new IllegalArgumentException("PromptDefinition cannot be null");
         }
-        Map<String, ?> safeVars = variables == null ? Collections.emptyMap() : variables;
+        Map<String, Object> resolvedVars = new java.util.HashMap<>();
+        if (definition.getOptionalVariables() != null) {
+            for (String opt : definition.getOptionalVariables()) {
+                resolvedVars.put(opt, "");
+            }
+        }
+        if (variables != null) {
+            resolvedVars.putAll(variables);
+        }
         for (String req : definition.getRequiredVariables()) {
-            if (!safeVars.containsKey(req)) {
+            if (!resolvedVars.containsKey(req)) {
                 throw new IllegalArgumentException("Missing required prompt variable '" + req
                         + "' for prompt '" + definition.getId() + "' (profile="
                         + definition.getProfile() + ")");
             }
         }
         Set<String> literals = new HashSet<>(definition.getLiteralPlaceholders());
-        String rendered = renderText(definition.getTemplate(), safeVars, literals);
+        String rendered = renderText(definition.getTemplate(), resolvedVars, literals);
         RenderedPrompt result = RenderedPrompt.builder()
                 .promptId(definition.getId())
                 .profile(definition.getProfile())

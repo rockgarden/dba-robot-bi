@@ -141,6 +141,7 @@ class PromptRegistryContractTest {
                 "field", "total_revenue",
                 "desc", "总销售额"));
         assertTrue(aliasRendered.getText().contains("'field':'total_revenue'"));
+        assertFalse(aliasRendered.getText().contains("{{siblingFields}}"));
 
         RenderedPrompt decomposeRendered = registry.render("QUERY_DECOMPOSE", Map.of(
                 "question", "查销量最高商品的利润",

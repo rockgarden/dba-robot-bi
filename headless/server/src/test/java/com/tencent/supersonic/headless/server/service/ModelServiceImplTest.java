@@ -263,10 +263,12 @@ class ModelServiceImplTest {
                 Mockito.any(AliasGenerateHelper.MetricDescContext.class)))
                 .thenReturn("按 sum 聚合统计歌手作品累计下载次数。");
         when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("dimension"), Mockito.eq("歌手流派"),
-                Mockito.eq("genre"), Mockito.anyString(), Mockito.anyString()))
+                Mockito.eq("genre"), Mockito.anyString(), Mockito.anyString(),
+                Mockito.anyCollection()))
                 .thenReturn("音乐流派,曲风");
         when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("indicator"), Mockito.eq("下载次数"),
-                Mockito.eq("dl_cnt"), Mockito.anyString(), Mockito.anyString()))
+                Mockito.eq("dl_cnt"), Mockito.anyString(), Mockito.anyString(),
+                Mockito.anyCollection()))
                 .thenReturn("下载量,总下载");
 
         ModelSmartFillReq req = ModelSmartFillReq.builder()
@@ -360,7 +362,228 @@ class ModelServiceImplTest {
                 .generateDimensionDescription(Mockito.any(AliasGenerateHelper.DimensionDescContext.class));
         Mockito.verify(aliasGenerateHelper, Mockito.never())
                 .generateCleanAliases(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
-                        Mockito.any());
+                        Mockito.any(), Mockito.anyCollection());
+    }
+
+    @Test
+    void smartFillFieldsFallsBackToUnqualifiedTableWhenQualifiedSampleSqlFails() {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, null,
+                null, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DatabaseResp dbResp = new DatabaseResp();
+        dbResp.setId(1L);
+        dbResp.setType("h2");
+        when(databaseService.getDatabase(1L, User.getDefaultUser())).thenReturn(dbResp);
+
+        when(databaseService.executeSql(Mockito.eq("SELECT * FROM semantic.singer LIMIT 5"),
+                Mockito.eq(dbResp)))
+                .thenThrow(new RuntimeException(
+                        "StatementCallback; bad SQL grammar [SELECT * FROM semantic.singer LIMIT 5]",
+                        new RuntimeException("Schema \"semantic\" not found")));
+
+        SemanticQueryResp fallbackResp = new SemanticQueryResp();
+        fallbackResp.setResultList(List.of(Map.of("singer_name", "周杰伦")));
+        when(databaseService.executeSql(Mockito.eq("SELECT * FROM singer LIMIT 5"),
+                Mockito.eq(dbResp)))
+                .thenReturn(fallbackResp);
+
+        when(aliasGenerateHelper.inferFieldNames(Mockito.anyString(), Mockito.anyString(),
+                Mockito.anyList()))
+                .thenReturn(Map.of("singer_name", "歌手名称"));
+        when(aliasGenerateHelper.generateDimensionDescription(
+                Mockito.any(AliasGenerateHelper.DimensionDescContext.class)))
+                .thenReturn("记录歌手名称，用于按歌手维度分组统计。");
+
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .databaseId(1L)
+                .name("歌手")
+                .queryType("table_query")
+                .tableQuery("semantic.singer")
+                .fillNames(true)
+                .fillDescriptions(true)
+                .fillAliases(false)
+                .fields(List.of(ModelSmartFillReq.FieldItem.builder()
+                        .bizName("singer_name")
+                        .type("categorical")
+                        .isCreateDimension(1)
+                        .build()))
+                .build();
+
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        Assertions.assertEquals(1, resp.getSampledRowCount());
+        Assertions.assertNull(resp.getSamplingWarning());
+        Assertions.assertEquals("歌手名称", resp.getFields().get(0).getName());
+        Mockito.verify(databaseService)
+                .executeSql("SELECT * FROM semantic.singer LIMIT 5", dbResp);
+        Mockito.verify(databaseService)
+                .executeSql("SELECT * FROM singer LIMIT 5", dbResp);
+    }
+
+    @Test
+    void smartFillFieldsDoesNotFallbackToUnqualifiedTableForMysql() {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, null,
+                null, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DatabaseResp dbResp = new DatabaseResp();
+        dbResp.setId(2L);
+        dbResp.setType("mysql");
+        when(databaseService.getDatabase(2L, User.getDefaultUser())).thenReturn(dbResp);
+
+        when(databaseService.executeSql(Mockito.eq("SELECT * FROM finance_db.orders LIMIT 5"),
+                Mockito.eq(dbResp)))
+                .thenThrow(new RuntimeException("SELECT command denied for table 'orders'"));
+        when(aliasGenerateHelper.inferFieldNames(Mockito.anyString(), Mockito.anyString(),
+                Mockito.anyList()))
+                .thenReturn(Map.of("order_id", "订单ID"));
+
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .databaseId(2L)
+                .name("订单")
+                .queryType("table_query")
+                .tableQuery("finance_db.orders")
+                .fillNames(true)
+                .fillDescriptions(false)
+                .fillAliases(false)
+                .fields(List.of(ModelSmartFillReq.FieldItem.builder()
+                        .bizName("order_id")
+                        .type("primary")
+                        .build()))
+                .build();
+
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        Assertions.assertEquals(0, resp.getSampledRowCount());
+        Assertions.assertNotNull(resp.getSamplingWarning());
+        Mockito.verify(databaseService)
+                .executeSql("SELECT * FROM finance_db.orders LIMIT 5", dbResp);
+        Mockito.verify(databaseService, Mockito.never())
+                .executeSql("SELECT * FROM orders LIMIT 5", dbResp);
+    }
+
+    @Test
+    void smartFillFieldsResolvesCrossFieldAliasConflicts() {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, null,
+                null, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
+
+        // 模拟:
+        // 1) singer_name 和 song_name 都碰撞生成了 "歌名" (平手歧义 -> 双方均剔除)
+        // 2) singer_name 生成了与 genre 中文名冲突的 "音乐风格" -> 剔除
+        // 3) song_name 生成了与既有未改写字段 genre 受保护别名冲突的 "曲风" -> 剔除
+        // 4) singer_name ("歌手名称") 和 play_cnt ("播放次数") 都生成了 "歌手" -> "歌手名称" 直接包含 "歌手" 胜出
+        when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("dimension"), Mockito.eq("歌手名称"),
+                Mockito.eq("singer_name"), Mockito.anyString(), Mockito.any(),
+                Mockito.anyCollection()))
+                .thenReturn("演唱者,歌名,音乐风格,艺人,歌手");
+        when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("dimension"), Mockito.eq("歌曲名称"),
+                Mockito.eq("song_name"), Mockito.anyString(), Mockito.any(),
+                Mockito.anyCollection()))
+                .thenReturn("曲目,歌名,曲风,作品名称");
+        when(aliasGenerateHelper.generateCleanAliases(Mockito.eq("indicator"), Mockito.eq("播放次数"),
+                Mockito.eq("play_cnt"), Mockito.anyString(), Mockito.any(),
+                Mockito.anyCollection()))
+                .thenReturn("播放量,歌手,总播放数");
+
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .name("歌手")
+                .fillNames(false)
+                .fillDescriptions(false)
+                .fillAliases(true)
+                .fields(List.of(
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("singer_name")
+                                .name("歌手名称")
+                                .type("categorical")
+                                .isCreateDimension(1)
+                                .build(),
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("song_name")
+                                .name("歌曲名称")
+                                .type("categorical")
+                                .isCreateDimension(1)
+                                .build(),
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("genre")
+                                .name("音乐风格")
+                                .alias("曲风,流派")
+                                .type("categorical")
+                                .isCreateDimension(1)
+                                .build(),
+                        ModelSmartFillReq.FieldItem.builder()
+                                .bizName("play_cnt")
+                                .name("播放次数")
+                                .type("measures")
+                                .agg("sum")
+                                .isCreateMetric(1)
+                                .build()))
+                .build();
+
+        ModelSmartFillResp resp = modelService.smartFillFields(req, User.getDefaultUser());
+        Map<String, String> aliasByBiz = new java.util.HashMap<>();
+        resp.getFields().forEach(f -> aliasByBiz.put(f.getBizName(), f.getAlias()));
+
+        Assertions.assertEquals("演唱者,艺人,歌手", aliasByBiz.get("singer_name"));
+        Assertions.assertEquals("曲目,作品名称", aliasByBiz.get("song_name"));
+        Assertions.assertEquals("曲风,流派", aliasByBiz.get("genre"));
+        Assertions.assertEquals("播放量,总播放数", aliasByBiz.get("play_cnt"));
+    }
+
+    @Test
+    void smartFillFieldsOverridesConflictingDefaultTimeFormatFromSampleValues() {
+        DatabaseService databaseService = Mockito.mock(DatabaseService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        ModelServiceImpl modelService = new ModelServiceImpl(null, databaseService, null,
+                null, null, null, null, null, null, null);
+        ReflectionTestUtils.setField(modelService, "aliasGenerateHelper", aliasGenerateHelper);
+
+        DatabaseResp dbResp = new DatabaseResp();
+        dbResp.setId(1L);
+        dbResp.setType("h2");
+        when(databaseService.getDatabase(1L, User.getDefaultUser())).thenReturn(dbResp);
+
+        SemanticQueryResp sampleResp = new SemanticQueryResp();
+        sampleResp.setResultList(List.of(
+                Map.of("company_established_time", "1975"),
+                Map.of("company_established_time", "2003"),
+                Map.of("company_established_time", "1998")));
+        when(databaseService.executeSql("SELECT * FROM PUBLIC.company LIMIT 5", dbResp))
+                .thenReturn(sampleResp);
+
+        var ctxCaptor = org.mockito.ArgumentCaptor
+                .forClass(AliasGenerateHelper.DimensionDescContext.class);
+        when(aliasGenerateHelper.generateDimensionDescription(ctxCaptor.capture()))
+                .thenReturn("记录企业成立年份（4位年份，如1975、2003）。");
+
+        ModelSmartFillReq req = ModelSmartFillReq.builder()
+                .databaseId(1L)
+                .name("公司维度")
+                .queryType("table_query")
+                .tableQuery("PUBLIC.company")
+                .fillNames(false)
+                .fillDescriptions(true)
+                .fillAliases(false)
+                .fields(List.of(ModelSmartFillReq.FieldItem.builder()
+                        .bizName("company_established_time")
+                        .name("成立时间")
+                        .type("time")
+                        .dateFormat("yyyy-MM-dd")
+                        .timeGranularity("day")
+                        .isCreateDimension(1)
+                        .build()))
+                .build();
+
+        modelService.smartFillFields(req, User.getDefaultUser());
+        AliasGenerateHelper.DimensionDescContext captured = ctxCaptor.getValue();
+        Assertions.assertEquals("yyyy", captured.getTimeFormat());
+        Assertions.assertNotNull(captured.getTypeParams());
+        Assertions.assertEquals("year", captured.getTypeParams().getTimeGranularity());
     }
 
     @Test

@@ -36,9 +36,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -156,6 +159,7 @@ public class AliasGenerateHelper {
         variable.put("field", bizName);
         variable.put("type", mockType);
         variable.put("desc", desc);
+        variable.put("siblingFields", "");
 
         Prompt prompt = PromptRegistry.getInstance()
                 .render(PROMPT_NAME_ALIAS, variable)
@@ -556,12 +560,21 @@ public class AliasGenerateHelper {
      */
     public String generateCleanAliases(String mockType, String name, String bizName, String table,
             String desc) {
+        return generateCleanAliases(mockType, name, bizName, table, desc, Collections.emptyList());
+    }
+
+    /**
+     * 生成去重且过滤掉原始名称/英文名及同模型兄弟字段名的逗号分隔别名串。
+     */
+    public String generateCleanAliases(String mockType, String name, String bizName, String table,
+            String desc, Collection<String> siblingFieldNames) {
         Map<String, Object> variable = new HashMap<>();
         variable.put("table", StringUtils.defaultString(table));
         variable.put("name", StringUtils.defaultString(name));
         variable.put("field", StringUtils.defaultString(bizName));
         variable.put("type", StringUtils.defaultString(mockType));
         variable.put("desc", StringUtils.defaultString(desc));
+        variable.put("siblingFields", formatSiblingFieldsMetadata(siblingFieldNames, name, bizName));
 
         RenderedPrompt renderedPrompt = PromptRegistry.getInstance()
                 .render(PROMPT_NAME_ALIAS, variable);
@@ -579,19 +592,31 @@ public class AliasGenerateHelper {
             if (array == null || array.isEmpty()) {
                 return "";
             }
-            Set<String> seen = new HashSet<>();
-            List<String> cleaned = new ArrayList<>();
+            Set<String> forbidden = new HashSet<>();
             String trimmedName = StringUtils.trimToEmpty(name);
             String trimmedBiz = StringUtils.trimToEmpty(bizName);
+            if (StringUtils.isNotBlank(trimmedName)) {
+                forbidden.add(trimmedName.toLowerCase());
+            }
+            if (StringUtils.isNotBlank(trimmedBiz)) {
+                forbidden.add(trimmedBiz.toLowerCase());
+            }
+            if (siblingFieldNames != null) {
+                for (String sibling : siblingFieldNames) {
+                    if (StringUtils.isNotBlank(sibling)) {
+                        forbidden.add(sibling.trim().toLowerCase());
+                    }
+                }
+            }
+            Set<String> seen = new HashSet<>();
+            List<String> cleaned = new ArrayList<>();
             for (int i = 0; i < array.size(); i++) {
                 String rawItem = StringUtils.trimToNull(array.getString(i));
                 if (rawItem == null) {
                     continue;
                 }
                 String item = stripSymmetricQuotes(rawItem);
-                if (StringUtils.isBlank(item)
-                        || item.equalsIgnoreCase(trimmedName)
-                        || item.equalsIgnoreCase(trimmedBiz)) {
+                if (StringUtils.isBlank(item) || forbidden.contains(item.toLowerCase())) {
                     continue;
                 }
                 if (seen.add(item.toLowerCase())) {
@@ -607,6 +632,36 @@ public class AliasGenerateHelper {
                     response, e);
             return "";
         }
+    }
+
+    private static final int MAX_SIBLING_FIELDS_IN_ALIAS_PROMPT = 20;
+
+    static String formatSiblingFieldsMetadata(Collection<String> siblingFieldNames,
+            String selfName, String selfBizName) {
+        if (siblingFieldNames == null || siblingFieldNames.isEmpty()) {
+            return "";
+        }
+        String normSelfName = StringUtils.trimToEmpty(selfName).toLowerCase();
+        String normSelfBiz = StringUtils.trimToEmpty(selfBizName).toLowerCase();
+        LinkedHashSet<String> siblings = new LinkedHashSet<>();
+        for (String raw : siblingFieldNames) {
+            String trimmed = StringUtils.trimToNull(raw);
+            if (trimmed == null) {
+                continue;
+            }
+            String lower = trimmed.toLowerCase();
+            if (lower.equals(normSelfName) || lower.equals(normSelfBiz)) {
+                continue;
+            }
+            siblings.add(trimmed);
+            if (siblings.size() >= MAX_SIBLING_FIELDS_IN_ALIAS_PROMPT) {
+                break;
+            }
+        }
+        if (siblings.isEmpty()) {
+            return "";
+        }
+        return "\n#SameModelOtherFields: " + JSON.toJSONString(new ArrayList<>(siblings));
     }
 
     private static String stripSymmetricQuotes(String text) {

@@ -482,4 +482,25 @@ class AliasGenerateHelperTest {
                 "dimension", "支付状态", "stat_cd", "订单模型", "订单支付状态");
         assertEquals("订单状态,付款状态", aliases);
     }
+
+    @Test
+    void generateCleanAliasesInjectsSiblingFieldsAndFiltersSiblingCollisions() {
+        AtomicReference<String> capturedPrompt = new AtomicReference<>();
+        AliasGenerateHelper helper = new AliasGenerateHelper() {
+            @Override
+            public String getChatCompletion(Prompt prompt) {
+                capturedPrompt.set(prompt.text());
+                return "[\"演唱者\", \"歌曲名称\", \"艺人\", \"歌手名称\"]";
+            }
+        };
+
+        String aliases = helper.generateCleanAliases(
+                "dimension", "歌手名称", "singer_name", "歌手", "歌手姓名维度",
+                List.of("歌手名称", "歌曲名称", "活动区域", "音乐风格"));
+        assertTrue(capturedPrompt.get().contains("#SameModelOtherFields:"));
+        assertTrue(capturedPrompt.get().contains("歌曲名称"));
+        assertFalse(capturedPrompt.get().contains("\"歌手名称\""));
+        // 自身名称 "歌手名称" 和兄弟字段名 "歌曲名称" 均应被过滤
+        assertEquals("演唱者,艺人", aliases);
+    }
 }
