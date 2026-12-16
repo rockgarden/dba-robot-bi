@@ -75,10 +75,16 @@ CREATE TABLE IF NOT EXISTS s2_agent_version (
     version integer NOT NULL,
     status varchar(16) NOT NULL,
     snapshot text NOT NULL,
+    remark varchar(500),
+    content_hash varchar(64),
     created_by varchar(64),
     created_at timestamp DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_agent_version UNIQUE (agent_id, version)
 );
+ALTER TABLE s2_agent_version ADD COLUMN IF NOT EXISTS remark varchar(500);
+ALTER TABLE s2_agent_version ADD COLUMN IF NOT EXISTS content_hash varchar(64);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_agent_version_active
+    ON s2_agent_version (agent_id) WHERE status = 'active';
 
 CREATE TABLE IF NOT EXISTS s2_chat_app_config (
     id BIGSERIAL PRIMARY KEY,

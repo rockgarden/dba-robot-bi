@@ -440,3 +440,10 @@ ALTER TABLE s2_chat_app_config ADD COLUMN `self_consistency_number` int DEFAULT 
 
 --20261209
 ALTER TABLE s2_chat_app_config ADD COLUMN `result_correction_enabled` tinyint(1) DEFAULT NULL;
+
+--20261216
+ALTER TABLE s2_agent_version MODIFY COLUMN `snapshot` mediumtext NOT NULL;
+ALTER TABLE s2_agent_version ADD COLUMN `remark` varchar(500) DEFAULT NULL;
+ALTER TABLE s2_agent_version ADD COLUMN `content_hash` varchar(64) DEFAULT NULL;
+ALTER TABLE s2_agent_version ADD COLUMN `active_flag` tinyint GENERATED ALWAYS AS (IF(`status` = 'active', 1, NULL)) STORED;
+ALTER TABLE s2_agent_version ADD CONSTRAINT `uk_agent_version_active` UNIQUE (`agent_id`, `active_flag`);

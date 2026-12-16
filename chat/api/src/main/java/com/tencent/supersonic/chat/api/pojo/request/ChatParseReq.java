@@ -19,6 +19,8 @@ public class ChatParseReq {
     private String queryText;
     private Integer chatId;
     private Integer agentId;
+    /** Optional immutable Agent configuration version for offline batch evaluation; null uses active version. */
+    private Integer agentVersion;
     private Long dataSetId;
     private User user;
     private QueryFilters queryFilters;

@@ -41,6 +41,8 @@ public class Agent extends RecordInfo {
     private List<String> adminOrgs = Lists.newArrayList();
     private List<String> viewOrgs = Lists.newArrayList();
     private Integer isOpen = 0;
+    /** Loaded immutable configuration version from s2_agent_version (active or evaluation-pinned). */
+    private Integer configVersion;
 
     public List<String> getTools(AgentToolType type) {
         Map<String, Object> map = JSONObject.parseObject(toolConfig, Map.class);

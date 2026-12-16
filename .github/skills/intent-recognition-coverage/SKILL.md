@@ -88,7 +88,7 @@ description: 为 SuperSonic 数据查询 Agent 维护意图识别与需求级覆
 - 未显式设置（null/老 agent）时，回退到全局参数 `s2.parser.intent-analysis.intercept`（`ParserConfig.INTENT_ANALYSIS_INTERCEPT`，默认 false=旁路）；  
 - 两者都无法解析时保守放行（false）。  
   
-这样：老 agent 行为不变（回退全局）；运维可将全局当"默认值/灰度总闸"，而业务方可按 agent 灵活覆盖。`ChatAppConfigServiceImpl.saveDraft` 持久化 `intercept` 并纳入 `isSameContent` 内容比较；`AgentServiceImpl.convert` 从激活版本映射到 `ChatApp.intercept`。  
+这样：老 agent 行为不变（回退全局）；运维可将全局当"默认值/灰度总闸"，而业务方可按 agent 灵活覆盖。`AgentVersionServiceImpl.createVersion` 将 `intercept` 随整包 `AgentVersionSnapshot` 持久化并由 `AgentVersionSnapshotHelper` 纳入 `contentHash` 去重与版本 `diff`；`AgentServiceImpl.convert` / `getAgent(id, version)` 从对应版本快照映射到 `ChatApp.intercept`。  
   
 ### 4. 落地顺序  
   

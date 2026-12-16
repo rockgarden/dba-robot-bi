@@ -1,7 +1,9 @@
 package com.tencent.supersonic.chat.server.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter;
@@ -14,8 +16,10 @@ import com.tencent.supersonic.chat.server.persistence.dataobject.ChatAppConfigDO
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentDOMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentVersionMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatAppConfigMapper;
+import com.tencent.supersonic.chat.server.pojo.AgentVersionSnapshot;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.service.AgentService;
+import com.tencent.supersonic.chat.server.service.AgentVersionService;
 import com.tencent.supersonic.chat.server.service.ChatQueryService;
 import com.tencent.supersonic.chat.server.service.MemoryService;
 import com.tencent.supersonic.common.config.ChatModel;
@@ -30,9 +34,12 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -64,6 +71,10 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
     private AgentVersionMapper agentVersionMapper;
 
     @Autowired
+    @Lazy
+    private AgentVersionService agentVersionService;
+
+    @Autowired
     private UserService userService;
 
     @Autowired
@@ -72,7 +83,7 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
 
     @Override
     public List<Agent> getAgents(User user, AuthType authType) {
-        return getAgentDOList().stream().map(this::convert)
+        return convertList(getAgentDOList()).stream()
                 .filter(agent -> filterByAuth(agent, user, authType)).collect(Collectors.toList());
     }
 
@@ -95,31 +106,85 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
 
     @Override
     public List<Agent> getAgents() {
-        return getAgentDOList().stream().map(this::convert).collect(Collectors.toList());
+        return convertList(getAgentDOList());
     }
 
     @Override
+    @Transactional
     public Agent createAgent(Agent agent, User user) {
         agent.createdBy(user.getName());
         AgentDO agentDO = convert(agent);
         save(agentDO);
         agent.setId(agentDO.getId());
+        if (agentVersionService != null) {
+            AgentVersionDO initial = agentVersionService.createInitialVersion(agent, user);
+            if (initial != null) {
+                agent.setConfigVersion(initial.getVersion());
+            }
+        }
         executeAgentExamplesAsync(agent);
         return agent;
     }
 
     @Override
+    @Transactional
     public Agent updateAgent(Agent agent, User user) {
         agent.updatedBy(user.getName());
         updateById(convert(agent));
+        if (agentVersionService != null && agent.getId() != null) {
+            AgentVersionDO synced =
+                    agentVersionService.syncActiveVersionFromAgent(agent, user, "API更新");
+            if (synced != null) {
+                agent.setConfigVersion(synced.getVersion());
+            }
+        }
         executeAgentExamplesAsync(agent);
         return agent;
     }
 
     @Override
+    @Transactional
     public void updateNonVersionedFields(Agent agent, User user) {
+        AgentDO existing = baseMapper.selectByIdForUpdate(agent.getId());
+        if (existing == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Agent not found");
+        }
         UpdateWrapper<AgentDO> update = new UpdateWrapper<>();
         update.eq("id", agent.getId());
+        if (StringUtils.hasText(agent.getName())) {
+            update.set("name", agent.getName().trim());
+        }
+        if (agent.getDescription() != null) {
+            update.set("description", agent.getDescription());
+        }
+        if (agent.getStatus() != null) {
+            update.set("status", agent.getStatus());
+        }
+        if (agent.getEnableSearch() != null) {
+            update.set("enable_search", agent.getEnableSearch());
+        }
+        if (agent.getEnableFeedback() != null) {
+            update.set("enable_feedback", agent.getEnableFeedback());
+        }
+        if (agent.getVisualConfig() != null) {
+            VisualConfig existingVisual =
+                    JsonUtil.toObject(existing.getVisualConfig(), VisualConfig.class);
+            VisualConfig mergedVisual = existingVisual == null ? new VisualConfig() : existingVisual;
+            if (agent.getVisualConfig().getEnableSimpleMode() != null) {
+                mergedVisual.setEnableSimpleMode(agent.getVisualConfig().getEnableSimpleMode());
+            }
+            if (agent.getVisualConfig().getShowDebugInfo() != null) {
+                mergedVisual.setShowDebugInfo(agent.getVisualConfig().getShowDebugInfo());
+            }
+            update.set("visual_config", JsonUtil.toString(mergedVisual));
+        }
+        if (StringUtils.hasText(agent.getToolConfig())) {
+            String mergedToolConfig = mergeNonVersionedToolDisplayFlags(
+                    existing.getToolConfig(), agent.getToolConfig());
+            if (mergedToolConfig != null) {
+                update.set("tool_config", mergedToolConfig);
+            }
+        }
         if (agent.getExamples() != null) {
             update.set("examples", JsonUtil.toString(agent.getExamples()));
         }
@@ -140,15 +205,43 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         }
         update.set("updated_by", user.getName()).set("updated_at", new Date());
         update(update);
-        refreshAgentExamples(agent.getId());
+        if (agent.getExamples() != null) {
+            refreshAgentExamples(agent.getId());
+        }
     }
 
     @Override
     public Agent getAgent(Integer id) {
+        return getAgent(id, null);
+    }
+
+    @Override
+    public Agent getAgent(Integer id, Integer version) {
         if (id == null) {
             return null;
         }
-        return convert(getById(id));
+        AgentDO agentDO = getById(id);
+        if (agentDO == null) {
+            return null;
+        }
+        if (version == null) {
+            return convert(agentDO);
+        }
+        if (version < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Version must be positive");
+        }
+        if (agentVersionMapper == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Agent version not found");
+        }
+        AgentVersionDO targetVersion = agentVersionMapper.selectOne(
+                new LambdaQueryWrapper<AgentVersionDO>()
+                        .eq(AgentVersionDO::getAgentId, id)
+                        .eq(AgentVersionDO::getVersion, version));
+        if (targetVersion == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Agent version not found: agentId=" + id + ", version=" + version);
+        }
+        return convertWithVersion(agentDO, targetVersion);
     }
 
     @Override
@@ -177,6 +270,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
      * @param agent
      */
     private void executeAgentExamplesAsync(Agent agent) {
+        if (executor == null) {
+            return;
+        }
         executor.execute(() -> doExecuteAgentExamples(agent));
     }
 
@@ -209,14 +305,113 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         return list();
     }
 
+    private List<Agent> convertList(List<AgentDO> agentDOs) {
+        if (CollectionUtils.isEmpty(agentDOs)) {
+            return java.util.Collections.emptyList();
+        }
+        Map<Long, AgentVersionDO> activeVersionByAgentId = new LinkedHashMap<>();
+        if (agentVersionMapper != null) {
+            List<Long> agentIds = agentDOs.stream()
+                    .map(AgentDO::getId)
+                    .filter(Objects::nonNull)
+                    .map(Integer::longValue)
+                    .collect(Collectors.toList());
+            if (!agentIds.isEmpty()) {
+                List<AgentVersionDO> activeVersions = agentVersionMapper.selectList(
+                        new LambdaQueryWrapper<AgentVersionDO>()
+                                .in(AgentVersionDO::getAgentId, agentIds)
+                                .eq(AgentVersionDO::getStatus, AgentVersionServiceImpl.ACTIVE));
+                if (activeVersions != null) {
+                    for (AgentVersionDO active : activeVersions) {
+                        if (active.getAgentId() != null) {
+                            activeVersionByAgentId.put(active.getAgentId(), active);
+                        }
+                    }
+                }
+            }
+        }
+        return agentDOs.stream()
+                .map(agentDO -> convert(agentDO,
+                        agentDO.getId() == null
+                                ? null : activeVersionByAgentId.get(agentDO.getId().longValue())))
+                .collect(Collectors.toList());
+    }
+
     private Agent convert(AgentDO agentDO) {
         if (agentDO == null) {
             return null;
         }
-        Agent agent = new Agent();
-        BeanUtils.copyProperties(agentDO, agent);
+        AgentVersionDO activeVersion = null;
+        if (agentVersionMapper != null && agentDO.getId() != null) {
+            activeVersion = agentVersionMapper.selectOne(
+                    new LambdaQueryWrapper<AgentVersionDO>()
+                            .eq(AgentVersionDO::getAgentId, agentDO.getId())
+                            .eq(AgentVersionDO::getStatus, AgentVersionServiceImpl.ACTIVE));
+        }
+        return convert(agentDO, activeVersion);
+    }
+
+    private Agent convert(AgentDO agentDO, AgentVersionDO activeVersion) {
+        if (agentDO == null) {
+            return null;
+        }
+        if (activeVersion != null
+                && AgentVersionSnapshotHelper.hasChatAppConfig(activeVersion.getSnapshot())) {
+            return convertWithVersion(agentDO, activeVersion);
+        }
+        Agent agent = convertLegacy(agentDO);
+        if (activeVersion != null) {
+            agent.setConfigVersion(activeVersion.getVersion());
+        }
+        return agent;
+    }
+
+    private Agent convertWithVersion(AgentDO agentDO, AgentVersionDO versionDO) {
+        Agent agent = copyBaseAgentFields(agentDO);
+        AgentVersionSnapshot snapshot =
+                AgentVersionSnapshotHelper.parseSnapshot(versionDO.getSnapshot());
+        if (snapshot == null) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Agent version snapshot is invalid");
+        }
+        String mergedToolConfig = AgentVersionSnapshotHelper.mergeToolConfigTools(
+                agentDO.getToolConfig(), snapshot.getToolConfig());
+        agent.setToolConfig(mergedToolConfig);
+
+        VisualConfig existingVisual =
+                JsonUtil.toObject(agentDO.getVisualConfig(), VisualConfig.class);
+        VisualConfig mergedVisual = AgentVersionSnapshotHelper.mergePromptProfile(
+                existingVisual,
+                AgentVersionSnapshotHelper.normalizePromptProfile(
+                        snapshot.getPromptProfile(), snapshot.getVisualConfig()));
+        agent.setVisualConfig(mergedVisual);
+
+        Map<String, ChatApp> chatAppConfig = new LinkedHashMap<>();
+        Map<String, ChatApp> snapshotApps = AgentVersionSnapshotHelper.hasChatAppConfig(
+                versionDO.getSnapshot())
+                ? snapshot.getChatAppConfig()
+                : JsonUtil.toMap(agentDO.getChatModelConfig(), String.class, ChatApp.class);
+        if (snapshotApps != null) {
+            for (Map.Entry<String, ChatApp> entry : snapshotApps.entrySet()) {
+                if (!StringUtils.hasText(entry.getKey()) || entry.getValue() == null) {
+                    continue;
+                }
+                ChatApp source = entry.getValue();
+                ChatApp hydrated = hydrateChatAppTemplate(entry.getKey(), source);
+                hydrated.setVersion(versionDO.getVersion());
+                hydrated.setStatus(versionDO.getStatus());
+                chatAppConfig.put(entry.getKey(), hydrated);
+            }
+        }
+        agent.setChatAppConfig(chatAppConfig);
+        hydrateChatModelConfigs(agent);
+        agent.setConfigVersion(versionDO.getVersion());
+        return agent;
+    }
+
+    private Agent convertLegacy(AgentDO agentDO) {
+        Agent agent = copyBaseAgentFields(agentDO);
         agent.setToolConfig(agentDO.getToolConfig());
-        agent.setExamples(JsonUtil.toList(agentDO.getExamples(), String.class));
         Map<String, ChatApp> chatAppConfig =
                 JsonUtil.toMap(agentDO.getChatModelConfig(), String.class, ChatApp.class);
         if (chatAppConfig == null) {
@@ -224,33 +419,78 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         } else {
             chatAppConfig = new LinkedHashMap<>(chatAppConfig);
         }
-        List<ChatAppConfigDO> activeApps = chatAppConfigMapper.selectList(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ChatAppConfigDO>()
-                        .eq(ChatAppConfigDO::getAgentId, agentDO.getId())
-                        .eq(ChatAppConfigDO::getStatus, "active"));
-        for (ChatAppConfigDO activeApp : activeApps) {
-            ChatApp app = chatAppConfig.get(activeApp.getAppKey());
-            if (app == null) {
-                app = ChatAppManager.getApp(activeApp.getAppKey()).map(template -> ChatApp.builder()
-                        .name(template.getName()).description(template.getDescription())
-                        .appModule(template.getAppModule()).build()).orElseGet(ChatApp::new);
+        if (chatAppConfigMapper != null && agentDO.getId() != null) {
+            List<ChatAppConfigDO> activeApps = chatAppConfigMapper.selectList(
+                    new LambdaQueryWrapper<ChatAppConfigDO>()
+                            .eq(ChatAppConfigDO::getAgentId, agentDO.getId())
+                            .eq(ChatAppConfigDO::getStatus, "active"));
+            if (activeApps != null) {
+                for (ChatAppConfigDO activeApp : activeApps) {
+                    ChatApp app = chatAppConfig.get(activeApp.getAppKey());
+                    if (app == null) {
+                        app = ChatAppManager.getApp(activeApp.getAppKey())
+                                .map(template -> ChatApp.builder()
+                                        .name(template.getName())
+                                        .description(template.getDescription())
+                                        .appModule(template.getAppModule())
+                                        .build())
+                                .orElseGet(ChatApp::new);
+                    }
+                    app.setPrompt(activeApp.getPrompt());
+                    app.setChatModelId(activeApp.getChatModelId() == null ? null
+                            : activeApp.getChatModelId().intValue());
+                    app.setEnable(Boolean.TRUE.equals(activeApp.getEnable()));
+                    app.setIntercept(activeApp.getIntercept());
+                    app.setResultCorrectionEnabled(activeApp.getResultCorrectionEnabled());
+                    app.setTemperature(activeApp.getTemperature());
+                    app.setSelfConsistencyNumber(activeApp.getSelfConsistencyNumber());
+                    app.setVersion(activeApp.getVersion());
+                    app.setStatus(activeApp.getStatus());
+                    chatAppConfig.put(activeApp.getAppKey(), app);
+                }
             }
-            app.setPrompt(activeApp.getPrompt());
-            app.setChatModelId(activeApp.getChatModelId() == null ? null
-                    : activeApp.getChatModelId().intValue());
-            app.setEnable(Boolean.TRUE.equals(activeApp.getEnable()));
-            app.setIntercept(activeApp.getIntercept());
-            app.setResultCorrectionEnabled(activeApp.getResultCorrectionEnabled());
-            app.setTemperature(activeApp.getTemperature());
-            app.setSelfConsistencyNumber(activeApp.getSelfConsistencyNumber());
-            app.setVersion(activeApp.getVersion());
-            app.setStatus(activeApp.getStatus());
-            chatAppConfig.put(activeApp.getAppKey(), app);
         }
         agent.setChatAppConfig(chatAppConfig);
         agent.setVisualConfig(JsonUtil.toObject(agentDO.getVisualConfig(), VisualConfig.class));
+        hydrateChatModelConfigs(agent);
+        return agent;
+    }
+
+    private Agent copyBaseAgentFields(AgentDO agentDO) {
+        Agent agent = new Agent();
+        BeanUtils.copyProperties(agentDO, agent);
+        agent.setExamples(JsonUtil.toList(agentDO.getExamples(), String.class));
+        agent.setAdmins(JsonUtil.toList(agentDO.getAdmin(), String.class));
+        agent.setViewers(JsonUtil.toList(agentDO.getViewer(), String.class));
+        agent.setAdminOrgs(JsonUtil.toList(agentDO.getAdminOrg(), String.class));
+        agent.setViewOrgs(JsonUtil.toList(agentDO.getViewOrg(), String.class));
+        agent.setIsOpen(agentDO.getIsOpen());
+        return agent;
+    }
+
+    private ChatApp hydrateChatAppTemplate(String appKey, ChatApp source) {
+        ChatApp hydrated = new ChatApp();
+        BeanUtils.copyProperties(source, hydrated);
+        ChatAppManager.getApp(appKey).ifPresent(template -> {
+            if (!StringUtils.hasText(hydrated.getName())) {
+                hydrated.setName(template.getName());
+            }
+            if (!StringUtils.hasText(hydrated.getDescription())) {
+                hydrated.setDescription(template.getDescription());
+            }
+            if (hydrated.getAppModule() == null) {
+                hydrated.setAppModule(template.getAppModule());
+            }
+        });
+        return hydrated;
+    }
+
+    private void hydrateChatModelConfigs(Agent agent) {
+        if (agent.getChatAppConfig() == null || chatModelService == null) {
+            return;
+        }
         agent.getChatAppConfig().values().forEach(c -> {
-            if (c.isEnable()) {// 优化，减少访问数据库的次数
+            if (c.isEnable()) {
                 ChatModel chatModel = chatModelService.getChatModel(c.getChatModelId());
                 if (Objects.nonNull(chatModel)) {
                     com.tencent.supersonic.common.pojo.ChatModelConfig modelConfig =
@@ -266,12 +506,35 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
                 }
             }
         });
-        agent.setAdmins(JsonUtil.toList(agentDO.getAdmin(), String.class));
-        agent.setViewers(JsonUtil.toList(agentDO.getViewer(), String.class));
-        agent.setAdminOrgs(JsonUtil.toList(agentDO.getAdminOrg(), String.class));
-        agent.setViewOrgs(JsonUtil.toList(agentDO.getViewOrg(), String.class));
-        agent.setIsOpen(agentDO.getIsOpen());
-        return agent;
+    }
+
+    private String mergeNonVersionedToolDisplayFlags(String existingToolConfig,
+            String incomingToolConfig) {
+        try {
+            JSONObject incoming = JSON.parseObject(incomingToolConfig);
+            if (incoming == null) {
+                return null;
+            }
+            boolean hasDisplayFlags =
+                    incoming.containsKey("simpleMode") || incoming.containsKey("debugMode");
+            if (!hasDisplayFlags) {
+                return null;
+            }
+            JSONObject base = StringUtils.hasText(existingToolConfig)
+                    ? JSON.parseObject(existingToolConfig) : new JSONObject();
+            if (base == null) {
+                base = new JSONObject();
+            }
+            if (incoming.containsKey("simpleMode")) {
+                base.put("simpleMode", incoming.get("simpleMode"));
+            }
+            if (incoming.containsKey("debugMode")) {
+                base.put("debugMode", incoming.get("debugMode"));
+            }
+            return base.toJSONString();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private AgentDO convert(Agent agent) {
@@ -334,5 +597,4 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         }
         return false;
     }
-
 }

@@ -3,9 +3,11 @@ package com.tencent.supersonic.chat.server.rest;
 import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentVersionDO;
-import com.tencent.supersonic.chat.server.service.AgentVersionService;
-import com.tencent.supersonic.chat.server.service.AgentVersionPermissionService;
+import com.tencent.supersonic.chat.server.pojo.AgentVersionCreateReq;
+import com.tencent.supersonic.chat.server.pojo.AgentVersionDiffResp;
 import com.tencent.supersonic.chat.server.service.AgentService;
+import com.tencent.supersonic.chat.server.service.AgentVersionPermissionService;
+import com.tencent.supersonic.chat.server.service.AgentVersionService;
 import com.tencent.supersonic.common.pojo.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -48,12 +50,26 @@ public class AgentVersionController {
         return agentVersionService.getVersionDetail(agentId, version, user(request, response));
     }
 
-    @PostMapping("/saveDraft")
-    public AgentVersionDO saveDraft(@RequestBody Agent agent,
-            @RequestParam(value = "version", required = false) Integer version,
-            HttpServletRequest request,
-            HttpServletResponse response) {
-        return agentVersionService.saveDraft(agent, version, user(request, response));
+    @GetMapping("/versions/diff")
+    public AgentVersionDiffResp diffVersions(@RequestParam("agentId") Integer agentId,
+            @RequestParam("baseVersion") Integer baseVersion,
+            @RequestParam("targetVersion") Integer targetVersion,
+            HttpServletRequest request, HttpServletResponse response) {
+        return agentVersionService.diffVersions(
+                agentId, baseVersion, targetVersion, user(request, response));
+    }
+
+    @PostMapping("/versions")
+    public AgentVersionDO createVersion(@RequestBody AgentVersionCreateReq req,
+            HttpServletRequest request, HttpServletResponse response) {
+        return agentVersionService.createVersion(req, user(request, response));
+    }
+
+    @PostMapping("/versions/activate")
+    public AgentVersionDO activateVersion(@RequestParam("agentId") Integer agentId,
+            @RequestParam("version") Integer version,
+            HttpServletRequest request, HttpServletResponse response) {
+        return agentVersionService.activateVersion(agentId, version, user(request, response));
     }
 
     @PostMapping("/updateNonVersionedFields")
@@ -65,22 +81,6 @@ public class AgentVersionController {
         User user = user(request, response);
         permissionService.requireAdmin(agent.getId(), user);
         agentService.updateNonVersionedFields(agent, user);
-        return true;
-    }
-
-    @PostMapping("/publish")
-    public boolean publish(@RequestParam("agentId") Integer agentId,
-            @RequestParam("version") Integer version,
-            HttpServletRequest request, HttpServletResponse response) {
-        agentVersionService.publish(agentId, version, user(request, response));
-        return true;
-    }
-
-    @PostMapping("/rollback")
-    public boolean rollback(@RequestParam("agentId") Integer agentId,
-            @RequestParam("version") Integer version,
-            HttpServletRequest request, HttpServletResponse response) {
-        agentVersionService.rollback(agentId, version, user(request, response));
         return true;
     }
 

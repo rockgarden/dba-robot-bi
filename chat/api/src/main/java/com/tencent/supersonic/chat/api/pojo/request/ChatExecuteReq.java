@@ -13,6 +13,8 @@ import lombok.NoArgsConstructor;
 public class ChatExecuteReq {
     private User user;
     private Integer agentId;
+    /** Optional immutable Agent configuration version for offline batch evaluation; null uses active version. */
+    private Integer agentVersion;
     private Long queryId;
     private Integer chatId;
     private int parseId;

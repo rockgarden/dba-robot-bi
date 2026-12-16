@@ -840,3 +840,115 @@
   row-gap: 40px;
   overflow-y: auto;
 }
+
+.unifiedVersionBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.versionRemarkInput {
+  width: 190px;
+}
+
+.pipelineToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.batchModelBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid #e6f4ff;
+  border-radius: 6px;
+  background: #f5f9ff;
+}
+
+.batchModelLabel {
+  color: #434343;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.versionList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.versionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.versionRowActive {
+  border-color: #b7eb8f;
+  background: #f6ffed;
+}
+
+.versionRowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.versionNumber {
+  font-size: 14px;
+  color: #262626;
+}
+
+.versionRemarkText {
+  color: #595959;
+  font-size: 13px;
+}
+
+.versionRowMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8c8c8c;
+  font-size: 12px;
+}
+
+.diffPre {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 8px;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.promptDiffGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.promptDiffHeader {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #595959;
+}

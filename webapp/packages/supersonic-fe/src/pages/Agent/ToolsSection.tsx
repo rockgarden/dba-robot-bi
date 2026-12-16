@@ -10,71 +10,72 @@ import MainTitleMark from '@/components/MainTitleMark';
 
 type Props = {
   currentAgent?: AgentType;
-  onSaveAgent: (agent: AgentType, noTip?: boolean) => Promise<void>;
+  tools: AgentToolType[];
+  createModalOpen?: boolean;
+  onCloseCreateModal?: () => void;
+  onToolsChange: (nextTools: AgentToolType[]) => void;
 };
 
-const ToolsSection: React.FC<Props> = ({ currentAgent, onSaveAgent }) => {
+const ToolsSection: React.FC<Props> = ({
+  currentAgent,
+  tools,
+  createModalOpen,
+  onCloseCreateModal,
+  onToolsChange,
+}) => {
   const [modalVisible, setModalVisible] = useState(false);
   const [editTool, setEditTool] = useState<AgentToolType>();
-
   const [toolTypesOptions, setToolTypesOptions] = useState<OptionsItem[]>([]);
 
   useEffect(() => {
     queryToolTypes();
   }, []);
 
-  const toolConfig = currentAgent?.toolConfig ? JSON.parse(currentAgent.toolConfig as any) : {};
-
-  const saveAgent = async (agent: AgentType) => {
-    await onSaveAgent(agent);
-    setModalVisible(false);
-  };
+  useEffect(() => {
+    if (createModalOpen) {
+      setEditTool(undefined);
+      setModalVisible(true);
+    }
+  }, [createModalOpen]);
 
   const queryToolTypes = async () => {
     const { code, data } = await getToolTypes();
     if (code === 200 && data) {
-      const options = Object.keys(data).map((key: string) => {
-        return {
-          label: data[key],
-          value: key,
-        };
-      });
+      const options = Object.keys(data).map((key: string) => ({
+        label: data[key],
+        value: key,
+      }));
       setToolTypesOptions(options);
     } else {
       message.error('获取工具类型失败');
     }
   };
 
-  const onSaveTool = async (tool: AgentToolType) => {
-    const newAgentConfig = toolConfig || ({} as any);
-    if (!newAgentConfig.tools) {
-      newAgentConfig.tools = [];
-    }
-    if (tool.id) {
-      const index = newAgentConfig.tools.findIndex((item: AgentToolType) => item.id === tool.id);
-      newAgentConfig.tools[index] = tool;
-    } else {
-      newAgentConfig.tools.push({ ...tool, id: uuid() });
-    }
-    await saveAgent({
-      ...currentAgent,
-      toolConfig: JSON.stringify(newAgentConfig) as any,
-    } as AgentType);
+  const closeModal = () => {
     setModalVisible(false);
+    setEditTool(undefined);
+    onCloseCreateModal?.();
   };
 
-  const onDeleteTool = async (tool: AgentToolType) => {
-    const newAgentConfig = toolConfig || ({} as any);
-    if (!newAgentConfig.tools) {
-      newAgentConfig.tools = [];
+  const onSaveTool = async (tool: AgentToolType) => {
+    const nextTools = [...tools];
+    if (tool.id) {
+      const index = nextTools.findIndex((item) => item.id === tool.id);
+      if (index >= 0) {
+        nextTools[index] = tool;
+      } else {
+        nextTools.push(tool);
+      }
+    } else {
+      nextTools.push({ ...tool, id: uuid() });
     }
-    newAgentConfig.tools = newAgentConfig.tools.filter(
-      (item: AgentToolType) => item.id !== tool.id,
-    );
-    await saveAgent({
-      ...currentAgent,
-      toolConfig: JSON.stringify(newAgentConfig) as any,
-    } as AgentType);
+    onToolsChange(nextTools);
+    closeModal();
+  };
+
+  const onDeleteTool = (tool: AgentToolType) => {
+    const nextTools = tools.filter((item) => item.id !== tool.id);
+    onToolsChange(nextTools);
   };
 
   return (
@@ -85,12 +86,12 @@ const ToolsSection: React.FC<Props> = ({ currentAgent, onSaveAgent }) => {
             工具调用能力 <MainTitleMark />
           </Space>
           <span className={styles.pipelineHint}>
-            配置助理可调用的数据集、查询模式和插件，供问答按需使用。
+            配置助理可调用的数据集、查询模式和插件；变更将与问答配置一起作为整包版本保存。
           </span>
         </div>
-        {toolConfig?.tools && toolConfig?.tools?.length > 0 ? (
+        {tools && tools.length > 0 ? (
           <div className={styles.toolsContent}>
-            {toolConfig.tools.map((tool: AgentToolType) => {
+            {tools.map((tool: AgentToolType) => {
               const toolType = toolTypesOptions.find((item) => item.value === tool.type)?.label;
               return (
                 <div
@@ -152,13 +153,7 @@ const ToolsSection: React.FC<Props> = ({ currentAgent, onSaveAgent }) => {
         )}
       </div>
       {modalVisible && (
-        <ToolModal
-          editTool={editTool}
-          onSaveTool={onSaveTool}
-          onCancel={() => {
-            setModalVisible(false);
-          }}
-        />
+        <ToolModal editTool={editTool} onSaveTool={onSaveTool} onCancel={closeModal} />
       )}
     </>
   );

@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public class VersionSchemaH2Test {
 
     @Test
-    public void h2SchemaEnforcesSingleActiveChatAppAndUniqueVersions() throws Exception {
-        String schema =
-                Files.readString(Path.of("../../launchers/standalone/src/main/resources/db/schema-h2.sql"));
+    public void h2SchemaEnforcesSingleActiveAgentVersionAndUniqueVersions() throws Exception {
+        String schema = Files.readString(
+                Path.of("../../launchers/standalone/src/main/resources/db/schema-h2.sql"));
         try (Connection connection =
                 DriverManager.getConnection("jdbc:h2:mem:agent_version_schema;DB_CLOSE_DELAY=-1");
                 Statement statement = connection.createStatement()) {
@@ -24,24 +24,24 @@ public class VersionSchemaH2Test {
             statement.execute(tableDdl(schema, "s2_chat_app_config"));
 
             statement.executeUpdate("INSERT INTO s2_agent_version "
-                    + "(agent_id, version, status, snapshot) VALUES (7, 1, 'draft', '{}')");
+                    + "(agent_id, version, status, snapshot, remark, content_hash) "
+                    + "VALUES (7, 1, 'snapshot', '{}', 'v1', 'hash1')");
+            statement.executeUpdate("INSERT INTO s2_agent_version "
+                    + "(agent_id, version, status, snapshot, remark, content_hash) "
+                    + "VALUES (7, 2, 'snapshot', '{}', 'v2', 'hash2')");
+            statement.executeUpdate("INSERT INTO s2_agent_version "
+                    + "(agent_id, version, status, snapshot, remark, content_hash) "
+                    + "VALUES (7, 3, 'active', '{}', 'v3', 'hash3')");
+
+            // Duplicate (agent_id, version) rejected
             assertThrows(SQLException.class, () -> statement.executeUpdate(
                     "INSERT INTO s2_agent_version "
-                            + "(agent_id, version, status, snapshot) VALUES (7, 1, 'draft', '{}')"));
+                            + "(agent_id, version, status, snapshot) VALUES (7, 3, 'snapshot', '{}')"));
 
-            statement.executeUpdate("INSERT INTO s2_chat_app_config "
-                    + "(agent_id, app_key, version, status) "
-                    + "VALUES (7, 'S2SQL_PARSER', 1, 'draft')");
-            statement.executeUpdate("INSERT INTO s2_chat_app_config "
-                    + "(agent_id, app_key, version, status) "
-                    + "VALUES (7, 'S2SQL_PARSER', 2, 'archived')");
-            statement.executeUpdate("INSERT INTO s2_chat_app_config "
-                    + "(agent_id, app_key, version, status) "
-                    + "VALUES (7, 'S2SQL_PARSER', 3, 'active')");
+            // Second active version for same agent rejected
             assertThrows(SQLException.class, () -> statement.executeUpdate(
-                    "INSERT INTO s2_chat_app_config "
-                            + "(agent_id, app_key, version, status) "
-                            + "VALUES (7, 'S2SQL_PARSER', 4, 'active')"));
+                    "INSERT INTO s2_agent_version "
+                            + "(agent_id, version, status, snapshot) VALUES (7, 4, 'active', '{}')"));
         }
     }
 

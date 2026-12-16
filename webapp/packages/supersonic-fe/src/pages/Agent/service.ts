@@ -1,5 +1,6 @@
 import { request } from '@umijs/max';
-import { AgentType, MemoryType, MetricType, ModelType } from './type';
+import { AgentType, ChatAppConfig, MemoryType, MetricType, ModelType } from './type';
+
 export async function getAgentList(): Promise<AgentType[]> {
   const response = await request<Result<AgentType[]> | AgentType[]>(
     `${process.env.APP_API_BASE_URL}chat/agent/getAgentList`,
@@ -20,6 +21,50 @@ export function saveAgent(agent: AgentType) {
   });
 }
 
+export type AgentVersion = {
+  id: number;
+  agentId?: number;
+  version: number;
+  status: 'active' | 'snapshot' | 'archived' | 'draft';
+  remark?: string;
+  contentHash?: string;
+  createdBy: string;
+  createdAt: string;
+  created?: boolean;
+};
+
+export type AgentVersionSnapshot = {
+  promptProfile?: string;
+  toolConfig?: string;
+  chatAppConfig?: ChatAppConfig;
+};
+
+export type FieldDiff = {
+  before: any;
+  after: any;
+};
+
+export type AgentVersionDiff = {
+  agentId: number;
+  baseVersion?: number;
+  targetVersion?: number;
+  baseRemark?: string;
+  targetRemark?: string;
+  hasChanges: boolean;
+  promptProfileDiff?: FieldDiff;
+  toolConfigDiff?: FieldDiff;
+  chatAppDiffs: Record<string, Record<string, FieldDiff>>;
+};
+
+export type AgentVersionCreateReq = {
+  agentId: number;
+  promptProfile?: string;
+  toolConfig?: string;
+  chatAppConfig?: Record<string, any>;
+  remark?: string;
+  activate?: boolean;
+};
+
 export function listAgentVersions(agentId: number) {
   return request<Result<AgentVersion[]>>(`${process.env.APP_API_BASE_URL}chat/agent/versions`, {
     params: { agentId },
@@ -28,18 +73,40 @@ export function listAgentVersions(agentId: number) {
 
 export function getAgentVersionDetail(agentId: number, version: number) {
   return request<
-    Result<{ version: AgentVersion; snapshot: Record<string, any>; diff: Record<string, any> }>
+    Result<{
+      version: AgentVersion;
+      snapshot: AgentVersionSnapshot;
+      diff: AgentVersionDiff;
+    }>
   >(`${process.env.APP_API_BASE_URL}chat/agent/versionDetail`, {
     params: { agentId, version },
   });
 }
 
-export function saveAgentDraft(agent: AgentType, version?: number) {
-  return request<Result<AgentVersion>>(`${process.env.APP_API_BASE_URL}chat/agent/saveDraft`, {
+export function diffAgentVersions(agentId: number, baseVersion: number, targetVersion: number) {
+  return request<Result<AgentVersionDiff>>(
+    `${process.env.APP_API_BASE_URL}chat/agent/versions/diff`,
+    {
+      params: { agentId, baseVersion, targetVersion },
+    },
+  );
+}
+
+export function createAgentVersion(data: AgentVersionCreateReq) {
+  return request<Result<AgentVersion>>(`${process.env.APP_API_BASE_URL}chat/agent/versions`, {
     method: 'POST',
-    params: version ? { version } : undefined,
-    data: agent,
+    data,
   });
+}
+
+export function activateAgentVersion(agentId: number, version: number) {
+  return request<Result<AgentVersion>>(
+    `${process.env.APP_API_BASE_URL}chat/agent/versions/activate`,
+    {
+      method: 'POST',
+      params: { agentId, version },
+    },
+  );
 }
 
 export function updateAgentNonVersionedFields(agent: Partial<AgentType> & { id: number }) {
@@ -47,77 +114,6 @@ export function updateAgentNonVersionedFields(agent: Partial<AgentType> & { id: 
     `${process.env.APP_API_BASE_URL}chat/agent/updateNonVersionedFields`,
     { method: 'POST', data: agent },
   );
-}
-
-export function publishAgentVersion(agentId: number, version: number) {
-  return request<Result<boolean>>(`${process.env.APP_API_BASE_URL}chat/agent/publish`, {
-    method: 'POST',
-    params: { agentId, version },
-  });
-}
-
-export function rollbackAgentVersion(agentId: number, version: number) {
-  return request<Result<boolean>>(`${process.env.APP_API_BASE_URL}chat/agent/rollback`, {
-    method: 'POST',
-    params: { agentId, version },
-  });
-}
-
-export type AgentVersion = {
-  id: number;
-  version: number;
-  status: 'draft' | 'active' | 'archived';
-  createdBy: string;
-  createdAt: string;
-};
-
-export type ChatAppVersion = AgentVersion & {
-  appKey: string;
-  prompt?: string;
-  chatModelId?: number;
-  enable?: boolean;
-  intercept?: boolean;
-  resultCorrectionEnabled?: boolean | null;
-  temperature?: number | null;
-  selfConsistencyNumber?: number | null;
-};
-
-export function listChatAppVersions(agentId: number, appKey: string) {
-  return request<Result<ChatAppVersion[]>>(`${process.env.APP_API_BASE_URL}chat/chatApp/versions`, {
-    params: { agentId, appKey },
-  });
-}
-
-export function saveChatAppDraft(data: {
-  agentId: number;
-  appKey: string;
-  version?: number;
-  prompt?: string;
-  chatModelId?: number;
-  enable?: boolean;
-  intercept?: boolean;
-  resultCorrectionEnabled?: boolean | null;
-  temperature?: number | null;
-  selfConsistencyNumber?: number | null;
-}) {
-  return request<Result<ChatAppVersion>>(`${process.env.APP_API_BASE_URL}chat/chatApp/saveDraft`, {
-    method: 'POST',
-    data,
-  });
-}
-
-export function publishChatAppVersion(agentId: number, appKey: string, version: number) {
-  return request<Result<boolean>>(`${process.env.APP_API_BASE_URL}chat/chatApp/publish`, {
-    method: 'POST',
-    params: { agentId, appKey, version },
-  });
-}
-
-export function rollbackChatAppVersion(agentId: number, appKey: string, version: number) {
-  return request<Result<boolean>>(`${process.env.APP_API_BASE_URL}chat/chatApp/rollback`, {
-    method: 'POST',
-    params: { agentId, appKey, version },
-  });
 }
 
 export function deleteAgent(id: number) {
@@ -166,7 +162,6 @@ export function getMemeoryList(data: {
         current,
         pageSize: pageSize || 10,
         sort: 'desc',
-        // orderCondition: 'updatedAt',
       },
     },
   );

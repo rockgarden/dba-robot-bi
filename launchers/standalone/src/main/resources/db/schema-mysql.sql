@@ -552,11 +552,15 @@ CREATE TABLE IF NOT EXISTS `s2_agent_version` (
     `agent_id` bigint NOT NULL,
     `version` int NOT NULL,
     `status` varchar(16) NOT NULL,
-    `snapshot` text NOT NULL,
+    `snapshot` mediumtext NOT NULL,
+    `remark` varchar(500) DEFAULT NULL,
+    `content_hash` varchar(64) DEFAULT NULL,
     `created_by` varchar(64) DEFAULT NULL,
     `created_at` timestamp DEFAULT CURRENT_TIMESTAMP,
+    `active_flag` tinyint GENERATED ALWAYS AS (IF(`status` = 'active', 1, NULL)) STORED,
     PRIMARY KEY (`id`),
-    CONSTRAINT `uk_agent_version` UNIQUE (`agent_id`, `version`)
+    CONSTRAINT `uk_agent_version` UNIQUE (`agent_id`, `version`),
+    CONSTRAINT `uk_agent_version_active` UNIQUE (`agent_id`, `active_flag`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `s2_chat_app_config` (

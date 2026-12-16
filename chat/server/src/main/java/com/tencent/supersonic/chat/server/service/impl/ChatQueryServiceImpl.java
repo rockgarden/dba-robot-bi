@@ -194,7 +194,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
     @Override
     public ChatParseResp parse(ChatParseReq chatParseReq) {
-        Agent agent = agentService.getAgent(chatParseReq.getAgentId());
+        Agent agent = resolveAgent(chatParseReq.getAgentId(), chatParseReq.getAgentVersion());
         QueryReqConverter.validateRequestDataSetId(chatParseReq, agent, isAgentEnabled);
 
         Long queryId = chatParseReq.getQueryId();
@@ -215,6 +215,9 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             if (PipelineTrace.isActive()) {
                 PipelineTrace.attr("queryText", chatParseReq.getQueryText());
                 PipelineTrace.attr("agentId", chatParseReq.getAgentId());
+                if (agent != null && agent.getConfigVersion() != null) {
+                    PipelineTrace.attr("agentVersion", agent.getConfigVersion());
+                }
                 if (agent != null && StringUtils.isNotBlank(agent.getPromptProfile())) {
                     PipelineTrace.attr("promptProfile", agent.getPromptProfile());
                 }
@@ -305,6 +308,10 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             if (PipelineTrace.isActive() && executeContext.getParseInfo() != null) {
                 PipelineTrace.attr("queryMode", executeContext.getParseInfo().getQueryMode());
                 PipelineTrace.attr("dataSetId", targetDataSetId);
+                if (executeContext.getAgent() != null
+                        && executeContext.getAgent().getConfigVersion() != null) {
+                    PipelineTrace.attr("agentVersion", executeContext.getAgent().getConfigVersion());
+                }
             }
             //根据不同的模式，选择不同的执行类
             for (ChatQueryExecutor chatQueryExecutor : chatQueryExecutors) {
@@ -637,8 +644,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
     private QueryResult executeSubQuestionGroupsWithTrace(ChatParseReq request,
             ChatParseResp parseResponse, int dependencyDepth) {
-        Agent agent = agentService == null || request.getAgentId() == null
-                ? null : agentService.getAgent(request.getAgentId());
+        Agent agent = resolveAgent(request.getAgentId(), request.getAgentVersion());
         boolean openRootTrace = !PipelineTrace.isActive()
                 && isAgentDebugEnabled(agent)
                 && !request.isDecompositionChild()
@@ -732,13 +738,13 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         executeReq.setUser(chatParseReq.getUser() == null
                 ? User.getDefaultUser() : chatParseReq.getUser());
         executeReq.setAgentId(chatParseReq.getAgentId());
+        executeReq.setAgentVersion(chatParseReq.getAgentVersion());
         executeReq.setSaveAnswer(chatParseReq.isSaveAnswer());
         executeReq.setDecompositionChild(chatParseReq.isDecompositionChild());
         QueryResult result = execute(executeReq);
         if (result != null && QueryState.SUCCESS.equals(result.getQueryState())
                 && !CollectionUtils.isEmpty(chatParseReq.getPendingSubQuestions())) {
-            Agent agent = agentService == null || chatParseReq.getAgentId() == null
-                    ? null : agentService.getAgent(chatParseReq.getAgentId());
+            Agent agent = resolveAgent(chatParseReq.getAgentId(), chatParseReq.getAgentVersion());
             boolean openDependentTrace = !PipelineTrace.isActive()
                     && isAgentDebugEnabled(agent)
                     && !chatParseReq.isDecompositionChild()
@@ -1041,6 +1047,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             executeReq.setUser(chatParseReq.getUser() == null
                     ? User.getDefaultUser() : chatParseReq.getUser());
             executeReq.setAgentId(chatParseReq.getAgentId());
+            executeReq.setAgentVersion(chatParseReq.getAgentVersion());
             executeReq.setDecompositionChild(true);
             result = execute(executeReq);
             if (result == null) {
@@ -1179,6 +1186,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                     .queryText(expandedQuestion)
                     .chatId(parentRequest.getChatId())
                     .agentId(parentRequest.getAgentId())
+                    .agentVersion(parentRequest.getAgentVersion())
                     .dataSetId(subQuestion.getDataSetId())
                     .user(parentRequest.getUser())
                     .queryFilters(subQuestion.getQueryFilters())
@@ -1326,7 +1334,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     }
 
     private ParseContext buildParseContext(ChatParseReq chatParseReq, ChatParseResp chatParseResp) {
-        Agent agent = agentService.getAgent(chatParseReq.getAgentId());
+        Agent agent = resolveAgent(chatParseReq.getAgentId(), chatParseReq.getAgentVersion());
         return buildParseContext(chatParseReq, chatParseResp, agent);
     }
 
@@ -1341,10 +1349,19 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         ExecuteContext executeContext = new ExecuteContext(chatExecuteReq);
         SemanticParseInfo parseInfo = chatManageService.getParseInfo(chatExecuteReq.getQueryId(),
                 chatExecuteReq.getParseId());
-        Agent agent = agentService.getAgent(chatExecuteReq.getAgentId());
+        Agent agent = resolveAgent(chatExecuteReq.getAgentId(), chatExecuteReq.getAgentVersion());
         executeContext.setAgent(agent);
         executeContext.setParseInfo(parseInfo);
         return executeContext;
+    }
+
+    private Agent resolveAgent(Integer agentId, Integer agentVersion) {
+        if (agentService == null || agentId == null) {
+            return null;
+        }
+        return agentVersion != null
+                ? agentService.getAgent(agentId, agentVersion)
+                : agentService.getAgent(agentId);
     }
 
     @Override
@@ -1913,6 +1930,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
         Integer agentId = Integer.parseInt(dictDOOption.get().getValue());
         chatParseReq.setAgentId(agentId);
+        chatParseReq.setAgentVersion(req.getAgentVersion());
         Long chatId = chatManageService.addChat(user, req.getTheme() != null ? req.getTheme() : "问答对话", agentId);
         chatParseReq.setChatId(Integer.parseInt(chatId.toString()));
 

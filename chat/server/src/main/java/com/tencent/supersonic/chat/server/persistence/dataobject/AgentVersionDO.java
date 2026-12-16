@@ -1,6 +1,7 @@
 package com.tencent.supersonic.chat.server.persistence.dataobject;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -22,7 +23,18 @@ public class AgentVersionDO {
 
     private String snapshot;
 
+    private String remark;
+
+    private String contentHash;
+
     private String createdBy;
 
     private Date createdAt;
+
+    /**
+     * Non-persistent flag returned by createVersion to indicate whether a new version row
+     * was created (true) or an existing identical contentHash version was reused (false).
+     */
+    @TableField(exist = false)
+    private Boolean created;
 }

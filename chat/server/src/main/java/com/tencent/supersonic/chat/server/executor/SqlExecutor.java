@@ -61,7 +61,9 @@ public class SqlExecutor implements ChatQueryExecutor {
                 Text2SQLExemplar exemplar = rawExemplar == null
                         ? null
                         : JsonUtil.toObject(JsonUtil.toString(rawExemplar), Text2SQLExemplar.class);
-                if (exemplar != null && executeContext.getAgent() != null
+                boolean isPinnedVersionEval = executeContext.getRequest() != null
+                        && executeContext.getRequest().getAgentVersion() != null;
+                if (!isPinnedVersionEval && exemplar != null && executeContext.getAgent() != null
                         && executeContext.getAgent().getId() != null) {
                     String effectiveS2Sql = executeContext.getParseInfo().getSqlInfo() != null
                             && StringUtils.isNotBlank(

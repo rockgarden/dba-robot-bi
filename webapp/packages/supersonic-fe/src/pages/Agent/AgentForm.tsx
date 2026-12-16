@@ -1,35 +1,43 @@
 import {
   Alert,
+  Badge,
+  Button,
+  Card,
+  Descriptions,
+  Drawer,
+  Empty,
   Form,
   Input,
   InputNumber,
-  Button,
+  Modal,
+  Select,
+  Space,
   Switch,
   Tabs,
-  Select,
-  message,
-  Space,
-  Tooltip,
-  Modal,
-  Drawer,
   Tag,
+  Tooltip,
+  message,
 } from 'antd';
 import MainTitleMark from '@/components/MainTitleMark';
-import { AgentType, ChatAppConfig } from './type';
-import { useEffect, useRef, useState } from 'react';
+import { AgentToolType, AgentType, ChatAppConfig } from './type';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './style.less';
 import {
+  CheckCircleOutlined,
   DeleteOutlined,
+  DiffOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
-  PlusOutlined,
   HistoryOutlined,
+  PlusOutlined,
+  QuestionCircleOutlined,
+  SaveOutlined,
+  SwapOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
 import { uuid, jsonParse } from '@/utils/utils';
 import ToolsSection from './ToolsSection';
 import globalStyles from '@/global.less';
-import { QuestionCircleOutlined } from '@ant-design/icons';
 import SelectTMEPerson from '@/components/SelectTMEPerson';
 import { getLlmModelAppList, getLlmList } from '../../services/system';
 import MemorySection from './MemorySection';
@@ -41,16 +49,12 @@ import {
 } from 'supersonic-chat-sdk';
 import {
   AgentVersion,
-  ChatAppVersion,
+  AgentVersionDiff,
+  activateAgentVersion,
+  createAgentVersion,
+  diffAgentVersions,
   getAgentVersionDetail,
   listAgentVersions,
-  listChatAppVersions,
-  publishAgentVersion,
-  publishChatAppVersion,
-  rollbackAgentVersion,
-  rollbackChatAppVersion,
-  saveAgentDraft,
-  saveChatAppDraft,
   updateAgentNonVersionedFields,
 } from './service';
 
@@ -68,7 +72,39 @@ type Props = {
   editAgent?: AgentType;
   onSaveAgent: (agent: AgentType) => Promise<void>;
   onRefreshAgent: (agentId: number) => Promise<void>;
-  onCreateToolBtnClick?: () => void;
+  onDirtyChange?: (hasUnsaved: boolean) => void;
+};
+
+type VersionedBaseline = {
+  promptProfile: string;
+  tools: AgentToolType[];
+  chatAppConfig: Record<string, any>;
+};
+
+type BasicBaseline = {
+  name: string;
+  description: string;
+  enableSearch: boolean;
+  simpleMode: boolean;
+  debugMode: boolean;
+  admins: string[];
+  viewers: string[];
+  examples: string[];
+};
+
+const defaultAgentConfig = {
+  simpleMode: false,
+  debugMode: true,
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  enable: '启用状态',
+  chatModelId: '应用模型',
+  intercept: '拦截非数据查询与超范围问题',
+  resultCorrectionEnabled: '执行结果异常自动修正',
+  temperature: 'Temperature',
+  selfConsistencyNumber: 'self-consistency 执行个数',
+  prompt: '自定义提示词',
 };
 
 const getSmallTalkDependencyStatus = (
@@ -86,7 +122,8 @@ const getSmallTalkDependencyStatus = (
     : Boolean(legacyIntercept);
   const missingModel = smallTalkEnabled && !chatAppConfig?.SMALL_TALK?.chatModelId;
   const missingPlanner = requiresPlanner && smallTalkEnabled && !intentEnabled;
-  const missingIntercept = requiresPlanner && smallTalkEnabled && intentEnabled && !interceptEnabled;
+  const missingIntercept =
+    requiresPlanner && smallTalkEnabled && intentEnabled && !interceptEnabled;
   const reasons: string[] = [];
   if (missingModel) {
     reasons.push('尚未为「闲聊与能力引导」选择应用模型');
@@ -94,7 +131,9 @@ const getSmallTalkDependencyStatus = (
   if (missingPlanner) {
     reasons.push('未启用「意图与问题规划」（或「意图与需求分析」）');
   } else if (missingIntercept) {
-    reasons.push('未开启「拦截非数据查询与超范围问题」开关（若未在系统参数全局开启，则不会路由到此分支）');
+    reasons.push(
+      '未开启「拦截非数据查询与超范围问题」开关（若未在系统参数全局开启，则不会路由到此分支）',
+    );
   }
   const warningText =
     reasons.length > 0
@@ -113,63 +152,335 @@ const getSmallTalkDependencyStatus = (
   };
 };
 
-const defaultAgentConfig = {
-  simpleMode: false,
-  debugMode: true,
+const normalizeChatAppForCompare = (app?: Record<string, any>) => ({
+  enable: Boolean(app?.enable),
+  chatModelId: app?.chatModelId ?? null,
+  prompt: app?.prompt ?? '',
+  intercept: app?.intercept ?? null,
+  resultCorrectionEnabled:
+    app?.resultCorrectionEnabled === undefined ? null : app.resultCorrectionEnabled,
+  temperature:
+    app?.temperature === undefined || app?.temperature === null || app?.temperature === ''
+      ? null
+      : Number(app.temperature),
+  selfConsistencyNumber:
+    app?.selfConsistencyNumber === undefined ||
+    app?.selfConsistencyNumber === null ||
+    app?.selfConsistencyNumber === ''
+      ? null
+      : Math.trunc(Number(app.selfConsistencyNumber)),
+});
+
+const sanitizeChatAppPayload = (
+  defaultConfig: ChatAppConfig,
+  currentConfig: Record<string, any>,
+) => {
+  const keys = Array.from(
+    new Set([...Object.keys(defaultConfig || {}), ...Object.keys(currentConfig || {})]),
+  );
+  return keys.reduce<Record<string, any>>((acc, key) => {
+    const merged = {
+      ...(defaultConfig?.[key] || {}),
+      ...(currentConfig?.[key] || {}),
+    };
+    acc[key] = {
+      name: merged.name,
+      description: merged.description,
+      prompt: merged.prompt ?? '',
+      enable: Boolean(merged.enable),
+      chatModelId: merged.chatModelId ?? null,
+      intercept: merged.intercept ?? null,
+      resultCorrectionEnabled:
+        merged.resultCorrectionEnabled === undefined ? null : merged.resultCorrectionEnabled,
+      temperature:
+        merged.temperature === undefined || merged.temperature === null || merged.temperature === ''
+          ? null
+          : Number(merged.temperature),
+      selfConsistencyNumber:
+        merged.selfConsistencyNumber === undefined ||
+        merged.selfConsistencyNumber === null ||
+        merged.selfConsistencyNumber === ''
+          ? null
+          : Math.trunc(Number(merged.selfConsistencyNumber)),
+    };
+    return acc;
+  }, {});
+};
+
+const parseToolsFromAgent = (agent?: AgentType): AgentToolType[] => {
+  const parsed = jsonParse(agent?.toolConfig, {});
+  return Array.isArray(parsed?.tools) ? parsed.tools : [];
 };
 
 const AgentForm: React.FC<Props> = ({
   editAgent,
   onSaveAgent,
   onRefreshAgent,
-  onCreateToolBtnClick,
+  onDirtyChange,
 }) => {
-  const [saveLoading, setSaveLoading] = useState(false);
+  const [saveAction, setSaveAction] = useState<'create' | 'activate' | 'snapshot' | 'basic'>();
   const [examples, setExamples] = useState<{ id: string; question?: string }[]>([]);
+  const [tools, setTools] = useState<AgentToolType[]>([]);
+  const [createToolModalOpen, setCreateToolModalOpen] = useState(false);
   const [activeKey, setActiveKey] = useState('basic');
   const [modelTypeOptions, setModelTypeOptions] = useState<
     (OptionsItem & { enable: boolean; prompt: string; description: string })[]
   >([]);
   const [llmConfigListOptions, setLlmConfigListOptions] = useState<OptionsItem[]>([]);
+  const [batchModelId, setBatchModelId] = useState<number | string>();
   const [currentChatModel, setCurrentChatModel] = useState<string>('');
   const [defaultChatAppConfig, setDefaultChatAppConfig] = useState<ChatAppConfig>({});
   const [systemDefaultPrompts, setSystemDefaultPrompts] = useState<Record<string, string>>({});
+
+  // Unified immutable version state
   const [agentVersions, setAgentVersions] = useState<AgentVersion[]>([]);
   const [activeAgentVersion, setActiveAgentVersion] = useState<number>();
-  const [draftAgentVersion, setDraftAgentVersion] = useState<number>();
+  const [versionRemark, setVersionRemark] = useState<string>('');
+  const [loadedFromVersion, setLoadedFromVersion] = useState<number>();
   const [versionHistoryVisible, setVersionHistoryVisible] = useState(false);
-  const [versionDetail, setVersionDetail] = useState<any>();
-  const [chatAppVersions, setChatAppVersions] = useState<ChatAppVersion[]>([]);
-  const [selectedChatAppVersion, setSelectedChatAppVersion] = useState<number>();
-  const [chatAppVersionHistoryVisible, setChatAppVersionHistoryVisible] = useState(false);
-  const [chatAppAction, setChatAppAction] = useState<'save' | 'publish' | 'rollback'>();
+  const [activatingVersion, setActivatingVersion] = useState<number>();
+  const [diffBaseVersion, setDiffBaseVersion] = useState<number>();
+  const [diffTargetVersion, setDiffTargetVersion] = useState<number>();
+  const [versionDiff, setVersionDiff] = useState<AgentVersionDiff>();
+  const [diffLoading, setDiffLoading] = useState(false);
+
+  const [baselineVersioned, setBaselineVersioned] = useState<VersionedBaseline>({
+    promptProfile: '',
+    tools: [],
+    chatAppConfig: {},
+  });
+  const [baselineBasic, setBaselineBasic] = useState<BasicBaseline>({
+    name: '',
+    description: '',
+    enableSearch: true,
+    simpleMode: false,
+    debugMode: true,
+    admins: [],
+    viewers: [],
+    examples: [],
+  });
+
   const [formData, setFormData] = useState<any>({
     enableSearch: true,
-    modelConfig: {
-      timeOut: 60,
-      provider: 'OPEN_AI',
-      temperature: 0,
-    },
     toolConfig: {
       ...defaultAgentConfig,
     },
   });
   const [form] = Form.useForm();
+  const loadedAgentKeyRef = useRef<string | null>(null);
   const smallTalkPrefilledAgentRef = useRef<string | null>(null);
+
   const watchedChatAppConfig = Form.useWatch('chatAppConfig', form);
-  const effectiveChatAppConfig = {
-    ...defaultChatAppConfig,
-    ...(watchedChatAppConfig || {}),
-  };
-  const parsedEditTools = jsonParse(editAgent?.toolConfig, {})?.tools;
-  const hasDatasetTool = Array.isArray(parsedEditTools)
-    ? parsedEditTools.some((tool: any) => tool?.type === 'DATASET')
-    : false;
+  const watchedPromptProfile = Form.useWatch(['visualConfig', 'promptProfile'], form);
+
+  const effectiveChatAppConfig = useMemo(() => {
+    const keys = Array.from(
+      new Set([
+        ...Object.keys(defaultChatAppConfig || {}),
+        ...Object.keys(watchedChatAppConfig || {}),
+      ]),
+    );
+    return keys.reduce<Record<string, any>>((acc, key) => {
+      acc[key] = {
+        ...(defaultChatAppConfig?.[key] || {}),
+        ...(watchedChatAppConfig?.[key] || {}),
+      };
+      return acc;
+    }, {});
+  }, [defaultChatAppConfig, watchedChatAppConfig]);
+
+  const hasDatasetTool = useMemo(
+    () => tools.some((tool) => tool?.type === 'DATASET'),
+    [tools],
+  );
   const requiresPlannerForSmallTalk = !editAgent?.id || hasDatasetTool;
   const smallTalkDependency = getSmallTalkDependencyStatus(
     effectiveChatAppConfig,
     requiresPlannerForSmallTalk,
   );
+
+  // Dirty tracking across all output-affecting versioned fields
+  const dirtyAppKeys = useMemo(() => {
+    if (!editAgent?.id || !modelTypeOptions.length) {
+      return [] as string[];
+    }
+    return modelTypeOptions
+      .map((item) => String(item.value))
+      .filter((key) => {
+        const cur = normalizeChatAppForCompare(effectiveChatAppConfig?.[key]);
+        const base = normalizeChatAppForCompare(baselineVersioned.chatAppConfig?.[key]);
+        return JSON.stringify(cur) !== JSON.stringify(base);
+      });
+  }, [editAgent?.id, modelTypeOptions, effectiveChatAppConfig, baselineVersioned.chatAppConfig]);
+
+  const isPromptProfileDirty = useMemo(() => {
+    if (!editAgent?.id) {
+      return false;
+    }
+    return (watchedPromptProfile || '') !== (baselineVersioned.promptProfile || '');
+  }, [editAgent?.id, watchedPromptProfile, baselineVersioned.promptProfile]);
+
+  const isToolsDirty = useMemo(() => {
+    if (!editAgent?.id) {
+      return false;
+    }
+    return JSON.stringify(tools || []) !== JSON.stringify(baselineVersioned.tools || []);
+  }, [editAgent?.id, tools, baselineVersioned.tools]);
+
+  const versionedDirtyCount =
+    dirtyAppKeys.length + (isPromptProfileDirty ? 1 : 0) + (isToolsDirty ? 1 : 0);
+
+  const normalizeStringList = (arr?: any[]) =>
+    (Array.isArray(arr) ? arr : []).map((v) => String(v ?? '').trim()).filter(Boolean);
+
+  const hasBasicDirty = useMemo(() => {
+    if (!editAgent?.id) {
+      return false;
+    }
+    const currentBasic: BasicBaseline = {
+      name: String(formData?.name ?? ''),
+      description: String(formData?.description ?? ''),
+      enableSearch: formData?.enableSearch !== false,
+      simpleMode: formData?.toolConfig?.simpleMode === true,
+      debugMode:
+        formData?.toolConfig?.simpleMode === true ? false : formData?.toolConfig?.debugMode !== false,
+      admins: normalizeStringList(formData?.admins),
+      viewers: normalizeStringList(formData?.viewers),
+      examples: normalizeStringList(examples.map((item) => item.question)),
+    };
+    return JSON.stringify(currentBasic) !== JSON.stringify(baselineBasic);
+  }, [editAgent?.id, formData, examples, baselineBasic]);
+
+  useEffect(() => {
+    onDirtyChange?.(Boolean(editAgent?.id) && (versionedDirtyCount > 0 || hasBasicDirty));
+  }, [editAgent?.id, versionedDirtyCount, hasBasicDirty, onDirtyChange]);
+
+  const buildChatAppMapFromTemplates = (
+    templates: Record<string, any>,
+    agentApps: Record<string, any> = {},
+  ) => {
+    return Object.keys(templates).reduce((modelConfig: ChatAppConfig, key: string) => {
+      let config = {
+        ...templates[key],
+        // 新建助理默认留空 prompt，自动跟随系统 .md 模板与提示词语言套件
+        prompt: '',
+      };
+      if (agentApps[key]) {
+        config = {
+          ...templates[key],
+          ...agentApps[key],
+        };
+      }
+      return {
+        ...modelConfig,
+        [key]: config,
+      };
+    }, {});
+  };
+
+  const applyAgentToForm = async (agent?: AgentType, preserveSelectedScene = false) => {
+    const agentTools = parseToolsFromAgent(agent);
+    setTools(agentTools);
+    setLoadedFromVersion(undefined);
+
+    if (agent) {
+      const config = jsonParse(agent.toolConfig, {});
+      const simpleMode =
+        typeof agent.visualConfig?.enableSimpleMode === 'boolean'
+          ? agent.visualConfig.enableSimpleMode
+          : config.simpleMode;
+      const debugMode =
+        typeof agent.visualConfig?.showDebugInfo === 'boolean'
+          ? agent.visualConfig.showDebugInfo
+          : config.debugMode;
+      const promptProfile = agent.visualConfig?.promptProfile || '';
+      const initData = {
+        ...agent,
+        enableSearch: agent.enableSearch !== 0,
+        enableFeedback: agent.enableFeedback === 1,
+        toolConfig: {
+          ...defaultAgentConfig,
+          ...config,
+          ...(typeof simpleMode === 'boolean' ? { simpleMode } : {}),
+          ...(typeof debugMode === 'boolean' ? { debugMode } : {}),
+        },
+        visualConfig: {
+          ...(agent.visualConfig || {}),
+          promptProfile,
+        },
+      };
+
+      form.setFieldsValue(initData);
+      setFormData(initData);
+      const initExamples = (agent.examples || []).map((question) => ({ id: uuid(), question }));
+      setExamples(initExamples);
+      setBaselineBasic({
+        name: String(agent.name ?? ''),
+        description: String(agent.description ?? ''),
+        enableSearch: agent.enableSearch !== 0,
+        simpleMode: simpleMode === true,
+        debugMode: simpleMode === true ? false : debugMode !== false,
+        admins: normalizeStringList(agent.admins),
+        viewers: normalizeStringList(agent.viewers),
+        examples: normalizeStringList(agent.examples),
+      });
+      await queryModelTypeList(agent.chatAppConfig || {}, {
+        promptProfile,
+        tools: agentTools,
+        preserveSelectedScene,
+      });
+    } else {
+      form.resetFields();
+      const initData = {
+        enableSearch: true,
+        toolConfig: { ...defaultAgentConfig },
+        visualConfig: {
+          enableSimpleMode: defaultAgentConfig.simpleMode,
+          showDebugInfo: defaultAgentConfig.debugMode,
+          promptProfile: '',
+        },
+      };
+      form.setFieldsValue(initData);
+      setFormData(initData);
+      setExamples([]);
+      await queryModelTypeList({}, {
+        promptProfile: '',
+        tools: [],
+        preserveSelectedScene,
+      });
+    }
+  };
+
+  // Only fully initialize form when switching agents (never clobber unsaved edits on same-agent refresh)
+  useEffect(() => {
+    const nextAgentKey = String(editAgent?.id ?? 'new');
+    if (loadedAgentKeyRef.current !== nextAgentKey) {
+      loadedAgentKeyRef.current = nextAgentKey;
+      applyAgentToForm(editAgent, false);
+      queryLlmList();
+    } else if (editAgent?.id) {
+      // Sync external PermissionSection updates only if basic tab has not modified admins/viewers locally
+      const curAdmins = normalizeStringList(form.getFieldValue('admins'));
+      const curViewers = normalizeStringList(form.getFieldValue('viewers'));
+      const nextAdmins = normalizeStringList(editAgent.admins);
+      const nextViewers = normalizeStringList(editAgent.viewers);
+      const patchFields: Record<string, any> = {};
+      let nextBaselineBasic = baselineBasic;
+      if (JSON.stringify(curAdmins) === JSON.stringify(baselineBasic.admins)) {
+        patchFields.admins = editAgent.admins;
+        nextBaselineBasic = { ...nextBaselineBasic, admins: nextAdmins };
+      }
+      if (JSON.stringify(curViewers) === JSON.stringify(baselineBasic.viewers)) {
+        patchFields.viewers = editAgent.viewers;
+        nextBaselineBasic = { ...nextBaselineBasic, viewers: nextViewers };
+      }
+      if (Object.keys(patchFields).length > 0) {
+        form.setFieldsValue(patchFields);
+        setFormData((prev: any) => ({ ...prev, ...patchFields }));
+        setBaselineBasic(nextBaselineBasic);
+      }
+    }
+  }, [editAgent]);
 
   useEffect(() => {
     const agentKey = String(editAgent?.id ?? 'new');
@@ -179,7 +490,6 @@ const AgentForm: React.FC<Props> = ({
     if (!defaultChatAppConfig?.SMALL_TALK?.enable || !llmConfigListOptions.length) {
       return;
     }
-    // 仅在助理尚未显式保存过 SMALL_TALK 配置时自动预填默认模型，避免覆盖管理员主动清空的操作
     if (editAgent?.chatAppConfig?.SMALL_TALK) {
       smallTalkPrefilledAgentRef.current = agentKey;
       return;
@@ -194,18 +504,124 @@ const AgentForm: React.FC<Props> = ({
       form.getFieldValue(['chatAppConfig', 'S2SQL_PARSER', 'chatModelId']) ??
       llmConfigListOptions[0]?.value;
     if (suggestedModelId !== undefined) {
+      const prefilledSmallTalk = {
+        ...defaultChatAppConfig.SMALL_TALK,
+        ...existingSmallTalk,
+        chatModelId: suggestedModelId,
+      };
       form.setFieldsValue({
         chatAppConfig: {
-          SMALL_TALK: {
-            ...defaultChatAppConfig.SMALL_TALK,
-            ...existingSmallTalk,
-            chatModelId: suggestedModelId,
-          },
+          SMALL_TALK: prefilledSmallTalk,
         },
       });
+      // Keep baseline aligned with automatic prefill so opening legacy agents does not show a phantom dirty state
+      setBaselineVersioned((prev) => ({
+        ...prev,
+        chatAppConfig: {
+          ...prev.chatAppConfig,
+          SMALL_TALK: {
+            ...(prev.chatAppConfig?.SMALL_TALK || {}),
+            ...prefilledSmallTalk,
+          },
+        },
+      }));
     }
     smallTalkPrefilledAgentRef.current = agentKey;
   }, [editAgent?.id, editAgent?.chatAppConfig, defaultChatAppConfig, llmConfigListOptions]);
+
+  const refreshAgentVersions = async () => {
+    if (!editAgent?.id) {
+      setAgentVersions([]);
+      setActiveAgentVersion(undefined);
+      return [];
+    }
+    const { code, data } = await listAgentVersions(editAgent.id);
+    if (code === 200 && data) {
+      setAgentVersions(data);
+      const active = data.find((version) => version.status === 'active');
+      setActiveAgentVersion(active?.version ?? editAgent.configVersion);
+      return data;
+    }
+    return [];
+  };
+
+  useEffect(() => {
+    refreshAgentVersions();
+  }, [editAgent?.id]);
+
+  const queryLlmList = async () => {
+    const { code, data } = await getLlmList();
+    if (code === 200 && data) {
+      const options = data.map((item: { name: string; id: number | string }) => ({
+        label: item.name,
+        value: item.id,
+      }));
+      setLlmConfigListOptions(options);
+    } else {
+      message.error('获取模型列表失败');
+    }
+  };
+
+  const queryModelTypeList = async (
+    currentAgentChatConfig: any = {},
+    baselineMeta?: {
+      promptProfile: string;
+      tools: AgentToolType[];
+      preserveSelectedScene?: boolean;
+    },
+  ) => {
+    const { code, data } = await getLlmModelAppList();
+    if (code === 200 && data) {
+      const options = Object.keys(data).map((key: string) => {
+        let config = data[key];
+        if (currentAgentChatConfig[key]) {
+          config = currentAgentChatConfig[key];
+        }
+        return {
+          label: data[key]?.name || config.name,
+          value: key,
+          enable: config.enable,
+          description: data[key]?.description || config.description,
+          prompt: config.prompt,
+        };
+      });
+      const sqlParserIndex = options.findIndex((item) => item.value === 'S2SQL_PARSER');
+      if (sqlParserIndex >= 0) {
+        options.splice(0, 0, options.splice(sqlParserIndex, 1)[0]);
+      }
+      if (!baselineMeta?.preserveSelectedScene || !currentChatModel) {
+        const firstOption = options[0];
+        if (firstOption) {
+          setCurrentChatModel(String(firstOption.value));
+        }
+      }
+      const defaultPromptMap = Object.keys(data).reduce(
+        (acc: Record<string, string>, key: string) => {
+          acc[key] = data[key]?.prompt || '';
+          return acc;
+        },
+        {},
+      );
+      setSystemDefaultPrompts(defaultPromptMap);
+      const initChatModelConfig = buildChatAppMapFromTemplates(data, currentAgentChatConfig);
+      setDefaultChatAppConfig(initChatModelConfig);
+      const currentValues = form.getFieldsValue();
+      form.setFieldsValue({
+        ...currentValues,
+        chatAppConfig: initChatModelConfig,
+      });
+      setModelTypeOptions(options);
+      if (baselineMeta) {
+        setBaselineVersioned({
+          promptProfile: baselineMeta.promptProfile,
+          tools: baselineMeta.tools,
+          chatAppConfig: sanitizeChatAppPayload(initChatModelConfig, initChatModelConfig),
+        });
+      }
+    } else {
+      message.error('获取模型场景类型失败');
+    }
+  };
 
   const enablePlannerAndIntercept = () => {
     const currentPlanner = form.getFieldValue(['chatAppConfig', 'QUERY_PLANNER']) || {};
@@ -234,415 +650,419 @@ const AgentForm: React.FC<Props> = ({
       chatAppConfig: nextChatAppConfig,
     });
     setCurrentChatModel('QUERY_PLANNER');
-    message.success('已开启「意图与问题规划」及拦截开关，并补齐默认模型，请确认后保存');
+    message.success('已开启「意图与问题规划」及拦截开关，并补齐默认模型，可直接保存生效');
   };
 
-  useEffect(() => {
-    if (editAgent) {
-      const config = jsonParse(editAgent.toolConfig, {});
-      const simpleMode =
-        typeof editAgent.visualConfig?.enableSimpleMode === 'boolean'
-          ? editAgent.visualConfig.enableSimpleMode
-          : config.simpleMode;
-      const debugMode =
-        typeof editAgent.visualConfig?.showDebugInfo === 'boolean'
-          ? editAgent.visualConfig.showDebugInfo
-          : config.debugMode;
-      const initData = {
-        ...editAgent,
-        enableSearch: editAgent.enableSearch !== 0,
-        enableFeedback: editAgent.enableFeedback === 1,
-        toolConfig: {
-          ...defaultAgentConfig,
-          ...config,
-          ...(typeof simpleMode === 'boolean' ? { simpleMode } : {}),
-          ...(typeof debugMode === 'boolean' ? { debugMode } : {}),
-        },
-        visualConfig: {
-          ...(editAgent.visualConfig || {}),
-          promptProfile: editAgent.visualConfig?.promptProfile || '',
-        },
-      };
-
-      form.setFieldsValue(initData);
-      setFormData(initData);
-      if (editAgent.examples) {
-        setExamples(editAgent.examples.map((question) => ({ id: uuid(), question })));
-      }
-    } else {
-      form.resetFields();
-      const initData = {
-        toolConfig: { ...defaultAgentConfig },
-        visualConfig: {
-          enableSimpleMode: defaultAgentConfig.simpleMode,
-          showDebugInfo: defaultAgentConfig.debugMode,
-          promptProfile: '',
-        },
-      };
-      form.setFieldsValue(initData);
-      setFormData(initData);
-    }
-    queryModelTypeList(editAgent?.chatAppConfig);
-    queryLlmList();
-  }, [editAgent]);
-
-  const refreshAgentVersions = async () => {
-    if (!editAgent?.id) {
-      setAgentVersions([]);
-      setActiveAgentVersion(undefined);
+  const handleBatchApplyModel = (scope: 'enabled' | 'all') => {
+    if (batchModelId === undefined || batchModelId === null) {
+      message.warning('请先选择要批量应用的目标模型');
       return;
     }
-    const { code, data } = await listAgentVersions(editAgent.id);
-    if (code === 200 && data) {
-      setAgentVersions(data);
-      setActiveAgentVersion(data.find((version) => version.status === 'active')?.version);
-    }
-  };
-
-  const refreshChatAppVersions = async (appKey = currentChatModel) => {
-    if (!editAgent?.id || !appKey) {
-      setChatAppVersions([]);
-      setSelectedChatAppVersion(undefined);
+    const nextConfig: Record<string, any> = {};
+    let updatedCount = 0;
+    modelTypeOptions.forEach((item) => {
+      const key = String(item.value);
+      const currentItem = effectiveChatAppConfig?.[key] || {};
+      if (scope === 'all' || Boolean(currentItem.enable)) {
+        nextConfig[key] = {
+          ...currentItem,
+          chatModelId: batchModelId,
+        };
+        updatedCount += 1;
+      }
+    });
+    if (updatedCount === 0) {
+      message.info('当前没有已启用的场景可应用');
       return;
     }
-    const { code, data } = await listChatAppVersions(editAgent.id, appKey);
-    if (code === 200 && data) {
-      setChatAppVersions(data);
-      setSelectedChatAppVersion(data.find((version) => version.status === 'active')?.version);
-    }
+    form.setFieldsValue({
+      chatAppConfig: nextConfig,
+    });
+    const modelLabel =
+      llmConfigListOptions.find((opt) => opt.value === batchModelId)?.label || batchModelId;
+    message.success(
+      `已将 ${updatedCount} 个${scope === 'enabled' ? '已启用' : ''}场景的模型设为「${modelLabel}」，点击上方按钮即可整包保存`,
+    );
   };
 
-  useEffect(() => {
-    refreshAgentVersions();
-  }, [editAgent?.id]);
-
-  useEffect(() => {
-    refreshChatAppVersions();
-  }, [editAgent?.id, currentChatModel]);
-
-  const queryLlmList = async () => {
-    const { code, data } = await getLlmList();
-    if (code === 200 && data) {
-      const options = data.map((item: { name: string; id: number | string }) => {
-        return {
-          label: item.name,
-          value: item.id,
-        };
-      });
-      setLlmConfigListOptions(options);
-    } else {
-      message.error('获取模型场景类型失败');
-    }
-  };
-  const queryModelTypeList = async (currentAgentChatConfig: any = {}) => {
-    const { code, data } = await getLlmModelAppList();
-    if (code === 200 && data) {
-      const options = Object.keys(data).map((key: string) => {
-        let config = data[key];
-        if (currentAgentChatConfig[key]) {
-          config = currentAgentChatConfig[key];
-        }
-        return {
-          label: data[key]?.name || config.name,
-          value: key,
-          enable: config.enable,
-          description: data[key]?.description || config.description,
-          prompt: config.prompt,
-        };
-      });
-      const sqlParserIndex = options.findIndex((item) => item.value === 'S2SQL_PARSER');
-      if (sqlParserIndex >= 0) {
-        options.splice(0, 0, options.splice(sqlParserIndex, 1)[0]);
-      }
-      const firstOption = options[0];
-      if (firstOption) {
-        setCurrentChatModel(firstOption.value);
-      }
-      const defaultPromptMap = Object.keys(data).reduce(
-        (acc: Record<string, string>, key: string) => {
-          acc[key] = data[key]?.prompt || '';
-          return acc;
-        },
-        {},
-      );
-      setSystemDefaultPrompts(defaultPromptMap);
-      const initChatModelConfig = Object.keys(data).reduce(
-        (modelConfig: ChatAppConfig, key: string) => {
-          let config = {
-            ...data[key],
-            // 新建助理默认留空 prompt，自动跟随系统 .md 模板与提示词语言套件
-            prompt: '',
-          };
-          if (currentAgentChatConfig[key]) {
-            config = currentAgentChatConfig[key];
-          }
-          return {
-            ...modelConfig,
-            [key]: config,
-          };
-        },
-        {},
-      );
-      setDefaultChatAppConfig(initChatModelConfig);
-      const formData = form.getFieldsValue();
-      form.setFieldsValue({
-        ...formData,
-        chatAppConfig: initChatModelConfig,
-      });
-      setModelTypeOptions(options);
-    } else {
-      message.error('获取模型场景类型失败');
-    }
+  const handleResetVersionedChanges = () => {
+    form.setFieldsValue({
+      visualConfig: {
+        ...(form.getFieldValue('visualConfig') || {}),
+        promptProfile: baselineVersioned.promptProfile,
+      },
+      chatAppConfig: baselineVersioned.chatAppConfig,
+    });
+    setTools(baselineVersioned.tools);
+    setLoadedFromVersion(undefined);
+    setVersionRemark('');
+    message.info('已撤销未保存的输出配置修改');
   };
 
-  const layout = {
-    labelCol: { span: 8 },
-    wrapperCol: { span: 16 },
+  const buildMergedChatAppConfig = () => {
+    const rawChatAppConfig = form.getFieldValue('chatAppConfig') || {};
+    return sanitizeChatAppPayload(defaultChatAppConfig, rawChatAppConfig);
   };
 
-  const onOk = async () => {
+  const handleCreateNewAgent = async () => {
     const values = await form.validateFields();
-    setSaveLoading(true);
+    setSaveAction('create');
     try {
-      const config = jsonParse(editAgent?.toolConfig, {});
       const resolvedSimpleMode = values.toolConfig?.simpleMode === true;
       const resolvedDebugMode = resolvedSimpleMode
         ? false
         : values.toolConfig?.debugMode !== false;
-      const agent = {
-        id: editAgent?.id,
-        ...(editAgent || {}),
+      const mergedChatAppConfig = buildMergedChatAppConfig();
+      const agent: AgentType = {
         ...values,
         toolConfig: JSON.stringify({
-          ...config,
-          ...values.toolConfig,
+          tools,
           simpleMode: resolvedSimpleMode,
           debugMode: resolvedDebugMode,
         }) as any,
         visualConfig: {
-          ...(editAgent?.visualConfig || {}),
           ...(values.visualConfig || {}),
           enableSimpleMode: resolvedSimpleMode,
           showDebugInfo: resolvedDebugMode,
           promptProfile: values.visualConfig?.promptProfile || '',
         },
-        examples: examples.map((example) => example.question),
+        examples: examples
+          .map((example) => example.question)
+          .filter((question): question is string => Boolean(question?.trim())),
         enableSearch: values.enableSearch ? 1 : 0,
-        // 兼容旧版字段：界面已下线该旧开关，新建默认关闭，已有助理保持原值不变
-        enableFeedback: editAgent?.enableFeedback === 1 ? 1 : 0,
-        chatAppConfig: Object.keys(defaultChatAppConfig).reduce((mergeConfig, key) => {
-          return {
-            ...mergeConfig,
-            [key]: {
-              ...defaultChatAppConfig[key],
-              ...(values.chatAppConfig?.[key] ? values.chatAppConfig[key] : {}),
-            },
-          };
-        }, {}),
+        enableFeedback: 0,
+        chatAppConfig: mergedChatAppConfig,
+        isOpen: 0,
       };
-      const mergedHasDatasetTool = Array.isArray(config?.tools)
-        ? config.tools.some((tool: any) => tool?.type === 'DATASET')
-        : false;
+      const mergedSmallTalkDep = getSmallTalkDependencyStatus(agent.chatAppConfig, true);
+      if (mergedSmallTalkDep.hasDependencyIssue) {
+        message.warning(mergedSmallTalkDep.warningText, 5);
+      }
+      await onSaveAgent?.(agent);
+    } finally {
+      setSaveAction(undefined);
+    }
+  };
+
+  const saveNonVersionedBasicFields = async (values: Record<string, any>) => {
+    if (!editAgent?.id) {
+      return true;
+    }
+    const existingToolConfig = jsonParse(editAgent.toolConfig, {});
+    const resolvedSimpleMode =
+      values.toolConfig?.simpleMode !== undefined
+        ? values.toolConfig.simpleMode === true
+        : Boolean(existingToolConfig.simpleMode);
+    const resolvedDebugMode = resolvedSimpleMode
+      ? false
+      : values.toolConfig?.debugMode !== undefined
+      ? values.toolConfig.debugMode !== false
+      : existingToolConfig.debugMode !== false;
+
+    const { code } = await updateAgentNonVersionedFields({
+      id: editAgent.id,
+      name: values.name ?? editAgent.name,
+      description: values.description ?? editAgent.description,
+      enableSearch:
+        values.enableSearch !== undefined ? (values.enableSearch ? 1 : 0) : editAgent.enableSearch,
+      enableFeedback: editAgent.enableFeedback === 1 ? 1 : 0,
+      visualConfig: {
+        ...(editAgent.visualConfig || {}),
+        enableSimpleMode: resolvedSimpleMode,
+        showDebugInfo: resolvedDebugMode,
+      },
+      toolConfig: JSON.stringify({
+        simpleMode: resolvedSimpleMode,
+        debugMode: resolvedDebugMode,
+      }),
+      admins: values.admins ?? editAgent.admins,
+      viewers: values.viewers ?? editAgent.viewers,
+      adminOrgs: editAgent.adminOrgs,
+      viewOrgs: editAgent.viewOrgs,
+      isOpen: editAgent.isOpen,
+      examples: examples
+        .map((example) => example.question)
+        .filter((question): question is string => Boolean(question?.trim())),
+    });
+    if (code !== 200) {
+      message.error('基本信息保存失败');
+      return false;
+    }
+    const cleanExamples = examples
+      .map((example) => example.question)
+      .filter((question): question is string => Boolean(question?.trim()));
+    setBaselineBasic({
+      name: String(values.name ?? editAgent.name ?? ''),
+      description: String(values.description ?? editAgent.description ?? ''),
+      enableSearch:
+        values.enableSearch !== undefined
+          ? Boolean(values.enableSearch)
+          : editAgent.enableSearch !== 0,
+      simpleMode: resolvedSimpleMode,
+      debugMode: resolvedDebugMode,
+      admins: normalizeStringList(values.admins ?? editAgent.admins),
+      viewers: normalizeStringList(values.viewers ?? editAgent.viewers),
+      examples: normalizeStringList(cleanExamples),
+    });
+    return true;
+  };
+
+  const handleSave = async (activate: boolean) => {
+    if (!editAgent?.id) {
+      await handleCreateNewAgent();
+      return;
+    }
+
+    const values = form.getFieldsValue(true);
+    if (activate && (activeKey === 'basic' || hasBasicDirty)) {
+      await form.validateFields(['name']);
+    }
+
+    const actionType = activate
+      ? versionedDirtyCount > 0 || activeKey === 'modelConfig' || activeKey === 'tools'
+        ? 'activate'
+        : 'basic'
+      : 'snapshot';
+    setSaveAction(actionType);
+
+    try {
+      const mergedChatAppConfig = buildMergedChatAppConfig();
+      const promptProfile = values.visualConfig?.promptProfile || '';
       const mergedSmallTalkDep = getSmallTalkDependencyStatus(
-        agent.chatAppConfig,
-        !editAgent?.id || mergedHasDatasetTool,
+        mergedChatAppConfig,
+        requiresPlannerForSmallTalk,
       );
       if (mergedSmallTalkDep.hasDependencyIssue) {
         message.warning(mergedSmallTalkDep.warningText, 5);
       }
-      if (!editAgent?.id) {
-        await onSaveAgent?.(agent);
-        return;
-      }
 
-      const { code: metadataCode } = await updateAgentNonVersionedFields({
-        id: editAgent.id,
-        admins: values.admins,
-        viewers: values.viewers,
-        adminOrgs: editAgent.adminOrgs,
-        viewOrgs: editAgent.viewOrgs,
-        isOpen: editAgent.isOpen,
-        examples: examples
-          .map((example) => example.question)
-          .filter((question): question is string => Boolean(question?.trim())),
-      });
-      if (metadataCode !== 200) {
-        message.error('权限及示例保存失败');
-        return;
-      }
-      const { code, data } = await saveAgentDraft(agent, draftAgentVersion);
-      if (code !== 200 || !data) {
-        message.error('草稿保存失败');
-        return;
-      }
-      if (data.status === 'active') {
-        setDraftAgentVersion(undefined);
-        await refreshAgentVersions();
-        message.info('配置与当前生效版本一致，无需生成新版本');
-        return;
-      }
-      setDraftAgentVersion(data.version);
-      await refreshAgentVersions();
-      message.success(`已保存草稿 v${data.version}`);
-      Modal.confirm({
-        title: `发布 Agent 版本 v${data.version}？`,
-        content: '发布后该版本的配置将立即生效。',
-        okText: '发布',
-        cancelText: '稍后',
-        onOk: async () => {
-          await publishAgentVersion(editAgent.id!, data.version);
-          setDraftAgentVersion(undefined);
-          await onRefreshAgent(editAgent.id!);
-          await refreshAgentVersions();
-          message.success('版本已发布');
-        },
-      });
-    } finally {
-      setSaveLoading(false);
-    }
-  };
-
-  const saveCurrentChatAppDraft = async () => {
-    if (!editAgent?.id || !currentChatModel) {
-      message.warning('请先保存助理，再维护应用场景版本');
-      return;
-    }
-    setChatAppAction('save');
-    try {
-      const config = form.getFieldValue(['chatAppConfig', currentChatModel]) || {};
-      if (currentChatModel === 'SMALL_TALK' && smallTalkDependency.hasDependencyIssue) {
-        message.warning(smallTalkDependency.warningText, 5);
-      }
-      const existingDraft = chatAppVersions.find(
-        (version) => version.version === selectedChatAppVersion && version.status === 'draft',
-      );
-      const { code, data } = await saveChatAppDraft({
-        agentId: editAgent.id,
-        appKey: currentChatModel,
-        version: existingDraft?.version,
-        prompt: config.prompt,
-        chatModelId: config.chatModelId,
-        enable: config.enable,
-        intercept: config.intercept,
-        resultCorrectionEnabled:
-          config.resultCorrectionEnabled === undefined ? null : config.resultCorrectionEnabled,
-        temperature:
-          config.temperature === undefined || config.temperature === null
-            ? null
-            : Number(config.temperature),
-        selfConsistencyNumber:
-          config.selfConsistencyNumber === undefined || config.selfConsistencyNumber === null
-            ? null
-            : Math.trunc(Number(config.selfConsistencyNumber)),
-      });
-      if (code === 200 && data) {
-        await refreshChatAppVersions();
-        setSelectedChatAppVersion(data.version);
-        if (data.status === 'active') {
-          message.info('配置与当前生效版本一致，无需生成新版本');
+      // 1. Save non-versioned basic fields whenever activating on basic tab OR basic fields were modified before switching tabs
+      const shouldSaveBasic = activate && (activeKey === 'basic' || hasBasicDirty);
+      if (shouldSaveBasic) {
+        const basicOk = await saveNonVersionedBasicFields(values);
+        if (!basicOk) {
           return;
         }
-        message.success(`已保存场景草稿 v${data.version}`);
-        Modal.confirm({
-          title: `发布场景版本 v${data.version}？`,
-          content: '发布后该场景配置将立即生效。',
-          okText: '发布',
-          cancelText: '稍后',
-          onOk: () => publishChatAppVersionByNumber(data.version),
+        // If only basic non-versioned fields were edited on basic tab, finish cleanly without creating a noisy version
+        if (activeKey === 'basic' && versionedDirtyCount === 0) {
+          await onRefreshAgent(editAgent.id);
+          message.success('基本信息已保存');
+          return;
+        }
+      }
+
+      // 2. Create immutable whole-bundle version snapshot (either activate immediately or keep as candidate snapshot)
+      const prevActive = activeAgentVersion;
+      const { code, data } = await createAgentVersion({
+        agentId: editAgent.id,
+        promptProfile,
+        toolConfig: JSON.stringify({ tools }),
+        chatAppConfig: mergedChatAppConfig,
+        remark: versionRemark.trim() || undefined,
+        activate,
+      });
+
+      if (code !== 200 || !data) {
+        message.error(activate ? '版本保存并生效失败' : '候选版本保存失败');
+        return;
+      }
+
+      await refreshAgentVersions();
+
+      if (activate) {
+        setBaselineVersioned({
+          promptProfile,
+          tools: [...tools],
+          chatAppConfig: mergedChatAppConfig,
         });
+        setLoadedFromVersion(undefined);
+        setVersionRemark('');
+        await onRefreshAgent(editAgent.id);
+        if (data.created) {
+          message.success(`已保存并生效版本 v${data.version}`);
+        } else if (prevActive === data.version) {
+          message.info(
+            shouldSaveBasic
+              ? `基本信息已保存；输出配置与当前生效版本 v${data.version} 一致，未生成新版本`
+              : `配置与当前生效版本 v${data.version} 一致，无需生成新版本`,
+          );
+        } else {
+          message.success(`配置与历史版本 v${data.version} 一致，已直接设为当前生效`);
+        }
       } else {
-        message.error('场景草稿保存失败');
+        setVersionRemark('');
+        if (data.created) {
+          message.success(
+            `已保存候选版本 v${data.version}（线上仍为 ${
+              prevActive ? `v${prevActive}` : '原生效版本'
+            }），可直接用于批量评测`,
+          );
+        } else {
+          message.info(
+            `配置与已有版本 v${data.version} 完全一致，可直接复用 v${data.version} 进行评测`,
+          );
+        }
       }
     } finally {
-      setChatAppAction(undefined);
+      setSaveAction(undefined);
     }
   };
 
-  const publishChatAppVersionByNumber = async (version: number) => {
-    if (!editAgent?.id || !currentChatModel || !version) {
+  const loadDiff = async (baseVer?: number, targetVer?: number) => {
+    if (!editAgent?.id || !baseVer || !targetVer) {
+      setVersionDiff(undefined);
       return;
     }
-    setChatAppAction('publish');
+    setDiffLoading(true);
     try {
-      const { code, data } = await publishChatAppVersion(editAgent.id, currentChatModel, version);
-      if (code !== 200) {
-        message.error('场景版本发布失败');
-        return;
+      const { code, data } = await diffAgentVersions(editAgent.id, baseVer, targetVer);
+      if (code === 200 && data) {
+        setVersionDiff(data);
+      } else {
+        message.error('版本差异加载失败');
       }
-      await onRefreshAgent(editAgent.id);
-      await refreshChatAppVersions();
-      if (data === false) {
-        message.info('配置与当前生效版本一致，无需生成新版本');
-        return;
-      }
-      message.success('场景版本已发布');
     } finally {
-      setChatAppAction(undefined);
+      setDiffLoading(false);
     }
   };
 
-  const rollbackChatAppVersionByNumber = async (version: number) => {
-    if (!editAgent?.id || !currentChatModel || !version) {
+  const handleOpenVersionDrawer = async () => {
+    setVersionHistoryVisible(true);
+    const list = await refreshAgentVersions();
+    const active = list.find((item) => item.status === 'active');
+    const other = list.find((item) => item.version !== active?.version);
+    if (active && other) {
+      setDiffBaseVersion(active.version);
+      setDiffTargetVersion(other.version);
+      await loadDiff(active.version, other.version);
+    } else if (list.length >= 2) {
+      setDiffBaseVersion(list[1].version);
+      setDiffTargetVersion(list[0].version);
+      await loadDiff(list[1].version, list[0].version);
+    } else {
+      setDiffBaseVersion(active?.version);
+      setDiffTargetVersion(undefined);
+      setVersionDiff(undefined);
+    }
+  };
+
+  const handleActivateVersion = async (version: number) => {
+    if (!editAgent?.id) {
       return;
     }
-    setChatAppAction('rollback');
+    setActivatingVersion(version);
     try {
-      const { code } = await rollbackChatAppVersion(editAgent.id, currentChatModel, version);
+      const { code } = await activateAgentVersion(editAgent.id, version);
       if (code !== 200) {
-        message.error('场景版本回滚失败');
+        message.error('切换生效版本失败');
         return;
       }
+      const { code: detailCode, data: detail } = await getAgentVersionDetail(
+        editAgent.id,
+        version,
+      );
+      if (detailCode === 200 && detail?.snapshot) {
+        const snapTools = parseToolsFromAgent({ toolConfig: detail.snapshot.toolConfig } as any);
+        const snapPromptProfile = detail.snapshot.promptProfile || '';
+        const snapChatApps = sanitizeChatAppPayload(
+          defaultChatAppConfig,
+          detail.snapshot.chatAppConfig || {},
+        );
+        form.setFieldsValue({
+          visualConfig: {
+            ...(form.getFieldValue('visualConfig') || {}),
+            promptProfile: snapPromptProfile,
+          },
+          chatAppConfig: snapChatApps,
+        });
+        setTools(snapTools);
+        setBaselineVersioned({
+          promptProfile: snapPromptProfile,
+          tools: snapTools,
+          chatAppConfig: snapChatApps,
+        });
+        setLoadedFromVersion(undefined);
+      }
       await onRefreshAgent(editAgent.id);
-      await refreshChatAppVersions();
-      message.success('场景版本已回滚');
+      await refreshAgentVersions();
+      message.success(`已将 v${version} 设为当前生效版本`);
     } finally {
-      setChatAppAction(undefined);
+      setActivatingVersion(undefined);
     }
   };
 
-  const editChatAppDraft = (version: ChatAppVersion) => {
-    setSelectedChatAppVersion(version.version);
-    form.setFieldsValue({
-      chatAppConfig: {
-        [currentChatModel]: {
-          ...form.getFieldValue(['chatAppConfig', currentChatModel]),
-          prompt: version.prompt,
-          chatModelId: version.chatModelId,
-          enable: version.enable,
-          intercept: version.intercept,
-          resultCorrectionEnabled: version.resultCorrectionEnabled ?? null,
-          temperature: version.temperature ?? null,
-          selfConsistencyNumber: version.selfConsistencyNumber ?? null,
-        },
-      },
-    });
-    setFormData({
-      ...form.getFieldsValue(),
-      chatAppConfig: {
-        ...form.getFieldValue('chatAppConfig'),
-        [currentChatModel]: {
-          ...form.getFieldValue(['chatAppConfig', currentChatModel]),
-          prompt: version.prompt,
-          chatModelId: version.chatModelId,
-          enable: version.enable,
-          intercept: version.intercept,
-          resultCorrectionEnabled: version.resultCorrectionEnabled ?? null,
-          temperature: version.temperature ?? null,
-          selfConsistencyNumber: version.selfConsistencyNumber ?? null,
-        },
-      },
-    });
-    setChatAppVersionHistoryVisible(false);
-  };
-
-  const showVersionDetail = async (version: number) => {
+  const handleLoadVersionIntoEditor = async (version: number) => {
     if (!editAgent?.id) {
       return;
     }
     const { code, data } = await getAgentVersionDetail(editAgent.id, version);
-    if (code === 200) {
-      setVersionDetail(data);
+    if (code !== 200 || !data?.snapshot) {
+      message.error('载入版本配置失败');
+      return;
     }
+    const snapTools = parseToolsFromAgent({ toolConfig: data.snapshot.toolConfig } as any);
+    const snapPromptProfile = data.snapshot.promptProfile || '';
+    const snapChatApps = sanitizeChatAppPayload(
+      defaultChatAppConfig,
+      data.snapshot.chatAppConfig || {},
+    );
+    form.setFieldsValue({
+      visualConfig: {
+        ...(form.getFieldValue('visualConfig') || {}),
+        promptProfile: snapPromptProfile,
+      },
+      chatAppConfig: snapChatApps,
+    });
+    setTools(snapTools);
+    setLoadedFromVersion(version);
+    setVersionHistoryVisible(false);
+    message.success(`已将 v${version} 载入编辑器，微调后可保存为新版本`);
+  };
+
+  const getModelLabel = (modelId: any) => {
+    if (modelId === null || modelId === undefined || modelId === '') {
+      return '未设置 / 继承';
+    }
+    const found = llmConfigListOptions.find((opt) => String(opt.value) === String(modelId));
+    return found ? `${found.label} (#${modelId})` : `#${modelId}`;
+  };
+
+  const getSceneLabel = (appKey: string) => {
+    const found = modelTypeOptions.find((item) => String(item.value) === appKey);
+    return found ? `${found.label} (${appKey})` : appKey;
+  };
+
+  const formatDiffValue = (field: string, val: any) => {
+    if (field === 'chatModelId') {
+      return getModelLabel(val);
+    }
+    if (field === 'enable' || field === 'intercept') {
+      if (val === null || val === undefined) {
+        return '未设置（跟随全局）';
+      }
+      return val ? '开启' : '关闭';
+    }
+    if (field === 'resultCorrectionEnabled') {
+      if (val === true) return '开启';
+      if (val === false) return '关闭';
+      return '跟随全局设置';
+    }
+    if (field === 'promptProfile') {
+      const opt = PROMPT_PROFILE_OPTIONS.find((item) => item.value === (val || ''));
+      return opt ? opt.label : String(val);
+    }
+    if (field === 'prompt') {
+      return val && String(val).trim() ? String(val) : '（跟随系统默认模板）';
+    }
+    if (val === null || val === undefined || val === '') {
+      return '（未设置 / 继承默认）';
+    }
+    return String(val);
+  };
+
+  const layout = {
+    labelCol: { span: 8 },
+    wrapperCol: { span: 16 },
   };
 
   const defaultTips = [
@@ -693,56 +1113,63 @@ const AgentForm: React.FC<Props> = ({
     Boolean(effectiveChatAppConfig?.[appKey]?.enable) &&
     !effectiveChatAppConfig?.[appKey]?.chatModelId;
 
-  const renderChatAppScene = (item: (typeof modelTypeOptions)[number]) => (
-    <div
-      key={item.value}
-      className={`${styles.pipelineScene} ${
-        currentChatModel === item.value ||
-        (item.value === 'QUERY_PLANNER' &&
-          [
-            'INTENT_ANALYSIS',
-            'QUERY_CLARIFICATION',
-            'QUERY_DECOMPOSE_NECESSITY',
-            'QUERY_DECOMPOSE',
-          ].includes(
-            currentChatModel,
-          )) ||
-        (item.value === 'QUERY_DECOMPOSE' && currentChatModel === 'QUERY_DECOMPOSE_NECESSITY')
-          ? styles.pipelineSceneActive
-          : ''
-      }`}
-      onClick={() => setCurrentChatModel(String(item.value))}
-    >
-      <div className={styles.pipelineSceneName}>
-        <span>{item.label}</span>
-        <Tooltip title={item.description}>
-          <QuestionCircleOutlined />
-        </Tooltip>
-        {item.value === 'SMALL_TALK' && smallTalkDependency.hasDependencyIssue && (
-          <Tooltip title={smallTalkDependency.warningText}>
-            <ExclamationCircleOutlined style={{ color: '#faad14' }} />
-          </Tooltip>
-        )}
-        {isCorrectorMissingModel(String(item.value)) && (
-          <Tooltip title="已开启该修正场景，但尚未选择应用模型，运行时将自动跳过">
-            <ExclamationCircleOutlined style={{ color: '#faad14' }} />
-          </Tooltip>
-        )}
-        {isMemoryReviewMissingModel(String(item.value)) && (
-          <Tooltip title="已开启「记忆启用评估」，但尚未选择应用模型，定时评估将自动安全跳过">
-            <ExclamationCircleOutlined style={{ color: '#faad14' }} />
-          </Tooltip>
-        )}
-      </div>
-      <FormItem
-        name={['chatAppConfig', item.value, 'enable']}
-        valuePropName="checked"
-        style={{ marginBottom: 0 }}
+  const renderChatAppScene = (item: (typeof modelTypeOptions)[number]) => {
+    const key = String(item.value);
+    const isDirty = dirtyAppKeys.includes(key);
+    return (
+      <div
+        key={item.value}
+        className={`${styles.pipelineScene} ${
+          currentChatModel === item.value ||
+          (item.value === 'QUERY_PLANNER' &&
+            [
+              'INTENT_ANALYSIS',
+              'QUERY_CLARIFICATION',
+              'QUERY_DECOMPOSE_NECESSITY',
+              'QUERY_DECOMPOSE',
+            ].includes(currentChatModel)) ||
+          (item.value === 'QUERY_DECOMPOSE' && currentChatModel === 'QUERY_DECOMPOSE_NECESSITY')
+            ? styles.pipelineSceneActive
+            : ''
+        }`}
+        onClick={() => setCurrentChatModel(key)}
       >
-        <Switch size="small" />
-      </FormItem>
-    </div>
-  );
+        <div className={styles.pipelineSceneName}>
+          {isDirty && (
+            <Tooltip title="该场景有未保存的修改">
+              <Badge status="processing" />
+            </Tooltip>
+          )}
+          <span>{item.label}</span>
+          <Tooltip title={item.description}>
+            <QuestionCircleOutlined />
+          </Tooltip>
+          {item.value === 'SMALL_TALK' && smallTalkDependency.hasDependencyIssue && (
+            <Tooltip title={smallTalkDependency.warningText}>
+              <ExclamationCircleOutlined style={{ color: '#faad14' }} />
+            </Tooltip>
+          )}
+          {isCorrectorMissingModel(key) && (
+            <Tooltip title="已开启该修正场景，但尚未选择应用模型，运行时将自动跳过">
+              <ExclamationCircleOutlined style={{ color: '#faad14' }} />
+            </Tooltip>
+          )}
+          {isMemoryReviewMissingModel(key) && (
+            <Tooltip title="已开启「记忆启用评估」，但尚未选择应用模型，定时评估将自动安全跳过">
+              <ExclamationCircleOutlined style={{ color: '#faad14' }} />
+            </Tooltip>
+          )}
+        </div>
+        <FormItem
+          name={['chatAppConfig', item.value, 'enable']}
+          valuePropName="checked"
+          style={{ marginBottom: 0 }}
+        >
+          <Switch size="small" />
+        </FormItem>
+      </div>
+    );
+  };
 
   const getChatAppScenes = (appKeys: string[]) =>
     appKeys.reduce<(typeof modelTypeOptions)[number][]>((scenes, appKey) => {
@@ -801,8 +1228,13 @@ const AgentForm: React.FC<Props> = ({
             </FormItem>
             <FormItem
               name={['visualConfig', 'promptProfile']}
-              label="提示词语言套件"
-              tooltip="控制未自定义提示词的场景加载哪套语言模板；选择「自动按数据集语言识别」时，将根据数据集名称、指标和维度语言自动选择中文(zh-cn)或英文(en-us)模板"
+              label={
+                <Space size={4}>
+                  <span>提示词语言套件</span>
+                  {isPromptProfileDirty && <Tag color="processing">已修改</Tag>}
+                </Space>
+              }
+              tooltip="控制未自定义提示词的场景加载哪套语言模板；属于影响输出的版本化配置，变更将随整包版本保存。"
             >
               <Select options={PROMPT_PROFILE_OPTIONS} placeholder="跟随系统全局配置" />
             </FormItem>
@@ -811,11 +1243,7 @@ const AgentForm: React.FC<Props> = ({
             </FormItem>
           </div>
           <div className={styles.nonVersionedFields}>
-            <FormItem
-              name="admins"
-              label="管理员"
-              // rules={[{ required: true, message: '请设定数据库连接管理者' }]}
-            >
+            <FormItem name="admins" label="管理员">
               <SelectTMEPerson placeholder="请邀请团队成员" />
             </FormItem>
             <FormItem tooltip="选择用户后，该助理只对所选用户可见" name="viewers" label="使用者">
@@ -860,21 +1288,80 @@ const AgentForm: React.FC<Props> = ({
       ),
     },
     {
-      label: '问答配置',
+      label: (
+        <Space size={4}>
+          <span>问答配置</span>
+          {dirtyAppKeys.length > 0 && <Badge count={dirtyAppKeys.length} size="small" />}
+        </Space>
+      ),
       key: 'modelConfig',
       children: (
         <div
           className={styles.agentFormContainer}
           style={{ width: '100%', maxWidth: '1200px', marginTop: 20 }}
         >
-          <div className={styles.pipelineTitle}>
-            <Space>
-              问答处理流水线 <MainTitleMark />
-            </Space>
-            <span className={styles.pipelineHint}>
-              按阶段配置，条件能力按需触发，并非每轮必经。
-            </span>
+          <div className={styles.pipelineToolbar}>
+            <div className={styles.pipelineTitle} style={{ marginBottom: 0 }}>
+              <Space>
+                问答处理流水线 <MainTitleMark />
+              </Space>
+              <span className={styles.pipelineHint}>
+                可跨多个节点自由编辑后一次性整包保存为不可变版本，供自动化评测对比与择优上线。
+              </span>
+            </div>
+            <div className={styles.batchModelBar}>
+              <SwapOutlined style={{ color: '#1677ff' }} />
+              <span className={styles.batchModelLabel}>批量设置模型：</span>
+              <Select
+                size="small"
+                style={{ width: 200 }}
+                placeholder="选择目标应用模型"
+                value={batchModelId}
+                onChange={setBatchModelId}
+                options={llmConfigListOptions}
+                allowClear
+              />
+              <Button size="small" onClick={() => handleBatchApplyModel('enabled')}>
+                应用到已启用场景
+              </Button>
+              <Button size="small" onClick={() => handleBatchApplyModel('all')}>
+                应用到全部场景
+              </Button>
+            </div>
           </div>
+
+          {(loadedFromVersion || versionedDirtyCount > 0) && editAgent?.id && (
+            <Alert
+              type={loadedFromVersion ? 'info' : 'warning'}
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                <Space wrap>
+                  {loadedFromVersion && (
+                    <span>当前编辑器已载入历史版本 v{loadedFromVersion} 的配置。</span>
+                  )}
+                  {versionedDirtyCount > 0 ? (
+                    <span>
+                      当前共有 <strong>{versionedDirtyCount}</strong> 项输出配置未保存
+                      {dirtyAppKeys.length > 0 && `（涉及 ${dirtyAppKeys.length} 个问答场景`}
+                      {isToolsDirty && `${dirtyAppKeys.length > 0 ? '、' : '（'}工具配置`}
+                      {isPromptProfileDirty &&
+                        `${dirtyAppKeys.length > 0 || isToolsDirty ? '、' : '（'}提示词语言套件`}
+                      {versionedDirtyCount > 0 && '）'}
+                    </span>
+                  ) : (
+                    <span>配置与当前线上生效版本一致。</span>
+                  )}
+                </Space>
+              }
+              action={
+                <Button size="small" icon={<UndoOutlined />} onClick={handleResetVersionedChanges}>
+                  撤销修改
+                </Button>
+              }
+            />
+          )}
+
           <div className={styles.pipelineLayout}>
             <div className={styles.pipelineNavigation}>
               {CHAT_APP_PIPELINE_GROUPS.map((group, index) => {
@@ -905,7 +1392,9 @@ const AgentForm: React.FC<Props> = ({
                       <div className={styles.pipelineDependencyFlow}>
                         <div className={styles.pipelineDependencyItem}>
                           {renderChatAppScene(plannerScene)}
-                          <div className={`${styles.pipelineDependencyAdvanced} ${styles.pipelinePlannerAdvanced}`}>
+                          <div
+                            className={`${styles.pipelineDependencyAdvanced} ${styles.pipelinePlannerAdvanced}`}
+                          >
                             <span>主开关关闭时，仍遵循旧场景配置。</span>
                             {scenes
                               .filter((item) => item.value !== 'QUERY_PLANNER')
@@ -917,6 +1406,7 @@ const AgentForm: React.FC<Props> = ({
                                   className={styles.pipelineAdvancedButton}
                                   onClick={() => setCurrentChatModel(String(item.value))}
                                 >
+                                  {dirtyAppKeys.includes(String(item.value)) ? '● ' : ''}
                                   {item.label}配置
                                 </Button>
                               ))}
@@ -935,6 +1425,7 @@ const AgentForm: React.FC<Props> = ({
                               className={styles.pipelineAdvancedButton}
                               onClick={() => setCurrentChatModel(String(necessityScene.value))}
                             >
+                              {dirtyAppKeys.includes(String(necessityScene.value)) ? '● ' : ''}
                               高级配置
                             </Button>
                           </div>
@@ -978,9 +1469,16 @@ const AgentForm: React.FC<Props> = ({
             <div className={styles.pipelineEditor}>
               <div className={styles.pipelineEditorHeader}>
                 <div className={styles.pipelineEditorTitle}>
-                  {isDecomposeNecessityConfig
-                    ? '拆解必要性判定 · 高级配置'
-                    : selectedChatApp?.label || '场景配置'}
+                  <Space>
+                    <span>
+                      {isDecomposeNecessityConfig
+                        ? '拆解必要性判定 · 高级配置'
+                        : selectedChatApp?.label || '场景配置'}
+                    </span>
+                    {currentChatModel && dirtyAppKeys.includes(currentChatModel) && (
+                      <Tag color="processing">已修改</Tag>
+                    )}
+                  </Space>
                 </div>
                 <div className={styles.pipelineStageDescription}>
                   {isDecomposeNecessityConfig
@@ -1011,7 +1509,7 @@ const AgentForm: React.FC<Props> = ({
                         showIcon
                         style={{ marginBottom: 16 }}
                         message="尚未选择应用模型"
-                        description="「记忆启用评估」已开启，但未绑定应用模型；后台定时评估将自动安全跳过，请在下方选择应用模型并发布生效。"
+                        description="「记忆启用评估」已开启，但未绑定应用模型；后台定时评估将自动安全跳过，请在下方选择应用模型后保存。"
                       />
                     )}
                     {item.value === 'SMALL_TALK' && smallTalkDependency.smallTalkEnabled && (
@@ -1228,77 +1726,78 @@ const AgentForm: React.FC<Props> = ({
                         </FormItem>
                       </>
                     )}
-                    {item.value !== 'QUERY_PLANNER' && (() => {
-                      const currentPromptValue =
-                        watchedChatAppConfig?.[item.value]?.prompt ?? '';
-                      const sysDefaultPrompt = systemDefaultPrompts[item.value] || '';
-                      const isFollowingSystem =
-                        !currentPromptValue.trim() ||
-                        (Boolean(sysDefaultPrompt) && currentPromptValue === sysDefaultPrompt);
-                      const setPromptValue = (nextPrompt: string) => {
-                        const curItem = form.getFieldValue(['chatAppConfig', item.value]) || {};
-                        form.setFieldsValue({
-                          chatAppConfig: {
-                            [item.value]: {
-                              ...curItem,
-                              prompt: nextPrompt,
+                    {item.value !== 'QUERY_PLANNER' &&
+                      (() => {
+                        const currentPromptValue =
+                          watchedChatAppConfig?.[item.value]?.prompt ?? '';
+                        const sysDefaultPrompt = systemDefaultPrompts[item.value] || '';
+                        const isFollowingSystem =
+                          !currentPromptValue.trim() ||
+                          (Boolean(sysDefaultPrompt) && currentPromptValue === sysDefaultPrompt);
+                        const setPromptValue = (nextPrompt: string) => {
+                          const curItem = form.getFieldValue(['chatAppConfig', item.value]) || {};
+                          form.setFieldsValue({
+                            chatAppConfig: {
+                              [item.value]: {
+                                ...curItem,
+                                prompt: nextPrompt,
+                              },
                             },
-                          },
-                        });
-                      };
-                      return (
-                        <FormItem>
-                          <div className={styles.promptToolbar}>
-                            <Space size={6} align="center">
-                              <span className={styles.promptLabel}>提示词模板</span>
-                              <Tooltip
-                                overlayInnerStyle={{ width: 400 }}
-                                title={
-                                  <>
-                                    {getPromptVariableTips(String(item.value)).map((tip) => (
-                                      <div key={tip}>{tip}</div>
-                                    ))}
-                                  </>
-                                }
-                              >
-                                <QuestionCircleOutlined className={styles.promptHelpIcon} />
-                              </Tooltip>
-                              <Tag
-                                color={isFollowingSystem ? 'green' : 'blue'}
-                                style={{ marginRight: 0 }}
-                              >
-                                {isFollowingSystem ? '跟随系统默认' : '已自定义覆盖'}
-                              </Tag>
-                            </Space>
-                            {currentPromptValue.trim() ? (
-                              <Button
-                                size="small"
-                                icon={<UndoOutlined />}
-                                onClick={() => setPromptValue('')}
-                              >
-                                恢复跟随系统默认
-                              </Button>
-                            ) : (
-                              sysDefaultPrompt && (
+                          });
+                        };
+                        return (
+                          <FormItem>
+                            <div className={styles.promptToolbar}>
+                              <Space size={6} align="center">
+                                <span className={styles.promptLabel}>提示词模板</span>
+                                <Tooltip
+                                  overlayInnerStyle={{ width: 400 }}
+                                  title={
+                                    <>
+                                      {getPromptVariableTips(String(item.value)).map((tip) => (
+                                        <div key={tip}>{tip}</div>
+                                      ))}
+                                    </>
+                                  }
+                                >
+                                  <QuestionCircleOutlined className={styles.promptHelpIcon} />
+                                </Tooltip>
+                                <Tag
+                                  color={isFollowingSystem ? 'green' : 'blue'}
+                                  style={{ marginRight: 0 }}
+                                >
+                                  {isFollowingSystem ? '跟随系统默认' : '已自定义覆盖'}
+                                </Tag>
+                              </Space>
+                              {currentPromptValue.trim() ? (
                                 <Button
                                   size="small"
-                                  icon={<EditOutlined />}
-                                  onClick={() => setPromptValue(sysDefaultPrompt)}
+                                  icon={<UndoOutlined />}
+                                  onClick={() => setPromptValue('')}
                                 >
-                                  载入系统模板并自定义
+                                  恢复跟随系统默认
                                 </Button>
-                              )
-                            )}
-                          </div>
-                          <FormItem name={['chatAppConfig', item.value, 'prompt']} noStyle>
-                            <Input.TextArea
-                              style={{ minHeight: 600 }}
-                              placeholder="留空即跟随系统默认模板（随提示词语言套件与外部 .md 热重载自动生效）；如需为当前助理单独定制，请直接输入或点击上方「载入系统模板并自定义」。"
-                            />
+                              ) : (
+                                sysDefaultPrompt && (
+                                  <Button
+                                    size="small"
+                                    icon={<EditOutlined />}
+                                    onClick={() => setPromptValue(sysDefaultPrompt)}
+                                  >
+                                    载入系统模板并自定义
+                                  </Button>
+                                )
+                              )}
+                            </div>
+                            <FormItem name={['chatAppConfig', item.value, 'prompt']} noStyle>
+                              <Input.TextArea
+                                style={{ minHeight: 600 }}
+                                placeholder="留空即跟随系统默认模板（随提示词语言套件与外部 .md 热重载自动生效）；如需为当前助理单独定制，请直接输入或点击上方「载入系统模板并自定义」。"
+                              />
+                            </FormItem>
                           </FormItem>
-                        </FormItem>
-                      );
-                    })()}
+                        );
+                      })()}
                   </div>
                 );
               })}
@@ -1308,9 +1807,22 @@ const AgentForm: React.FC<Props> = ({
       ),
     },
     {
-      label: '工具配置',
+      label: (
+        <Space size={4}>
+          <span>工具配置</span>
+          {isToolsDirty && <Badge status="processing" />}
+        </Space>
+      ),
       key: 'tools',
-      children: <ToolsSection currentAgent={editAgent} onSaveAgent={onSaveAgent} />,
+      children: (
+        <ToolsSection
+          currentAgent={editAgent}
+          tools={tools}
+          createModalOpen={createToolModalOpen}
+          onCloseCreateModal={() => setCreateToolModalOpen(false)}
+          onToolsChange={setTools}
+        />
+      ),
     },
     {
       label: '记忆管理',
@@ -1320,11 +1832,28 @@ const AgentForm: React.FC<Props> = ({
     {
       label: '权限管理',
       key: 'permissonSetting',
-      children: <PermissionSection currentAgent={editAgent} onSaveAgent={onSaveAgent} />,
+      children: (
+        <PermissionSection
+          currentAgent={editAgent}
+          onSaveAgent={onSaveAgent}
+          onRefreshAgent={onRefreshAgent}
+        />
+      ),
     },
   ];
 
-  const activeChatAppVersion = chatAppVersions.find((version) => version.status === 'active');
+  const showUnifiedVersionBar =
+    Boolean(editAgent?.id) && activeKey !== 'memory' && activeKey !== 'permissonSetting';
+  const showCandidateAction =
+    showUnifiedVersionBar &&
+    (activeKey === 'modelConfig' || activeKey === 'tools' || versionedDirtyCount > 0);
+
+  const versionSelectOptions = agentVersions.map((v) => ({
+    label: `v${v.version}${v.status === 'active' ? ' (生效中)' : ''}${
+      v.remark ? ` · ${v.remark}` : ''
+    }`,
+    value: v.version,
+  }));
 
   return (
     <Form
@@ -1338,74 +1867,73 @@ const AgentForm: React.FC<Props> = ({
     >
       <Tabs
         tabBarExtraContent={
-          <Space>
-            {activeKey !== 'memory' &&
-              activeKey !== 'permissonSetting' &&
-              activeKey !== 'modelConfig' &&
-              !(activeKey === 'basic' && editAgent?.id) && (
-                <Button
-                  type="primary"
-                  loading={saveLoading}
-                  onClick={() => {
-                    onOk();
-                  }}
-                >
-                  {editAgent?.id ? '保存草稿' : '保 存'}
-                </Button>
-              )}
-            {activeKey === 'basic' && editAgent?.id && (
-              <div className={styles.versionActions}>
-                <Button className={styles.versionActionButton} loading={saveLoading} onClick={onOk}>
-                  保存草稿
-                </Button>
-                <span className={styles.versionActionDivider} aria-hidden="true" />
-                <Button
-                  className={styles.versionActionButton}
-                  icon={<HistoryOutlined />}
-                  onClick={() => {
-                    setVersionHistoryVisible(true);
-                    setVersionDetail(undefined);
-                    refreshAgentVersions();
-                  }}
-                >
-                  当前生效版本：{activeAgentVersion ? `v${activeAgentVersion}` : '未发布'}
-                </Button>
-              </div>
-            )}
-            {activeKey === 'modelConfig' && editAgent?.id && (
-              <div className={styles.versionActions}>
-                <Button
-                  className={styles.versionActionButton}
-                  loading={chatAppAction === 'save'}
-                  disabled={Boolean(chatAppAction)}
-                  onClick={saveCurrentChatAppDraft}
-                >
-                  保存草稿
-                </Button>
-                <span className={styles.versionActionDivider} aria-hidden="true" />
-                <Button
-                  className={styles.versionActionButton}
-                  icon={<HistoryOutlined />}
-                  disabled={Boolean(chatAppAction)}
-                  onClick={() => {
-                    setChatAppVersionHistoryVisible(true);
-                    refreshChatAppVersions();
-                  }}
-                >
-                  当前生效版本：
-                  {activeChatAppVersion ? `v${activeChatAppVersion.version}` : '未发布'}
-                </Button>
-              </div>
-            )}
+          <Space size={8} wrap>
             {activeKey === 'tools' && (
               <Button
-                type="primary"
                 onClick={() => {
-                  onCreateToolBtnClick?.();
+                  setCreateToolModalOpen(true);
                 }}
               >
                 <PlusOutlined /> 新增工具
               </Button>
+            )}
+            {!editAgent?.id && activeKey !== 'memory' && activeKey !== 'permissonSetting' && (
+              <Button
+                type="primary"
+                loading={saveAction === 'create'}
+                onClick={() => handleSave(true)}
+              >
+                保 存
+              </Button>
+            )}
+            {showUnifiedVersionBar && (
+              <div className={styles.unifiedVersionBar}>
+                {showCandidateAction && (
+                  <Input
+                    size="small"
+                    className={styles.versionRemarkInput}
+                    placeholder="实验备注（可选，如 模型B+SC3）"
+                    maxLength={200}
+                    value={versionRemark}
+                    onChange={(e) => setVersionRemark(e.target.value)}
+                  />
+                )}
+                {showCandidateAction && (
+                  <Tooltip title="生成不可变候选快照供批量自动化评测对比，不影响当前线上生效版本">
+                    <Button
+                      size="small"
+                      icon={<SaveOutlined />}
+                      loading={saveAction === 'snapshot'}
+                      disabled={Boolean(saveAction)}
+                      onClick={() => handleSave(false)}
+                    >
+                      存为候选版本
+                    </Button>
+                  </Tooltip>
+                )}
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<CheckCircleOutlined />}
+                  loading={saveAction === 'activate' || saveAction === 'basic'}
+                  disabled={Boolean(saveAction)}
+                  onClick={() => handleSave(true)}
+                >
+                  {activeKey === 'basic' && versionedDirtyCount === 0
+                    ? '保存基本信息'
+                    : versionedDirtyCount > 0
+                    ? `保存并生效 (${versionedDirtyCount})`
+                    : '保存并生效'}
+                </Button>
+                <Button
+                  size="small"
+                  icon={<HistoryOutlined />}
+                  disabled={Boolean(saveAction)}
+                  onClick={handleOpenVersionDrawer}
+                >
+                  版本管理：{activeAgentVersion ? `v${activeAgentVersion}` : '未初始化'}
+                </Button>
+              </div>
             )}
           </Space>
         }
@@ -1416,113 +1944,225 @@ const AgentForm: React.FC<Props> = ({
         }}
         items={formTabList}
       />
+
       <Drawer
-        title="Agent 版本历史"
-        width={720}
+        title="助理配置版本管理与对比"
+        width={820}
         open={versionHistoryVisible}
         onClose={() => setVersionHistoryVisible(false)}
       >
-        <Space direction="vertical" style={{ width: '100%' }}>
-          <div>当前生效版本：{activeAgentVersion ? `v${activeAgentVersion}` : '尚无发布版本'}</div>
-          {agentVersions.map((version) => (
-            <div key={version.version}>
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            message={
               <Space>
-                <span>v{version.version}</span>
-                <Tag color={version.status === 'active' ? 'green' : 'default'}>
-                  {version.status}
-                </Tag>
-                <span>{version.createdBy}</span>
-                <span>{version.createdAt}</span>
-                <Button type="link" onClick={() => showVersionDetail(version.version)}>
-                  查看差异
-                </Button>
-                {version.status === 'draft' && (
-                  <Button
-                    type="link"
-                    onClick={async () => {
-                      await publishAgentVersion(editAgent!.id!, version.version);
-                      setDraftAgentVersion(undefined);
-                      await onRefreshAgent(editAgent!.id!);
-                      await refreshAgentVersions();
-                    }}
-                  >
-                    发布
-                  </Button>
-                )}
-                {version.status === 'archived' && (
-                  <Button
-                    type="link"
-                    onClick={async () => {
-                      await rollbackAgentVersion(editAgent!.id!, version.version);
-                      await onRefreshAgent(editAgent!.id!);
-                      await refreshAgentVersions();
-                    }}
-                  >
-                    回滚
-                  </Button>
-                )}
+                <span>
+                  当前线上生效版本：
+                  <strong>{activeAgentVersion ? `v${activeAgentVersion}` : '暂无'}</strong>
+                </span>
+                <span>·</span>
+                <span>共 {agentVersions.length} 个不可变整包版本（评测接口可传 agentVersion 指定任意版本执行）</span>
               </Space>
-            </div>
-          ))}
-          {versionDetail && (
-            <pre style={{ maxHeight: 420, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
-              {JSON.stringify(versionDetail.diff, null, 2)}
-            </pre>
-          )}
-        </Space>
-      </Drawer>
-      <Drawer
-        title="应用场景版本历史"
-        width={720}
-        open={chatAppVersionHistoryVisible}
-        onClose={() => setChatAppVersionHistoryVisible(false)}
-      >
-        <Space direction="vertical" style={{ width: '100%' }}>
-          <div>
-            当前生效版本：
-            {activeChatAppVersion ? `v${activeChatAppVersion.version}` : '尚无发布版本'}
+            }
+          />
+
+          <div className={styles.versionList}>
+            {agentVersions.length === 0 ? (
+              <Empty description="暂无版本记录" />
+            ) : (
+              agentVersions.map((version) => {
+                const isActive = version.status === 'active';
+                return (
+                  <div
+                    key={version.version}
+                    className={`${styles.versionRow} ${isActive ? styles.versionRowActive : ''}`}
+                  >
+                    <div className={styles.versionRowMain}>
+                      <Space size={8} wrap>
+                        <strong className={styles.versionNumber}>v{version.version}</strong>
+                        <Tag color={isActive ? 'green' : 'default'}>
+                          {isActive ? '生效中' : '候选快照'}
+                        </Tag>
+                        {version.remark && (
+                          <span className={styles.versionRemarkText}>{version.remark}</span>
+                        )}
+                      </Space>
+                      <div className={styles.versionRowMeta}>
+                        <span>{version.createdBy || 'system'}</span>
+                        <span>·</span>
+                        <span>{version.createdAt}</span>
+                      </div>
+                    </div>
+                    <Space size={4}>
+                      {!isActive && activeAgentVersion && (
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<DiffOutlined />}
+                          onClick={() => {
+                            setDiffBaseVersion(activeAgentVersion);
+                            setDiffTargetVersion(version.version);
+                            loadDiff(activeAgentVersion, version.version);
+                          }}
+                        >
+                          与生效版对比
+                        </Button>
+                      )}
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => handleLoadVersionIntoEditor(version.version)}
+                      >
+                        载入编辑
+                      </Button>
+                      {!isActive && (
+                        <Button
+                          type="primary"
+                          ghost
+                          size="small"
+                          loading={activatingVersion === version.version}
+                          onClick={() => {
+                            Modal.confirm({
+                              title: `将 v${version.version} 设为当前生效版本？`,
+                              content:
+                                '整套工具与问答流水线配置将原子切换为该版本并立即对线上生效。',
+                              okText: '确认切换',
+                              cancelText: '取消',
+                              onOk: () => handleActivateVersion(version.version),
+                            });
+                          }}
+                        >
+                          设为当前生效
+                        </Button>
+                      )}
+                    </Space>
+                  </div>
+                );
+              })
+            )}
           </div>
-          {chatAppVersions.map((version) => (
-            <div key={version.version}>
-              <Space>
-                <span>v{version.version}</span>
-                <Tag color={version.status === 'active' ? 'green' : 'default'}>
-                  {version.status}
-                </Tag>
-                <span>{version.createdBy}</span>
-                <span>{version.createdAt}</span>
-                {version.status === 'draft' && (
-                  <>
-                    <Button
-                      type="link"
-                      disabled={Boolean(chatAppAction)}
-                      onClick={() => editChatAppDraft(version)}
+
+          {agentVersions.length >= 2 && (
+            <Card
+              size="small"
+              title={
+                <Space>
+                  <DiffOutlined />
+                  <span>版本结构化差异对比</span>
+                </Space>
+              }
+              extra={
+                <Space size={8}>
+                  <span>基准：</span>
+                  <Select
+                    size="small"
+                    style={{ width: 200 }}
+                    value={diffBaseVersion}
+                    options={versionSelectOptions}
+                    onChange={(val) => {
+                      setDiffBaseVersion(val);
+                      loadDiff(val, diffTargetVersion);
+                    }}
+                  />
+                  <span>对比：</span>
+                  <Select
+                    size="small"
+                    style={{ width: 200 }}
+                    value={diffTargetVersion}
+                    options={versionSelectOptions}
+                    onChange={(val) => {
+                      setDiffTargetVersion(val);
+                      loadDiff(diffBaseVersion, val);
+                    }}
+                  />
+                </Space>
+              }
+              loading={diffLoading}
+            >
+              {!versionDiff ? (
+                <Empty description="请选择两个版本进行对比" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              ) : !versionDiff.hasChanges ? (
+                <Alert type="success" showIcon message="两个版本的输出配置完全一致" />
+              ) : (
+                <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                  {versionDiff.promptProfileDiff && (
+                    <Card size="small" type="inner" title="提示词语言套件">
+                      <Space>
+                        <Tag>{formatDiffValue('promptProfile', versionDiff.promptProfileDiff.before)}</Tag>
+                        <span>→</span>
+                        <Tag color="blue">
+                          {formatDiffValue('promptProfile', versionDiff.promptProfileDiff.after)}
+                        </Tag>
+                      </Space>
+                    </Card>
+                  )}
+
+                  {versionDiff.toolConfigDiff && (
+                    <Card size="small" type="inner" title="工具配置变更">
+                      <Descriptions size="small" column={1} bordered>
+                        <Descriptions.Item label={`v${versionDiff.baseVersion}`}>
+                          <pre className={styles.diffPre}>
+                            {JSON.stringify(versionDiff.toolConfigDiff.before, null, 2)}
+                          </pre>
+                        </Descriptions.Item>
+                        <Descriptions.Item label={`v${versionDiff.targetVersion}`}>
+                          <pre className={styles.diffPre}>
+                            {JSON.stringify(versionDiff.toolConfigDiff.after, null, 2)}
+                          </pre>
+                        </Descriptions.Item>
+                      </Descriptions>
+                    </Card>
+                  )}
+
+                  {Object.entries(versionDiff.chatAppDiffs || {}).map(([appKey, fields]) => (
+                    <Card
+                      key={appKey}
+                      size="small"
+                      type="inner"
+                      title={getSceneLabel(appKey)}
                     >
-                      编辑草稿
-                    </Button>
-                    <Button
-                      type="link"
-                      loading={chatAppAction === 'publish'}
-                      disabled={Boolean(chatAppAction)}
-                      onClick={() => publishChatAppVersionByNumber(version.version)}
-                    >
-                      发布
-                    </Button>
-                  </>
-                )}
-                {version.status === 'archived' && (
-                  <Button
-                    type="link"
-                    loading={chatAppAction === 'rollback'}
-                    disabled={Boolean(chatAppAction)}
-                    onClick={() => rollbackChatAppVersionByNumber(version.version)}
-                  >
-                    回滚
-                  </Button>
-                )}
-              </Space>
-            </div>
-          ))}
+                      <Descriptions size="small" column={1} bordered>
+                        {Object.entries(fields).map(([fieldName, change]) => (
+                          <Descriptions.Item
+                            key={fieldName}
+                            label={FIELD_LABELS[fieldName] || fieldName}
+                          >
+                            {fieldName === 'prompt' ? (
+                              <div className={styles.promptDiffGrid}>
+                                <div>
+                                  <div className={styles.promptDiffHeader}>
+                                    v{versionDiff.baseVersion}
+                                  </div>
+                                  <pre className={styles.diffPre}>
+                                    {formatDiffValue('prompt', change.before)}
+                                  </pre>
+                                </div>
+                                <div>
+                                  <div className={styles.promptDiffHeader}>
+                                    v{versionDiff.targetVersion}
+                                  </div>
+                                  <pre className={styles.diffPre}>
+                                    {formatDiffValue('prompt', change.after)}
+                                  </pre>
+                                </div>
+                              </div>
+                            ) : (
+                              <Space wrap>
+                                <Tag>{formatDiffValue(fieldName, change.before)}</Tag>
+                                <span>→</span>
+                                <Tag color="blue">{formatDiffValue(fieldName, change.after)}</Tag>
+                              </Space>
+                            )}
+                          </Descriptions.Item>
+                        ))}
+                      </Descriptions>
+                    </Card>
+                  ))}
+                </Space>
+              )}
+            </Card>
+          )}
         </Space>
       </Drawer>
     </Form>

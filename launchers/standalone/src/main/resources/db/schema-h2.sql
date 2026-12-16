@@ -572,10 +572,16 @@ CREATE TABLE IF NOT EXISTS s2_agent_version (
     version INT NOT NULL,
     status VARCHAR(16) NOT NULL,
     snapshot CLOB NOT NULL,
+    remark VARCHAR(500),
+    content_hash VARCHAR(64),
     created_by VARCHAR(64),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uk_agent_version UNIQUE (agent_id, version)
+    active_flag INT GENERATED ALWAYS AS (CASE WHEN status = 'active' THEN 1 ELSE NULL END),
+    CONSTRAINT uk_agent_version UNIQUE (agent_id, version),
+    CONSTRAINT uk_agent_version_active UNIQUE (agent_id, active_flag)
 );
+ALTER TABLE s2_agent_version ADD COLUMN IF NOT EXISTS remark VARCHAR(500);
+ALTER TABLE s2_agent_version ADD COLUMN IF NOT EXISTS content_hash VARCHAR(64);
 
 CREATE TABLE IF NOT EXISTS s2_chat_app_config (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

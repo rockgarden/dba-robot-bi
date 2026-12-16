@@ -12,4 +12,7 @@ public class ChatPaseAndExecuteReq {
 
     private String query;
 
+    /** Optional immutable Agent configuration version for offline batch evaluation. */
+    private Integer agentVersion;
+
 }

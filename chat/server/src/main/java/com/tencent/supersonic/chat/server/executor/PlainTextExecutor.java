@@ -108,11 +108,18 @@ public class PlainTextExecutor implements ChatQueryExecutor {
 
     private Agent resolveAgent(ExecuteContext executeContext) {
         Agent contextAgent = executeContext.getAgent();
+        Integer pinnedVersion = executeContext.getRequest() != null
+                ? executeContext.getRequest().getAgentVersion() : null;
+        if (pinnedVersion == null && contextAgent != null) {
+            pinnedVersion = contextAgent.getConfigVersion();
+        }
         if (contextAgent != null && contextAgent.getId() != null) {
             try {
                 AgentService agentService = ContextUtils.getBean(AgentService.class);
                 if (agentService != null) {
-                    Agent fresh = agentService.getAgent(contextAgent.getId());
+                    Agent fresh = pinnedVersion != null
+                            ? agentService.getAgent(contextAgent.getId(), pinnedVersion)
+                            : agentService.getAgent(contextAgent.getId());
                     if (fresh != null) {
                         return fresh;
                     }

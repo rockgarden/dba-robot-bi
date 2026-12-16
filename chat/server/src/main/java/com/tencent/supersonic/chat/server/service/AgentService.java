@@ -19,6 +19,8 @@ public interface AgentService {
 
     Agent getAgent(Integer id);
 
+    Agent getAgent(Integer id, Integer version);
+
     void refreshAgentExamples(Integer id);
 
     void deleteAgent(Integer id);

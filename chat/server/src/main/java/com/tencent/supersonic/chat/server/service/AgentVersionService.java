@@ -2,6 +2,8 @@ package com.tencent.supersonic.chat.server.service;
 
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentVersionDO;
+import com.tencent.supersonic.chat.server.pojo.AgentVersionCreateReq;
+import com.tencent.supersonic.chat.server.pojo.AgentVersionDiffResp;
 import com.tencent.supersonic.common.pojo.User;
 
 import java.util.List;
@@ -13,9 +15,14 @@ public interface AgentVersionService {
 
     Map<String, Object> getVersionDetail(Integer agentId, Integer version, User user);
 
-    AgentVersionDO saveDraft(Agent agent, Integer version, User user);
+    AgentVersionDiffResp diffVersions(Integer agentId, Integer baseVersion, Integer targetVersion,
+            User user);
 
-    void publish(Integer agentId, Integer version, User user);
+    AgentVersionDO createVersion(AgentVersionCreateReq req, User user);
 
-    void rollback(Integer agentId, Integer version, User user);
+    AgentVersionDO activateVersion(Integer agentId, Integer version, User user);
+
+    AgentVersionDO createInitialVersion(Agent agent, User user);
+
+    AgentVersionDO syncActiveVersionFromAgent(Agent agent, User user, String remark);
 }

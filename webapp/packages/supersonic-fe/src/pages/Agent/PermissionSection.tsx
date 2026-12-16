@@ -1,41 +1,62 @@
 import React, { useEffect, useState } from 'react';
-import { Form, Switch } from 'antd';
+import { Form, Switch, message } from 'antd';
 import SelectPartner from '@/components/SelectPartner';
 import SelectTMEPerson from '@/components/SelectTMEPerson';
 import FormItemTitle from '@/components/FormHelper/FormItemTitle';
 import styles from './style.less';
 import { AgentType } from './type';
+import { updateAgentNonVersionedFields } from './service';
 
 type Props = {
   currentAgent?: AgentType;
   onSaveAgent: (agent: AgentType, noTip?: boolean) => Promise<void>;
+  onRefreshAgent: (agentId: number) => Promise<void>;
 };
 
 const FormItem = Form.Item;
 
-const PermissionSection: React.FC<Props> = ({ currentAgent, onSaveAgent }) => {
+const PermissionSection: React.FC<Props> = ({ currentAgent, onSaveAgent, onRefreshAgent }) => {
   const [isOpenState, setIsOpenState] = useState(true);
   const [form] = Form.useForm();
 
   useEffect(() => {
     form.setFieldsValue({
       ...currentAgent,
+      isOpen: currentAgent?.isOpen === 1,
     });
     setIsOpenState(currentAgent?.isOpen === 1);
-  }, []);
+  }, [currentAgent?.id]);
 
   const saveAuth = async () => {
     const values = await form.validateFields();
     const { admins, adminOrgs, isOpen, viewOrgs = [], viewers = [] } = values;
+    const isOpenValue = isOpen ? 1 : 0;
+    if (currentAgent?.id) {
+      const { code } = await updateAgentNonVersionedFields({
+        id: currentAgent.id,
+        admins: admins || [],
+        adminOrgs: adminOrgs || [],
+        viewOrgs: viewOrgs || [],
+        viewers: viewers || [],
+        isOpen: isOpenValue,
+      });
+      if (code === 200) {
+        message.success('权限已保存');
+        await onRefreshAgent(currentAgent.id);
+      } else {
+        message.error('权限保存失败');
+      }
+      return;
+    }
     const agent = {
       ...(currentAgent || {}),
       admins,
       adminOrgs,
       viewOrgs,
       viewers,
-      isOpen: isOpen ? 1 : 0,
+      isOpen: isOpenValue,
     };
-    onSaveAgent(agent as any);
+    await onSaveAgent(agent as any);
   };
 
   return (

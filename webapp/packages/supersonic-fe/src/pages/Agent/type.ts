@@ -110,6 +110,7 @@ export type AgentType = {
   viewers?: string[];
   viewOrgs?: string[];
   isOpen: number;
+  configVersion?: number;
 };
 
 export type ModelType = {
