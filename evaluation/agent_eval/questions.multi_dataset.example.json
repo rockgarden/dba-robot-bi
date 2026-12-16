@@ -1,0 +1,39 @@
+{
+  "agentName": "多数据集查询助手",
+  "datasets": [
+    {
+      "dataset": "超音数数据集",
+      "questions": [
+        {
+          "id": "S2-01",
+          "question": "近7天超音数各部门的访问次数分别是多少？",
+          "tags": ["smoke", "single-dataset"],
+          "expected": {
+            "query_state": "SUCCESS"
+          }
+        },
+        {
+          "id": "S2-02",
+          "question": "最近14天 sales 部门的人均访问次数和总停留时长？",
+          "tags": ["smoke", "single-dataset", "multi-metric"],
+          "expected": {
+            "query_state": "SUCCESS"
+          }
+        }
+      ]
+    },
+    {
+      "dataset": "企业财报/收入数据集",
+      "questions": [
+        {
+          "id": "BIZ-01",
+          "question": "2024年哪些公司的收入超过250亿？按从高到低排序。",
+          "tags": ["smoke", "single-dataset", "filter-sort"],
+          "expected": {
+            "query_state": "SUCCESS"
+          }
+        }
+      ]
+    }
+  ]
+}
