@@ -7,7 +7,6 @@ import com.tencent.supersonic.headless.api.pojo.enums.VariableValueType;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
-import org.stringtemplate.v4.ST;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,13 +36,12 @@ public class SqlVariableParseUtils {
         if (CollectionUtils.isEmpty(sqlVariables)) {
             return sql;
         }
-        // 1. handle default variable value
+
         sqlVariables.forEach(variable -> {
             variables.put(variable.getName().trim(),
                     getValues(variable.getValueType(), variable.getDefaultValues()));
         });
 
-        // override by variable param
         if (!CollectionUtils.isEmpty(params)) {
             Map<String, List<SqlVariable>> map =
                     sqlVariables.stream().collect(Collectors.groupingBy(SqlVariable::getName));
@@ -67,12 +65,68 @@ public class SqlVariableParseUtils {
         return parse(sql, variables);
     }
 
+    /**
+     * 解析 SQL 字符串，替换变量占位符。
+     *
+     * <p>支持两种占位符：
+     * <ul>
+     *   <li>条件块 {@code $if(var)$...$endif$}：变量有值时保留内容，否则删除</li>
+     *   <li>简单变量 {@code $var$}：替换为变量值</li>
+     * </ul>
+     *
+     * @param sql 待解析的 SQL 字符串
+     * @param variables 变量映射表
+     * @return 替换后的 SQL 字符串
+     */
     public static String parse(String sql, Map<String, Object> variables) {
-        ST st = new ST(sql, delimiter, delimiter);
-        if (!CollectionUtils.isEmpty(variables)) {
-            variables.forEach(st::add);
+        if (StringUtils.isBlank(sql)) {
+            return sql;
         }
-        return st.render();
+        Map<String, Object> vars = variables == null ? new HashMap<>() : variables;
+        String result = replaceIfBlocks(sql, vars);
+        for (Map.Entry<String, Object> entry : vars.entrySet()) {
+            Object value = entry.getValue();
+            if (value instanceof List && ((List<?>) value).isEmpty()) {
+                value = null;
+            }
+            result = result.replace(delimiter + entry.getKey() + delimiter,
+                    value == null ? "" : String.valueOf(value));
+        }
+        result = result.replaceAll("\\$[a-zA-Z_][a-zA-Z0-9_]*\\$", "");
+        return result;
+    }
+
+    private static final String IF_START = "$if(";
+    private static final String IF_END = ")$";
+    private static final String ENDIF = "$endif$";
+
+    /**
+     * 替换 $if(var)$...$endif$ 条件块：
+     * 变量有值（非 null、非空字符串）时保留块内内容，否则整块删除
+     */
+    private static String replaceIfBlocks(String sql, Map<String, Object> variables) {
+        String result = sql;
+        int startIdx;
+        while ((startIdx = result.indexOf(IF_START)) >= 0) {
+            int varStart = startIdx + IF_START.length();
+            int varEnd = result.indexOf(IF_END, varStart);
+            if (varEnd < 0) {
+                break;
+            }
+            String varName = result.substring(varStart, varEnd);
+            int blockEnd = result.indexOf(ENDIF, varEnd + IF_END.length());
+            if (blockEnd < 0) {
+                break;
+            }
+            Object value = variables.get(varName);
+            boolean truthy = value != null && !StringUtils.isEmpty(String.valueOf(value))
+                    && !(value instanceof List && ((List<?>) value).isEmpty());
+            String blockContent = result.substring(varEnd + IF_END.length(), blockEnd);
+            String replacement = truthy ? blockContent : "";
+            result = result.substring(0, startIdx) + replacement
+                    + result.substring(blockEnd + ENDIF.length());
+        }
+        return result;
     }
 
     public static List<String> getValues(VariableValueType valueType, List<Object> values) {

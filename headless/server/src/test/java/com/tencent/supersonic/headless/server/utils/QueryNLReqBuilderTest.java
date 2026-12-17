@@ -11,16 +11,14 @@ import com.tencent.supersonic.common.util.DateModeUtils;
 import com.tencent.supersonic.common.util.SqlFilterUtils;
 import com.tencent.supersonic.headless.api.pojo.request.QuerySqlReq;
 import com.tencent.supersonic.headless.api.pojo.request.QueryStructReq;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.testng.Assert;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
-/** QueryNLReqBuilderTest */
 class QueryNLReqBuilderTest {
 
     @Test
@@ -51,17 +49,9 @@ class QueryNLReqBuilderTest {
         queryStructReq.setOrders(orders);
 
         QuerySqlReq querySQLReq = queryStructReq.convert();
-        // queryStructReq.setQueryType(QueryType.AGGREGATE);
-        Assert.assertEquals("SELECT department, SUM(pv) FROM `内容库` "
+        Assertions.assertEquals("SELECT department, SUM(pv) FROM `内容库` "
                 + "WHERE (sys_imp_date IN ('2023-08-01')) GROUP "
                 + "BY department ORDER BY uv LIMIT 500 OFFSET 0", querySQLReq.getSql());
-
-        // queryStructReq.setQueryType(QueryType.DETAIL);
-        // querySQLReq = queryStructReq.convert();
-        // Assert.assertEquals(
-        // "SELECT department, pv FROM `内容库` WHERE (sys_imp_date IN ('2023-08-01')) "
-        // + "ORDER BY uv LIMIT 500 OFFSET 0",
-        // querySQLReq.getSql());
     }
 
     private void init() {
