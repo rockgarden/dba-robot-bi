@@ -120,10 +120,13 @@ public class ChatQueryController {
      * @param response HttpServletResponse
      */
     @GetMapping("/export/{queryId}")
-    public void exportQueryResult(@PathVariable Long queryId, HttpServletResponse response) {
-        // 1. 根据queryId获取查询结果（实际项目中从数据库或缓存获取）
-        QueryResult queryResult = chatQueryService.executeNoLimit(queryId);
-        chatQueryService.exportExcel(queryId,queryResult,response);
+    public void exportQueryResult(@PathVariable Long queryId,
+            @RequestParam(value = "parseId", required = false) Integer parseId,
+            HttpServletRequest request, HttpServletResponse response) {
+        // 1. 以当前登录用户、按当前展示的解析重跑查询，保证导出内容与用户可见的数据一致
+        QueryResult queryResult = chatQueryService.executeNoLimit(queryId,
+                UserHolder.findUser(request, response), parseId);
+        chatQueryService.exportExcel(queryId, queryResult, response);
 
     }
 

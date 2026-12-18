@@ -131,6 +131,28 @@ export function getExecuteSummary(
   });
 }
 
+/**
+ * 导出查询结果 Excel 的服务端重跑超时上限（10 分钟）。
+ * 导出会触发服务端重新执行查询，可能超过普通接口的 120s 默认超时；
+ * 放宽到 10 分钟避免假超时，同时挡住连接无限挂起。
+ */
+export const EXPORT_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * 导出查询结果为 Excel（xlsx），复用后端 ExcelExportUtil 导出链路。
+ * 后端会以当前登录用户重跑查询（parseId 指定展示中的解析，缺省为首个解析）并返回二进制文件流（responseType: blob）。
+ * 注意：后端出错时以 HTTP 200 + text/plain 返回错误信息，需由调用方按 MIME 识别。
+ */
+export function exportQueryExcel(queryId: number, parseId?: number): Promise<Blob> {
+  return axios.get<Blob, Blob>(
+    `${prefix}/chat/query/export/${queryId}${parseId != null ? `?parseId=${parseId}` : ''}`,
+    {
+      responseType: 'blob',
+      timeout: EXPORT_TIMEOUT_MS,
+    }
+  );
+}
+
 export function switchEntity(entityId: string, modelId?: number, chatId?: number) {
   return axios.post<any>(`${prefix}/chat/query/switchQuery`, {
     queryText: entityId,

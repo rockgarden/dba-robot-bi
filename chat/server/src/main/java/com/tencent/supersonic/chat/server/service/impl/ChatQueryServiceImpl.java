@@ -1972,6 +1972,16 @@ public class ChatQueryServiceImpl implements ChatQueryService {
 
     @Override
     public QueryResult executeNoLimit(Long queryId) {
+        return executeNoLimit(queryId, User.getDefaultUser());
+    }
+
+    @Override
+    public QueryResult executeNoLimit(Long queryId, User user) {
+        return executeNoLimit(queryId, user, null);
+    }
+
+    @Override
+    public QueryResult executeNoLimit(Long queryId, User user, Integer parseId) {
         ChatQueryDO chatQueryDO = chatManageService.getChatQueryDO(queryId);
         if(chatQueryDO==null){
             return null;
@@ -1981,8 +1991,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         chatExecuteReq.setQueryId(queryId);
         chatExecuteReq.setQueryText(chatQueryDO.getQueryText());
         chatExecuteReq.setAgentId(chatQueryDO.getAgentId());
-        chatExecuteReq.setParseId(1);
-        chatExecuteReq.setUser(User.getDefaultUser());
+        chatExecuteReq.setParseId(parseId != null ? parseId : 1);
+        chatExecuteReq.setUser(user != null ? user : User.getDefaultUser());
         QueryResult queryResult = new QueryResult();
         ExecuteContext executeContext = buildExecuteContext(chatExecuteReq);
         executeContext.setIsLimit(false);

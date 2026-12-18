@@ -22,6 +22,7 @@ import {
   switchEntity,
   getExecuteSummary,
   executeDecomposed,
+  exportQueryExcel,
 } from '../../service';
 import { PARSE_ERROR_TIP, PREFIX_CLS, SEARCH_EXCEPTION_TIP } from '../../common/constants';
 import { Alert, message, Spin } from 'antd';
@@ -37,7 +38,7 @@ import PipelineDebugPanel from './PipelineDebugPanel';
 import SimilarQuestionItem from './SimilarQuestionItem';
 import { AgentType } from '../../Chat/type';
 import dayjs, { Dayjs } from 'dayjs';
-import { exportCsvFile } from '../../utils/utils';
+import { buildExportFileName, CSV_MAX_EXPORT_ROWS, downloadBlob, exportCsvFile } from '../../utils/utils';
 import { useMethodRegister } from '../../hooks';
 import DecompositionResults from './DecompositionResults';
 
@@ -629,7 +630,7 @@ const ChatItem: React.FC<Props> = ({
     }
   };
 
-  const onExportData = () => {
+  const onExportData = async (format: 'csv' | 'xlsx' = 'csv') => {
     if (
       decompositionGroups.length > 0 ||
       data?.decompositionStatus ||
@@ -639,19 +640,62 @@ const ChatItem: React.FC<Props> = ({
       return;
     }
     const { queryColumns, queryResults } = data || {};
-    if (!!queryResults && !!queryColumns) {
-      const exportData = queryResults.map(item => {
-        return queryColumns.reduce((result, column) => {
-          result[column.name || column.nameEn] = item[column.nameEn];
-          return result;
-        }, {});
-      });
-      if (exportData.length === 0) {
+    if (!queryColumns || queryColumns.length === 0 || !queryResults || queryResults.length === 0) {
+      message.error('该条消息暂不支持该操作');
+      return;
+    }
+    const queryId = parseInfo?.queryId || data?.queryId || questionId;
+    if (format === 'xlsx') {
+      // Excel：复用后端 /chat/query/export/{queryId} 导出链路（服务端按当前展示的解析重新执行查询）
+      if (queryId == null) {
         message.error('该条消息暂不支持该操作');
         return;
       }
-      exportCsvFile(exportData);
+      try {
+        const blob: Blob = await exportQueryExcel(queryId, parseInfo?.id ?? 1);
+        // 后端出错时以 HTTP 200 + text/plain 返回错误信息，需按 MIME 识别
+        if (!blob.type || blob.type.startsWith('text/')) {
+          const errorText = await blob.text();
+          message.error(errorText || '导出失败');
+          return;
+        }
+        downloadBlob(blob, buildExportFileName(queryId, 'xlsx'));
+        message.success('Excel 已生成');
+      } catch (error: any) {
+        console.error('导出Excel失败', error);
+        if (error?.code === 'ECONNABORTED') {
+          message.error('导出超时，请稍后重试或缩小数据范围');
+        } else {
+          message.error('导出失败，请稍后重试');
+        }
+      }
+      return;
     }
+    // CSV：前端直出
+    // 表头：与后端 Excel 导出保持一致，列名带单位；列按顺序各自成列，同名显示名不再互相覆盖
+    const headers = queryColumns.map(column => {
+      const name = column.name || column.nameEn || '';
+      return column.unit ? `${name} (${column.unit})` : name;
+    });
+    // 数据行：按列顺序取值，空行直接跳过
+    const exportRows: any[][] = [];
+    for (const item of queryResults) {
+      if (item == null) {
+        continue;
+      }
+      exportRows.push(queryColumns.map(column => item[column.nameEn]));
+    }
+    if (exportRows.length === 0) {
+      message.error('该条消息暂不支持该操作');
+      return;
+    }
+    if (exportRows.length > CSV_MAX_EXPORT_ROWS) {
+      message.warning(`结果数据量较大，仅导出前 ${CSV_MAX_EXPORT_ROWS} 行`);
+    }
+    exportCsvFile(headers, exportRows, {
+      fileName: buildExportFileName(queryId, 'csv'),
+      maxRows: CSV_MAX_EXPORT_ROWS,
+    });
   };
 
   const onSelectQuestion = (question: SimilarQuestionType) => {
@@ -873,9 +917,7 @@ const ChatItem: React.FC<Props> = ({
                 queryId={parseInfo?.queryId || 0}
                 scoreValue={score}
                 isParserError={isParserError}
-                onExportData={() => {
-                  onExportData();
-                }}
+                onExportData={(format) => onExportData(format)}
                 isSimpleMode={isSimpleMode}
                 onReExecute={queryId => {
                   deleteQueryInfo(queryId);

@@ -6,7 +6,7 @@ import {
   RedoOutlined,
   FileJpgOutlined,
 } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Dropdown, Menu } from 'antd';
 import { CLS_PREFIX } from '../../common/constants';
 import { useContext, useState } from 'react';
 import classNames from 'classnames';
@@ -20,7 +20,7 @@ type Props = {
   isLastMessage?: boolean;
   isParserError?: boolean;
   isSimpleMode?: boolean;
-  onExportData?: () => void;
+  onExportData?: (format: 'csv' | 'xlsx') => void | Promise<void>;
   onReExecute?: (queryId: number) => void;
 };
 
@@ -36,6 +36,20 @@ const Tools: React.FC<Props> = ({
   const [score, setScore] = useState(scoreValue || 0);
   const [exportLoading, setExportLoading] = useState<boolean>(false);
   const prefixCls = `${CLS_PREFIX}-tools`;
+
+  const exportItems = [
+    { label: '导出 CSV（当前结果）', key: 'csv' },
+    { label: '导出 Excel（全量数据）', key: 'xlsx' },
+  ];
+
+  const handleExport = async (format: 'csv' | 'xlsx') => {
+    setExportLoading(true);
+    try {
+      await onExportData?.(format);
+    } finally {
+      setExportLoading(false);
+    }
+  };
 
   const like = () => {
     setScore(5);
@@ -65,21 +79,26 @@ const Tools: React.FC<Props> = ({
           <div className={`${prefixCls}-feedback-left`}>
             {!isParserError && (
               <>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setExportLoading(true);
-                    onExportData?.();
-                    setTimeout(() => {
-                      setExportLoading(false);
-                    }, 1000);
-                  }}
-                  type="text"
-                  loading={exportLoading}
+                <Dropdown
+                  overlay={
+                    <Menu
+                      items={exportItems}
+                      onClick={({ key }) => {
+                        // 只响应已知的导出格式，避免新增菜单项时被误当作导出格式
+                        if (key === 'csv' || key === 'xlsx') {
+                          handleExport(key);
+                        }
+                      }}
+                    />
+                  }
+                  trigger={['click']}
+                  disabled={exportLoading}
                 >
-                  <DownloadOutlined />
-                  <span className={`${prefixCls}-font-style`}>导出数据</span>
-                </Button>
+                  <Button size="small" type="text" loading={exportLoading}>
+                    <DownloadOutlined />
+                    <span className={`${prefixCls}-font-style`}>导出数据</span>
+                  </Button>
+                </Dropdown>
                 {!isSimpleMode && (
                   <Button
                     size="small"

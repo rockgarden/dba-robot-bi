@@ -35,5 +35,10 @@ public interface ChatQueryService {
             List<ChatPaseAndExecuteReq> chatPaseAndExecuteReqList, User user);
 
     QueryResult executeNoLimit(Long queryId);
+
+    QueryResult executeNoLimit(Long queryId, User user);
+
+    QueryResult executeNoLimit(Long queryId, User user, Integer parseId);
+
     void exportExcel(Long queryId,QueryResult queryResult, HttpServletResponse response);
 }

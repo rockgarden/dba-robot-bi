@@ -290,17 +290,13 @@ export function jsonParse(config: any, defaultReturn?: any) {
 }
 
 /**
- * 导出文本文件的函数
- * @param content - 要导出的文本内容
- * @param fileName - 导出的文件名
- * @param mimeType - 文件的 MIME 类型，默认为 'text/plain'
+ * 通用下载函数：将 Blob 以指定文件名触发浏览器下载
+ * @param blob - 文件内容（Blob）
+ * @param fileName - 下载文件名
  */
-export function exportTextFile(content: string, fileName: string, mimeType: string = 'text/plain') {
-  // 创建一个 Blob 对象
-  const blob = new Blob([content], { type: mimeType });
-
+export function downloadBlob(blob: Blob, fileName: string) {
   // 创建一个 URL 对象
-  const url = URL.createObjectURL(blob);
+  const url = window.URL.createObjectURL(blob);
 
   // 创建一个 <a> 元素
   const a = document.createElement('a');
@@ -315,32 +311,96 @@ export function exportTextFile(content: string, fileName: string, mimeType: stri
   document.body.removeChild(a);
 
   // 释放 URL 对象
-  URL.revokeObjectURL(url);
+  window.URL.revokeObjectURL(url);
 }
 
-function replacer(key: string, value: any) {
-  return value === null ? '' : value; // 将null值转换为空字符串
+/**
+ * 导出文本文件的函数
+ * @param content - 要导出的文本内容
+ * @param fileName - 导出的文件名
+ * @param mimeType - 文件的 MIME 类型，默认为 'text/plain'
+ */
+export function exportTextFile(content: string, fileName: string, mimeType: string = 'text/plain') {
+  downloadBlob(new Blob([content], { type: mimeType }), fileName);
 }
 
-export function exportCsvFile(data: any[]) {
-  // 生成CSV内容
-  const csvRows: any[] = [];
-  const headers = Object.keys(data[0]);
-  csvRows.push(headers.join(',')); // 添加表头
+/**
+ * 生成导出文件名：查询结果_[queryId_]<yyyyMMdd_HHmmss>.<ext>（与后端 Excel 导出一致）
+ * @param queryId - 查询 ID，可为空（为空时文件名不含 ID）
+ * @param ext - 文件扩展名，如 'csv' / 'xlsx'
+ */
+export function buildExportFileName(queryId: number | null | undefined, ext: string) {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const timestamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(
+    now.getHours()
+  )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `查询结果${queryId != null ? `_${queryId}` : ''}_${timestamp}.${ext}`;
+}
 
-  for (const row of data) {
-    csvRows.push(headers.map(header => JSON.stringify(row[header], replacer)).join(','));
+/**
+ * CSV 导出行数上限，与后端 Excel 导出保持一致，避免超大结果集全量拼串阻塞浏览器主线程
+ */
+export const CSV_MAX_EXPORT_ROWS = 100000;
+
+/**
+ * 公式注入防护：Excel 将单元格中以这些字符开头的内容当作公式执行，
+ * 对这类字符串统一加单引号前缀，使其按纯文本展示。
+ */
+const CSV_FORMULA_PREFIXES = ['=', '+', '-', '@', '\t'];
+
+/**
+ * 按 RFC 4180 转义单个 CSV 单元格：
+ * - null / undefined 输出空串
+ * - 含逗号、双引号、换行的字段用双引号包裹，内部双引号翻倍
+ * - 以 =、+、-、@、Tab 开头的字符串前加单引号，防止公式注入
+ */
+function escapeCsvCell(value: any): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  let str = typeof value === 'string' ? value : String(value);
+  if (typeof value === 'string' && str.length > 0 && CSV_FORMULA_PREFIXES.indexOf(str.charAt(0)) >= 0) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * 客户端直出 CSV 文件
+ * - 标准 CSV 转义（含引号/换行的单元格不再被 Excel 误读），统一 CRLF 换行
+ * - 公式注入防护（=、+、-、@、Tab 开头的字符串加单引号前缀）
+ * - 空数据/空表头自守卫，不抛错
+ * - 超过 maxRows 截断，避免超大字符串阻塞主线程
+ * - 自带 BOM，防止 Excel 打开中文乱码
+ *
+ * @param headers 表头列表，如 ['日期', '销售额 (元)']
+ * @param rows 数据行（二维数组，每行元素与 headers 一一对应）
+ * @param options.fileName 下载文件名，默认 'data.csv'
+ * @param options.maxRows 行数上限，默认 CSV_MAX_EXPORT_ROWS（100000）
+ * @returns 实际导出的行数；行列数据为空时返回 0
+ */
+export function exportCsvFile(
+  headers: string[],
+  rows: any[][],
+  options: { fileName?: string; maxRows?: number } = {}
+): number {
+  const { fileName = 'data.csv', maxRows = CSV_MAX_EXPORT_ROWS } = options;
+  if (!Array.isArray(headers) || headers.length === 0 || !Array.isArray(rows) || rows.length === 0) {
+    return 0;
+  }
+  const exportRows = rows.length > maxRows ? rows.slice(0, maxRows) : rows;
+
+  const csvLines: string[] = [headers.map(escapeCsvCell).join(',')];
+  for (const row of exportRows) {
+    csvLines.push(headers.map((_, index) => escapeCsvCell(row && row[index])).join(','));
   }
 
   // 创建Blob并下载文件
-  const csvString = '\ufeff' + csvRows.join('\n');
-  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'data.csv'; // 指定下载文件名
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url); // 释放Blob URL
+  const csvString = '\ufeff' + csvLines.join('\r\n');
+  downloadBlob(new Blob([csvString], { type: 'text/csv;charset=utf-8;' }), fileName);
+  return exportRows.length;
 }
