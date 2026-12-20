@@ -26,10 +26,16 @@ public class TranslatorConfig extends ParameterConfig {
             "当单指标模型查询仅在 WHERE 中关联 1:N 下游子表过滤时，自动按父表主键去重半连接后再聚合，避免父粒度度量被子表行数倍增膨胀",
             "bool", "语义翻译配置");
 
+    public static final Parameter UNSAFE_CROSS_FACT_GROUPBY_BLOCK_ENABLE = new Parameter(
+            "s2.translator.unsafe-cross-fact-groupby-block.enable", "true",
+            "是否阻断跨对等事实表非安全维度分组扇出",
+            "当单指标事实表查询在SELECT或GROUP BY中引用无直接N:1路径的对等事实表独有维度导致必然多对多膨胀时，编译期直接阻断并报错，避免静默输出错误汇总数",
+            "bool", "语义翻译配置");
+
     @Override
     public List<Parameter> getSysParameters() {
         return Lists.newArrayList(TRANSLATOR_RESULT_LIMIT, MULTI_FACT_SPLIT_ENABLE,
-                PARENT_GRAIN_FANOUT_GUARD_ENABLE);
+                PARENT_GRAIN_FANOUT_GUARD_ENABLE, UNSAFE_CROSS_FACT_GROUPBY_BLOCK_ENABLE);
     }
 
 }

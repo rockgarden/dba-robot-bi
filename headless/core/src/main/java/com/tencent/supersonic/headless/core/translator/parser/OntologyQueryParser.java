@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -81,7 +82,11 @@ public class OntologyQueryParser implements QueryParser {
                 return;
             }
             if (splitStatus == MultiFactQueryPlanner.DecisionStatus.SKIPPED_UNSAFE) {
+                String riskWarning = "Multi-fact split skipped: "
+                        + StringUtils.defaultString(rewriteResult.getReason());
+                queryStatement.setFanOutRiskWarning(riskWarning);
                 PipelineTrace.attr("multiFactSplitStatus", splitStatus.name());
+                PipelineTrace.attr("fanOutRiskWarning", riskWarning);
                 if (StringUtils.isNotBlank(rewriteResult.getReason())) {
                     PipelineTrace.attr("multiFactReason", rewriteResult.getReason());
                 }
@@ -112,9 +117,35 @@ public class OntologyQueryParser implements QueryParser {
                 return;
             }
             if (fanOutStatus == ParentGrainFanOutRewriter.Status.SKIPPED_UNSAFE) {
+                if (isUnsafeCrossFactGroupByBlockEnabled()) {
+                    List<String> peerFacts = parentGrainFanOutRewriter
+                            .detectPeerFactChasmTrapModels(queryStatement,
+                                    fanOutResult.getParentModel(), fanOutResult.getUnsafeModels());
+                    if (!peerFacts.isEmpty()) {
+                        String errMsg = "单指标事实表 [" + fanOutResult.getParentModel()
+                                + "] 与对等事实表 " + peerFacts
+                                + " 存在跨事实表维度多对多扇出膨胀风险，已拦截执行";
+                        PipelineTrace.status(TraceNode.TraceStatus.FAILED);
+                        PipelineTrace.attr("parentGrainFanOutStatus", "BLOCKED_PEER_FACT_CHASM");
+                        PipelineTrace.attr("peerFactModels", peerFacts);
+                        PipelineTrace.summary(errMsg);
+                        queryStatement.setErrMsg(errMsg);
+                        queryStatement.setStatus(QueryState.INVALID);
+                        return;
+                    }
+                }
                 PipelineTrace.attr("parentGrainFanOutStatus", fanOutStatus.name());
                 if (StringUtils.isNotBlank(fanOutResult.getReason())) {
                     PipelineTrace.attr("parentGrainFanOutReason", fanOutResult.getReason());
+                }
+                if (fanOutResult.getUnsafeModels() != null
+                        && !fanOutResult.getUnsafeModels().isEmpty()) {
+                    String riskWarning = "1:N/N:M fan-out guard skipped for ["
+                            + fanOutResult.getParentModel() + "] with unsafe models "
+                            + fanOutResult.getUnsafeModels() + ": "
+                            + StringUtils.defaultString(fanOutResult.getReason());
+                    queryStatement.setFanOutRiskWarning(riskWarning);
+                    PipelineTrace.attr("fanOutRiskWarning", riskWarning);
                 }
                 PipelineTrace.summary("父粒度 1:N 防扇出跳过（回退传统翻译）: "
                         + StringUtils.defaultString(fanOutResult.getReason()));
@@ -131,6 +162,10 @@ public class OntologyQueryParser implements QueryParser {
 
     private boolean isParentGrainFanOutGuardEnabled() {
         return isTranslatorFlagEnabled(TranslatorConfig.PARENT_GRAIN_FANOUT_GUARD_ENABLE);
+    }
+
+    private boolean isUnsafeCrossFactGroupByBlockEnabled() {
+        return isTranslatorFlagEnabled(TranslatorConfig.UNSAFE_CROSS_FACT_GROUPBY_BLOCK_ENABLE);
     }
 
     private boolean isTranslatorFlagEnabled(com.tencent.supersonic.common.pojo.Parameter parameter) {

@@ -62,6 +62,12 @@ public class MapperConfig extends ParameterConfig {
             new Parameter("s2.mapper.embedding.use-llm-enhance", "true", "使用LLM对召回的向量进行二次判断开关",
                     "embedding的结果再通过一次LLM来筛选，这时候忽略各个向量阀值", "bool", "Mapper相关配置");
 
+    public static final Parameter EMBEDDING_MAPPER_AGENT_SKIP_LLM_FILTER = new Parameter(
+            "s2.mapper.embedding.agent-skip-llm-filter", "true",
+            "Agent模式下跳过全量向量召回LLM二次过滤",
+            "Agent模式下METRIC/DIMENSION/MODEL跳过EmbeddingLlmFilter；维度值先经0ms规则预过滤，仅对残留的非精确语义VALUE候选触发轻量Value-Only LLM过滤",
+            "bool", "Mapper相关配置");
+
     public static final Parameter EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE =
             new Parameter("s2.mapper.embedding.allowed-segment-nature", "['v', 'd', 'a','n','nr','ns','nt','nz']",
                     "使用LLM召回二次处理时对问题分词词性的控制", "分词后允许的词性才会进行向量召回", "list", "Mapper相关配置");

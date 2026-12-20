@@ -184,6 +184,10 @@ public class QueryUtils {
                 && StringUtils.isNotEmpty(metric.getDescription())) {
             column.setComment(metric.getDescription());
         }
+        if (StringUtils.isEmpty(column.getUnit())
+                && StringUtils.isNotEmpty(metric.getUnit())) {
+            column.setUnit(metric.getUnit());
+        }
     }
 
     private int matchMetricNameLength(String nameEn, MetricResp metric) {

@@ -271,6 +271,7 @@ class ChatWorkflowEngineTest {
                         .isOk(true)
                         .querySQL(physicalSql)
                         .multiFactRewritten(false)
+                        .fanOutRiskWarning("1:N/N:M fan-out guard skipped for [company]")
                         .build());
 
         ChatQueryContext ctx = buildContext(Collections.singletonList(q1));
@@ -278,6 +279,8 @@ class ChatWorkflowEngineTest {
 
         assertEquals(ParseResp.ParseState.COMPLETED, ctx.getParseResp().getState());
         assertFalse(q1.getParseInfo().getSqlInfo().isMultiFactRewritten());
+        assertEquals("1:N/N:M fan-out guard skipped for [company]",
+                q1.getParseInfo().getSqlInfo().getFanOutRiskWarning());
         assertEquals(Collections.singletonList(physicalSql), physicalCorrected);
         assertEquals(physicalSql + " /* phys */", q1.getParseInfo().getSqlInfo().getQuerySQL());
     }

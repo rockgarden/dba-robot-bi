@@ -81,6 +81,17 @@ class QueryPlanner {
             Pattern.compile("(?i)\\bhttps?://[a-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]+");
     private static final double INTENT_LOW_SCORE_THRESHOLD = 60.0;
     private static final double INTENT_NO_MATCH_SCORE_THRESHOLD = 20.0;
+    private static final double FAST_GATE_HIGH_SCORE_THRESHOLD = 75.0;
+    private static final Pattern SEQUENTIAL_STEP_MARKER_PATTERN = Pattern.compile(
+            "(?:先.{1,30}(?:再|然后|接着)|再(?:查|看|统计|计算|分析)|然后(?:再)?(?:查|看|统计|计算|分析)|接着(?:查|看|统计|计算|分析)|顺便|基于.{0,12}(?:结果|数据).{0,10}(?:查|统计|分析))");
+    private static final Pattern TIME_NAME_PATTERN =
+            Pattern.compile("日期|时间|财年|年份|月份");
+    private static final Pattern TIME_BIZ_NAME_PATTERN =
+            Pattern.compile("(?i)(?:date|time|year|month)");
+    private static final Pattern QUESTION_TIME_REF_PATTERN = Pattern.compile(
+            "(?:(?:19|20)\\d{2}|去年|前年|今年|上月|上个月|本月|近\\s*\\d+|最近|昨天|今天|时间|日期)");
+    private static final Pattern CJK_TWO_CHAR_SUFFIX_PATTERN =
+            Pattern.compile("[\\u4e00-\\u9fff]{2}$");
     private static final Set<String> ALLOWED_AMBIGUITY_TYPES = new HashSet<>(Arrays.asList(
             "METRIC_CONFLICT", "DIMENSION_CONFLICT", "TIME_CALIBER",
             "DATASET_CONFLICT", "MISSING_SLOT", "OTHER"));
@@ -1529,11 +1540,23 @@ class QueryPlanner {
                         candidates.size());
                 if (!candidates.isEmpty() && !candidates.get(0).isFallback()) {
                     attachSingleMatchedParse(parseContext, mapResp, candidates.get(0));
-                    singleNeedsPlan = parser.checkDecomposeNecessity(parseContext, decomposeApp,
-                            modelConfig, queryNLReq.getQueryText(), candidates);
-                    if (!singleNeedsPlan) {
+                    if (canShortCircuitSingleStepNecessity(
+                            parseContext, queryNLReq.getQueryText(), candidates)) {
+                        singleNeedsPlan = false;
                         parseContext.setSingleStep(true);
                         parseContext.setDecompositionWarning(null);
+                        PipelineTrace.attr("necessityFastGated", true);
+                        PipelineTrace.summary("单需求唯一高分数据集，0ms 短路拆解必要性判定");
+                        LOGGER.info("QUERY_DECOMPOSE necessity fast-gated (0ms single step): "
+                                + "dataSetId={}, score={}",
+                                candidates.get(0).getDataSetId(), candidates.get(0).getScore());
+                    } else {
+                        singleNeedsPlan = parser.checkDecomposeNecessity(parseContext, decomposeApp,
+                                modelConfig, queryNLReq.getQueryText(), candidates);
+                        if (!singleNeedsPlan) {
+                            parseContext.setSingleStep(true);
+                            parseContext.setDecompositionWarning(null);
+                        }
                     }
                 }
                 if (!isPlannerEnabled(parseContext.getAgent()) || !singleNeedsPlan
@@ -2320,6 +2343,15 @@ class QueryPlanner {
             if (candidates.isEmpty()) {
                 return false;
             }
+            if (canShortCircuitClearClarification(parseContext, question, candidates)) {
+                PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
+                PipelineTrace.attr("clarificationFastGated", true);
+                PipelineTrace.summary("单数据集指标明确且无口径冲突信号，0ms 跳过歧义澄清 LLM");
+                LOGGER.info("QUERY_CLARIFICATION fast-gated (0ms clear single dataset): "
+                        + "dataSetId={}, score={}",
+                        candidates.get(0).getDataSetId(), candidates.get(0).getScore());
+                return false;
+            }
             Map<String, Object> variables = new HashMap<>();
             variables.put("question", question);
             variables.put("candidate_datasets", parser.buildCandidateSummary(candidates));
@@ -2422,6 +2454,196 @@ class QueryPlanner {
             }
         }
         return hasSupported;
+    }
+
+    static boolean isPlannerFastGateEnabled() {
+        try {
+            ParserConfig parserConfig = ContextUtils.getBean(ParserConfig.class);
+            if (parserConfig != null) {
+                String value = parserConfig.getParameterValue(
+                        ParserConfig.PLANNER_FAST_GATE_ENABLE);
+                if (StringUtils.isNotBlank(value)) {
+                    return Boolean.parseBoolean(value.trim());
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.debug("ParserConfig unavailable when resolving {}, default true",
+                    ParserConfig.PLANNER_FAST_GATE_ENABLE.getName());
+        }
+        return true;
+    }
+
+    static boolean canShortCircuitSingleStepNecessity(ParseContext parseContext,
+            String question, List<DataSetCandidateInfo> candidates) {
+        if (!isPlannerFastGateEnabled()) {
+            return false;
+        }
+        if (candidates == null || candidates.size() != 1 || candidates.get(0) == null
+                || candidates.get(0).isFallback()
+                || candidates.get(0).getScore() < FAST_GATE_HIGH_SCORE_THRESHOLD) {
+            return false;
+        }
+        if (parseContext == null || parseContext.getIntentResult() == null) {
+            return false;
+        }
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        if (intentResult.getIntent() != IntentDecision.IntentType.DATA_QUERY
+                || intentResult.isUncertain()
+                || intentResult.getRequirements() == null
+                || intentResult.getRequirements().size() != 1) {
+            return false;
+        }
+        if (StringUtils.isBlank(question) || hasMultipleQuestions(question)) {
+            return false;
+        }
+        return !hasSequentialStepMarker(question);
+    }
+
+    static boolean hasSequentialStepMarker(String question) {
+        return StringUtils.isNotBlank(question)
+                && SEQUENTIAL_STEP_MARKER_PATTERN.matcher(question).find();
+    }
+
+    static boolean canShortCircuitClearClarification(ParseContext parseContext,
+            String question, List<DataSetCandidateInfo> candidates) {
+        if (!isPlannerFastGateEnabled()) {
+            return false;
+        }
+        if (candidates == null || candidates.size() != 1 || candidates.get(0) == null
+                || candidates.get(0).isFallback()
+                || candidates.get(0).getScore() < FAST_GATE_HIGH_SCORE_THRESHOLD
+                || candidates.get(0).getDataSetSchema() == null) {
+            return false;
+        }
+        if (parseContext == null || parseContext.getIntentResult() == null) {
+            return false;
+        }
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        if (intentResult.getIntent() != IntentDecision.IntentType.DATA_QUERY
+                || intentResult.isUncertain()
+                || CollectionUtils.size(intentResult.getRequirements()) != 1) {
+            return false;
+        }
+        if (StringUtils.isBlank(question)) {
+            return false;
+        }
+        DataSetSchema schema = candidates.get(0).getDataSetSchema();
+        String qLower = question.toLowerCase(Locale.ROOT);
+        if (!hasExplicitMetricMatch(schema, qLower)) {
+            return false;
+        }
+        if (hasAmbiguousTimeCaliber(schema, question, qLower)) {
+            return false;
+        }
+        if (hasSharedSuffixDimensionAmbiguity(schema, question)) {
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean hasExplicitMetricMatch(DataSetSchema schema, String qLower) {
+        if (schema == null || CollectionUtils.isEmpty(schema.getMetrics())) {
+            return false;
+        }
+        for (SchemaElement metric : schema.getMetrics()) {
+            if (metric == null) {
+                continue;
+            }
+            if (matchesNormalizedTerm(qLower, metric.getName())) {
+                return true;
+            }
+            if (metric.getAlias() != null) {
+                for (String alias : metric.getAlias()) {
+                    if (matchesNormalizedTerm(qLower, alias)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesNormalizedTerm(String qLower, String rawTerm) {
+        if (StringUtils.isBlank(rawTerm)) {
+            return false;
+        }
+        String trimmed = rawTerm.trim();
+        if (trimmed.replaceAll("\\s+", "").length() < 2) {
+            return false;
+        }
+        return qLower.contains(trimmed.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean hasAmbiguousTimeCaliber(DataSetSchema schema, String question,
+            String qLower) {
+        if (schema == null || CollectionUtils.isEmpty(schema.getDimensions())) {
+            return false;
+        }
+        Map<String, SchemaElement> uniqueTimeDims = new LinkedHashMap<>();
+        for (SchemaElement dim : schema.getDimensions()) {
+            if (dim == null) {
+                continue;
+            }
+            String dimName = StringUtils.defaultString(dim.getName());
+            String dimBizName = StringUtils.defaultString(dim.getBizName());
+            boolean isTime = dim.isPartitionTime()
+                    || TIME_NAME_PATTERN.matcher(dimName).find()
+                    || TIME_BIZ_NAME_PATTERN.matcher(dimBizName).find();
+            if (isTime) {
+                String dedupKey = StringUtils.isNotBlank(dimBizName)
+                        ? dimBizName.trim().toLowerCase(Locale.ROOT)
+                        : dimName.trim().toLowerCase(Locale.ROOT);
+                if (StringUtils.isNotBlank(dedupKey)) {
+                    uniqueTimeDims.putIfAbsent(dedupKey, dim);
+                }
+            }
+        }
+        if (uniqueTimeDims.size() < 2 || !QUESTION_TIME_REF_PATTERN.matcher(question).find()) {
+            return false;
+        }
+        for (SchemaElement timeDim : uniqueTimeDims.values()) {
+            if (matchesNormalizedTerm(qLower, timeDim.getName())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasSharedSuffixDimensionAmbiguity(DataSetSchema schema,
+            String question) {
+        if (schema == null || CollectionUtils.isEmpty(schema.getDimensions())) {
+            return false;
+        }
+        Map<String, Set<String>> suffixToDimNames = new HashMap<>();
+        for (SchemaElement dim : schema.getDimensions()) {
+            if (dim == null || StringUtils.isBlank(dim.getName())) {
+                continue;
+            }
+            String dimName = dim.getName().trim();
+            if (dimName.length() < 3) {
+                continue;
+            }
+            java.util.regex.Matcher matcher = CJK_TWO_CHAR_SUFFIX_PATTERN.matcher(dimName);
+            if (matcher.find()) {
+                String suffix = matcher.group();
+                suffixToDimNames.computeIfAbsent(suffix, k -> new HashSet<>()).add(dimName);
+            }
+        }
+        for (Map.Entry<String, Set<String>> entry : suffixToDimNames.entrySet()) {
+            Set<String> dimNames = entry.getValue();
+            if (dimNames.size() < 2) {
+                continue;
+            }
+            String suffix = entry.getKey();
+            if (!question.contains(suffix)) {
+                continue;
+            }
+            boolean explicitMatch = dimNames.stream().anyMatch(question::contains);
+            if (!explicitMatch) {
+                return true;
+            }
+        }
+        return false;
     }
 
     QueryPlanner(Predicate<ParseContext> intentAnalysis, Predicate<ParseContext> decomposition) {

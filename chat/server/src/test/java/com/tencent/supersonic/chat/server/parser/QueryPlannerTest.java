@@ -1204,4 +1204,209 @@ class QueryPlannerTest {
         assertEquals(hint, singleCtx.getResolvedCaliberHint());
         assertEquals(hint, QueryReqConverter.buildQueryNLReq(singleCtx).getPriorExts());
     }
+
+    @Test
+    void fastGateShortCircuitsClearSingleDatasetClarificationAndNecessity() {
+        ChatModelConfig config = ChatModelConfig.builder()
+                .provider("OPEN_AI").baseUrl("http://localhost").modelName("gpt-test")
+                .timeOut(15L).build();
+        ChatApp plannerApp = ChatApp.builder().enable(true).chatModelId(1)
+                .chatModelConfig(config).build();
+        Map<String, ChatApp> apps = new HashMap<>();
+        apps.put(NL2SQLParser.APP_KEY_QUERY_PLANNER, plannerApp);
+        apps.put(NL2SQLParser.APP_KEY_QUERY_CLARIFICATION, ChatApp.builder().enable(true).build());
+        Agent agent = new Agent();
+        agent.setId(4);
+        agent.setToolConfig("{\"tools\":[{\"type\":\"DATASET\",\"dataSetIds\":[1]}]}");
+        agent.setChatAppConfig(apps);
+
+        DataSetSchema s2Schema = new DataSetSchema();
+        s2Schema.setDataSet(SchemaElement.builder().id(1L).dataSetId(1L).name("超音数数据集").build());
+        s2Schema.setMetrics(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().name("访问次数").bizName("pv").build(),
+                SchemaElement.builder().name("访问用户数").bizName("uv").alias(Arrays.asList("UV", "访问人数")).build())));
+        s2Schema.setDimensions(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().name("数据日期").bizName("imp_date").build(),
+                SchemaElement.builder().name("部门").bizName("department").build(),
+                SchemaElement.builder().name("页面").bizName("page").build())));
+        DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+        candidate.setDataSetId(1L);
+        candidate.setDataSetName("超音数数据集");
+        candidate.setScore(85.0);
+        candidate.setDataSetSchema(s2Schema);
+
+        String question = "最近一年人力资源部各页面的访问次数";
+        MapResp mapResp = new MapResp(question, new SchemaMapInfo(), Collections.singletonList(candidate));
+        IntentDecision.IntentAnalysisResult intentResult = new IntentDecision.IntentAnalysisResult();
+        intentResult.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement req = new IntentDecision.Requirement();
+        req.setId(1);
+        req.setSource(question);
+        req.setDescription(question);
+        intentResult.setRequirements(Collections.singletonList(req));
+
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText(question).chatId(99).queryId(401L).build(),
+                new ChatParseResp(401L));
+        context.setAgent(agent);
+        context.setAgentEnabled(true);
+        context.setIntentResult(intentResult);
+        context.cacheIntentMap(mapResp, question, Collections.singleton(1L));
+
+        ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
+        ParserConfig parserConfig = mock(ParserConfig.class);
+        when(parserConfig.getParameterValue(ParserConfig.PLANNER_FAST_GATE_ENABLE))
+                .thenReturn("true");
+
+        NL2SQLParser parser = new NL2SQLParser();
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class);
+                MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class)) {
+            beans.when(() -> ContextUtils.getBean(ParserConfig.class)).thenReturn(parserConfig);
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(mockModel);
+
+            // 清晰单数据集：澄清和拆解必要性均 0ms 跳过，零 LLM 调用
+            assertFalse(QueryPlanner.executeClarification(parser, context));
+            assertFalse(QueryPlanner.executeDecomposition(parser, context));
+            assertTrue(context.isSingleStep());
+            assertNull(context.getDecompositionWarning());
+            verify(mockModel, org.mockito.Mockito.times(0)).generate(any(UserMessage.class));
+        }
+    }
+
+    @Test
+    void fastGateProtectsRealAmbiguitiesMultiStepQueriesAndHonorsDisableFlag() {
+        DataSetSchema corpSchema = new DataSetSchema();
+        corpSchema.setDataSet(SchemaElement.builder().id(2L).dataSetId(2L).name("企业数据集").build());
+        corpSchema.setMetrics(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().name("营收").bizName("revenue").build(),
+                SchemaElement.builder().name("年营业额").bizName("annual_turnover").build(),
+                SchemaElement.builder().name("利润同比增长").bizName("profit_growth_yoy").build())));
+        corpSchema.setDimensions(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().name("财年").bizName("year_time").build(),
+                SchemaElement.builder().name("成立时间").bizName("found_date").build(),
+                SchemaElement.builder().name("品牌成立时间").bizName("brand_found_date").build(),
+                SchemaElement.builder().name("注册地区").bizName("reg_region").build(),
+                SchemaElement.builder().name("下单地区").bizName("order_region").build())));
+        DataSetCandidateInfo corpCandidate = new DataSetCandidateInfo();
+        corpCandidate.setDataSetId(2L);
+        corpCandidate.setDataSetName("企业数据集");
+        corpCandidate.setScore(90.0);
+        corpCandidate.setDataSetSchema(corpSchema);
+
+        IntentDecision.IntentAnalysisResult intentResult = new IntentDecision.IntentAnalysisResult();
+        intentResult.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement req = new IntentDecision.Requirement();
+        req.setId(1);
+        req.setSource("q");
+        req.setDescription("q");
+        intentResult.setRequirements(Collections.singletonList(req));
+
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText("q").build(), new ChatParseResp(501L));
+        context.setIntentResult(intentResult);
+
+        ParserConfig enabledConfig = mock(ParserConfig.class);
+        when(enabledConfig.getParameterValue(ParserConfig.PLANNER_FAST_GATE_ENABLE))
+                .thenReturn("true");
+        ParserConfig disabledConfig = mock(ParserConfig.class);
+        when(disabledConfig.getParameterValue(ParserConfig.PLANNER_FAST_GATE_ENABLE))
+                .thenReturn("false");
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class)) {
+            beans.when(() -> ContextUtils.getBean(ParserConfig.class)).thenReturn(enabledConfig);
+
+            // 模糊指标 "收入" 未精确命中 营收/年营业额 -> 不跳过澄清
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "2024年哪些公司的收入超过250亿？", Collections.singletonList(corpCandidate)));
+            // 缺失指标 -> 不跳过澄清
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "对比一下各部门", Collections.singletonList(corpCandidate)));
+            // 多时间维度 + 含年份未显式写出时间维度名 -> 不跳过澄清
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "2023年利润同比增长最快的前3个品牌", Collections.singletonList(corpCandidate)));
+            // 共享后缀维度 ("地区" 匹配 注册地区/下单地区) -> 不跳过澄清
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "按地区统计营收", Collections.singletonList(corpCandidate)));
+            // 显式写出时间维度名且无共享后缀歧义 -> 允许跳过澄清
+            assertTrue(QueryPlanner.canShortCircuitClearClarification(
+                    context, "财年为2024的注册地区营收", Collections.singletonList(corpCandidate)));
+
+            // 顺序多步问句与双问号 -> 不跳过必要性
+            assertFalse(QueryPlanner.canShortCircuitSingleStepNecessity(
+                    context, "先查去年营收最高的公司，再查它的品牌明细", Collections.singletonList(corpCandidate)));
+            assertFalse(QueryPlanner.canShortCircuitSingleStepNecessity(
+                    context, "2024年营收最高的公司是谁？它的利润是多少？", Collections.singletonList(corpCandidate)));
+            // "分别" 属于单条 SQL 多指标 -> 允许跳过必要性
+            assertTrue(QueryPlanner.canShortCircuitSingleStepNecessity(
+                    context, "分别统计各部门的访问次数和访问用户数", Collections.singletonList(corpCandidate)));
+
+            // 关闭开关 -> 两道门禁均关闭
+            beans.when(() -> ContextUtils.getBean(ParserConfig.class)).thenReturn(disabledConfig);
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "财年为2024的注册地区营收", Collections.singletonList(corpCandidate)));
+            assertFalse(QueryPlanner.canShortCircuitSingleStepNecessity(
+                    context, "分别统计各部门的访问次数和访问用户数", Collections.singletonList(corpCandidate)));
+        }
+    }
+
+    @Test
+    void clarificationFastGateDeduplicatesSameTimeDimensionAcrossModels() {
+        DataSetSchema s2Schema = new DataSetSchema();
+        s2Schema.setDataSet(SchemaElement.builder().id(1L).dataSetId(1L).name("超音数数据集").build());
+        s2Schema.setMetrics(new HashSet<>(Collections.singletonList(
+                SchemaElement.builder().name("访问次数").bizName("pv").build())));
+        // 模拟 s2_pv_uv_statis 与 s2_stay_time_statis 两个模型均暴露同名同 bizName 的时间维度
+        SchemaElement pvDate = SchemaElement.builder()
+                .id(5L).name("数据日期").bizName("imp_date").build();
+        SchemaElement stayDate = SchemaElement.builder()
+                .id(19L).name("数据日期").bizName("imp_date").build();
+        SchemaElement deptDim = SchemaElement.builder()
+                .id(1L).name("部门").bizName("department").build();
+        s2Schema.setDimensions(new HashSet<>(Arrays.asList(pvDate, stayDate, deptDim)));
+
+        DataSetCandidateInfo s2Candidate = new DataSetCandidateInfo();
+        s2Candidate.setDataSetId(1L);
+        s2Candidate.setDataSetName("超音数数据集");
+        s2Candidate.setScore(90.0);
+        s2Candidate.setDataSetSchema(s2Schema);
+
+        DataSetSchema multiTimeSchema = new DataSetSchema();
+        multiTimeSchema.setDataSet(SchemaElement.builder().id(2L).dataSetId(2L).name("企业数据集").build());
+        multiTimeSchema.setMetrics(new HashSet<>(Collections.singletonList(
+                SchemaElement.builder().name("访问次数").bizName("pv").build())));
+        multiTimeSchema.setDimensions(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().id(11L).name("财年").bizName("year_time").build(),
+                SchemaElement.builder().id(12L).name("成立时间").bizName("found_date").build())));
+        DataSetCandidateInfo multiTimeCandidate = new DataSetCandidateInfo();
+        multiTimeCandidate.setDataSetId(2L);
+        multiTimeCandidate.setDataSetName("企业数据集");
+        multiTimeCandidate.setScore(90.0);
+        multiTimeCandidate.setDataSetSchema(multiTimeSchema);
+
+        IntentDecision.IntentAnalysisResult intentResult = new IntentDecision.IntentAnalysisResult();
+        intentResult.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement req = new IntentDecision.Requirement();
+        req.setId(1);
+        req.setSource("q");
+        req.setDescription("q");
+        intentResult.setRequirements(Collections.singletonList(req));
+
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText("q").build(), new ChatParseResp(502L));
+        context.setIntentResult(intentResult);
+
+        ParserConfig enabledConfig = mock(ParserConfig.class);
+        when(enabledConfig.getParameterValue(ParserConfig.PLANNER_FAST_GATE_ENABLE))
+                .thenReturn("true");
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class)) {
+            beans.when(() -> ContextUtils.getBean(ParserConfig.class)).thenReturn(enabledConfig);
+
+            assertTrue(QueryPlanner.canShortCircuitClearClarification(
+                    context, "近7天各部门的访问次数", Collections.singletonList(s2Candidate)));
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "近7天各部门的访问次数", Collections.singletonList(multiTimeCandidate)));
+        }
+    }
 }

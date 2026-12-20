@@ -94,6 +94,98 @@ public class ParentGrainFanOutRewriter {
         this.planner = planner;
     }
 
+    /**
+     * Detects peer-fact chasm traps where a single fact metric model (no explicit primary key or
+     * carrying {@code partition_time}) selects or groups by a dimension column that only belongs to
+     * another peer fact model outside its safe N:1/1:1 reachable set.
+     */
+    public List<String> detectPeerFactChasmTrapModels(QueryStatement queryStatement,
+            String parentModelName, List<String> unsafeModels) {
+        if (queryStatement == null || queryStatement.getOntology() == null
+                || queryStatement.getSqlQuery() == null || StringUtils.isBlank(parentModelName)
+                || CollectionUtils.isEmpty(unsafeModels)) {
+            return Collections.emptyList();
+        }
+        Ontology ontology = queryStatement.getOntology();
+        ModelResp parentModel = ontology.getModelMap().get(parentModelName);
+        if (!isFactLikeModel(parentModelName, parentModel, ontology)) {
+            return Collections.emptyList();
+        }
+        List<String> peerFacts = unsafeModels.stream()
+                .filter(name -> isFactLikeModel(name, ontology.getModelMap().get(name), ontology))
+                .sorted()
+                .collect(Collectors.toList());
+        if (peerFacts.isEmpty()) {
+            return Collections.emptyList();
+        }
+        SqlQuery sqlQuery = queryStatement.getSqlQuery();
+        String candidateSql = StringUtils.defaultIfBlank(
+                sqlQuery.getPreMetricExprSql(), sqlQuery.getSql());
+        if (StringUtils.isBlank(candidateSql)) {
+            return Collections.emptyList();
+        }
+        PreparedSelect prepared = planner.preparePlainSelect(candidateSql, sqlQuery.getTable(),
+                sqlQuery.isSupportWith());
+        if (prepared == null || prepared.plainSelect == null) {
+            return Collections.emptyList();
+        }
+        PlainSelect plainSelect = prepared.plainSelect;
+        stripFromTableQualifiers(plainSelect, sqlQuery.getTable());
+
+        Set<String> selectAndGroupByCols = new LinkedHashSet<>();
+        if (CollectionUtils.isNotEmpty(plainSelect.getSelectItems())) {
+            for (SelectItem<?> item : plainSelect.getSelectItems()) {
+                if (item.getExpression() != null) {
+                    planner.collectColumnNames(item.getExpression(), selectAndGroupByCols);
+                }
+            }
+        }
+        GroupByElement groupBy = plainSelect.getGroupBy();
+        if (groupBy != null && groupBy.getGroupByExpressionList() != null) {
+            for (Object obj : groupBy.getGroupByExpressionList()) {
+                if (obj instanceof Expression) {
+                    planner.collectColumnNames((Expression) obj, selectAndGroupByCols);
+                }
+            }
+        }
+        if (selectAndGroupByCols.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        LinkedHashSet<String> safeReachable = planner.computeSafeReachableModels(
+                parentModelName, ontology, new LinkedHashMap<>());
+        Set<String> peerFactSet = new HashSet<>(peerFacts);
+        Set<MetricSchemaResp> parentMetrics = queryStatement.getOntologyQuery() == null
+                ? Collections.emptySet()
+                : new LinkedHashSet<>(
+                        queryStatement.getOntologyQuery().getMetricsByModel(parentModelName));
+        Set<String> metricCols = collectMetricColumnNames(parentMetrics);
+
+        List<String> offendingPeerFacts = new ArrayList<>();
+        for (String col : selectAndGroupByCols) {
+            String normCol = MultiFactQueryPlanner.normalize(col);
+            if (metricCols.contains(normCol) || isColumnInModelSet(col, safeReachable, ontology)) {
+                continue;
+            }
+            for (String peer : peerFactSet) {
+                if (isColumnInModelSet(col, Collections.singleton(peer), ontology)
+                        && !offendingPeerFacts.contains(peer)) {
+                    offendingPeerFacts.add(peer);
+                }
+            }
+        }
+        Collections.sort(offendingPeerFacts);
+        return offendingPeerFacts;
+    }
+
+    private boolean isFactLikeModel(String modelName, ModelResp model, Ontology ontology) {
+        if (model == null) {
+            return false;
+        }
+        return extractPrimaryKeys(model).isEmpty()
+                || hasPartitionTimeDimension(modelName, model, ontology);
+    }
+
     public RewriteResult tryRewrite(QueryStatement queryStatement, SqlBuilder sqlBuilder)
             throws Exception {
         if (queryStatement == null || queryStatement.getOntologyQuery() == null

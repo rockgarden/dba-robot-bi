@@ -5,6 +5,7 @@ import com.google.common.collect.Lists;
 import com.hankcs.hanlp.seg.common.Term;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
+import com.tencent.supersonic.common.trace.PipelineTrace;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.tencent.supersonic.headless.chat.mapper.MapperConfig.*;
@@ -50,6 +52,18 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
     private MetaEmbeddingService metaEmbeddingService;
 
     public static final String PROMPT_EMBEDDING_LLM_FILTER = "EMBEDDING_LLM_FILTER";
+    private static final int MAX_AGENT_VALUES_PER_DIMENSION = 3;
+
+    boolean shouldSkipLlmFilter(ChatQueryContext chatQueryContext) {
+        if (chatQueryContext == null || !chatQueryContext.isAgentEnabled()) {
+            return false;
+        }
+        String value = mapperConfig.getParameterValue(EMBEDDING_MAPPER_AGENT_SKIP_LLM_FILTER);
+        if (StringUtils.isBlank(value)) {
+            return true;
+        }
+        return Boolean.parseBoolean(value.trim());
+    }
 
     @Override
     public List<EmbeddingResult> detect(ChatQueryContext chatQueryContext, List<S2Term> terms,
@@ -65,13 +79,15 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
             return Collections.emptyList();
         }
 
-        boolean useLLM =
+        boolean useLLMConfig =
                 Boolean.parseBoolean(mapperConfig.getParameterValue(EMBEDDING_MAPPER_USE_LLM));
+        boolean skipLlmFilter = shouldSkipLlmFilter(chatQueryContext);
+        boolean effectiveUseLlm = useLLMConfig && !skipLlmFilter;
 
-        // 1. 收集滑窗切片与（启用 LLM 时）HanLP 分词片段，先合并去重再统一向量召回与至多 1 次 LLM 过滤，
-        // 避免滑窗和分词各自触发一次 LLM Filter 导致双重串行调用。
+        // 1. 收集滑窗切片与（启用 LLM 或 Agent 模式时）HanLP 分词片段，先合并去重再统一向量召回；
+        // Agent 模式跳过全量 LLM Filter 时仍须保留 HanLP 完整词段，避免滑窗切碎“人力资源部”等维度值语义。
         Set<String> mergedSegments = extractSlidingWindowSegments(queryText);
-        if (useLLM) {
+        if (useLLMConfig || chatQueryContext.isAgentEnabled()) {
             try {
                 Set<String> hanlpSegments = extractValidSegments(queryText);
                 if (!CollectionUtils.isEmpty(hanlpSegments)) {
@@ -86,10 +102,10 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
         }
 
         List<EmbeddingResult> baseResults =
-                detectByBatch(chatQueryContext, detectDataSetIds, mergedSegments, useLLM);
+                detectByBatch(chatQueryContext, detectDataSetIds, mergedSegments, effectiveUseLlm);
 
         // 2. 去重并择优：同 id 优先保留 LLM 匹配的，否则保留 similarity 更高的
-        return new ArrayList<>(
+        List<EmbeddingResult> dedupedResults = new ArrayList<>(
                 baseResults.stream()
                         .collect(Collectors.toMap(
                                 EmbeddingResult::getId,
@@ -101,6 +117,275 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                         ))
                         .values()
         );
+        if (skipLlmFilter) {
+            return filterAgentResultsWithValueOnlyLlm(
+                    chatQueryContext, queryText, dedupedResults, useLLMConfig);
+        }
+        return dedupedResults;
+    }
+
+    private List<EmbeddingResult> filterAgentResultsWithValueOnlyLlm(
+            ChatQueryContext chatQueryContext, String queryText,
+            List<EmbeddingResult> dedupedResults, boolean useLLMConfig) {
+        List<EmbeddingResult> nonValueResults = new ArrayList<>();
+        List<EmbeddingResult> rawValueResults = new ArrayList<>();
+        for (EmbeddingResult result : dedupedResults) {
+            Map<String, String> meta = result.getMetadata();
+            String type = meta == null ? null : meta.get("type");
+            if ("VALUE".equalsIgnoreCase(type)) {
+                rawValueResults.add(result);
+            } else {
+                nonValueResults.add(result);
+            }
+        }
+        if (CollectionUtils.isEmpty(rawValueResults)) {
+            if (useLLMConfig) {
+                PipelineTrace.attr("embeddingLlmFilterSkipped", true);
+            }
+            return nonValueResults;
+        }
+
+        Map<String, Set<String>> schemaTermsByDataSet =
+                buildSchemaTermsByDataSet(chatQueryContext.getSemanticSchema());
+
+        // Pass 1: 过滤纯数字/标点噪声和 Schema 同名遮蔽项，并识别原文精确字面值直通
+        List<EmbeddingResult> exactValueResults = new ArrayList<>();
+        Set<String> exactCoveredDetectKeys = new HashSet<>();
+        List<EmbeddingResult> remainingValues = new ArrayList<>();
+        for (EmbeddingResult result : rawValueResults) {
+            String detectWord = StringUtils.trimToEmpty(result.getDetectWord());
+            String detectLower = detectWord.toLowerCase(Locale.ROOT);
+            String valueWord = extractValueWord(result);
+            String valueLower = valueWord.toLowerCase(Locale.ROOT);
+            String dsKey = extractDataSetIdKey(
+                    result.getMetadata() == null ? null : result.getMetadata().get("dataSetId"));
+
+            // 规则 1: 单字或纯数字/标点噪声 detectWord 丢弃（除非与维度值本身完全一致）
+            boolean isSingleCharNoise =
+                    detectWord.length() <= 1 && !valueLower.equals(detectLower);
+            boolean isNonLetterNoise =
+                    !containsLetterOrCjk(detectWord) && !valueLower.contains(detectLower);
+            if (isSingleCharNoise || isNonLetterNoise) {
+                continue;
+            }
+            // 规则 2: Schema 维度/指标/数据集同名遮蔽丢弃
+            if (result.getSimilarity() < 1.0
+                    && schemaTermsByDataSet.getOrDefault(dsKey, Collections.emptySet())
+                            .contains(detectLower)) {
+                continue;
+            }
+            // 规则 3: 原文精确字面值直通
+            if (isLiteralValueMentionedInQuery(queryText, valueWord)) {
+                exactValueResults.add(result);
+                if (StringUtils.isNotBlank(detectLower)) {
+                    exactCoveredDetectKeys.add(dsKey + "|" + detectLower);
+                }
+                continue;
+            }
+            remainingValues.add(result);
+        }
+
+        // Pass 2: 规则 4 - 同 detectWord 已被精确字面值覆盖的非精确候选丢弃
+        List<EmbeddingResult> unverifiedValueResults = new ArrayList<>();
+        for (EmbeddingResult result : remainingValues) {
+            String detectLower =
+                    StringUtils.trimToEmpty(result.getDetectWord()).toLowerCase(Locale.ROOT);
+            String dsKey = extractDataSetIdKey(
+                    result.getMetadata() == null ? null : result.getMetadata().get("dataSetId"));
+            if (StringUtils.isNotBlank(detectLower)
+                    && exactCoveredDetectKeys.contains(dsKey + "|" + detectLower)) {
+                continue;
+            }
+            unverifiedValueResults.add(result);
+        }
+
+        unverifiedValueResults =
+                pruneValueNoisePerDimension(unverifiedValueResults, MAX_AGENT_VALUES_PER_DIMENSION);
+
+        List<EmbeddingResult> finalResults = new ArrayList<>(nonValueResults);
+        finalResults.addAll(exactValueResults);
+
+        if (CollectionUtils.isEmpty(unverifiedValueResults)) {
+            if (useLLMConfig) {
+                PipelineTrace.attr("embeddingLlmFilterSkipped", true);
+            }
+            return finalResults;
+        }
+
+        if (!useLLMConfig) {
+            finalResults.addAll(unverifiedValueResults);
+            return finalResults;
+        }
+
+        PipelineTrace.attr("embeddingLlmFilterSkipped", false);
+        PipelineTrace.attr("embeddingLlmFilterValueOnly", true);
+        PipelineTrace.attr("embeddingLlmFilterCandidateCount", unverifiedValueResults.size());
+        Set<EmbeddingResult> verifiedValues =
+                filterCandidatesWithLlm(chatQueryContext, unverifiedValueResults, true);
+        finalResults.addAll(verifiedValues);
+        return finalResults;
+    }
+
+    private Map<String, Set<String>> buildSchemaTermsByDataSet(SemanticSchema semanticSchema) {
+        if (semanticSchema == null || semanticSchema.getDataSetSchemaMap() == null
+                || semanticSchema.getDataSetSchemaMap().isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, Set<String>> termsByDataSet = new HashMap<>();
+        for (Map.Entry<Long, DataSetSchema> entry : semanticSchema.getDataSetSchemaMap().entrySet()) {
+            DataSetSchema dataSetSchema = entry.getValue();
+            if (dataSetSchema == null) {
+                continue;
+            }
+            Long dataSetId = entry.getKey();
+            if (dataSetId == null) {
+                dataSetId = dataSetSchema.getDataSetId();
+            }
+            if (dataSetId == null && dataSetSchema.getDataSet() != null) {
+                dataSetId = dataSetSchema.getDataSet().getDataSetId();
+            }
+            if (dataSetId == null) {
+                continue;
+            }
+            Set<String> terms =
+                    termsByDataSet.computeIfAbsent(String.valueOf(dataSetId), k -> new HashSet<>());
+            addElementTerms(terms, dataSetSchema.getDataSet());
+            if (CollectionUtils.isNotEmpty(dataSetSchema.getMetrics())) {
+                for (SchemaElement metric : dataSetSchema.getMetrics()) {
+                    addElementTerms(terms, metric);
+                }
+            }
+            if (CollectionUtils.isNotEmpty(dataSetSchema.getDimensions())) {
+                for (SchemaElement dim : dataSetSchema.getDimensions()) {
+                    addElementTerms(terms, dim);
+                }
+            }
+        }
+        return termsByDataSet;
+    }
+
+    private void addElementTerms(Set<String> terms, SchemaElement element) {
+        if (element == null) {
+            return;
+        }
+        if (StringUtils.isNotBlank(element.getName())) {
+            terms.add(element.getName().trim().toLowerCase(Locale.ROOT));
+        }
+        if (CollectionUtils.isNotEmpty(element.getAlias())) {
+            for (String alias : element.getAlias()) {
+                if (StringUtils.isNotBlank(alias)) {
+                    terms.add(alias.trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+    }
+
+    private String extractDataSetIdKey(String rawDataSetId) {
+        if (StringUtils.isBlank(rawDataSetId)) {
+            return "";
+        }
+        String trimmed = rawDataSetId.trim();
+        Long longId = Retrieval.getLongId(trimmed);
+        if (longId != null) {
+            return String.valueOf(longId);
+        }
+        while (trimmed.endsWith("_")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
+    }
+
+    private String extractValueWord(EmbeddingResult result) {
+        Map<String, String> meta = result.getMetadata();
+        if (meta != null) {
+            String bizName = meta.get("bizName");
+            if (StringUtils.isNotBlank(bizName)) {
+                return bizName.trim();
+            }
+            String metaName = meta.get("name");
+            if (StringUtils.isNotBlank(metaName)) {
+                int colonIdx = metaName.indexOf(':');
+                if (colonIdx >= 0 && colonIdx + 1 < metaName.length()) {
+                    return metaName.substring(colonIdx + 1).trim();
+                }
+                return metaName.trim();
+            }
+        }
+        String name = StringUtils.defaultString(result.getName());
+        int colonIdx = name.indexOf(':');
+        if (colonIdx >= 0 && colonIdx + 1 < name.length()) {
+            return name.substring(colonIdx + 1).trim();
+        }
+        return name.trim();
+    }
+
+    private boolean containsLetterOrCjk(String text) {
+        if (StringUtils.isBlank(text)) {
+            return false;
+        }
+        return text.codePoints().anyMatch(Character::isLetter);
+    }
+
+    private boolean isLiteralValueMentionedInQuery(String queryText, String valueWord) {
+        if (StringUtils.isBlank(queryText) || StringUtils.isBlank(valueWord)) {
+            return false;
+        }
+        boolean isAscii = valueWord.codePoints().allMatch(cp -> cp < 128);
+        if (isAscii) {
+            Pattern pattern = Pattern.compile(
+                    "(?i)(?<![A-Za-z0-9_])" + Pattern.quote(valueWord) + "(?![A-Za-z0-9_])");
+            return pattern.matcher(queryText).find();
+        }
+        return queryText.toLowerCase(Locale.ROOT).contains(valueWord.toLowerCase(Locale.ROOT));
+    }
+
+    private List<EmbeddingResult> pruneValueNoisePerDimension(
+            List<EmbeddingResult> results, int maxPerDimension) {
+        if (CollectionUtils.isEmpty(results) || maxPerDimension <= 0) {
+            return results;
+        }
+        List<EmbeddingResult> nonValues = new ArrayList<>();
+        Map<String, List<EmbeddingResult>> valuesByDimension = new LinkedHashMap<>();
+        for (EmbeddingResult result : results) {
+            Map<String, String> meta = result.getMetadata();
+            String type = meta == null ? null : meta.get("type");
+            if (!"VALUE".equalsIgnoreCase(type)) {
+                nonValues.add(result);
+                continue;
+            }
+            String dataSetId = meta.getOrDefault("dataSetId", "");
+            String dimKey = extractValueDimensionKey(result);
+            valuesByDimension.computeIfAbsent(dataSetId + "|" + dimKey, k -> new ArrayList<>())
+                    .add(result);
+        }
+        for (List<EmbeddingResult> group : valuesByDimension.values()) {
+            group.sort(Comparator.comparingDouble(EmbeddingResult::getSimilarity).reversed()
+                    .thenComparing(r -> StringUtils.defaultString(r.getId())));
+            int keep = Math.min(maxPerDimension, group.size());
+            nonValues.addAll(group.subList(0, keep));
+        }
+        return nonValues;
+    }
+
+    private String extractValueDimensionKey(EmbeddingResult result) {
+        Map<String, String> meta = result.getMetadata();
+        if (meta != null) {
+            String metaName = meta.get("name");
+            if (StringUtils.isNotBlank(metaName)) {
+                int colonIdx = metaName.indexOf(':');
+                if (colonIdx > 0) {
+                    return metaName.substring(0, colonIdx).trim();
+                }
+            }
+        }
+        String id = result.getId();
+        if (StringUtils.isNotBlank(id)) {
+            int underscoreIdx = id.indexOf('_');
+            if (underscoreIdx > 0) {
+                return id.substring(0, underscoreIdx);
+            }
+        }
+        return StringUtils.defaultString(result.getName());
     }
 
     private Set<String> extractSlidingWindowSegments(String text) {
@@ -185,36 +470,92 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
 
         // Apply LLM filtering if enabled and candidates are non-empty
         if (useLlm && CollectionUtils.isNotEmpty(results)) {
-            Map<String, Object> variable = new HashMap<>();
-            variable.put("userText", chatQueryContext.getRequest().getQueryText());
-            variable.put("retrievedInfo", JSONObject.toJSONString(results));
-            log.info("LLM filter input: {}", variable);
-            Prompt prompt = PromptRegistry.getInstance()
-                    .render(PROMPT_EMBEDDING_LLM_FILTER, variable)
-                    .toLangChainPrompt();
-            ChatModelConfig chatModelConfig = null;
-            if (chatQueryContext.getRequest().getChatAppConfig() != null && chatQueryContext
-                    .getRequest().getChatAppConfig().containsKey("REWRITE_MULTI_TURN")) {
-                chatModelConfig = chatQueryContext.getRequest().getChatAppConfig()
-                        .get("REWRITE_MULTI_TURN").getChatModelConfig();
-            }
-            ChatLanguageModel chatLanguageModel = ModelProvider.getChatModel(chatModelConfig);
-            String response = KeyPipelineLogUtils.timedCall(log, "EmbeddingLlmFilter",
-                    chatQueryContext.getRequest().getQueryText(), prompt.text(),
-                    () -> chatLanguageModel.generate(prompt.toUserMessage().singleText()));
-            log.info("LLM filter response: {}", response);
-
-            if (StringUtils.isBlank(response)) {
-                results.clear();
-            } else {
-                List<String> retrievedIds = JSONObject.parseArray(response, String.class);
-                results = results.stream().filter(t -> retrievedIds.contains(t.getId()))
-                        .collect(Collectors.toSet());
-                results.forEach(r -> r.setLlmMatched(true));
-            }
+            results = filterCandidatesWithLlm(chatQueryContext, results);
         }
 
         return new ArrayList<>(results);
+    }
+
+    private Set<EmbeddingResult> filterCandidatesWithLlm(
+            ChatQueryContext chatQueryContext, Collection<EmbeddingResult> candidates) {
+        return filterCandidatesWithLlm(chatQueryContext, candidates, false);
+    }
+
+    private Set<EmbeddingResult> filterCandidatesWithLlm(
+            ChatQueryContext chatQueryContext, Collection<EmbeddingResult> candidates,
+            boolean valueOnly) {
+        if (CollectionUtils.isEmpty(candidates)) {
+            return Collections.emptySet();
+        }
+        String retrievedInfo = valueOnly
+                ? JSONObject.toJSONString(toCompactValueCandidates(candidates))
+                : JSONObject.toJSONString(candidates);
+        Map<String, Object> variable = new HashMap<>();
+        variable.put("userText", chatQueryContext.getRequest().getQueryText());
+        variable.put("retrievedInfo", retrievedInfo);
+        log.info("LLM filter input: {}", variable);
+        Prompt prompt = PromptRegistry.getInstance()
+                .render(PROMPT_EMBEDDING_LLM_FILTER, variable)
+                .toLangChainPrompt();
+        ChatModelConfig chatModelConfig = null;
+        if (chatQueryContext.getRequest().getChatAppConfig() != null && chatQueryContext
+                .getRequest().getChatAppConfig().containsKey("REWRITE_MULTI_TURN")) {
+            chatModelConfig = chatQueryContext.getRequest().getChatAppConfig()
+                    .get("REWRITE_MULTI_TURN").getChatModelConfig();
+        }
+        ChatLanguageModel chatLanguageModel = ModelProvider.getChatModel(chatModelConfig);
+        String response = KeyPipelineLogUtils.timedCall(log, "EmbeddingLlmFilter",
+                chatQueryContext.getRequest().getQueryText(), prompt.text(),
+                () -> chatLanguageModel.generate(prompt.toUserMessage().singleText()));
+        log.info("LLM filter response: {}", response);
+
+        List<String> retrievedIds = parseLlmFilterIds(response);
+        if (CollectionUtils.isEmpty(retrievedIds)) {
+            return Collections.emptySet();
+        }
+        Set<String> idSet = new HashSet<>(retrievedIds);
+        Set<EmbeddingResult> filtered = candidates.stream()
+                .filter(t -> idSet.contains(t.getId()))
+                .collect(Collectors.toSet());
+        filtered.forEach(r -> r.setLlmMatched(true));
+        return filtered;
+    }
+
+    private List<Map<String, Object>> toCompactValueCandidates(
+            Collection<EmbeddingResult> candidates) {
+        List<Map<String, Object>> compactList = new ArrayList<>(candidates.size());
+        for (EmbeddingResult candidate : candidates) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", candidate.getId());
+            item.put("type", "VALUE");
+            item.put("dimension", extractValueDimensionKey(candidate));
+            item.put("value", extractValueWord(candidate));
+            item.put("detectWord", candidate.getDetectWord());
+            item.put("similarity", candidate.getSimilarity());
+            compactList.add(item);
+        }
+        return compactList;
+    }
+
+    private List<String> parseLlmFilterIds(String response) {
+        if (StringUtils.isBlank(response)) {
+            return Collections.emptyList();
+        }
+        String candidate = response.trim();
+        int start = candidate.indexOf('[');
+        int end = candidate.lastIndexOf(']');
+        if (start < 0 || end < start) {
+            log.warn("EmbeddingLlmFilter response is not a JSON array: {}", response);
+            return Collections.emptyList();
+        }
+        String arrayJson = candidate.substring(start, end + 1);
+        try {
+            List<String> parsed = JSONObject.parseArray(arrayJson, String.class);
+            return parsed == null ? Collections.emptyList() : parsed;
+        } catch (Exception e) {
+            log.warn("Failed to parse EmbeddingLlmFilter JSON array: {}", response, e);
+            return Collections.emptyList();
+        }
     }
 
     /**

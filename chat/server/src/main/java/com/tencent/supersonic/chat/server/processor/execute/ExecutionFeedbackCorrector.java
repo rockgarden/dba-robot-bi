@@ -857,6 +857,7 @@ public class ExecutionFeedbackCorrector {
         probeSqlInfo.setQuerySQL(retryResp.getSql());
         probeSqlInfo.setCorrectedQuerySQL(null);
         probeSqlInfo.setMultiFactRewritten(false);
+        probeSqlInfo.setFanOutRiskWarning(null);
         probeParseInfo.setSqlInfo(probeSqlInfo);
         probe.setParseInfo(probeParseInfo);
 
@@ -900,6 +901,7 @@ public class ExecutionFeedbackCorrector {
         }
         sqlInfo.setCorrectedQuerySQL(null);
         sqlInfo.setMultiFactRewritten(false);
+        sqlInfo.setFanOutRiskWarning(null);
 
         // 2. Sync Text2SQLExemplar in parseInfo.properties
         syncExemplarSql(parseInfo, candidateSql);

@@ -438,6 +438,14 @@ public final class DataInterpretHelper {
         if (StringUtils.isNotBlank(semanticExpansionHint)) {
             hints.add(semanticExpansionHint);
         }
+        SemanticParseInfo parseInfo = executeContext.getParseInfo();
+        if (parseInfo != null && parseInfo.getSqlInfo() != null
+                && StringUtils.isNotBlank(parseInfo.getSqlInfo().getFanOutRiskWarning())) {
+            hints.add("Potential 1:N / N:M join fan-out risk detected during SQL translation ("
+                    + parseInfo.getSqlInfo().getFanOutRiskWarning()
+                    + "). Aggregated numbers may be inflated; do NOT classify as STATUS: PASS"
+                    + " — classify as STATUS: WARNING and explicitly alert the user.");
+        }
         return String.join(" ", hints);
     }
 

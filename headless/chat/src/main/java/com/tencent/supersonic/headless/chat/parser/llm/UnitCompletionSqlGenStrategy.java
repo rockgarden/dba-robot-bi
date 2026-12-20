@@ -347,10 +347,33 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
         }
         String comment = field.get("comment") == null ? "" : String.valueOf(field.get("comment"));
         if (explicitNonPercentage || hasNonPercentageLabelSuffix(name)) {
-            return null;
+            return inferDeterministicCountUnit(name, candidates, chinese);
         }
         if (isDeterministicPercentageLabel(name) || isDeterministicPercentageLabel(comment)) {
             return "%";
+        }
+        return inferDeterministicCountUnit(name, candidates, chinese);
+    }
+
+    private static String inferDeterministicCountUnit(String name, String[] candidates,
+            boolean chinese) {
+        for (String raw : candidates) {
+            String code = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+            if ("pv".equals(code) || "pv_avg".equals(code)) {
+                return chinese ? "次" : "times";
+            }
+            if ("uv".equals(code)) {
+                return chinese ? "人" : "users";
+            }
+        }
+        String trimmedName = name == null ? "" : name.trim();
+        if (trimmedName.endsWith("次数")) {
+            return "次";
+        }
+        if (trimmedName.endsWith("用户数")
+                || trimmedName.endsWith("访客数")
+                || trimmedName.endsWith("员工数")) {
+            return "人";
         }
         return null;
     }

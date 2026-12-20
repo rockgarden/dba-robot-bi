@@ -224,7 +224,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         Dimension dimension1 = new Dimension("数据日期", "imp_date", DimensionType.partition_time, 1);
         dimension1.setTypeParams(new DimensionTimeTypeParams());
         dimensions.add(dimension1);
-        Dimension dimension2 = new Dimension("", "page", DimensionType.categorical, 1);
+        Dimension dimension2 = new Dimension("页面", "page", DimensionType.categorical, 1);
         dimension2.setExpr("page");
         dimensions.add(dimension2);
         modelDetail.setDimensions(dimensions);
@@ -315,6 +315,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         metricReq.setModelId(pvUvModel.getId());
         metricReq.setName("访问次数");
         metricReq.setBizName("pv");
+        metricReq.setUnit("次");
         metricReq.setDescription("一段时间内用户的访问次数");
         MetricDefineByFieldParams metricTypeParams = new MetricDefineByFieldParams();
         metricTypeParams.setExpr("count(1)");
@@ -331,6 +332,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         metricReq.setModelId(uvModel.getId());
         metricReq.setName("访问用户数");
         metricReq.setBizName("uv");
+        metricReq.setUnit("人");
         metricReq.setSensitiveLevel(SensitiveLevelEnum.LOW.getCode());
         metricReq.setDescription("访问的用户个数");
         metricReq.setAlias("UV,访问人数");
@@ -352,6 +354,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         metricReq.setModelId(pvModel.getId());
         metricReq.setName("人均访问次数");
         metricReq.setBizName("pv_avg");
+        metricReq.setUnit("次");
         metricReq.setSensitiveLevel(SensitiveLevelEnum.HIGH.getCode());
         metricReq.setDescription("每个用户平均访问的次数");
         metricReq.setClassifications(Collections.singletonList("核心指标"));

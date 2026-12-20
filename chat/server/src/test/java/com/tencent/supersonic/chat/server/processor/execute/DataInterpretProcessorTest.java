@@ -231,6 +231,23 @@ class DataInterpretProcessorTest {
     }
 
     @Test
+    void buildRuleHintsIncludesFanOutRiskWarningWhenPresentOnSqlInfo() {
+        ExecuteContext ctx = buildExecuteContext(503L, 53,
+                "各品牌年营业额",
+                "SELECT `品牌名称`, SUM(`年营业额`) FROM `企业数据集` GROUP BY `品牌名称`",
+                List.of(buildColumn("品牌名称", "brand_name", null, "CATEGORY"),
+                        buildColumn("年营业额", "annual_turnover", "元", "NUMBER")),
+                List.of(Map.of("brand_name", "A100", "annual_turnover", 1000L)),
+                false);
+        ctx.getParseInfo().getSqlInfo().setFanOutRiskWarning(
+                "1:N/N:M fan-out guard skipped for [company] with unsafe models [brand]");
+
+        String hints = DataInterpretHelper.buildRuleHints(ctx, 30);
+        assertTrue(hints.contains("fan-out risk"));
+        assertTrue(hints.contains("STATUS: WARNING"));
+    }
+
+    @Test
     void syncMismatchDisablesMemoryAndRollsBackChatContext() {
         AtomicReference<String> capturedPrompt = new AtomicReference<>();
         ChatLanguageModel mockModel = mock(ChatLanguageModel.class);

@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -361,6 +362,13 @@ public class SqlQueryParser implements QueryParser {
                     });
                 });
 
+        // 1.5: prefer binding remaining dimensions to a metric model that already has a dimension
+        // with the same bizName (e.g. when a fact table left its display name blank while another
+        // fact table defined the Chinese name), avoiding cross-fact chasm-trap joins.
+        if (!fields.isEmpty() && !ontologyQuery.getMetricMap().isEmpty()) {
+            bindSameBizNameDimensionsToMetricModels(ontology, ontologyQuery, fields);
+        }
+
         // second, try to find a model that has all the remaining fields, such that no further join
         // is needed.
         if (!fields.isEmpty()) {
@@ -417,6 +425,79 @@ public class SqlQueryParser implements QueryParser {
         }
 
         return ontologyQuery;
+    }
+
+    private void bindSameBizNameDimensionsToMetricModels(Ontology ontology,
+            OntologyQuery ontologyQuery, Set<String> fields) {
+        List<String> metricModels = new ArrayList<>(ontologyQuery.getMetricMap().keySet());
+        Collections.sort(metricModels);
+        for (String field : new ArrayList<>(fields)) {
+            if (!fields.contains(field)) {
+                continue;
+            }
+            DimSchemaResp sourceDim = findDimensionMatchingField(ontology, field);
+            if (sourceDim == null || StringUtils.isBlank(sourceDim.getBizName())) {
+                continue;
+            }
+            String targetBizName = sourceDim.getBizName();
+            for (String metricModel : metricModels) {
+                List<DimSchemaResp> metricModelDims = ontology.getDimensionMap().get(metricModel);
+                if (CollectionUtils.isEmpty(metricModelDims)) {
+                    continue;
+                }
+                DimSchemaResp sameModelDim = metricModelDims.stream()
+                        .filter(d -> d != null
+                                && StringUtils.equalsIgnoreCase(d.getBizName(), targetBizName))
+                        .findFirst().orElse(null);
+                if (sameModelDim == null) {
+                    continue;
+                }
+                DimSchemaResp boundDim = new DimSchemaResp();
+                BeanUtils.copyProperties(sameModelDim, boundDim);
+                String displayName = StringUtils.defaultIfBlank(sourceDim.getName(), field);
+                if (StringUtils.isBlank(boundDim.getName())) {
+                    boundDim.setName(displayName);
+                } else {
+                    Set<String> candidateNames = getCandidateNames(
+                            boundDim.getName(), boundDim.getBizName(), boundDim.getAlias());
+                    if (!candidateNames.contains(field)) {
+                        String existingAlias = boundDim.getAlias();
+                        boundDim.setAlias(StringUtils.isBlank(existingAlias)
+                                ? field : existingAlias + "," + field);
+                    }
+                }
+                ModelResp model = ontology.getModelMap().get(metricModel);
+                if (model != null) {
+                    ontologyQuery.getModelMap().put(metricModel, model);
+                }
+                ontologyQuery.getDimensionMap()
+                        .computeIfAbsent(metricModel, k -> Sets.newHashSet()).add(boundDim);
+                fields.removeAll(getCandidateNames(
+                        boundDim.getName(), boundDim.getBizName(), boundDim.getAlias()));
+                fields.remove(field);
+                break;
+            }
+        }
+    }
+
+    private DimSchemaResp findDimensionMatchingField(Ontology ontology, String field) {
+        if (ontology == null || ontology.getDimensionMap() == null || StringUtils.isBlank(field)) {
+            return null;
+        }
+        for (List<DimSchemaResp> dims : ontology.getDimensionMap().values()) {
+            if (CollectionUtils.isEmpty(dims)) {
+                continue;
+            }
+            for (DimSchemaResp d : dims) {
+                if (d == null) {
+                    continue;
+                }
+                if (getCandidateNames(d.getName(), d.getBizName(), d.getAlias()).contains(field)) {
+                    return d;
+                }
+            }
+        }
+        return null;
     }
 
     private Set<String> getCandidateNames(String name, String bizName, String alias) {

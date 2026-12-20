@@ -105,6 +105,12 @@ public class ParserConfig extends ParameterConfig {
             "list", "语义解析配置",
             Lists.newArrayList(CANDIDATE_STRATEGY_LAZY_FALLBACK, CANDIDATE_STRATEGY_ALL_PARALLEL));
 
+    public static final Parameter PLANNER_FAST_GATE_ENABLE = new Parameter(
+            "s2.parser.planner.fast-gate.enable", "true",
+            "是否开启规划阶段确定性快速门禁",
+            "对单需求唯一高分数据集且无指标/时间/维度歧义信号的清晰查询，0ms确定性跳过冗余的澄清与拆解必要性LLM调用",
+            "bool", "语义解析配置");
+
     @Override
     public List<Parameter> getSysParameters() {
         return Lists.newArrayList(PARSER_LINKING_VALUE_ENABLE, PARSER_RULE_CORRECTOR_ENABLE,
@@ -112,6 +118,7 @@ public class ParserConfig extends ParameterConfig {
                 PARSER_FIELDS_COUNT_THRESHOLD, INTENT_ANALYSIS_INTERCEPT,
                 INTENT_ANALYSIS_TIMEOUT_SECONDS, PARSER_SCHEMA_VALIDATE_RETRY_ENABLE,
                 NO_MATCH_DATASET_REJECT_ENABLE, AGENT_TOP1_FALLBACK_ENABLE,
-                SUBQUESTION_MAX_CONCURRENCY, PARSER_CANDIDATE_STRATEGY);
+                SUBQUESTION_MAX_CONCURRENCY, PARSER_CANDIDATE_STRATEGY,
+                PLANNER_FAST_GATE_ENABLE);
     }
 }

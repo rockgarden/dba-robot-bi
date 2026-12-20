@@ -111,7 +111,8 @@ public class S2SemanticLayerService implements SemanticLayerService {
         semanticTranslator.translate(queryStatement);
         return SemanticTranslateResp.builder().querySQL(queryStatement.getSql())
                 .isOk(queryStatement.isOk()).errMsg(queryStatement.getErrMsg())
-                .multiFactRewritten(queryStatement.isMultiFactRewritten()).build();
+                .multiFactRewritten(queryStatement.isMultiFactRewritten())
+                .fanOutRiskWarning(queryStatement.getFanOutRiskWarning()).build();
     }
 
     @Override

@@ -29,6 +29,8 @@ public class MetricBaseReq extends SchemaItem {
 
     private Map<String, Object> ext;
 
+    private String unit;
+
     public String getClassifications() {
         if (classifications == null) {
             return null;

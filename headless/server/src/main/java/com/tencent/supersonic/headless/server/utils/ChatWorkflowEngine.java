@@ -467,6 +467,7 @@ public class ChatWorkflowEngine {
                 parseInfo.getSqlInfo().setTranslatedQuerySQL(explain.getQuerySQL());
                 parseInfo.getSqlInfo().setQuerySQL(explain.getQuerySQL());
                 parseInfo.getSqlInfo().setMultiFactRewritten(explain.isMultiFactRewritten());
+                parseInfo.getSqlInfo().setFanOutRiskWarning(explain.getFanOutRiskWarning());
                 log.info(
                         "SqlInfoProcessor results:\n"
                                 + "Parsed S2SQL: {}\nCorrected S2SQL: {}\nQuery SQL: {}",

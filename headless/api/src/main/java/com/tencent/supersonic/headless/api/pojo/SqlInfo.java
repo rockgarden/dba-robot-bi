@@ -25,4 +25,7 @@ public class SqlInfo implements Serializable {
 
     // Whether physical SQL was rewritten by MultiFactSqlRewriter (skip physical LLM rewrite)
     private boolean multiFactRewritten;
+
+    // Non-blocking join fan-out warning emitted when translation guardrails skipped rewriting
+    private String fanOutRiskWarning;
 }

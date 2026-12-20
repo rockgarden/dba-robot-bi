@@ -223,6 +223,50 @@ class UnitCompletionSqlGenStrategyTest {
         assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(peRatio));
     }
 
+    @Test
+    void infersHighFrequencyCountUnitsDeterministicallyWithoutCallingLlm() {
+        AtomicInteger llmCalls = new AtomicInteger();
+        UnitCompletionSqlGenStrategy strategy = new UnitCompletionSqlGenStrategy() {
+            @Override
+            protected ChatLanguageModel getChatLanguageModel(ChatModelConfig chatModelConfig) {
+                llmCalls.incrementAndGet();
+                return mock(ChatLanguageModel.class);
+            }
+        };
+        strategy.clearCache();
+
+        Map<String, Object> pvCol = field("2", "访问次数", "访问次数", "NUMBER", null);
+        pvCol.put("metricBizName", "pv");
+        Map<String, Object> pvAvgCol = field("2", "pv_avg", "人均访问次数", "NUMBER", null);
+        Map<String, Object> uvCol = field("2", "uv", "访问用户数", "NUMBER", null);
+        Map<String, Object> enPvCol = field("2", "pv", "Page Views", "NUMBER", null);
+        Map<String, Object> empCol = field("4", "emp_total", "员工数", "NUMBER", null);
+        Map<String, Object> visitCountCol = field("2", "custom_visits", "页面点击次数", "NUMBER", null);
+
+        List<Map<String, Object>> fields = new ArrayList<>();
+        fields.add(pvCol);
+        fields.add(pvAvgCol);
+        fields.add(uvCol);
+        fields.add(enPvCol);
+        fields.add(empCol);
+        fields.add(visitCountCol);
+
+        strategy.completeFieldUnits(fields);
+        assertEquals(0, llmCalls.get());
+        assertEquals("次", pvCol.get("unit"));
+        assertEquals("次", pvAvgCol.get("unit"));
+        assertEquals("人", uvCol.get("unit"));
+        assertEquals("times", enPvCol.get("unit"));
+        assertEquals("人", empCol.get("unit"));
+        assertEquals("次", visitCountCol.get("unit"));
+
+        // 反向安全断言：泛称“人数”或无关财务指标仍不能误推断
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "count_hr", "HR人数", "NUMBER", null)));
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("6", "revenue", "营收", "NUMBER", null)));
+    }
+
     private static Map<String, Object> field(String modelId, String bizName, String name,
             String showType, String unit) {
         Map<String, Object> map = new HashMap<>();

@@ -109,4 +109,65 @@ class SqlQueryParserTest {
             assertFalse(sql.getSql().contains("\"品牌名称\""));
         }
     }
+
+    @Test
+    void bindsDimensionToMetricModelByMatchingBizNameWhenMetricModelNameIsBlank() throws Exception {
+        // Reproduces SH-01: s2_pv_uv_statis has page with blank Chinese name, while
+        // s2_stay_time_statis defines name="页面" with the same bizName="page".
+        MetricSchemaResp pv = new MetricSchemaResp();
+        pv.setName("访问次数");
+        pv.setBizName("pv");
+
+        DimSchemaResp pvPage = new DimSchemaResp();
+        pvPage.setName("");
+        pvPage.setBizName("page");
+        DimSchemaResp pvDate = new DimSchemaResp();
+        pvDate.setName("数据日期");
+        pvDate.setBizName("imp_date");
+
+        DimSchemaResp stayPage = new DimSchemaResp();
+        stayPage.setName("页面");
+        stayPage.setBizName("page");
+
+        com.tencent.supersonic.headless.api.pojo.response.ModelResp pvModel =
+                new com.tencent.supersonic.headless.api.pojo.response.ModelResp();
+        pvModel.setBizName("s2_pv_uv_statis");
+        com.tencent.supersonic.headless.api.pojo.response.ModelResp stayModel =
+                new com.tencent.supersonic.headless.api.pojo.response.ModelResp();
+        stayModel.setBizName("s2_stay_time_statis");
+
+        Ontology ontology = new Ontology();
+        ontology.getModelMap().put("s2_pv_uv_statis", pvModel);
+        ontology.getModelMap().put("s2_stay_time_statis", stayModel);
+        ontology.getMetricMap().put("s2_pv_uv_statis", Collections.singletonList(pv));
+        ontology.getDimensionMap().put("s2_pv_uv_statis", java.util.Arrays.asList(pvPage, pvDate));
+        ontology.getDimensionMap().put("s2_stay_time_statis", Collections.singletonList(stayPage));
+
+        SemanticSchemaResp schema = new SemanticSchemaResp();
+        schema.setDatabaseResp(DatabaseResp.builder().type("H2").build());
+        SqlQuery sql = new SqlQuery();
+        sql.setSql("SELECT `页面`, SUM(`访问次数`) AS `访问次数` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2025-12-20' GROUP BY `页面`");
+        QueryStatement stmt = new QueryStatement();
+        stmt.setDataSetId(1L);
+        stmt.setSqlQuery(sql);
+        stmt.setOntology(ontology);
+        stmt.setSemanticSchema(schema);
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class)) {
+            beans.when(() -> ContextUtils.getBean(SqlGenerateUtils.class))
+                    .thenReturn(mock(SqlGenerateUtils.class));
+            new SqlQueryParser().parse(stmt);
+        }
+
+        assertNull(stmt.getErrMsg());
+        assertNotNull(stmt.getOntologyQuery());
+        assertTrue(stmt.getOntologyQuery().getModelMap().containsKey("s2_pv_uv_statis"));
+        assertFalse(stmt.getOntologyQuery().getModelMap().containsKey("s2_stay_time_statis"));
+        assertTrue(stmt.getOntologyQuery().getDimensionMap().get("s2_pv_uv_statis").stream()
+                .anyMatch(d -> "page".equals(d.getBizName()) && "页面".equals(d.getName())));
+        // Cached ontology dimension object must remain unmutated
+        assertEquals("", pvPage.getName());
+        assertTrue(sql.getSql().contains("page"));
+    }
 }

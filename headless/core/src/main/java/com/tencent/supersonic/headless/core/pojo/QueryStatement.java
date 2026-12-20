@@ -26,6 +26,7 @@ public class QueryStatement {
     private Integer limit = 1000;
     private Boolean isTranslated = false;
     private boolean multiFactRewritten;
+    private String fanOutRiskWarning;
     private User user;
 
     public boolean isOk() {

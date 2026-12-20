@@ -411,6 +411,84 @@ class ParentGrainFanOutRewriterTest {
         assertTrue(snapRes.getReason().contains("partition_time"));
     }
 
+    @Test
+    void testOntologyQueryParser_blocksPeerFactChasmTrapGroupByAndPropagatesWarningOtherwise()
+            throws Exception {
+        // 1. Peer facts without primary keys and carrying partition_time (Chasm Trap)
+        ModelResp pvModel = model("s2_pv_uv_statis", "SELECT * FROM s2_pv_uv_statis",
+                Collections.singletonList(new Identify("用户名", IdentifyType.foreign.name(), "user_name", 1)),
+                Lists.newArrayList(new Dimension("数据日期", "imp_date", DimensionType.partition_time, 1)),
+                Collections.emptyList(),
+                Lists.newArrayList("user_name", "imp_date"));
+        ModelResp stayModel = model("s2_stay_time_statis", "SELECT * FROM s2_stay_time_statis",
+                Collections.singletonList(new Identify("用户名", IdentifyType.foreign.name(), "user_name", 1)),
+                Lists.newArrayList(
+                        new Dimension("数据日期", "imp_date", DimensionType.partition_time, 1),
+                        new Dimension("停留页面", "stay_page", DimensionType.categorical, 1)),
+                Collections.emptyList(),
+                Lists.newArrayList("user_name", "imp_date", "stay_page"));
+        ModelResp userModel = model("s2_user_department", "SELECT * FROM s2_user_department",
+                Collections.singletonList(new Identify("用户名", IdentifyType.primary.name(), "user_name", 1)),
+                Lists.newArrayList(new Dimension("部门", "department", DimensionType.categorical, 1)),
+                Collections.emptyList(),
+                Lists.newArrayList("user_name", "department"));
+
+        Ontology peerOntology = new Ontology();
+        peerOntology.setDatabase(DatabaseResp.builder().type(EngineType.DUCKDB.getName()).build());
+        peerOntology.getModelMap().put("s2_pv_uv_statis", pvModel);
+        peerOntology.getModelMap().put("s2_stay_time_statis", stayModel);
+        peerOntology.getModelMap().put("s2_user_department", userModel);
+        peerOntology.getMetricMap().put("s2_pv_uv_statis",
+                Collections.singletonList(metric("pv", "访问次数", Sets.newHashSet("user_name"))));
+        peerOntology.getDimensionMap().put("s2_pv_uv_statis",
+                Collections.singletonList(dim("imp_date", "数据日期")));
+        peerOntology.getDimensionMap().put("s2_stay_time_statis",
+                Lists.newArrayList(dim("imp_date", "数据日期"), dim("stay_page", "停留页面")));
+        peerOntology.getDimensionMap().put("s2_user_department",
+                Collections.singletonList(dim("department", "部门")));
+        peerOntology.setJoinRelations(Lists.newArrayList(
+                JoinRelation.builder().left("s2_pv_uv_statis").right("s2_user_department")
+                        .joinType("left join")
+                        .joinCondition(Collections.singletonList(Triple.of("user_name", "=", "user_name")))
+                        .build(),
+                JoinRelation.builder().left("s2_stay_time_statis").right("s2_user_department")
+                        .joinType("left join")
+                        .joinCondition(Collections.singletonList(Triple.of("user_name", "=", "user_name")))
+                        .build()));
+
+        OntologyQuery peerOq = new OntologyQuery();
+        peerOq.getModelMap().put("s2_pv_uv_statis", pvModel);
+        peerOq.getModelMap().put("s2_stay_time_statis", stayModel);
+        peerOq.getMetricMap().put("s2_pv_uv_statis",
+                Sets.newHashSet(findMetric(peerOntology, "s2_pv_uv_statis", "pv")));
+        peerOq.getDimensionMap().put("s2_stay_time_statis",
+                Sets.newHashSet(findDim(peerOntology, "s2_stay_time_statis", "stay_page")));
+
+        QueryStatement peerStmt = buildStatement(peerOntology, peerOq,
+                "SELECT stay_page, SUM(pv) FROM t_1 WHERE imp_date >= '2025-12-20' GROUP BY stay_page",
+                Collections.singletonMap("pv", "count(1)"), true);
+        new OntologyQueryParser().parse(peerStmt);
+        assertEquals(com.tencent.supersonic.headless.api.pojo.response.QueryState.INVALID,
+                peerStmt.getStatus());
+        assertNotNull(peerStmt.getErrMsg());
+        assertTrue(peerStmt.getErrMsg().contains("s2_stay_time_statis"));
+
+        // 2. Non-peer-fact Type C (company PK -> brand PK): stays non-blocking but emits fanOutRiskWarning
+        Ontology companyOntology = buildCompanyOntology();
+        OntologyQuery typeC = buildCompanyTurnoverWithYearQuery(companyOntology);
+        typeC.getModelMap().put("brand", companyOntology.getModelMap().get("brand"));
+        typeC.getDimensionMap().put("brand",
+                Sets.newHashSet(findDim(companyOntology, "brand", "brand_name")));
+        QueryStatement typeCStmt = buildStatement(companyOntology, typeC,
+                "SELECT brand_name, SUM(annual_turnover) FROM t_2 WHERE year_time = '2024' GROUP BY brand_name",
+                Collections.singletonMap("annual_turnover", "SUM (annual_turnover)"), true);
+        new OntologyQueryParser().parse(typeCStmt);
+        assertEquals(com.tencent.supersonic.headless.api.pojo.response.QueryState.SUCCESS,
+                typeCStmt.getStatus());
+        assertNotNull(typeCStmt.getFanOutRiskWarning());
+        assertTrue(typeCStmt.getFanOutRiskWarning().contains("company"));
+    }
+
     private void assertRow(ResultSet rs, String expectedCompany, long expectedTurnover)
             throws Exception {
         assertTrue(rs.next(), "Expected row for " + expectedCompany);

@@ -22,4 +22,6 @@ public class SemanticTranslateResp implements Serializable {
     private String errMsg;
 
     private boolean multiFactRewritten;
+
+    private String fanOutRiskWarning;
 }
