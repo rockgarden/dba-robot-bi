@@ -7,7 +7,7 @@
 ```bash
 python3 evaluation/agent_eval/run_eval.py \
   --base-url http://localhost:9080 \
-  --username admin --password admin \
+  --username admin --password 123456 \
   --agent-name "多数据集查询助手" \
   --questions evaluation/agent_eval/questions.multi_dataset.example.json
 ```

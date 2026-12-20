@@ -15,6 +15,13 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import run_eval  # noqa: E402
+from llm_judge import (  # noqa: E402
+    StubJudgeClient,
+    build_judge_messages,
+    parse_judge_response,
+    sanitize_judge_meta,
+)
+from result_comparator import CompareOptions, compare_result_sets  # noqa: E402
 from trace_formatter import render_case_trace_markdown, summarize_debug_trace  # noqa: E402
 
 
@@ -35,6 +42,35 @@ class FakeSupersonicClient(run_eval.SupersonicClient):
 
     def delete_chat(self, chat_id: int) -> None:
         self.deleted_chats.append(chat_id)
+
+    def get_my_datasets(self) -> List[Dict[str, Any]]:
+        self.calls.append(("get_my_datasets", {}))
+        return [
+            {"id": 1, "name": "超音数数据集"},
+            {"id": 2, "name": "企业财报/收入数据集"},
+        ]
+
+    def get_databases(self) -> List[Dict[str, Any]]:
+        self.calls.append(("get_databases", {}))
+        return [{"id": 10, "name": "demo_db"}]
+
+    def execute_s2sql(self, dataset_id: int, sql: str, limit: int = 1000) -> Dict[str, Any]:
+        self.calls.append(("execute_s2sql", {"datasetId": dataset_id, "sql": sql, "limit": limit}))
+        return {
+            "resultList": [
+                {"department": "hr", "pv": 80},
+                {"department": "sales", "pv": 120},
+            ]
+        }
+
+    def execute_database_sql(self, database_id: int, sql: str, limit: int = 1000) -> Dict[str, Any]:
+        self.calls.append(("execute_database_sql", {"databaseId": database_id, "sql": sql, "limit": limit}))
+        return {
+            "resultList": [
+                {"dept": "sales", "visits": 120.001},
+                {"dept": "hr", "visits": 80},
+            ]
+        }
 
     def parse(
         self,
@@ -269,11 +305,27 @@ class AgentEvalTest(unittest.TestCase):
         example_path = SCRIPT_DIR / "questions.multi_dataset.example.json"
         qs = run_eval.load_question_set(str(example_path))
         self.assertEqual(qs.agent_name, "多数据集查询助手")
-        self.assertEqual(len(qs.cases), 3)
+        self.assertEqual(len(qs.cases), 22)
+        ids = [c.case_id for c in qs.cases]
+        for expected_id in (
+            "S2-01", "S2-02", "S2-03",
+            "SH-01", "SH-02", "SH-03", "SH-04", "SH-05",
+            "BIZ-01", "ENT-01", "ENT-02", "ENT-03",
+            "MT-01-T1", "MT-01-T2", "MT-01-T3",
+            "SNG-01", "SNG-02",
+            "DEC-01", "DEC-02",
+            "EDGE-01", "EDGE-02", "EDGE-03",
+        ):
+            self.assertIn(expected_id, ids)
+        sh_cases = [c for c in qs.cases if c.case_id.startswith("SH-")]
+        self.assertEqual(len(sh_cases), 5)
+        self.assertTrue(all("self-heal" in c.tags for c in sh_cases))
         self.assertEqual(qs.cases[0].case_id, "S2-01")
         self.assertEqual(qs.cases[0].dataset, "超音数数据集")
-        self.assertIn("近7天超音数各部门的访问次数", qs.cases[0].question)
-        self.assertIn("2024年哪些公司的收入超过250亿", qs.cases[2].question)
+        mt_cases = [c for c in qs.cases if c.session == "MT-01"]
+        self.assertEqual([c.case_id for c in mt_cases], ["MT-01-T1", "MT-01-T2", "MT-01-T3"])
+        self.assertEqual([c.turn_index for c in mt_cases], [1, 2, 3])
+        self.assertTrue(all(c.dataset == "企业数据集" for c in mt_cases))
 
     def test_load_plaintext_question_set(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -432,6 +484,9 @@ class AgentEvalTest(unittest.TestCase):
             self.assertNotIn("..", qs.cases[0].case_id)
             self.assertNotIn("/", qs.cases[0].case_id)
 
+        # 5. Webapp 密码加密与登录回退
+        self.assertEqual(run_eval._encrypt_webapp_password("123456"), "e6+jQ26AESREiBBuKM1u1A==")
+
     def test_dry_run_cli_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             outdir = Path(tmp) / "dry_run_out"
@@ -448,6 +503,273 @@ class AgentEvalTest(unittest.TestCase):
             self.assertTrue((outdir / "summary.md").exists())
             self.assertTrue((outdir / "traces" / "BIZ-01.md").exists())
             self.assertTrue((outdir / "traces" / "BIZ-01.json").exists())
+
+    def test_result_comparator_normalization_and_modes(self) -> None:
+        # 1. 数值容差、千分位字符串、午夜日期归一、bool 不误当 int
+        gold = [
+            {"dept": "sales", "dt": "2024-01-01", "val": "1,234.50", "flag": True},
+            {"dept": "hr", "dt": "2024-01-02", "val": 80, "flag": False},
+        ]
+        actual = [
+            {"dept": "hr", "dt": "2024-01-02 00:00:00", "val": 80.00001, "flag": 0},
+            {"dept": "sales", "dt": "2024-01-01T00:00:00.000Z", "val": 1234.5001, "flag": 1},
+        ]
+        res_bool_strict = compare_result_sets(gold, actual)
+        self.assertEqual(res_bool_strict["status"], "FAIL")
+
+        actual_bool_ok = [
+            {"dept": "hr", "dt": "2024-01-02 00:00:00", "val": 80.00001, "flag": False},
+            {"dept": "sales", "dt": "2024-01-01T00:00:00.000Z", "val": 1234.5001, "flag": True},
+        ]
+        res_ok = compare_result_sets(gold, actual_bool_ok)
+        self.assertEqual(res_ok["status"], "PASS", res_ok["reason"])
+
+        # 2. 无序 multiset：重复行数量不一致必须 FAIL
+        dup_gold = [{"dept": "sales", "pv": 10}, {"dept": "sales", "pv": 10}]
+        dup_actual = [{"dept": "sales", "pv": 10}, {"dept": "hr", "pv": 10}]
+        self.assertEqual(compare_result_sets(dup_gold, dup_actual)["status"], "FAIL")
+
+        # 3. 有序比对：顺序颠倒必须 FAIL
+        ord_gold = [{"dept": "sales", "pv": 120}, {"dept": "hr", "pv": 80}]
+        ord_actual = [{"dept": "hr", "pv": 80}, {"dept": "sales", "pv": 120}]
+        self.assertEqual(
+            compare_result_sets(ord_gold, ord_actual, CompareOptions(ordered=True))["status"],
+            "FAIL",
+        )
+
+        # 4. auto 自动列对齐 + 额外列容忍；exact_columns 拒绝额外列；values_only；subset
+        gold_c = [{"company": "A", "revenue": 300}]
+        actual_c = [{"company_name": "A", "rev": 300.0, "extra": "note"}]
+        self.assertEqual(
+            compare_result_sets(gold_c, actual_c, CompareOptions(mode="auto", allow_extra_columns=True))["status"],
+            "PASS",
+        )
+        self.assertEqual(
+            compare_result_sets(gold_c, actual_c, CompareOptions(mode="exact_columns"))["status"],
+            "FAIL",
+        )
+        self.assertEqual(
+            compare_result_sets(
+                [{"a": "x", "b": 10}],
+                [{"c2": 10, "c1": "x"}],
+                CompareOptions(mode="values_only"),
+            )["status"],
+            "PASS",
+        )
+        self.assertEqual(
+            compare_result_sets(
+                [{"dept": "sales", "pv": 120}],
+                [{"dept": "hr", "pv": 80}, {"dept": "sales", "pv": 120}],
+                CompareOptions(subset=True),
+            )["status"],
+            "PASS",
+        )
+
+        # 5. 大额数值跨列名 auto 自动对齐（容差与 cells_equal 一致，依赖 rel_tol）
+        big_gold = [{"company": "英伟达", "revenue": 27900000000}]
+        big_actual = [{"comp_name": "英伟达", "total_rev": 27900000005, "extra_col": "ok"}]
+        res_big = compare_result_sets(big_gold, big_actual, CompareOptions(mode="auto", allow_extra_columns=True))
+        self.assertEqual(res_big["status"], "PASS", res_big["reason"])
+
+    def test_llm_judge_parsing_messages_and_sanitization(self) -> None:
+        # 1. 正常 JSON 与代码围栏包裹
+        ok = parse_judge_response(
+            '```json\n{"verdict":"PASS","score":92,"dimensions":{"sql_semantics":{"status":"PASS","reason":"ok"}},"issues":[],"summary":"准确"}\n```'
+        )
+        self.assertEqual(ok["status"], "PASS")
+        self.assertEqual(ok["score"], 92)
+
+        # 2. 非法文本容错
+        err = parse_judge_response("这不是 JSON")
+        self.assertEqual(err["status"], "ERROR")
+        self.assertEqual(err["score"], 0)
+
+        # 3. prompt 构建注入关键上下文
+        case = run_eval.QuestionCase(
+            case_id="J-01",
+            dataset="超音数数据集",
+            question="近7天各部门访问次数",
+            expected={"query_state": "SUCCESS", "min_rows": 1, "semantic_rubric": "按部门汇总 PV"},
+        )
+        record = {
+            "question": case.question,
+            "matched_datasets": ["超音数数据集"],
+            "query_sql": "SELECT department, SUM(pv) FROM s2_visit GROUP BY department",
+            "row_count": 2,
+            "sample_rows": [{"department": "sales", "pv": 120}],
+            "text_summary": "sales 最高",
+            "gt_eval": {"status": "FAIL", "source": "rows", "reason": "数值不一致"},
+        }
+        sys_p, user_p = build_judge_messages(case, record, "2026-12-20")
+        self.assertIn("sql_semantics", sys_p)
+        self.assertIn("OUT_OF_SCOPE", sys_p)
+        self.assertIn("合法空结果", sys_p)
+        self.assertIn("按部门汇总 PV", user_p)
+        self.assertIn("用例预期契约", user_p)
+        self.assertIn('"min_rows": 1', user_p)
+        self.assertIn("2026-12-20", user_p)
+        self.assertIn("SELECT department, SUM(pv)", user_p)
+        self.assertIn("数值不一致", user_p)
+
+    def test_multi_turn_session_grouping(self) -> None:
+        client = FakeSupersonicClient()
+        with tempfile.TemporaryDirectory() as tmp:
+            qfile = Path(tmp) / "mt.json"
+            qfile.write_text(
+                json.dumps(
+                    {
+                        "agentName": "多数据集查询助手",
+                        "datasets": [
+                            {
+                                "dataset": "企业数据集",
+                                "questions": [
+                                    {
+                                        "id": "MT-01",
+                                        "session": "MT-01",
+                                        "tags": ["multi-turn"],
+                                        "turns": [
+                                            {"question": "第一轮问题"},
+                                            {"question": "第二轮追问"},
+                                            {"question": "第三轮对比"},
+                                        ],
+                                    },
+                                    {"id": "SINGLE-01", "question": "独立单轮问题"},
+                                ],
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            qs = run_eval.load_question_set(str(qfile))
+            self.assertEqual(len(qs.cases), 4)
+            units = run_eval._build_execution_units(qs.cases)
+            self.assertEqual(len(units), 2)
+            self.assertEqual(len(units[0]), 3)
+            self.assertEqual(len(units[1]), 1)
+
+            mt_results = run_eval._run_session_group(
+                client, units[0], 7, "多数据集查询助手", None, None, False, True, 1, True
+            )
+            single_results = run_eval._run_session_group(
+                client, units[1], 7, "多数据集查询助手", None, None, False, True, 1, True
+            )
+            mt_chat_ids = [rec["chat_id"] for _, rec in mt_results]
+            self.assertEqual(len(set(mt_chat_ids)), 1)
+            self.assertNotEqual(mt_chat_ids[0], single_results[0][1]["chat_id"])
+            # 3轮多轮会话只创建和删除 1 次会话 + 单轮独立 1 次 = 共删除 2 次
+            self.assertEqual(len(client.deleted_chats), 2)
+
+        # 4. 配置脱敏不泄漏 apiKey 和 requestHeaders
+        safe = sanitize_judge_meta(
+            {
+                "provider": "OPEN_AI",
+                "baseUrl": "https://example.com/v1",
+                "apiKey": "SECRET-KEY",
+                "modelName": "judge-1",
+                "requestHeaders": {"X-Token": "SECRET"},
+            }
+        )
+        assert safe is not None
+        self.assertNotIn("apiKey", safe)
+        self.assertNotIn("requestHeaders", safe)
+        self.assertEqual(safe["modelName"], "judge-1")
+
+    def test_layer2_and_layer3_end_to_end(self) -> None:
+        client = FakeSupersonicClient()
+
+        # 1. expected.rows 数值不符 -> gt=FAIL -> passed=False
+        case_rows_fail = run_eval.QuestionCase(
+            case_id="GT-FAIL",
+            dataset="超音数数据集",
+            question="近7天各部门访问次数",
+            expected={"rows": [{"department": "sales", "pv": 999}, {"department": "hr", "pv": 80}]},
+        )
+        rec_rows_fail = run_eval.run_single_case(
+            client, case_rows_fail, 7, "多数据集查询助手", None, None, False, True, 1, True,
+            judge_client=StubJudgeClient(), judge_mode="on",
+        )
+        self.assertTrue(rec_rows_fail["exec_passed"])
+        self.assertEqual(rec_rows_fail["gt_status"], "FAIL")
+        self.assertEqual(rec_rows_fail["judge_status"], "FAIL")
+        self.assertFalse(rec_rows_fail["passed"])
+
+        # 2. gold_s2sql + missing_gt 模式（有 GT 时跳过裁判）
+        case_s2sql = run_eval.QuestionCase(
+            case_id="GT-S2",
+            dataset="超音数数据集",
+            question="近7天各部门访问次数",
+            expected={"gold_s2sql": "SELECT department, SUM(pv) FROM ds GROUP BY department"},
+        )
+        rec_s2sql = run_eval.run_single_case(
+            client, case_s2sql, 7, "多数据集查询助手", None, None, False, True, 1, True,
+            judge_client=StubJudgeClient(), judge_mode="missing_gt",
+        )
+        self.assertEqual(rec_s2sql["gt_status"], "PASS", rec_s2sql["gt_eval"])
+        self.assertEqual(rec_s2sql["judge_status"], "SKIPPED")
+        self.assertTrue(rec_s2sql["passed"])
+        self.assertTrue(any(name == "execute_s2sql" for name, _ in client.calls))
+
+        # 3. gold_sql 自动列对齐 + 容差匹配
+        case_sql = run_eval.QuestionCase(
+            case_id="GT-SQL",
+            dataset="超音数数据集",
+            question="近7天各部门访问次数",
+            expected={"gold_sql": "SELECT dept, visits FROM t"},
+        )
+        rec_sql = run_eval.run_single_case(
+            client, case_sql, 7, "多数据集查询助手", None, None, False, True, 1, True,
+            judge_client=StubJudgeClient(), judge_mode="on",
+        )
+        self.assertEqual(rec_sql["gt_status"], "PASS", rec_sql["gt_eval"])
+        self.assertEqual(rec_sql["judge_status"], "PASS")
+        self.assertTrue(rec_sql["passed"])
+        self.assertTrue(any(name == "execute_database_sql" for name, _ in client.calls))
+
+        # 4. judge_min_score 与 judge_advisory
+        low_judge = StubJudgeClient({"verdict": "PASS", "score": 72, "dimensions": {}, "issues": [], "summary": "偏低"})
+        case_plain = run_eval.QuestionCase(case_id="J-LOW", dataset="超音数数据集", question="近7天各部门访问次数")
+        rec_strict = run_eval.run_single_case(
+            client, case_plain, 7, "多数据集查询助手", None, None, False, True, 1, True,
+            judge_client=low_judge, judge_mode="on", judge_min_score=80, judge_advisory=False,
+        )
+        self.assertFalse(rec_strict["passed"])
+        rec_adv = run_eval.run_single_case(
+            client, case_plain, 7, "多数据集查询助手", None, None, False, True, 1, True,
+            judge_client=low_judge, judge_mode="on", judge_min_score=80, judge_advisory=True,
+        )
+        self.assertTrue(rec_adv["passed"])
+
+        # 5. summary 与 trace Markdown 渲染包含 GT 与语义裁判区块
+        with tempfile.TemporaryDirectory() as tmp:
+            outdir = Path(tmp) / "l23_out"
+            meta = {
+                "started_at": "2026-12-20 21:00:00",
+                "base_url": "http://mock.local",
+                "dry_run": False,
+                "agent_id": 7,
+                "agent_name": "多数据集查询助手",
+                "agent_version": None,
+                "agent_active_version": 1,
+                "debug_enabled": True,
+                "judge_mode": "on",
+                "judge_meta": {"modelName": "stub-judge"},
+            }
+            s_md, s_json = run_eval.write_outputs(
+                outdir, meta, [rec_rows_fail, rec_s2sql, rec_sql], include_llm_io=True
+            )
+            summary_md_text = s_md.read_text(encoding="utf-8")
+            self.assertIn("数值校验(GT)", summary_md_text)
+            self.assertIn("语义裁判(Judge)", summary_md_text)
+            self.assertIn("数值校验准确率 (Layer 2 GT)", summary_md_text)
+            trace_fail_md = (outdir / "traces" / "GT-FAIL.md").read_text(encoding="utf-8")
+            self.assertIn("数值/结果集自动校验（Ground Truth）", trace_fail_md)
+            self.assertIn("语义自动裁判（LLM-as-a-Judge）", trace_fail_md)
+            summary_json_data = json.loads(s_json.read_text(encoding="utf-8"))
+            self.assertEqual(summary_json_data["metrics"]["gt_evaluated"], 3)
+            self.assertEqual(summary_json_data["metrics"]["gt_passed"], 2)
+            self.assertEqual(summary_json_data["metrics"]["judge_evaluated"], 2)
 
 
 if __name__ == "__main__":

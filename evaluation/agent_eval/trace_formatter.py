@@ -317,6 +317,73 @@ def render_case_trace_markdown(case_record: Dict[str, Any], include_llm_io: bool
         lines.append("")
         lines.append(str(text_summary))
 
+    gt_eval = case_record.get("gt_eval")
+    if isinstance(gt_eval, dict) and str(gt_eval.get("status") or "SKIPPED").upper() != "SKIPPED":
+        gt_status = str(gt_eval.get("status") or "").upper()
+        gt_icon = {"PASS": "✅", "FAIL": "❌", "ERROR": "⚠️"}.get(gt_status, "•")
+        lines.append("")
+        lines.append("## 数值/结果集自动校验（Ground Truth）")
+        lines.append("")
+        lines.append(
+            f"- **校验状态**: {gt_icon} `{gt_status}` | **来源**: `{gt_eval.get('source') or '-'}`"
+        )
+        if gt_eval.get("gold_row_count") is not None or gt_eval.get("actual_row_count") is not None:
+            lines.append(
+                f"- **行数对比**: 标准 `{gt_eval.get('gold_row_count')}` 行 vs 实际 `{gt_eval.get('actual_row_count')}` 行"
+            )
+        if gt_eval.get("reason"):
+            lines.append(f"- **说明**: {gt_eval['reason']}")
+        matched_cols = gt_eval.get("matched_columns") or []
+        if matched_cols:
+            col_pairs = ", ".join(f"`{m.get('gold')}`→`{m.get('actual')}`" for m in matched_cols if isinstance(m, dict))
+            lines.append(f"- **列对齐映射**: {col_pairs}")
+        if gt_eval.get("gold_sql_executed"):
+            lines.append("- **执行的标准 SQL**:")
+            _append_fenced(lines, "  ", str(gt_eval["gold_sql_executed"]), "sql")
+        value_diffs = gt_eval.get("value_diffs") or []
+        if value_diffs:
+            lines.append(f"- **行值/顺序差异（采样前 {len(value_diffs)} 条）**:")
+            _append_fenced(lines, "  ", _format_json_block(value_diffs, max_chars=4000), "json")
+        missing_rows = gt_eval.get("missing_rows") or []
+        if missing_rows:
+            lines.append(f"- **缺失的标准行（采样前 {len(missing_rows)} 条）**:")
+            _append_fenced(lines, "  ", _format_json_block(missing_rows, max_chars=3000), "json")
+        extra_rows = gt_eval.get("extra_rows") or []
+        if extra_rows:
+            lines.append(f"- **多余的实际行（采样前 {len(extra_rows)} 条）**:")
+            _append_fenced(lines, "  ", _format_json_block(extra_rows, max_chars=3000), "json")
+
+    judge_eval = case_record.get("judge_eval")
+    if isinstance(judge_eval, dict) and str(judge_eval.get("status") or "SKIPPED").upper() != "SKIPPED":
+        j_status = str(judge_eval.get("status") or "").upper()
+        j_icon = {"PASS": "✅", "PARTIAL": "⚠️", "FAIL": "❌", "UNCERTAIN": "❓", "ERROR": "⚠️"}.get(j_status, "•")
+        lines.append("")
+        lines.append("## 语义自动裁判（LLM-as-a-Judge）")
+        lines.append("")
+        lines.append(
+            f"- **裁判结论**: {j_icon} `{j_status}` | **得分**: `{judge_eval.get('score')}` / 100 | "
+            f"**模型**: `{judge_eval.get('model') or '-'}` | **耗时**: `{judge_eval.get('cost_ms', 0)}ms`"
+        )
+        summary_text = judge_eval.get("summary") or judge_eval.get("reason")
+        if summary_text:
+            lines.append(f"- **总结**: {summary_text}")
+        dims = judge_eval.get("dimensions") or {}
+        if isinstance(dims, dict) and dims:
+            lines.append("")
+            lines.append("| 评估维度 | 结论 | 依据 |")
+            lines.append("| --- | --- | --- |")
+            for dk, dval in dims.items():
+                if isinstance(dval, dict):
+                    dst = str(dval.get("status") or "-").upper()
+                    dre = str(dval.get("reason") or "-").replace("\n", " ").replace("|", "\\|")
+                    lines.append(f"| `{dk}` | `{dst}` | {dre} |")
+        issues = judge_eval.get("issues") or []
+        if issues:
+            lines.append("")
+            lines.append("**发现的问题**：")
+            for issue in issues:
+                lines.append(f"- {issue}")
+
     lines.append("")
     lines.append("## 全链路调试日志（Debug Trace）")
     lines.append("")

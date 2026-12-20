@@ -11,18 +11,18 @@
 
 示例：
   # 查看所有可用智能助理
-  python3 evaluation/agent_eval/run_eval.py --list-agents --username admin --password admin
+  python3 evaluation/agent_eval/run_eval.py --list-agents --username admin --password 123456
 
   # 使用示例问题清单批量评估「多数据集查询助手」
   python3 evaluation/agent_eval/run_eval.py \
     --base-url http://localhost:9080 \
-    --username admin --password admin \
+    --username admin --password 123456 \
     --agent-name "多数据集查询助手" \
     --questions evaluation/agent_eval/questions.multi_dataset.example.json
 
   # 固定不可变配置版本 v2 进行离线回归评估
   python3 evaluation/agent_eval/run_eval.py \
-    --username admin --password admin \
+    --username admin --password 123456 \
     --agent-name "多数据集查询助手" --agent-version 2 \
     --questions evaluation/agent_eval/questions.multi_dataset.example.json
 
@@ -38,13 +38,16 @@ import concurrent.futures
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -53,6 +56,14 @@ EVAL_DIR = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from llm_judge import (  # noqa: E402
+    LLMJudgeClient,
+    StubJudgeClient,
+    evaluate_with_judge,
+    load_judge_config,
+    sanitize_judge_meta,
+)
+from result_comparator import CompareOptions, compare_result_sets  # noqa: E402
 from trace_formatter import render_case_trace_markdown, summarize_debug_trace  # noqa: E402
 
 
@@ -68,6 +79,8 @@ class QuestionCase:
     tags: List[str] = field(default_factory=list)
     note: str = ""
     expected: Dict[str, Any] = field(default_factory=dict)
+    session: str = ""
+    turn_index: Optional[int] = None
 
 
 @dataclass
@@ -84,6 +97,9 @@ class SupersonicClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.token = self._normalize_token(token)
+        self._meta_lock = threading.Lock()
+        self._datasets_cache: Optional[List[Dict[str, Any]]] = None
+        self._databases_cache: Optional[List[Dict[str, Any]]] = None
 
     @staticmethod
     def _normalize_token(token: Optional[str]) -> Optional[str]:
@@ -131,12 +147,25 @@ class SupersonicClient:
         return resp
 
     def login(self, username: str, password: str) -> str:
-        resp = self._request("POST", "/api/auth/user/login", {"name": username, "password": password})
-        data = self._unwrap(resp, "login")
-        if not data:
-            raise RuntimeError(f"login returned empty token: {resp}")
-        self.token = self._normalize_token(str(data))
-        return self.token or ""
+        candidates: List[str] = []
+        encrypted = _encrypt_webapp_password(password)
+        if encrypted:
+            candidates.append(encrypted)
+        if password not in candidates:
+            candidates.append(password)
+
+        last_err: Optional[Exception] = None
+        for pwd in candidates:
+            try:
+                resp = self._request("POST", "/api/auth/user/login", {"name": username, "password": pwd})
+                data = self._unwrap(resp, "login")
+                if data:
+                    self.token = self._normalize_token(str(data))
+                    return self.token or ""
+                last_err = RuntimeError(f"login returned empty token: {resp}")
+            except Exception as exc:
+                last_err = exc
+        raise RuntimeError(f"Login failed for {username}: {last_err}") from last_err
 
     def get_agents(self) -> List[Dict[str, Any]]:
         resp = self._request("GET", "/api/chat/agent/getAgentList")
@@ -246,6 +275,80 @@ class SupersonicClient:
         data = self._unwrap(resp, "getDebugTrace")
         return data if isinstance(data, dict) else {}
 
+    def get_my_datasets(self) -> List[Dict[str, Any]]:
+        with self._meta_lock:
+            if self._datasets_cache is not None:
+                return self._datasets_cache
+            resp = self._request("GET", "/api/semantic/dataSet/myDataList")
+            data = self._unwrap(resp, "myDataList")
+            self._datasets_cache = data if isinstance(data, list) else []
+            return self._datasets_cache
+
+    def get_databases(self) -> List[Dict[str, Any]]:
+        with self._meta_lock:
+            if self._databases_cache is not None:
+                return self._databases_cache
+            resp = self._request("GET", "/api/semantic/database/getDatabaseList")
+            data = self._unwrap(resp, "getDatabaseList")
+            self._databases_cache = data if isinstance(data, list) else []
+            return self._databases_cache
+
+    def execute_s2sql(self, dataset_id: int, sql: str, limit: int = 1000) -> Dict[str, Any]:
+        resp = self._request(
+            "POST",
+            "/api/semantic/query/sql",
+            {"dataSetId": dataset_id, "sql": sql, "limit": limit},
+        )
+        data = self._unwrap(resp, "executeS2Sql")
+        return data if isinstance(data, dict) else {}
+
+    def execute_database_sql(self, database_id: int, sql: str, limit: int = 1000) -> Dict[str, Any]:
+        resp = self._request(
+            "POST",
+            "/api/semantic/database/executeSql",
+            {"id": database_id, "sql": sql, "limit": limit},
+        )
+        data = self._unwrap(resp, "executeDatabaseSql")
+        return data if isinstance(data, dict) else {}
+
+
+def _encrypt_webapp_password(password: str) -> Optional[str]:
+    """复刻 Webapp Login 页的 CryptoJS AES-ECB 密码混淆逻辑（key='supersonic@2024'）。"""
+    if not password:
+        return None
+    repo_root = EVAL_DIR.parent
+    node_bin = shutil.which("node")
+    if node_bin:
+        for mod_path in (
+            repo_root / "webapp" / "packages" / "supersonic-fe" / "node_modules" / "crypto-js",
+            repo_root / "webapp" / "node_modules" / "crypto-js",
+        ):
+            if mod_path.exists():
+                script = (
+                    "const CryptoJS = require(process.argv[1]);"
+                    "const key = CryptoJS.enc.Utf8.parse('supersonic@2024');"
+                    "const srcs = CryptoJS.enc.Utf8.parse(process.argv[2]);"
+                    "const enc = CryptoJS.AES.encrypt(srcs, key, {"
+                    "  mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.Pkcs7"
+                    "});"
+                    "process.stdout.write(enc.toString());"
+                )
+                try:
+                    out = subprocess.check_output(
+                        [node_bin, "-e", script, str(mod_path), password],
+                        stderr=subprocess.DEVNULL,
+                        timeout=5,
+                    )
+                    val = out.decode("utf-8", errors="replace").strip()
+                    if val:
+                        return val
+                except Exception:
+                    pass
+    # 无 node/crypto-js 环境时的内置常见默认密码映射
+    if password == "123456":
+        return "e6+jQ26AESREiBBuKM1u1A=="
+    return None
+
 
 def read_default_base_url() -> str:
     config_yaml = EVAL_DIR / "config" / "config.yaml"
@@ -320,34 +423,57 @@ def resolve_agent(
     raise RuntimeError("必须通过 --agent-id / --agent-name 或问题清单配置指定目标智能助理。")
 
 
+def _merge_tags(*tag_lists: List[str]) -> List[str]:
+    merged: List[str] = []
+    seen = set()
+    for tl in tag_lists:
+        for t in tl or []:
+            val = str(t).strip()
+            if val and val not in seen:
+                seen.add(val)
+                merged.append(val)
+    return merged
+
+
 def _normalize_case_item(
     raw: Any,
     index: int,
     default_dataset: str = "",
     default_dataset_id: Optional[int] = None,
+    default_id: Optional[str] = None,
+    default_tags: Optional[List[str]] = None,
+    default_note: str = "",
+    default_session: str = "",
+    turn_index: Optional[int] = None,
 ) -> QuestionCase:
     if isinstance(raw, str):
         q = raw.strip()
         if not q:
             raise ValueError(f"第 {index} 条问题不能为空字符串")
         return QuestionCase(
-            case_id=f"Q{index:03d}",
+            case_id=default_id or f"Q{index:03d}",
             question=q,
             dataset=default_dataset,
             dataset_id=default_dataset_id,
+            tags=_merge_tags(default_tags or []),
+            note=default_note,
+            session=default_session,
+            turn_index=turn_index,
         )
     if not isinstance(raw, dict):
         raise ValueError(f"第 {index} 条问题格式非法，需为字符串或对象：{raw!r}")
     q = str(raw.get("question") or raw.get("query") or raw.get("queryText") or "").strip()
     if not q:
         raise ValueError(f"第 {index} 条问题缺少 question 字段：{raw!r}")
-    cid = str(raw.get("id") or raw.get("case_id") or f"Q{index:03d}").strip()
+    cid = str(raw.get("id") or raw.get("case_id") or default_id or f"Q{index:03d}").strip()
     dataset = str(raw.get("dataset") or raw.get("datasetName") or default_dataset or "").strip()
     raw_ds_id = raw.get("dataSetId", raw.get("datasetId", raw.get("dataset_id", default_dataset_id)))
     ds_id = int(raw_ds_id) if raw_ds_id is not None and str(raw_ds_id).strip() != "" else None
-    tags = [str(t).strip() for t in (raw.get("tags") or []) if str(t).strip()]
-    note = str(raw.get("note") or raw.get("description") or "").strip()
+    item_tags = [str(t).strip() for t in (raw.get("tags") or []) if str(t).strip()]
+    tags = _merge_tags(default_tags or [], item_tags)
+    note = str(raw.get("note") or raw.get("description") or default_note or "").strip()
     expected = raw.get("expected") if isinstance(raw.get("expected"), dict) else {}
+    session = str(raw.get("session") or default_session or "").strip()
     return QuestionCase(
         case_id=cid,
         question=q,
@@ -356,7 +482,54 @@ def _normalize_case_item(
         tags=tags,
         note=note,
         expected=expected,
+        session=session,
+        turn_index=turn_index,
     )
+
+
+def _expand_case_items(
+    raw: Any,
+    start_seq: int,
+    default_dataset: str = "",
+    default_dataset_id: Optional[int] = None,
+) -> Tuple[List[QuestionCase], int]:
+    """展开单条问题或多轮对话 turns 列表。"""
+    if isinstance(raw, dict) and isinstance(raw.get("turns"), list) and raw["turns"]:
+        base_id = str(raw.get("id") or raw.get("case_id") or f"MT{start_seq:02d}").strip()
+        session_id = str(raw.get("session") or base_id).strip()
+        dataset = str(raw.get("dataset") or raw.get("datasetName") or default_dataset or "").strip()
+        raw_ds_id = raw.get("dataSetId", raw.get("datasetId", raw.get("dataset_id", default_dataset_id)))
+        ds_id = int(raw_ds_id) if raw_ds_id is not None and str(raw_ds_id).strip() != "" else None
+        parent_tags = [str(t).strip() for t in (raw.get("tags") or []) if str(t).strip()]
+        parent_note = str(raw.get("note") or raw.get("description") or "").strip()
+
+        expanded: List[QuestionCase] = []
+        seq = start_seq
+        for t_idx, turn in enumerate(raw["turns"], start=1):
+            expanded.append(
+                _normalize_case_item(
+                    turn,
+                    index=seq,
+                    default_dataset=dataset,
+                    default_dataset_id=ds_id,
+                    default_id=f"{base_id}-T{t_idx}",
+                    default_tags=parent_tags,
+                    default_note=parent_note,
+                    default_session=session_id,
+                    turn_index=t_idx,
+                )
+            )
+            seq += 1
+        return expanded, seq
+
+    return [
+        _normalize_case_item(
+            raw,
+            index=start_seq,
+            default_dataset=default_dataset,
+            default_dataset_id=default_dataset_id,
+        )
+    ], start_seq + 1
 
 
 def load_question_set(
@@ -377,8 +550,10 @@ def load_question_set(
         if suffix == ".json":
             data = json.loads(raw_text)
             if isinstance(data, list):
-                for idx, item in enumerate(data, start=1):
-                    cases.append(_normalize_case_item(item, idx))
+                seq = 1
+                for item in data:
+                    expanded, seq = _expand_case_items(item, seq)
+                    cases.extend(expanded)
             elif isinstance(data, dict):
                 if data.get("agentId") is not None:
                     agent_id = int(data["agentId"])
@@ -396,12 +571,12 @@ def load_question_set(
                         raw_ds_id = group.get("dataSetId", group.get("datasetId"))
                         ds_id = int(raw_ds_id) if raw_ds_id is not None else None
                         for item in group.get("questions") or []:
-                            cases.append(_normalize_case_item(item, seq, ds_name, ds_id))
-                            seq += 1
+                            expanded, seq = _expand_case_items(item, seq, ds_name, ds_id)
+                            cases.extend(expanded)
                 if isinstance(data.get("questions"), list):
                     for item in data["questions"]:
-                        cases.append(_normalize_case_item(item, seq))
-                        seq += 1
+                        expanded, seq = _expand_case_items(item, seq)
+                        cases.extend(expanded)
             else:
                 raise ValueError("JSON 问题清单根节点必须为对象或数组")
         else:
@@ -688,106 +863,425 @@ def evaluate_case_outcome(case: QuestionCase, record: Dict[str, Any]) -> Tuple[b
     return len(failures) == 0, failures
 
 
+def _extract_all_rows_from_execute(execute_resp: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    if isinstance(execute_resp, dict):
+        if isinstance(execute_resp.get("queryResults"), list):
+            rows.extend(r for r in execute_resp["queryResults"] if isinstance(r, dict))
+        for rel in execute_resp.get("relatedResults") or []:
+            if isinstance(rel, dict) and isinstance(rel.get("queryResults"), list):
+                rows.extend(r for r in rel["queryResults"] if isinstance(r, dict))
+    return rows
+
+
+def run_ground_truth_eval(
+    client: Optional[SupersonicClient],
+    case: QuestionCase,
+    record: Dict[str, Any],
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """Layer 2: 执行确定性 Ground Truth 结果集与数值校验。"""
+    expected = case.expected or {}
+    has_rows = "rows" in expected and expected["rows"] is not None
+    has_gold_s2sql = bool(str(expected.get("gold_s2sql") or "").strip())
+    has_gold_sql = bool(str(expected.get("gold_sql") or "").strip())
+    if not (has_rows or has_gold_s2sql or has_gold_sql):
+        return {"status": "SKIPPED"}
+
+    options = CompareOptions.from_dict(expected.get("compare"))
+    actual_rows = _extract_all_rows_from_execute(record.get("execute_response"))
+    source = ""
+    gold_sql_executed: Optional[str] = None
+    gold_rows: List[Dict[str, Any]] = []
+
+    try:
+        if has_rows:
+            source = "rows"
+            raw_rows = expected["rows"]
+            if not isinstance(raw_rows, list):
+                return {"status": "ERROR", "source": source, "reason": "expected.rows 必须为对象数组"}
+            gold_rows = [r for r in raw_rows if isinstance(r, dict)]
+        elif has_gold_s2sql:
+            source = "gold_s2sql"
+            gold_sql_executed = str(expected["gold_s2sql"]).strip()
+            if dry_run:
+                gold_rows = list(actual_rows)
+            else:
+                if client is None:
+                    return {"status": "ERROR", "source": source, "gold_sql_executed": gold_sql_executed, "reason": "缺少 SuperSonic 客户端，无法执行 gold_s2sql"}
+                ds_id = expected.get("gold_dataset_id")
+                if ds_id is None:
+                    ds_id = case.dataset_id
+                if ds_id is None and record.get("matched_dataset_ids"):
+                    ds_id = record["matched_dataset_ids"][0]
+                if ds_id is None and case.dataset:
+                    target_name = case.dataset.strip()
+                    for ds in client.get_my_datasets():
+                        if str(ds.get("name") or "").strip() == target_name:
+                            ds_id = ds.get("id")
+                            break
+                if ds_id is None:
+                    return {
+                        "status": "ERROR",
+                        "source": source,
+                        "gold_sql_executed": gold_sql_executed,
+                        "reason": "无法解析 gold_s2sql 对应的 datasetId，请配置 expected.gold_dataset_id",
+                    }
+                resp = client.execute_s2sql(int(ds_id), gold_sql_executed)
+                if resp.get("errorMsg"):
+                    return {
+                        "status": "ERROR",
+                        "source": source,
+                        "gold_sql_executed": gold_sql_executed,
+                        "reason": f"执行 gold_s2sql 报错: {resp['errorMsg']}",
+                    }
+                gold_rows = [r for r in (resp.get("resultList") or []) if isinstance(r, dict)]
+        else:
+            source = "gold_sql"
+            gold_sql_executed = str(expected["gold_sql"]).strip()
+            if dry_run:
+                gold_rows = list(actual_rows)
+            else:
+                if client is None:
+                    return {"status": "ERROR", "source": source, "gold_sql_executed": gold_sql_executed, "reason": "缺少 SuperSonic 客户端，无法执行 gold_sql"}
+                db_id = expected.get("gold_database_id")
+                if db_id is None:
+                    dbs = client.get_databases()
+                    if len(dbs) == 1 and dbs[0].get("id") is not None:
+                        db_id = dbs[0]["id"]
+                if db_id is None:
+                    return {
+                        "status": "ERROR",
+                        "source": source,
+                        "gold_sql_executed": gold_sql_executed,
+                        "reason": "无法确定 gold_sql 对应的数据库，请配置 expected.gold_database_id",
+                    }
+                resp = client.execute_database_sql(int(db_id), gold_sql_executed)
+                if resp.get("errorMsg"):
+                    return {
+                        "status": "ERROR",
+                        "source": source,
+                        "gold_sql_executed": gold_sql_executed,
+                        "reason": f"执行 gold_sql 报错: {resp['errorMsg']}",
+                    }
+                gold_rows = [r for r in (resp.get("resultList") or []) if isinstance(r, dict)]
+    except Exception as exc:
+        return {
+            "status": "ERROR",
+            "source": source,
+            "gold_sql_executed": gold_sql_executed,
+            "reason": f"获取标准结果异常: {exc}",
+        }
+
+    result = compare_result_sets(gold_rows, actual_rows, options)
+    result["source"] = source
+    result["gold_sql_executed"] = gold_sql_executed
+    return result
+
+
+def _should_run_judge(
+    judge_mode: str,
+    judge_client: Any,
+    gt_status: str,
+) -> bool:
+    if judge_client is None or judge_mode == "off":
+        return False
+    if judge_mode == "on":
+        return True
+    if judge_mode == "missing_gt":
+        return gt_status == "SKIPPED"
+    return False
+
+
+def _finalize_case_verdict(
+    record: Dict[str, Any],
+    judge_min_score: int = 80,
+    judge_advisory: bool = False,
+) -> None:
+    """正交汇总 Layer 1 (exec_passed) / Layer 2 (gt_eval) / Layer 3 (judge_eval) 到总状态。"""
+    combined_failures: List[str] = []
+    exec_passed = bool(record.get("exec_passed"))
+    for f in record.get("exec_failures") or []:
+        combined_failures.append(f"[链路] {f}")
+
+    gt_eval = record.get("gt_eval") if isinstance(record.get("gt_eval"), dict) else {"status": "SKIPPED"}
+    gt_status = str(gt_eval.get("status") or "SKIPPED").upper()
+    record["gt_status"] = gt_status
+    if gt_status not in ("SKIPPED", "PASS"):
+        reason = str(gt_eval.get("reason") or gt_status)
+        combined_failures.append(f"[数值校验] {gt_status}: {reason}")
+
+    judge_eval = record.get("judge_eval") if isinstance(record.get("judge_eval"), dict) else {"status": "SKIPPED"}
+    judge_status = str(judge_eval.get("status") or "SKIPPED").upper()
+    judge_score = judge_eval.get("score") if judge_status != "SKIPPED" else None
+    record["judge_status"] = judge_status
+    record["judge_score"] = judge_score
+    if judge_status != "SKIPPED" and not judge_advisory:
+        if judge_status != "PASS":
+            reason = str(judge_eval.get("reason") or judge_eval.get("summary") or judge_status)
+            combined_failures.append(f"[语义裁判] {judge_status}({judge_score}分): {reason}")
+        elif judge_score is not None and int(judge_score) < judge_min_score:
+            combined_failures.append(
+                f"[语义裁判] 分数低于阈值 {judge_min_score}（实际 {judge_score}分）: {judge_eval.get('summary') or ''}"
+            )
+
+    record["passed"] = exec_passed and len(combined_failures) == 0
+    record["failures"] = combined_failures
+
+
 def _build_dry_run_result(
     case: QuestionCase,
     agent_id: int,
     agent_name: str,
     agent_version: Optional[int],
     idx: int,
+    skip_gt: bool = False,
+    judge_client: Any = None,
+    judge_mode: str = "off",
+    judge_min_score: int = 80,
+    judge_advisory: bool = False,
+    reference_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     query_id = 900000 + idx
     chat_id = 800000 + idx
+    expected = case.expected or {}
     ds_name = case.dataset or "示例数据集"
+    exp_ds_kw = expected.get("dataset_contains")
+    if exp_ds_kw and str(exp_ds_kw).lower() not in ds_name.lower():
+        ds_name = str(exp_ds_kw)
     ds_id = case.dataset_id or 1
-    fake_sql = f"SELECT * FROM demo_table /* {case.question} */ LIMIT 10"
-    parse_resp = {
-        "queryId": query_id,
-        "state": "COMPLETED",
-        "bizStatus": "NONE",
-        "shortCircuited": False,
-        "selectedParses": [
-            {
-                "id": 1,
-                "dataSetId": ds_id,
-                "dataSet": {"id": ds_id, "name": ds_name},
-                "queryMode": "LLM_S2SQL",
-                "sqlInfo": {"parsedS2SQL": fake_sql, "correctedS2SQL": fake_sql, "querySQL": fake_sql},
-            }
-        ],
-        "subQuestionGroups": [],
-    }
-    execute_resp = {
-        "queryId": query_id,
-        "queryMode": "LLM_S2SQL",
-        "querySql": fake_sql,
-        "queryState": "SUCCESS",
-        "queryColumns": [{"name": "dimension"}, {"name": "metric"}],
-        "queryResults": [{"dimension": "sample", "metric": 100}],
-        "textSummary": f"[DRY-RUN] 已模拟执行问题：{case.question}",
-        "interpretStreaming": False,
-    }
-    debug_trace = {
-        "queryId": query_id,
-        "agentId": agent_id,
-        "queryText": case.question,
-        "totalCostMs": 320,
-        "status": "SUCCESS",
-        "phases": [
-            {
-                "id": f"parse-{idx}",
-                "stage": "PARSE",
-                "name": "问答解析",
-                "kind": "PHASE",
-                "status": "SUCCESS",
-                "costMs": 200,
-                "summary": "解析完成（dry-run 模拟）",
-                "attrs": {"agentId": agent_id, "agentVersion": agent_version or 1, "queryText": case.question},
-                "children": [
-                    {
-                        "id": f"mapper-{idx}",
-                        "stage": "SCHEMA_MAP",
-                        "name": "Schema 映射",
-                        "kind": "RULE",
-                        "status": "SUCCESS",
-                        "costMs": 35,
-                        "summary": f"命中数据集 {ds_name}",
-                    },
-                    {
-                        "id": f"nl2sql-{idx}",
-                        "stage": "NL2SQL",
-                        "name": "LLM SQL 生成",
-                        "kind": "LLM",
-                        "status": "SUCCESS",
-                        "costMs": 165,
-                        "summary": "生成候选 S2SQL",
-                        "artifacts": [{"title": "Generated S2SQL", "type": "sql", "data": fake_sql}],
-                    },
-                ],
-            },
-            {
-                "id": f"exec-{idx}",
-                "stage": "EXECUTE",
-                "name": "查询执行",
-                "kind": "PHASE",
-                "status": "SUCCESS",
-                "costMs": 120,
-                "summary": "执行成功，返回 1 行",
-                "children": [
-                    {
-                        "id": f"sql-{idx}",
-                        "stage": "SQL_EXECUTE",
-                        "name": "物理 SQL 执行",
-                        "kind": "SQL",
-                        "status": "SUCCESS",
-                        "costMs": 120,
-                        "summary": "返回 1 行",
-                        "artifacts": [{"title": "Physical SQL", "type": "sql", "data": fake_sql}],
-                    }
-                ],
-            },
-        ],
-    }
-    return _assemble_case_record(
+
+    exp_state_raw = expected.get("query_state")
+    exp_biz_raw = expected.get("biz_status")
+    is_short_circuit = (
+        (exp_state_raw is not None and str(exp_state_raw).upper() == "SHORT_CIRCUIT")
+        or (
+            exp_state_raw is None
+            and exp_biz_raw is not None
+            and str(exp_biz_raw).upper() in SHORT_CIRCUIT_BIZ_STATUSES
+        )
+    )
+    sql_hints = " ".join(str(x) for x in (expected.get("sql_contains") or []))
+    comment_text = f"{case.question} {sql_hints}".strip()
+    fake_sql = f"SELECT * FROM demo_table /* {comment_text} */ LIMIT 10"
+
+    if is_short_circuit:
+        biz_status = str(exp_biz_raw or "OUT_OF_SCOPE").upper()
+        parse_resp: Dict[str, Any] = {
+            "queryId": query_id,
+            "state": "COMPLETED",
+            "bizStatus": biz_status,
+            "shortCircuited": True,
+            "dataScopeIntro": "[DRY-RUN] 当前问题超出接入数据集范围，已模拟拒答拦截。",
+            "selectedParses": [],
+            "subQuestionGroups": [],
+        }
+        execute_resp: Optional[Dict[str, Any]] = None
+        debug_trace: Dict[str, Any] = {
+            "queryId": query_id,
+            "agentId": agent_id,
+            "queryText": case.question,
+            "totalCostMs": 80,
+            "status": "INTERCEPTED",
+            "phases": [
+                {
+                    "id": f"parse-{idx}",
+                    "stage": "PARSE",
+                    "name": "问答解析",
+                    "kind": "PHASE",
+                    "status": "INTERCEPTED",
+                    "costMs": 80,
+                    "summary": f"触发前置拦截（{biz_status}，dry-run 模拟）",
+                    "attrs": {"agentId": agent_id, "agentVersion": agent_version or 1, "bizStatus": biz_status},
+                }
+            ],
+        }
+        parse_ms, exec_ms = 80, 0
+    elif expected.get("decomposed") is True:
+        sub_rows_1 = [{"dimension": "sub1", "metric": 100}]
+        sub_rows_2 = [{"dimension": "sub2", "metric": 200}]
+        parse_resp = {
+            "queryId": query_id,
+            "state": "COMPLETED",
+            "bizStatus": "NONE",
+            "shortCircuited": False,
+            "selectedParses": [],
+            "subQuestionGroups": [
+                {
+                    "subQuestionId": 1,
+                    "dataSetId": 1,
+                    "status": "SUCCEEDED",
+                    "candidateParses": [{"id": 1, "dataSetId": 1, "dataSet": {"id": 1, "name": "企业数据集"}}],
+                },
+                {
+                    "subQuestionId": 2,
+                    "dataSetId": 2,
+                    "status": "SUCCEEDED",
+                    "candidateParses": [{"id": 1, "dataSetId": 2, "dataSet": {"id": 2, "name": "超音数数据集"}}],
+                },
+            ],
+        }
+        execute_resp = {
+            "queryId": query_id,
+            "subQuestionId": 1,
+            "subQuestionText": f"[DRY-RUN] 子问题1: {case.question}",
+            "subQuestionDataSetId": 1,
+            "queryMode": "LLM_S2SQL",
+            "querySql": fake_sql,
+            "queryState": "SUCCESS",
+            "decompositionStatus": "SUCCEEDED",
+            "queryColumns": [{"name": "dimension"}, {"name": "metric"}],
+            "queryResults": sub_rows_1,
+            "relatedResults": [
+                {
+                    "subQuestionId": 2,
+                    "subQuestionText": f"[DRY-RUN] 子问题2: {case.question}",
+                    "subQuestionDataSetId": 2,
+                    "queryMode": "LLM_S2SQL",
+                    "querySql": fake_sql,
+                    "queryState": "SUCCESS",
+                    "queryColumns": [{"name": "dimension"}, {"name": "metric"}],
+                    "queryResults": sub_rows_2,
+                }
+            ],
+            "textSummary": f"[DRY-RUN] 已模拟拆解执行问题：{case.question}",
+            "interpretStreaming": False,
+        }
+        debug_trace = {
+            "queryId": query_id,
+            "agentId": agent_id,
+            "queryText": case.question,
+            "totalCostMs": 320,
+            "status": "SUCCESS",
+            "phases": [
+                {
+                    "id": f"parse-{idx}",
+                    "stage": "PARSE",
+                    "name": "问答解析（多数据集拆解）",
+                    "kind": "PHASE",
+                    "status": "SUCCESS",
+                    "costMs": 200,
+                    "summary": "拆解为 2 个子问题（dry-run 模拟）",
+                    "attrs": {"agentId": agent_id, "agentVersion": agent_version or 1, "queryText": case.question},
+                },
+                {
+                    "id": f"exec-{idx}",
+                    "stage": "EXECUTE_DECOMPOSED",
+                    "name": "多数据集拆解执行",
+                    "kind": "PHASE",
+                    "status": "SUCCESS",
+                    "costMs": 120,
+                    "summary": "2 个子问题执行成功",
+                },
+            ],
+        }
+        parse_ms, exec_ms = 200, 120
+    else:
+        if isinstance(expected.get("rows"), list):
+            sim_rows = [dict(r) for r in expected["rows"] if isinstance(r, dict)]
+            sim_cols = [{"name": k} for k in (sim_rows[0].keys() if sim_rows else [])]
+        elif expected.get("max_rows") == 0:
+            sim_rows = []
+            sim_cols = [{"name": "company_name"}, {"name": "revenue"}]
+        else:
+            min_r = int(expected.get("min_rows") or 1)
+            row_n = max(1, min(min_r, 5))
+            sim_rows = [{"dimension": f"sample_{i + 1}", "metric": 100 + i} for i in range(row_n)]
+            sim_cols = [{"name": "dimension"}, {"name": "metric"}]
+
+        parse_resp = {
+            "queryId": query_id,
+            "state": "COMPLETED",
+            "bizStatus": "NONE",
+            "shortCircuited": False,
+            "selectedParses": [
+                {
+                    "id": 1,
+                    "dataSetId": ds_id,
+                    "dataSet": {"id": ds_id, "name": ds_name},
+                    "queryMode": "LLM_S2SQL",
+                    "sqlInfo": {"parsedS2SQL": fake_sql, "correctedS2SQL": fake_sql, "querySQL": fake_sql},
+                }
+            ],
+            "subQuestionGroups": [],
+        }
+        execute_resp = {
+            "queryId": query_id,
+            "queryMode": "LLM_S2SQL",
+            "querySql": fake_sql,
+            "queryState": "SUCCESS",
+            "queryColumns": sim_cols,
+            "queryResults": sim_rows,
+            "textSummary": (
+                f"[DRY-RUN] 未查询到符合条件的数据：{case.question}"
+                if len(sim_rows) == 0
+                else f"[DRY-RUN] 已模拟执行问题：{case.question}"
+            ),
+            "interpretStreaming": False,
+        }
+        debug_trace = {
+            "queryId": query_id,
+            "agentId": agent_id,
+            "queryText": case.question,
+            "totalCostMs": 320,
+            "status": "SUCCESS",
+            "phases": [
+                {
+                    "id": f"parse-{idx}",
+                    "stage": "PARSE",
+                    "name": "问答解析",
+                    "kind": "PHASE",
+                    "status": "SUCCESS",
+                    "costMs": 200,
+                    "summary": "解析完成（dry-run 模拟）",
+                    "attrs": {"agentId": agent_id, "agentVersion": agent_version or 1, "queryText": case.question},
+                    "children": [
+                        {
+                            "id": f"mapper-{idx}",
+                            "stage": "SCHEMA_MAP",
+                            "name": "Schema 映射",
+                            "kind": "RULE",
+                            "status": "SUCCESS",
+                            "costMs": 35,
+                            "summary": f"命中数据集 {ds_name}",
+                        },
+                        {
+                            "id": f"nl2sql-{idx}",
+                            "stage": "NL2SQL",
+                            "name": "LLM SQL 生成",
+                            "kind": "LLM",
+                            "status": "SUCCESS",
+                            "costMs": 165,
+                            "summary": "生成候选 S2SQL",
+                            "artifacts": [{"title": "Generated S2SQL", "type": "sql", "data": fake_sql}],
+                        },
+                    ],
+                },
+                {
+                    "id": f"exec-{idx}",
+                    "stage": "EXECUTE",
+                    "name": "查询执行",
+                    "kind": "PHASE",
+                    "status": "SUCCESS",
+                    "costMs": 120,
+                    "summary": f"执行成功，返回 {len(sim_rows)} 行",
+                    "children": [
+                        {
+                            "id": f"sql-{idx}",
+                            "stage": "SQL_EXECUTE",
+                            "name": "物理 SQL 执行",
+                            "kind": "SQL",
+                            "status": "SUCCESS",
+                            "costMs": 120,
+                            "summary": f"返回 {len(sim_rows)} 行",
+                            "artifacts": [{"title": "Physical SQL", "type": "sql", "data": fake_sql}],
+                        }
+                    ],
+                },
+            ],
+        }
+        parse_ms, exec_ms = 200, 120
+    record = _assemble_case_record(
         case=case,
         agent_id=agent_id,
         agent_name=agent_name,
@@ -796,11 +1290,28 @@ def _build_dry_run_result(
         parse_resp=parse_resp,
         execute_resp=execute_resp,
         debug_trace=debug_trace,
-        parse_ms=200,
-        execute_ms=120,
+        parse_ms=parse_ms,
+        execute_ms=exec_ms,
         trace_warning=None,
         error=None,
     )
+    record["gt_eval"] = (
+        {"status": "SKIPPED"}
+        if skip_gt
+        else run_ground_truth_eval(None, case, record, dry_run=True)
+    )
+    gt_status = str(record["gt_eval"].get("status") or "SKIPPED").upper()
+    if _should_run_judge(judge_mode, judge_client, gt_status):
+        record["judge_eval"] = evaluate_with_judge(
+            judge_client,
+            case,
+            record,
+            reference_date or date.today().isoformat(),
+        )
+    else:
+        record["judge_eval"] = {"status": "SKIPPED"}
+    _finalize_case_verdict(record, judge_min_score=judge_min_score, judge_advisory=judge_advisory)
+    return record
 
 
 def _assemble_case_record(
@@ -858,6 +1369,8 @@ def _assemble_case_record(
         "dataset_id": case.dataset_id,
         "tags": case.tags,
         "note": case.note,
+        "session": case.session or None,
+        "turn_index": case.turn_index,
         "question": case.question,
         "expected": case.expected,
         "agent_id": agent_id,
@@ -905,9 +1418,16 @@ def _assemble_case_record(
         "execute_response": execute_resp,
         "debug_trace": debug_trace,
     }
-    passed, failures = evaluate_case_outcome(case, record)
-    record["passed"] = passed
-    record["failures"] = failures
+    exec_passed, exec_failures = evaluate_case_outcome(case, record)
+    record["exec_passed"] = exec_passed
+    record["exec_failures"] = exec_failures
+    record["gt_eval"] = {"status": "SKIPPED"}
+    record["gt_status"] = "SKIPPED"
+    record["judge_eval"] = {"status": "SKIPPED"}
+    record["judge_status"] = "SKIPPED"
+    record["judge_score"] = None
+    record["passed"] = exec_passed
+    record["failures"] = list(exec_failures)
     return record
 
 
@@ -922,6 +1442,12 @@ def run_single_case(
     wait_summary: bool,
     summary_poll_max: int,
     debug_enabled_hint: bool,
+    skip_gt: bool = False,
+    judge_client: Any = None,
+    judge_mode: str = "off",
+    judge_min_score: int = 80,
+    judge_advisory: bool = False,
+    reference_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     chat_id = shared_chat_id
     created_temp_chat = False
@@ -1010,7 +1536,7 @@ def run_single_case(
         if created_temp_chat and chat_id is not None and not keep_chat:
             client.delete_chat(chat_id)
 
-    return _assemble_case_record(
+    record = _assemble_case_record(
         case=case,
         agent_id=agent_id,
         agent_name=agent_name,
@@ -1024,6 +1550,28 @@ def run_single_case(
         trace_warning=trace_warning,
         error=error,
     )
+    if skip_gt or error:
+        record["gt_eval"] = {"status": "SKIPPED"}
+    else:
+        record["gt_eval"] = run_ground_truth_eval(client, case, record, dry_run=False)
+
+    gt_status = str(record["gt_eval"].get("status") or "SKIPPED").upper()
+    if not error and _should_run_judge(judge_mode, judge_client, gt_status):
+        record["judge_eval"] = evaluate_with_judge(
+            judge_client,
+            case,
+            record,
+            reference_date or date.today().isoformat(),
+        )
+    else:
+        record["judge_eval"] = {"status": "SKIPPED"}
+
+    _finalize_case_verdict(
+        record,
+        judge_min_score=judge_min_score,
+        judge_advisory=judge_advisory,
+    )
+    return record
 
 
 def _percentile(values: List[int], p: float) -> int:
@@ -1038,6 +1586,22 @@ def build_summary_metrics(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     total = len(records)
     passed = sum(1 for r in records if r.get("passed"))
     failed = total - passed
+    exec_passed = sum(1 for r in records if r.get("exec_passed", r.get("passed")))
+
+    gt_records = [r for r in records if str(r.get("gt_status") or "SKIPPED").upper() != "SKIPPED"]
+    gt_evaluated = len(gt_records)
+    gt_passed = sum(1 for r in gt_records if str(r.get("gt_status") or "").upper() == "PASS")
+
+    judge_records = [r for r in records if str(r.get("judge_status") or "SKIPPED").upper() != "SKIPPED"]
+    judge_evaluated = len(judge_records)
+    judge_passed = sum(1 for r in judge_records if str(r.get("judge_status") or "").upper() == "PASS")
+    judge_scores = [
+        int(r["judge_score"])
+        for r in judge_records
+        if r.get("judge_score") is not None and str(r.get("judge_status") or "").upper() != "ERROR"
+    ]
+    judge_avg_score = round(sum(judge_scores) / len(judge_scores), 1) if judge_scores else None
+
     latencies = [int(r.get("total_ms") or 0) for r in records]
     parse_latencies = [int(r.get("parse_ms") or 0) for r in records]
     exec_latencies = [int(r.get("execute_ms") or 0) for r in records]
@@ -1049,6 +1613,15 @@ def build_summary_metrics(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         "passed": passed,
         "failed": failed,
         "pass_rate": round(passed / total, 4) if total else 0.0,
+        "exec_passed": exec_passed,
+        "exec_pass_rate": round(exec_passed / total, 4) if total else 0.0,
+        "gt_evaluated": gt_evaluated,
+        "gt_passed": gt_passed,
+        "gt_pass_rate": round(gt_passed / gt_evaluated, 4) if gt_evaluated else None,
+        "judge_evaluated": judge_evaluated,
+        "judge_passed": judge_passed,
+        "judge_pass_rate": round(judge_passed / judge_evaluated, 4) if judge_evaluated else None,
+        "judge_avg_score": judge_avg_score,
         "trace_captured": trace_available,
         "total_llm_calls": total_llm_calls,
         "avg_total_ms": int(sum(latencies) / total) if total else 0,
@@ -1084,6 +1657,11 @@ def render_summary_markdown(
         f"Active Version: `{meta.get('agent_active_version')}`)"
     )
     lines.append(f"- **调试追踪状态**: `{'已启用' if meta.get('debug_enabled') else '未启用（Trace 可能为空）'}`")
+    judge_meta = meta.get("judge_meta") if isinstance(meta.get("judge_meta"), dict) else None
+    judge_mode_str = meta.get("judge_mode") or "off"
+    judge_model_str = judge_meta.get("modelName") if judge_meta else (meta.get("judge_model") or "-")
+    advisory_str = " (advisory)" if meta.get("judge_advisory") else ""
+    lines.append(f"- **语义裁判 (LLM-as-a-Judge)**: mode=`{judge_mode_str}`{advisory_str} | model=`{judge_model_str}`")
     if meta.get("questions_source"):
         lines.append(f"- **问题清单**: `{meta['questions_source']}`")
     lines.append("")
@@ -1092,8 +1670,24 @@ def render_summary_markdown(
     lines.append("| 指标 | 数值 |")
     lines.append("| --- | --- |")
     lines.append(f"| 问题总数 | {metrics['total']} |")
-    lines.append(f"| 通过数 / 失败数 | {metrics['passed']} / {metrics['failed']} |")
-    lines.append(f"| 通过率 | {metrics['pass_rate'] * 100:.1f}% |")
+    lines.append(f"| 综合通过数 / 失败数 | {metrics['passed']} / {metrics['failed']} |")
+    lines.append(f"| 综合通过率 | {metrics['pass_rate'] * 100:.1f}% |")
+    lines.append(f"| 链路执行通过率 (Layer 1) | {metrics['exec_passed']} / {metrics['total']} ({metrics['exec_pass_rate'] * 100:.1f}%) |")
+    if metrics.get("gt_evaluated"):
+        lines.append(
+            f"| 数值校验准确率 (Layer 2 GT) | {metrics['gt_passed']} / {metrics['gt_evaluated']} "
+            f"({(metrics['gt_pass_rate'] or 0.0) * 100:.1f}%) |"
+        )
+    else:
+        lines.append("| 数值校验准确率 (Layer 2 GT) | -（未配置 GT 或已跳过） |")
+    if metrics.get("judge_evaluated"):
+        avg_sc = f"{metrics['judge_avg_score']}" if metrics.get("judge_avg_score") is not None else "-"
+        lines.append(
+            f"| 语义裁判通过率 / 均分 (Layer 3) | {metrics['judge_passed']} / {metrics['judge_evaluated']} "
+            f"({(metrics['judge_pass_rate'] or 0.0) * 100:.1f}%) / {avg_sc} 分 |"
+        )
+    else:
+        lines.append("| 语义裁判通过率 / 均分 (Layer 3) | -（未启用） |")
     lines.append(f"| 全链路日志采集覆盖 | {metrics['trace_captured']} / {metrics['total']} |")
     lines.append(f"| LLM 调用总次数（Trace 统计） | {metrics['total_llm_calls']} |")
     lines.append(
@@ -1107,11 +1701,24 @@ def render_summary_markdown(
     lines.append("")
     lines.append("## 逐题评估结果与全链路日志")
     lines.append("")
-    lines.append("| ID | 配置数据集 | 问题 | 结果 | 命中数据集 | 模式/状态 | 行数 | 耗时 | Trace 节点/LLM | 全链路日志 |")
-    lines.append("| --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |")
+    lines.append("| ID | 配置数据集 | 问题 | 结果 | 数值校验(GT) | 语义裁判(Judge) | 命中数据集 | 模式/状态 | 行数 | 耗时 | Trace 节点/LLM | 全链路日志 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |")
+    gt_badge_map = {"PASS": "✅ PASS", "FAIL": "❌ FAIL", "ERROR": "⚠️ ERROR", "SKIPPED": "-"}
+    judge_icon_map = {"PASS": "✅", "PARTIAL": "⚠️", "FAIL": "❌", "UNCERTAIN": "❓", "ERROR": "⚠️"}
     for r in records:
         cid = r["case_id"]
         status = "✅ PASS" if r.get("passed") else "❌ FAIL"
+        gt_st = str(r.get("gt_status") or "SKIPPED").upper()
+        gt_col = gt_badge_map.get(gt_st, gt_st)
+        j_st = str(r.get("judge_status") or "SKIPPED").upper()
+        if j_st == "SKIPPED":
+            judge_col = "-"
+        elif j_st == "ERROR":
+            judge_col = "⚠️ ERROR"
+        else:
+            sc = r.get("judge_score")
+            sc_text = f"{sc}分" if sc is not None else j_st
+            judge_col = f"{judge_icon_map.get(j_st, '•')} {sc_text}"
         matched_ds = ", ".join(r.get("matched_datasets") or []) or "-"
         mode_state = f"{r.get('query_mode') or '-'} / {r.get('query_state') or r.get('biz_status') or '-'}"
         if r.get("decomposed"):
@@ -1122,7 +1729,7 @@ def render_summary_markdown(
         links = f"[MD](traces/{cid}.md) · [JSON](traces/{cid}.json)"
         lines.append(
             f"| `{cid}` | {_md_escape(r.get('dataset'), 24)} | {_md_escape(r.get('question'), 46)} | "
-            f"{status} | {_md_escape(matched_ds, 24)} | {_md_escape(mode_state, 32)} | "
+            f"{status} | {gt_col} | {judge_col} | {_md_escape(matched_ds, 24)} | {_md_escape(mode_state, 32)} | "
             f"{r.get('row_count', 0)} | {r.get('total_ms', 0)}ms | {trace_col} | {links} |"
         )
 
@@ -1161,10 +1768,32 @@ def write_outputs(
         )
 
     metrics = build_summary_metrics(records)
-    compact_cases = [
-        {k: v for k, v in rec.items() if k not in ("parse_response", "execute_response", "debug_trace")}
-        for rec in records
-    ]
+    compact_cases = []
+    for rec in records:
+        compact = {
+            k: v
+            for k, v in rec.items()
+            if k not in ("parse_response", "execute_response", "debug_trace", "gt_eval", "judge_eval")
+        }
+        gt_eval = rec.get("gt_eval") if isinstance(rec.get("gt_eval"), dict) else {}
+        if gt_eval.get("status") not in (None, "SKIPPED"):
+            compact["gt_summary"] = {
+                "status": gt_eval.get("status"),
+                "source": gt_eval.get("source"),
+                "gold_row_count": gt_eval.get("gold_row_count"),
+                "actual_row_count": gt_eval.get("actual_row_count"),
+                "reason": gt_eval.get("reason"),
+            }
+        judge_eval = rec.get("judge_eval") if isinstance(rec.get("judge_eval"), dict) else {}
+        if judge_eval.get("status") not in (None, "SKIPPED"):
+            compact["judge_summary"] = {
+                "status": judge_eval.get("status"),
+                "score": judge_eval.get("score"),
+                "model": judge_eval.get("model"),
+                "summary": judge_eval.get("summary") or judge_eval.get("reason"),
+                "issues": judge_eval.get("issues") or [],
+            }
+        compact_cases.append(compact)
     summary_payload = {
         "meta": meta,
         "metrics": metrics,
@@ -1211,9 +1840,104 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--no-wait-summary", action="store_true", help="不轮询等待异步流式数据解读完成")
     parser.add_argument("--summary-poll-max", type=int, default=30, help="等待流式数据解读的最大轮询次数（每次 1 秒，默认 30）")
     parser.add_argument("--omit-llm-io", action="store_true", help="在 Markdown 全链路日志中省略大段 LLM Prompt/Response（JSON 日志中仍完整保留）")
+    parser.add_argument("--skip-gt", action="store_true", help="跳过 Ground Truth 结果集与数值比对（Layer 2）")
+    parser.add_argument("--judge-config", default=None, help="LLM-as-a-Judge 配置文件路径（JSON，格式同 model_eval）")
+    parser.add_argument(
+        "--judge-mode",
+        choices=["auto", "on", "missing_gt", "off"],
+        default="auto",
+        help="语义裁判模式：auto（有配置/环境变量时为 on，否则 off）、on、missing_gt（仅未配 GT 用例）、off",
+    )
+    parser.add_argument("--judge-min-score", type=int, default=80, help="语义裁判通过的最低分数（默认 80）")
+    parser.add_argument("--judge-advisory", action="store_true", help="仅记录语义裁判分数与结论，不影响用例 passed 和退出码")
     parser.add_argument("--outdir", default=None, help="结果输出目录（默认 evaluation/agent_eval/outputs/run_<agent>_<timestamp>）")
     parser.add_argument("--dry-run", action="store_true", help="离线模拟运行（不访问服务，用于校验问题清单和输出格式）")
     return parser.parse_args(argv)
+
+
+def _build_execution_units(cases: List[QuestionCase]) -> List[List[Tuple[int, QuestionCase]]]:
+    """按出现顺序将单题或同一 session 的多轮对话划分为执行单元（同 session 组内保证串行）。"""
+    units: List[List[Tuple[int, QuestionCase]]] = []
+    session_to_unit_idx: Dict[str, int] = {}
+    for idx, case in enumerate(cases):
+        if case.session:
+            if case.session in session_to_unit_idx:
+                units[session_to_unit_idx[case.session]].append((idx, case))
+            else:
+                session_to_unit_idx[case.session] = len(units)
+                units.append([(idx, case)])
+        else:
+            units.append([(idx, case)])
+    return units
+
+
+def _run_session_group(
+    client: SupersonicClient,
+    group_items: List[Tuple[int, QuestionCase]],
+    agent_id: int,
+    agent_name: str,
+    agent_version: Optional[int],
+    shared_chat_id: Optional[int],
+    keep_chat: bool,
+    wait_summary: bool,
+    summary_poll_max: int,
+    debug_enabled_hint: bool,
+    skip_gt: bool = False,
+    judge_client: Any = None,
+    judge_mode: str = "off",
+    judge_min_score: int = 80,
+    judge_advisory: bool = False,
+    reference_date: Optional[str] = None,
+) -> List[Tuple[int, Dict[str, Any]]]:
+    """执行一个单元：多轮 session 在同一临时会话内按顺序串行执行，结束后清理。"""
+    session_name = group_items[0][1].session if group_items else ""
+    group_chat_id = shared_chat_id
+    created_session_chat = False
+    if group_chat_id is None and session_name:
+        group_chat_id = client.create_chat(f"eval-session-{session_name}-{int(time.time())}", agent_id)
+        created_session_chat = True
+
+    results: List[Tuple[int, Dict[str, Any]]] = []
+    try:
+        for idx, case in group_items:
+            rec = run_single_case(
+                client=client,
+                case=case,
+                agent_id=agent_id,
+                agent_name=agent_name,
+                agent_version=agent_version,
+                shared_chat_id=group_chat_id,
+                keep_chat=keep_chat,
+                wait_summary=wait_summary,
+                summary_poll_max=summary_poll_max,
+                debug_enabled_hint=debug_enabled_hint,
+                skip_gt=skip_gt,
+                judge_client=judge_client,
+                judge_mode=judge_mode,
+                judge_min_score=judge_min_score,
+                judge_advisory=judge_advisory,
+                reference_date=reference_date,
+            )
+            results.append((idx, rec))
+    finally:
+        if created_session_chat and group_chat_id is not None and not keep_chat:
+            client.delete_chat(group_chat_id)
+    return results
+
+
+def _print_case_progress(rec: Dict[str, Any]) -> None:
+    tag = "PASS" if rec["passed"] else "FAIL"
+    j_part = f"judge={rec['judge_status']}" + (f"({rec['judge_score']})" if rec["judge_score"] is not None else "")
+    sess_part = ""
+    if rec.get("session"):
+        t_part = f"#T{rec['turn_index']}" if rec.get("turn_index") is not None else ""
+        sess_part = f"session={rec['session']}{t_part} | "
+    print(
+        f"  [{tag}] {rec['case_id']} | {sess_part}{rec['total_ms']}ms | "
+        f"rows={rec['row_count']} | gt={rec['gt_status']} | {j_part} | "
+        f"trace={rec['trace_status']}({rec['trace_node_count']}节点) | "
+        f"{rec['question']}"
+    )
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -1266,6 +1990,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("过滤后没有可执行的测试问题。", file=sys.stderr)
         return 2
 
+    # 检查多轮会话是否因过滤条件导致前置轮次缺失
+    all_session_turns: Dict[str, List[QuestionCase]] = {}
+    for c in question_set.cases:
+        if c.session:
+            all_session_turns.setdefault(c.session, []).append(c)
+    selected_session_turns: Dict[str, List[QuestionCase]] = {}
+    for c in cases:
+        if c.session:
+            selected_session_turns.setdefault(c.session, []).append(c)
+    for sess, sel_list in selected_session_turns.items():
+        if len(all_session_turns.get(sess, [])) <= 1:
+            continue
+        sel_indices = sorted(c.turn_index for c in sel_list if c.turn_index is not None)
+        expected_prefix = list(range(1, len(sel_indices) + 1))
+        if sel_indices != expected_prefix:
+            sel_ids = ", ".join(c.case_id for c in sel_list)
+            print(
+                f"[WARN] 多轮会话「{sess}」仅部分轮次被选中（{sel_ids}），"
+                f"缺少前置轮次可能导致多轮改写失败。",
+                file=sys.stderr,
+            )
+
     target_agent_id = args.agent_id if args.agent_id is not None else question_set.agent_id
     target_agent_name = args.agent_name or question_set.agent_name
     target_agent_version = args.agent_version if args.agent_version is not None else question_set.agent_version
@@ -1290,33 +2036,82 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
 
     started_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    reference_date = date.today().isoformat()
     ts_slug = datetime.now().strftime("%Y%m%d_%H%M%S")
     agent_slug = re.sub(r"[^A-Za-z0-9\u4e00-\u9fff_-]+", "_", agent_name).strip("_") or f"agent_{agent_id}"
     outdir = Path(args.outdir) if args.outdir else (SCRIPT_DIR / "outputs" / f"run_{agent_slug}_{ts_slug}")
 
+    judge_config = None
+    judge_client: Any = None
+    judge_meta: Optional[Dict[str, Any]] = None
+    if args.judge_mode != "off":
+        judge_config = load_judge_config(args.judge_config)
+        if judge_config is not None:
+            if args.dry_run:
+                judge_client = StubJudgeClient()
+                judge_meta = {"provider": "STUB", "baseUrl": "local://stub", "modelName": StubJudgeClient.model_name}
+            else:
+                judge_client = LLMJudgeClient(judge_config)
+                judge_meta = sanitize_judge_meta(judge_config)
+        elif args.dry_run and args.judge_mode in ("on", "missing_gt"):
+            judge_client = StubJudgeClient()
+            judge_meta = {"provider": "STUB", "baseUrl": "local://stub", "modelName": StubJudgeClient.model_name}
+
+    if args.judge_mode == "auto":
+        effective_judge_mode = "on" if judge_client is not None else "off"
+    elif args.judge_mode in ("on", "missing_gt") and judge_client is None:
+        print(
+            "[WARN] 已指定 --judge-mode=%s 但未找到裁判模型配置（请提供 --judge-config 或设置 EVAL_JUDGE_BASE_URL/EVAL_JUDGE_API_KEY/EVAL_JUDGE_MODEL），已降级为 off。"
+            % args.judge_mode,
+            file=sys.stderr,
+        )
+        effective_judge_mode = "off"
+    else:
+        effective_judge_mode = args.judge_mode
+
     print(
         f"开始批量评估智能助理「{agent_name}」(ID={agent_id}, "
-        f"version={target_agent_version if target_agent_version is not None else 'active'}), "
+        f"version={target_agent_version if target_agent_version is not None else 'active'}, "
+        f"judge={effective_judge_mode}), "
         f"共 {len(cases)} 个问题..."
     )
 
     records: List[Dict[str, Any]] = []
     if args.dry_run:
         for idx, case in enumerate(cases, start=1):
-            rec = _build_dry_run_result(case, agent_id, agent_name, target_agent_version, idx)
+            rec = _build_dry_run_result(
+                case,
+                agent_id,
+                agent_name,
+                target_agent_version,
+                idx,
+                skip_gt=args.skip_gt,
+                judge_client=judge_client,
+                judge_mode=effective_judge_mode,
+                judge_min_score=args.judge_min_score,
+                judge_advisory=args.judge_advisory,
+                reference_date=reference_date,
+            )
             records.append(rec)
-            print(f"  [{'PASS' if rec['passed'] else 'FAIL'}] {case.case_id} ({rec['total_ms']}ms) {case.question}")
+            j_score_part = f"({rec['judge_score']})" if rec["judge_score"] is not None else ""
+            sess_part = f"session={rec['session']}#T{rec['turn_index']} | " if rec.get("session") else ""
+            print(
+                f"  [{'PASS' if rec['passed'] else 'FAIL'}] {case.case_id} | {sess_part}({rec['total_ms']}ms) "
+                f"gt={rec['gt_status']} judge={rec['judge_status']}{j_score_part} | {case.question}"
+            )
     else:
+        units = _build_execution_units(cases)
         shared_chat_id: Optional[int] = None
         if args.shared_chat:
             shared_chat_id = client.create_chat(f"eval-batch-{ts_slug}", agent_id)
         try:
             concurrency = max(1, int(args.concurrency))
+            indexed_results: Dict[int, Dict[str, Any]] = {}
             if args.shared_chat or concurrency == 1:
-                for case in cases:
-                    rec = run_single_case(
+                for unit in units:
+                    for idx, rec in _run_session_group(
                         client=client,
-                        case=case,
+                        group_items=unit,
                         agent_id=agent_id,
                         agent_name=agent_name,
                         agent_version=target_agent_version,
@@ -1325,22 +2120,22 @@ def main(argv: Optional[List[str]] = None) -> int:
                         wait_summary=not args.no_wait_summary,
                         summary_poll_max=args.summary_poll_max,
                         debug_enabled_hint=debug_enabled,
-                    )
-                    records.append(rec)
-                    tag = "PASS" if rec["passed"] else "FAIL"
-                    print(
-                        f"  [{tag}] {case.case_id} | {rec['total_ms']}ms | "
-                        f"rows={rec['row_count']} | trace={rec['trace_status']}({rec['trace_node_count']}节点) | "
-                        f"{case.question}"
-                    )
+                        skip_gt=args.skip_gt,
+                        judge_client=judge_client,
+                        judge_mode=effective_judge_mode,
+                        judge_min_score=args.judge_min_score,
+                        judge_advisory=args.judge_advisory,
+                        reference_date=reference_date,
+                    ):
+                        indexed_results[idx] = rec
+                        _print_case_progress(rec)
             else:
-                indexed_results: Dict[int, Dict[str, Any]] = {}
                 with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
-                    fut_map = {
+                    fut_map = [
                         pool.submit(
-                            run_single_case,
+                            _run_session_group,
                             client,
-                            case,
+                            unit,
                             agent_id,
                             agent_name,
                             target_agent_version,
@@ -1349,20 +2144,20 @@ def main(argv: Optional[List[str]] = None) -> int:
                             not args.no_wait_summary,
                             args.summary_poll_max,
                             debug_enabled,
-                        ): idx
-                        for idx, case in enumerate(cases)
-                    }
-                    for fut in concurrent.futures.as_completed(fut_map):
-                        idx = fut_map[fut]
-                        rec = fut.result()
-                        indexed_results[idx] = rec
-                        tag = "PASS" if rec["passed"] else "FAIL"
-                        print(
-                            f"  [{tag}] {rec['case_id']} | {rec['total_ms']}ms | "
-                            f"rows={rec['row_count']} | trace={rec['trace_status']}({rec['trace_node_count']}节点) | "
-                            f"{rec['question']}"
+                            args.skip_gt,
+                            judge_client,
+                            effective_judge_mode,
+                            args.judge_min_score,
+                            args.judge_advisory,
+                            reference_date,
                         )
-                records = [indexed_results[i] for i in range(len(cases))]
+                        for unit in units
+                    ]
+                    for fut in concurrent.futures.as_completed(fut_map):
+                        for idx, rec in fut.result():
+                            indexed_results[idx] = rec
+                            _print_case_progress(rec)
+            records = [indexed_results[i] for i in range(len(cases))]
         finally:
             if shared_chat_id is not None and not args.keep_chat:
                 client.delete_chat(shared_chat_id)
@@ -1379,6 +2174,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "questions_source": question_set.source_path,
         "concurrency": 1 if (args.shared_chat or args.dry_run) else max(1, int(args.concurrency)),
         "shared_chat": args.shared_chat,
+        "skip_gt": args.skip_gt,
+        "judge_mode": effective_judge_mode,
+        "judge_min_score": args.judge_min_score,
+        "judge_advisory": args.judge_advisory,
+        "judge_meta": judge_meta,
     }
     summary_md, summary_json = write_outputs(
         outdir=outdir,

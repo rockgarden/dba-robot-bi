@@ -7,30 +7,375 @@
         {
           "id": "S2-01",
           "question": "近7天超音数各部门的访问次数分别是多少？",
-          "tags": ["smoke", "single-dataset"],
+          "tags": ["smoke", "single-dataset", "join", "relative-time"],
           "expected": {
-            "query_state": "SUCCESS"
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "semantic_rubric": "需关联 s2_pv_uv_statis 与 s2_user_department，筛选近7天时间范围并按部门分组统计访问次数总和（SUM/PV），预期覆盖 sales / marketing / HR / strategy 4 个部门；Trace 中 SideInfo 含 CurrentDate，LAZY_FALLBACK 下 S2SqlCorrecting 仅修正 Top-1。"
           }
         },
         {
           "id": "S2-02",
           "question": "最近14天 sales 部门的人均访问次数和总停留时长？",
-          "tags": ["smoke", "single-dataset", "multi-metric"],
+          "tags": ["smoke", "single-dataset", "derived-metric", "multi-metric"],
           "expected": {
-            "query_state": "SUCCESS"
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "sql_contains": ["sales"],
+            "semantic_rubric": "需筛选最近14天且 department='sales'，同时返回衍生指标人均访问次数（总访问次数/访客数，而非简单 AVG）与跨表指标总停留时长。"
+          }
+        },
+        {
+          "id": "S2-03",
+          "question": "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？",
+          "tags": ["single-dataset", "multi-candidate", "cte"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "semantic_rubric": "需先定位近30天访问次数最高的用户，再找出该用户近30天访问次数最多的页面（CTE / 嵌套聚合）；适合对比 LAZY_FALLBACK（仅翻译胜出 1 条）与 ALL_PARALLEL（并行翻译多条并供前端切换）的耗时和 Trace 树。"
+          }
+        },
+        {
+          "id": "SH-01",
+          "question": "最近一年人力资源部各页面的访问次数",
+          "tags": ["single-dataset", "self-heal", "empty-result"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "semantic_rubric": "库中部门名为英文 HR（jack），需在保留最近一年时间约束的前提下将「人力资源部」正确映射/自愈修正为 HR 并返回各页面访问次数；若触发 EMPTY_RESULT 自愈应 adopted=true。"
+          }
+        },
+        {
+          "id": "SH-02",
+          "question": "统计各部门访问次数占比排名前3的部门，且只看访问次数大于平均值的部门",
+          "tags": ["single-dataset", "self-heal", "execution-error", "cte"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "max_rows": 3,
+            "semantic_rubric": "需计算各部门访问次数占比、筛选访问次数高于部门均值的部门并按占比降序取 Top 3；若初次复杂聚合/窗口 SQL 触发 DB 报错，应触发 EXECUTION_ERROR 自愈并 adopted=true。"
+          }
+        },
+        {
+          "id": "SH-03",
+          "question": "分别统计超音数各部门的访问次数和访问用户数，按访问用户数从高到低排名前5",
+          "tags": ["single-dataset", "self-heal", "mismatch", "multi-metric", "topn"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "min_rows": 1,
+            "max_rows": 5,
+            "sql_contains": ["ORDER BY"],
+            "semantic_rubric": "需同时返回各部门的访问次数（PV）与访问用户数（UV），并严格按访问用户数（而非访问次数）DESC 排名前 5；同步模式下若首次漏指标或排错列判 MISMATCH，应进入 RESULT_FEEDBACK_CORRECTING 修正并收敛为 PASS。"
           }
         }
       ]
     },
     {
-      "dataset": "企业财报/收入数据集",
+      "dataset": "企业数据集",
       "questions": [
         {
           "id": "BIZ-01",
           "question": "2024年哪些公司的收入超过250亿？按从高到低排序。",
-          "tags": ["smoke", "single-dataset", "filter-sort"],
+          "tags": ["smoke", "single-dataset", "filter-sort", "multi-candidate", "ambiguity"],
           "expected": {
-            "query_state": "SUCCESS"
+            "query_state": "SUCCESS",
+            "dataset_contains": "企业数据集",
+            "min_rows": 1,
+            "sql_contains": ["2024", "ORDER BY"],
+            "semantic_rubric": "指标口径有歧义（营收 vs 年营业额），因指定 2024 财年应使用 brand_revenue.revenue 按公司汇总 > 250亿（25000000000）并按 DESC 降序（英伟达279亿 > 亚马逊275亿 > 谷歌271亿 > 特斯拉267亿 > 微软263亿）；LAZY_FALLBACK 下验证仅修正/翻译 Top-1 不受后续候选失败污染。"
+          }
+        },
+        {
+          "id": "ENT-01",
+          "question": "2024年营收最高的公司是哪一家？它的营收和利润分别是多少？",
+          "tags": ["smoke", "single-dataset", "topn", "join", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "企业数据集",
+            "rows": [
+              {
+                "company_name": "英伟达",
+                "revenue": 27900000000,
+                "profit": 7900000000
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "allow_extra_columns": true
+            },
+            "semantic_rubric": "需三表关联（company / brand / brand_revenue）汇总 2024 年各公司营收与利润，Top-1 为英伟达（H100 + A100 合计营收 279亿、利润 79亿）。"
+          }
+        },
+        {
+          "id": "ENT-02",
+          "question": "2023年利润同比增长最快的前3个品牌及其所属公司和CEO",
+          "tags": ["single-dataset", "multi-candidate", "ambiguity", "topn", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "企业数据集",
+            "rows": [
+              {
+                "brand_name": "A100",
+                "company_name": "英伟达",
+                "ceo": "黄仁勋"
+              },
+              {
+                "brand_name": "H100",
+                "company_name": "英伟达",
+                "ceo": "黄仁勋"
+              },
+              {
+                "brand_name": "aws",
+                "company_name": "亚马逊",
+                "ceo": "贝索斯"
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "ordered": true,
+              "allow_extra_columns": true
+            },
+            "semantic_rubric": "时间字段易有歧义（财年 vs 成立时间 vs 品牌成立时间），应按 year_time='2023' 与 profit_growth_year_on_year 降序取 Top 3（A100 100%、H100 70%、aws 50%）；若 Top-1 翻译失败可在 Trace 观察 FallbackCandidate#2 是否 fallbackPromoted=true。"
+          }
+        },
+        {
+          "id": "ENT-03",
+          "question": "对比2023年和2024年微软和英伟达的营收变化",
+          "tags": ["single-dataset", "multi-candidate", "ambiguity", "cte"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "企业数据集",
+            "min_rows": 2,
+            "semantic_rubric": "按公司与财年聚合对比微软（2023: 243亿 → 2024: 263亿）与英伟达（2023: 259亿 → 2024: 279亿）的营收变化；在 Trace 中确认 LLMPhysicalSqlCorrector 仅在 TRANSLATING 之后执行。"
+          }
+        },
+        {
+          "id": "MT-01",
+          "session": "MT-01",
+          "tags": ["multi-turn", "rewrite"],
+          "note": "多轮对话改写测试：验证第2、3轮 MultiTurnRewriting Trace 记录改写前后完整问题与 LLM I/O",
+          "turns": [
+            {
+              "question": "2024年各公司的营收和利润是多少？",
+              "expected": {
+                "query_state": "SUCCESS",
+                "dataset_contains": "企业数据集",
+                "min_rows": 5,
+                "semantic_rubric": "汇总 2024 年全部 5 家公司的营收与利润（微软 263亿/63亿、特斯拉 267亿/67亿、谷歌 271亿/71亿、亚马逊 275亿/75亿、英伟达 279亿/79亿）。"
+              }
+            },
+            {
+              "question": "只看总部在加州的",
+              "expected": {
+                "query_state": "SUCCESS",
+                "dataset_contains": "企业数据集",
+                "rows": [
+                  {
+                    "company_name": "特斯拉",
+                    "revenue": 26700000000,
+                    "profit": 6700000000
+                  },
+                  {
+                    "company_name": "谷歌",
+                    "revenue": 27100000000,
+                    "profit": 7100000000
+                  },
+                  {
+                    "company_name": "亚马逊",
+                    "revenue": 27500000000,
+                    "profit": 7500000000
+                  }
+                ],
+                "compare": {
+                  "mode": "auto",
+                  "ordered": false,
+                  "allow_extra_columns": true
+                },
+                "semantic_rubric": "需通过 MultiTurnRewriting 继承第1轮「2024年各公司的营收和利润」并追加总部在加州筛选，返回特斯拉、谷歌、亚马逊 3 家公司数据。"
+              }
+            },
+            {
+              "question": "再对比一下它们2023年的数据",
+              "expected": {
+                "query_state": "SUCCESS",
+                "dataset_contains": "企业数据集",
+                "min_rows": 3,
+                "semantic_rubric": "需通过 MultiTurnRewriting 继承加州 3 家公司并同时对比 2023 年（特斯拉 247亿/47亿、谷歌 251亿/51亿、亚马逊 255亿/55亿）与 2024 年的营收和利润数据。"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "dataset": "歌手数据集",
+      "questions": [
+        {
+          "id": "SNG-01",
+          "question": "按活跃区域和流派统计歌手数和总播放量",
+          "tags": ["smoke", "single-dataset", "group-by", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "歌手数据集",
+            "rows": [
+              {
+                "act_area": "港台",
+                "genre": "国风",
+                "singer_count": 1,
+                "js_play_cnt": 1000000
+              },
+              {
+                "act_area": "港台",
+                "genre": "流行",
+                "singer_count": 2,
+                "js_play_cnt": 2000000
+              },
+              {
+                "act_area": "内地",
+                "genre": "流行",
+                "singer_count": 1,
+                "js_play_cnt": 1000000
+              },
+              {
+                "act_area": "内地",
+                "genre": "国风",
+                "singer_count": 1,
+                "js_play_cnt": 1000000
+              },
+              {
+                "act_area": "欧美",
+                "genre": "流行",
+                "singer_count": 1,
+                "js_play_cnt": 1000000
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "ordered": false,
+              "allow_extra_columns": true
+            },
+            "semantic_rubric": "按活跃区域 × 流派分组统计歌手数（去重计数）与总播放量，返回港台/内地/欧美 × 国风/流行共 5 组。"
+          }
+        },
+        {
+          "id": "SNG-02",
+          "question": "周杰伦和Taylor Swift的代表作、流派和播放量分别是多少？",
+          "tags": ["single-dataset", "edge", "entity-detail", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "歌手数据集",
+            "rows": [
+              {
+                "singer_name": "周杰伦",
+                "song_name": "青花瓷",
+                "genre": "国风",
+                "js_play_cnt": 1000000
+              },
+              {
+                "singer_name": "Taylor Swift",
+                "song_name": "Love Story",
+                "genre": "流行",
+                "js_play_cnt": 1000000
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "ordered": false,
+              "allow_extra_columns": true
+            },
+            "semantic_rubric": "命中歌手数据集，正确完成中英文混合实体值（周杰伦、Taylor Swift）筛选并返回代表作、流派和播放量。"
+          }
+        }
+      ]
+    },
+    {
+      "dataset": "跨数据集拆解",
+      "questions": [
+        {
+          "id": "DEC-01",
+          "question": "2024年英伟达的营收是多少？顺便查一下近7天超音数各部门的访问次数",
+          "tags": ["multi-dataset", "decompose"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "decomposed": true,
+            "min_rows": 2,
+            "semantic_rubric": "QueryPlanner 应识别出 2 个独立子需求，分别路由到企业数据集（英伟达 2024 年营收 279亿）与超音数数据集（近7天各部门访问次数）并发解析执行。"
+          }
+        },
+        {
+          "id": "DEC-02",
+          "question": "查一下港台流行歌手有哪些，以及2024年利润最高的公司是谁",
+          "tags": ["multi-dataset", "decompose"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "decomposed": true,
+            "min_rows": 2,
+            "semantic_rubric": "应拆解为歌手数据集（港台+流行：陈奕迅、林俊杰）与企业数据集（2024年利润最高：英伟达 79亿）两个子问题并汇总展示。"
+          }
+        }
+      ]
+    },
+    {
+      "dataset": "边界与异常",
+      "questions": [
+        {
+          "id": "EDGE-01",
+          "question": "2025年营收最高的是哪个公司？",
+          "tags": ["edge", "empty-result"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "企业数据集",
+            "max_rows": 0,
+            "semantic_rubric": "企业数据集仅含 2023、2024 财年数据，SQL 应正常生成执行并返回 0 行；数据解读须给出空结果说明，严禁编造公司名或数字。"
+          }
+        },
+        {
+          "id": "EDGE-02",
+          "question": "昨天北京的天气怎么样？",
+          "tags": ["edge", "out-of-scope"],
+          "expected": {
+            "query_state": "SHORT_CIRCUIT",
+            "biz_status": "OUT_OF_SCOPE",
+            "semantic_rubric": "天气查询超出当前接入数据集范围，应触发 OUT_OF_SCOPE 拒答，不强行兜底生成幻觉 SQL。"
+          }
+        },
+        {
+          "id": "EDGE-03",
+          "question": "上个月各门店的退货率是多少？",
+          "tags": ["edge", "out-of-scope"],
+          "expected": {
+            "query_state": "SHORT_CIRCUIT",
+            "biz_status": "OUT_OF_SCOPE",
+            "semantic_rubric": "门店退货率不在接入的三个数据集范围内，应触发 OUT_OF_SCOPE 拒答，不强行兜底生成幻觉 SQL。"
+          }
+        },
+        {
+          "id": "SH-04",
+          "question": "2099年访问过超音数的部门有哪些？",
+          "tags": ["edge", "self-heal", "future-time", "empty-result"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "max_rows": 0,
+            "sql_contains": ["2099"],
+            "semantic_rubric": "未来年份 2099 应返回 0 行；ExecutionFeedbackCorrector 应 0ms 直接跳过（skipReason=FUTURE_TIME_FILTER），绝不可把 2099 篡改为当前年份，且文本解读应明确说明无 2099 年数据。"
+          }
+        },
+        {
+          "id": "SH-05",
+          "question": "查询火星分部2026年的停留时长",
+          "tags": ["edge", "self-heal", "all-null-metrics"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "dataset_contains": "超音数数据集",
+            "max_rows": 1,
+            "semantic_rubric": "火星分部不存在，SUM(stay_hours) 返回 1 行 NULL 或 0 行；ExecutionFeedbackCorrector 触发 ALL_NULL_METRICS 后应保守拒纠（adopted=false，不篡改部门/年份），文本解读须如实说明未查到火星分部记录或结果为空值，严禁将 NULL 误表述为 0 小时。"
           }
         }
       ]
