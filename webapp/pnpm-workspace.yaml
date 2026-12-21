@@ -12,4 +12,4 @@ allowBuilds:
 overrides:
   supersonic-chat-sdk: link:packages/chat-sdk
 
-prefer-workspace-packages: true
+preferWorkspacePackages: true

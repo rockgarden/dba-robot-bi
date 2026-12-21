@@ -72,9 +72,6 @@ export SUPERSONIC_JWT_SECRET="$(openssl rand -hex 64)"
 缺失、格式错误、过短或仍使用公开默认值的密钥会被启动校验拒绝。
 自定义配置可通过 `s2.authentication.token.appSecret` 设置 `appKey:secret` 映射。
 
-### 线上环境体验
-访问http://117.72.46.148:9080 注册新用户体验. 请勿修改系统配置。我们每周末定期重启重置配置。
-
 ### Docker部署
 - 安装好Docker以及docker-compose
 - 下载docker-compose.yml；执行命令：wget https://raw.githubusercontent.com/tencentmusic/supersonic/master/docker/docker-compose.yml
@@ -92,9 +89,3 @@ SuperSonic自带样例的语义模型和问答对话，只需以下三步即可�
 ## 如何构建和部署
 
 请参考项目[文档](https://supersonicbi.github.io/docs/%E7%B3%BB%E7%BB%9F%E9%83%A8%E7%BD%B2/%E6%BA%90%E7%A0%81%E7%BC%96%E8%AF%91%E9%83%A8%E7%BD%B2/)。
-
-## 微信联系方式
-
-欢迎关注微信公众号：
-
-<img src="https://github.com/supersonicbi/supersonic-website/blob/main/static/img/supersonic_wechat_oa.png" height="50%" width="50%" />
