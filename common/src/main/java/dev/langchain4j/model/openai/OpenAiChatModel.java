@@ -110,6 +110,7 @@ public class OpenAiChatModel implements ChatLanguageModel, TokenCountEstimator {
         if (OPENAI_DEMO_API_KEY.equals(apiKey)) {
             baseUrl = OPENAI_DEMO_URL;
         }
+        baseUrl = normalizeBaseUrl(baseUrl);
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
         this.customHeaders = customHeaders;
@@ -293,22 +294,35 @@ public class OpenAiChatModel implements ChatLanguageModel, TokenCountEstimator {
     }
 
     private ChatCompletionResponse executeChatCompletion(ChatCompletionRequest request) throws IOException {
-        if (Boolean.FALSE.equals(enableThinking) || (reasoningEffort != null && !reasoningEffort.trim().isEmpty())) {
+        boolean disableThinking = Boolean.FALSE.equals(enableThinking);
+        boolean hasReasoningEffort = reasoningEffort != null && !reasoningEffort.trim().isEmpty();
+        if (disableThinking || hasReasoningEffort) {
+            boolean googleGeminiEndpoint = isGoogleGeminiEndpoint(baseUrl);
             String payloadJson;
             try {
-                payloadJson = buildCustomChatCompletionJson(request);
+                payloadJson = buildCustomChatCompletionJson(request, googleGeminiEndpoint);
             } catch (Exception e) {
                 log.warn("[OpenAiChatModel] failed to build request payload with custom thinking parameters, fallback to client.chatCompletion", e);
                 return client.chatCompletion(request).execute();
             }
             if (payloadJson != null) {
-                return executeRawChatCompletion(payloadJson);
+                try {
+                    return executeRawChatCompletion(payloadJson);
+                } catch (OpenAiHttpException e) {
+                    if (googleGeminiEndpoint && disableThinking && !hasReasoningEffort && e.code() == 400) {
+                        log.warn("[OpenAiChatModel] Gemini endpoint rejected reasoning_effort=none with 400, fallback to standard chatCompletion: {}",
+                                e.getMessage());
+                        return client.chatCompletion(request).execute();
+                    }
+                    throw e;
+                }
             }
         }
         return client.chatCompletion(request).execute();
     }
 
-    private String buildCustomChatCompletionJson(ChatCompletionRequest request) throws IOException {
+    private String buildCustomChatCompletionJson(ChatCompletionRequest request, boolean googleGeminiEndpoint)
+            throws IOException {
         String baseJson = dev.ai4j.openai4j.Json.toJson(request);
         com.fasterxml.jackson.databind.JsonNode jsonNode =
                 com.tencent.supersonic.common.util.JsonUtil.INSTANCE.getObjectMapper().readTree(baseJson);
@@ -317,21 +331,68 @@ public class OpenAiChatModel implements ChatLanguageModel, TokenCountEstimator {
         }
         com.fasterxml.jackson.databind.node.ObjectNode objectNode =
                 (com.fasterxml.jackson.databind.node.ObjectNode) jsonNode;
+        boolean hasReasoningEffort = reasoningEffort != null && !reasoningEffort.trim().isEmpty();
         if (Boolean.FALSE.equals(enableThinking)) {
-            // 1. 兼容硅基流动、阿里云百炼 Qwen 等: enable_thinking: false
-            objectNode.put("enable_thinking", false);
-            // 2. 兼容火山引擎、Claude 代理等: thinking: {"type": "disabled"}
-            com.fasterxml.jackson.databind.node.ObjectNode thinkingNode = objectNode.putObject("thinking");
-            thinkingNode.put("type", "disabled");
-            // 3. 兼容 vLLM / HuggingFace: chat_template_kwargs: {"thinking": false}
-            com.fasterxml.jackson.databind.node.ObjectNode kwargsNode = objectNode.putObject("chat_template_kwargs");
-            kwargsNode.put("thinking", false);
+            if (googleGeminiEndpoint) {
+                // Google Gemini OpenAI 兼容接口不接受 enable_thinking / thinking / chat_template_kwargs，
+                // 关闭思考需使用标准的 reasoning_effort: "none"
+                if (!hasReasoningEffort) {
+                    objectNode.put("reasoning_effort", "none");
+                }
+            } else {
+                // 1. 兼容硅基流动、阿里云百炼 Qwen 等: enable_thinking: false
+                objectNode.put("enable_thinking", false);
+                // 2. 兼容火山引擎、Claude 代理等: thinking: {"type": "disabled"}
+                com.fasterxml.jackson.databind.node.ObjectNode thinkingNode = objectNode.putObject("thinking");
+                thinkingNode.put("type", "disabled");
+                // 3. 兼容 vLLM / HuggingFace: chat_template_kwargs: {"thinking": false}
+                com.fasterxml.jackson.databind.node.ObjectNode kwargsNode = objectNode.putObject("chat_template_kwargs");
+                kwargsNode.put("thinking", false);
+            }
         }
-        if (reasoningEffort != null && !reasoningEffort.trim().isEmpty()) {
-            // 4. 兼容 OpenAI o1 / o3 系列: reasoning_effort
-            objectNode.put("reasoning_effort", reasoningEffort);
+        if (hasReasoningEffort) {
+            // 4. 兼容 OpenAI o1 / o3 及 Gemini 系列: reasoning_effort
+            objectNode.put("reasoning_effort", reasoningEffort.trim());
         }
         return objectNode.toString();
+    }
+
+    static boolean isGoogleGeminiEndpoint(String url) {
+        if (url == null || url.trim().isEmpty()) {
+            return false;
+        }
+        String lower = url.trim().toLowerCase(Locale.ROOT);
+        try {
+            java.net.URI uri = java.net.URI.create(lower);
+            String host = uri.getHost();
+            String path = uri.getPath();
+            if ("generativelanguage.googleapis.com".equals(host)) {
+                return true;
+            }
+            if (path != null && (path.endsWith("/v1beta/openai") || path.contains("/v1beta/openai/"))) {
+                return true;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Fallback to substring check if URL contains non-URI characters.
+        }
+        return lower.contains("generativelanguage.googleapis.com")
+                || lower.endsWith("/v1beta/openai")
+                || lower.contains("/v1beta/openai/");
+    }
+
+    static String normalizeBaseUrl(String url) {
+        if (url == null) {
+            return null;
+        }
+        String trimmed = url.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.endsWith("/chat/completions/")) {
+            return trimmed.substring(0, trimmed.length() - "/chat/completions/".length());
+        }
+        if (lower.endsWith("/chat/completions")) {
+            return trimmed.substring(0, trimmed.length() - "/chat/completions".length());
+        }
+        return trimmed;
     }
 
     private ChatCompletionResponse executeRawChatCompletion(String payloadJson) throws IOException {

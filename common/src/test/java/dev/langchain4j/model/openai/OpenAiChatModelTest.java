@@ -24,8 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenAiChatModelTest {
 
@@ -205,5 +207,148 @@ class OpenAiChatModelTest {
                 longTimeoutModel.okHttpClient().dispatcher());
         assertNotEquals(shortTimeoutModel.okHttpClient().callTimeoutMillis(),
                 longTimeoutModel.okHttpClient().callTimeoutMillis());
+    }
+
+    @Test
+    void geminiEndpointWithThinkingDisabledUsesReasoningEffortNoneWithoutNonStandardFields() throws Exception {
+        List<String> capturedBodies = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/openai/chat/completions", exchange -> {
+            capturedBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] bytes = SUCCESS_RESPONSE.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/openai/";
+            OpenAiChatModel model = OpenAiChatModel.builder()
+                    .baseUrl(baseUrl)
+                    .apiKey("test-key")
+                    .modelName("gemini-2.5-flash")
+                    .timeout(Duration.ofSeconds(5))
+                    .maxRetries(1)
+                    .enableThinking(false)
+                    .build();
+
+            Response<AiMessage> response = model.generate(UserMessage.from("hello"));
+            assertEquals("ok", response.content().text());
+            assertEquals(1, capturedBodies.size());
+            JsonNode node = OBJECT_MAPPER.readTree(capturedBodies.get(0));
+            assertEquals("none", node.get("reasoning_effort").asText());
+            assertNull(node.get("enable_thinking"));
+            assertNull(node.get("thinking"));
+            assertNull(node.get("chat_template_kwargs"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void geminiEndpointWithThinkingDisabledFallsBackWhenReasoningEffortNoneIsRejected() throws Exception {
+        List<String> capturedBodies = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/openai/chat/completions", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            capturedBodies.add(body);
+            JsonNode node = OBJECT_MAPPER.readTree(body);
+            if (node.has("reasoning_effort") && "none".equals(node.get("reasoning_effort").asText())) {
+                byte[] err = "{\"error\":{\"message\":\"Budget 0 is invalid\"}}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(400, err.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(err);
+                }
+                return;
+            }
+            byte[] bytes = SUCCESS_RESPONSE.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/openai/";
+            OpenAiChatModel model = OpenAiChatModel.builder()
+                    .baseUrl(baseUrl)
+                    .apiKey("test-key")
+                    .modelName("gemini-2.5-pro")
+                    .timeout(Duration.ofSeconds(5))
+                    .maxRetries(1)
+                    .enableThinking(false)
+                    .build();
+
+            Response<AiMessage> response = model.generate(UserMessage.from("hello"));
+            assertEquals("ok", response.content().text());
+            assertEquals(2, capturedBodies.size());
+            JsonNode first = OBJECT_MAPPER.readTree(capturedBodies.get(0));
+            assertEquals("none", first.get("reasoning_effort").asText());
+            JsonNode second = OBJECT_MAPPER.readTree(capturedBodies.get(1));
+            assertNull(second.get("reasoning_effort"));
+            assertNull(second.get("enable_thinking"));
+            assertNull(second.get("thinking"));
+            assertNull(second.get("chat_template_kwargs"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void geminiEndpointWithThinkingEnabledAndNormalizedChatCompletionsUrlWorks() throws Exception {
+        List<String> capturedBodies = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/openai/chat/completions", exchange -> {
+            capturedBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] bytes = SUCCESS_RESPONSE.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/openai/chat/completions";
+            OpenAiChatModel model = OpenAiChatModel.builder()
+                    .baseUrl(baseUrl)
+                    .apiKey("test-key")
+                    .modelName("gemini-2.5-flash")
+                    .timeout(Duration.ofSeconds(5))
+                    .maxRetries(1)
+                    .enableThinking(true)
+                    .reasoningEffort("low")
+                    .build();
+
+            Response<AiMessage> response = model.generate(UserMessage.from("hello"));
+            assertEquals("ok", response.content().text());
+            assertEquals(1, capturedBodies.size());
+            JsonNode node = OBJECT_MAPPER.readTree(capturedBodies.get(0));
+            assertEquals("low", node.get("reasoning_effort").asText());
+            assertNull(node.get("enable_thinking"));
+            assertNull(node.get("thinking"));
+            assertNull(node.get("chat_template_kwargs"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void detectsGoogleGeminiEndpointAndNormalizesBaseUrl() {
+        assertTrue(OpenAiChatModel.isGoogleGeminiEndpoint(
+                "https://generativelanguage.googleapis.com/v1beta/openai/"));
+        assertTrue(OpenAiChatModel.isGoogleGeminiEndpoint(
+                "https://generativelanguage.googleapis.com/v1beta/openai"));
+        assertFalse(OpenAiChatModel.isGoogleGeminiEndpoint("https://api.openai.com/v1"));
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai",
+                OpenAiChatModel.normalizeBaseUrl(
+                        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"));
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/",
+                OpenAiChatModel.normalizeBaseUrl(
+                        "https://generativelanguage.googleapis.com/v1beta/openai/"));
     }
 }
