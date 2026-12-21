@@ -48,7 +48,7 @@ cd supersonic-standalone-<version>
 1. 先 `mvn install -DskipTests` 编译依赖模块
 2. 配置环境变量
 
-   > 2026-10-14 的提交 9ca13f8791f5895a9f24ebb3afa4dd0bcd19f089 添加了强制要求，提交说明是 fix(auth): require a deployment-specific JWT signing secret。这个提交移除了 appSecret 的公开默认值，并在 AuthenticationConfig.java 增加启动校验。目的是避免部署继续使用公开的 JWT 签名密钥——否则知道默认值的人可能伪造令牌。见 README_CN.md。
+   > 需要配置一个 deployment-specific JWT signing secret，在 AuthenticationConfig.java 会启动校验。避免部署继续使用公开的 JWT 签名密钥——否则知道默认值的人可能伪造令牌。
 
    配置方式是：
 
@@ -57,6 +57,10 @@ cd supersonic-standalone-<version>
    export SUPERSONIC_JWT_SECRET="$(openssl rand -hex 64)"
    <!-- 存于环境变量 -->
    echo "export SUPERSONIC_JWT_SECRET=\"$(openssl rand -hex 64)\"" >> ~/.zshenv
+   ```
+
+   ```powershell
+   setx SUPERSONIC_JWT_SECRET (& "C:\Program Files\Git\usr\bin\openssl.exe" rand -hex 64)
    ```
 
    随后启动应用；配置文件会将它映射为 supersonic:${SUPERSONIC_JWT_SECRET}。Docker Compose 也要求设置该环境变量。
@@ -122,7 +126,7 @@ mvn test -pl launchers/standalone "-Dspotless.skip=true"
 
 ### 前端
 
-要求：Node.js >= 16，pnpm 9.12.3+。
+要求：Node.js 20，pnpm 10.34.10。
 
 ```bash
 cd webapp
