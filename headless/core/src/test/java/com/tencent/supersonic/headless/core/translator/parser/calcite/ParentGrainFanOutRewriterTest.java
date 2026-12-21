@@ -473,6 +473,48 @@ class ParentGrainFanOutRewriterTest {
         assertNotNull(peerStmt.getErrMsg());
         assertTrue(peerStmt.getErrMsg().contains("s2_stay_time_statis"));
 
+        // 1b. Complex SQL with window function OVER() still blocked for peer-fact chasm trap
+        QueryStatement peerWindowStmt = buildStatement(peerOntology, peerOq,
+                "SELECT stay_page, SUM(pv), SUM(pv) * 1.0 / SUM(SUM(pv)) OVER () AS ratio "
+                        + "FROM t_1 WHERE imp_date >= '2025-12-20' GROUP BY stay_page",
+                Collections.singletonMap("pv", "count(1)"), true);
+        new OntologyQueryParser().parse(peerWindowStmt);
+        assertEquals(com.tencent.supersonic.headless.api.pojo.response.QueryState.INVALID,
+                peerWindowStmt.getStatus());
+        assertNotNull(peerWindowStmt.getErrMsg());
+        assertTrue(peerWindowStmt.getErrMsg().contains("s2_stay_time_statis"));
+
+        // 1c. Plain dimension table lacking primary key (no partition_time, no measures/metrics)
+        // must NOT be falsely hard-blocked as a peer fact table; emits soft fanOutRiskWarning instead
+        ModelResp tagDimModel = model("s2_user_tag", "SELECT * FROM s2_user_tag",
+                Collections.singletonList(new Identify("用户名", IdentifyType.foreign.name(), "user_name", 1)),
+                Collections.singletonList(new Dimension("标签名称", "tag_name", DimensionType.categorical, 1)),
+                Collections.emptyList(),
+                Lists.newArrayList("user_name", "tag_name"));
+        peerOntology.getModelMap().put("s2_user_tag", tagDimModel);
+        peerOntology.getDimensionMap().put("s2_user_tag",
+                Collections.singletonList(dim("tag_name", "标签名称")));
+        peerOntology.getJoinRelations().add(
+                JoinRelation.builder().left("s2_user_tag").right("s2_user_department")
+                        .joinType("left join")
+                        .joinCondition(Collections.singletonList(Triple.of("user_name", "=", "user_name")))
+                        .build());
+        OntologyQuery dimNoPkOq = new OntologyQuery();
+        dimNoPkOq.getModelMap().put("s2_pv_uv_statis", pvModel);
+        dimNoPkOq.getModelMap().put("s2_user_tag", tagDimModel);
+        dimNoPkOq.getMetricMap().put("s2_pv_uv_statis",
+                Sets.newHashSet(findMetric(peerOntology, "s2_pv_uv_statis", "pv")));
+        dimNoPkOq.getDimensionMap().put("s2_user_tag",
+                Sets.newHashSet(findDim(peerOntology, "s2_user_tag", "tag_name")));
+        QueryStatement dimNoPkStmt = buildStatement(peerOntology, dimNoPkOq,
+                "SELECT tag_name, SUM(pv) FROM t_1 WHERE imp_date >= '2025-12-20' GROUP BY tag_name",
+                Collections.singletonMap("pv", "count(1)"), true);
+        new OntologyQueryParser().parse(dimNoPkStmt);
+        assertEquals(com.tencent.supersonic.headless.api.pojo.response.QueryState.SUCCESS,
+                dimNoPkStmt.getStatus());
+        assertNotNull(dimNoPkStmt.getFanOutRiskWarning());
+        assertTrue(dimNoPkStmt.getFanOutRiskWarning().contains("s2_user_tag"));
+
         // 2. Non-peer-fact Type C (company PK -> brand PK): stays non-blocking but emits fanOutRiskWarning
         Ontology companyOntology = buildCompanyOntology();
         OntologyQuery typeC = buildCompanyTurnoverWithYearQuery(companyOntology);

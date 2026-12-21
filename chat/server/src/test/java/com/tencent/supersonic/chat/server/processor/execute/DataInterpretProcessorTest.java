@@ -245,6 +245,19 @@ class DataInterpretProcessorTest {
         String hints = DataInterpretHelper.buildRuleHints(ctx, 30);
         assertTrue(hints.contains("fan-out risk"));
         assertTrue(hints.contains("STATUS: WARNING"));
+
+        // Empty result (0 rows) must NOT emit "aggregated numbers may be inflated" warning
+        ExecuteContext emptyCtx = buildExecuteContext(504L, 54,
+                "各品牌年营业额",
+                "SELECT `品牌名称`, SUM(`年营业额`) FROM `企业数据集` GROUP BY `品牌名称`",
+                List.of(buildColumn("品牌名称", "brand_name", null, "CATEGORY"),
+                        buildColumn("年营业额", "annual_turnover", "元", "NUMBER")),
+                List.of(),
+                false);
+        emptyCtx.getParseInfo().getSqlInfo().setFanOutRiskWarning(
+                "1:N/N:M fan-out guard skipped for [company] with unsafe models [brand]");
+        String emptyHints = DataInterpretHelper.buildRuleHints(emptyCtx, 30);
+        assertFalse(emptyHints.contains("fan-out risk"));
     }
 
     @Test

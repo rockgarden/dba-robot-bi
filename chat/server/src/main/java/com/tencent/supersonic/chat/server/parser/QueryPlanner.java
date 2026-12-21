@@ -89,7 +89,11 @@ class QueryPlanner {
     private static final Pattern TIME_BIZ_NAME_PATTERN =
             Pattern.compile("(?i)(?:date|time|year|month)");
     private static final Pattern QUESTION_TIME_REF_PATTERN = Pattern.compile(
-            "(?:(?:19|20)\\d{2}|去年|前年|今年|上月|上个月|本月|近\\s*\\d+|最近|昨天|今天|时间|日期)");
+            "(?i)(?:(?:19|20)\\d{2}|去年|前年|今年|上月|上个月|本月|上周|本周|上季度|本季度"
+                    + "|上半年|下半年|第[一二三四1-4]季度|(?<![A-Za-z0-9])q[1-4](?![A-Za-z0-9])"
+                    + "|(?:近|过去)\\s*\\d+|最近|昨天|今天|前天|\\d{1,2}\\s*月"
+                    + "|时间|日期|(?:last|this)\\s+(?:year|month|week|quarter)|yesterday"
+                    + "|(?<![A-Za-z])ytd(?![A-Za-z]))");
     private static final Pattern CJK_TWO_CHAR_SUFFIX_PATTERN =
             Pattern.compile("[\\u4e00-\\u9fff]{2}$");
     private static final Set<String> ALLOWED_AMBIGUITY_TYPES = new HashSet<>(Arrays.asList(
@@ -2546,17 +2550,24 @@ class QueryPlanner {
             return false;
         }
         for (SchemaElement metric : schema.getMetrics()) {
-            if (metric == null) {
-                continue;
-            }
-            if (matchesNormalizedTerm(qLower, metric.getName())) {
+            if (matchesElementNameOrAlias(qLower, metric)) {
                 return true;
             }
-            if (metric.getAlias() != null) {
-                for (String alias : metric.getAlias()) {
-                    if (matchesNormalizedTerm(qLower, alias)) {
-                        return true;
-                    }
+        }
+        return false;
+    }
+
+    private static boolean matchesElementNameOrAlias(String qLower, SchemaElement element) {
+        if (element == null) {
+            return false;
+        }
+        if (matchesNormalizedTerm(qLower, element.getName())) {
+            return true;
+        }
+        if (element.getAlias() != null) {
+            for (String alias : element.getAlias()) {
+                if (matchesNormalizedTerm(qLower, alias)) {
+                    return true;
                 }
             }
         }
@@ -2602,7 +2613,7 @@ class QueryPlanner {
             return false;
         }
         for (SchemaElement timeDim : uniqueTimeDims.values()) {
-            if (matchesNormalizedTerm(qLower, timeDim.getName())) {
+            if (matchesElementNameOrAlias(qLower, timeDim)) {
                 return false;
             }
         }

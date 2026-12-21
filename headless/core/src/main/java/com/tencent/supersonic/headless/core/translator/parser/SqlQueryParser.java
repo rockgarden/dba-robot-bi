@@ -440,6 +440,8 @@ public class SqlQueryParser implements QueryParser {
                 continue;
             }
             String targetBizName = sourceDim.getBizName();
+            Set<String> matchedAliases = new HashSet<>();
+            boolean boundAny = false;
             for (String metricModel : metricModels) {
                 List<DimSchemaResp> metricModelDims = ontology.getDimensionMap().get(metricModel);
                 if (CollectionUtils.isEmpty(metricModelDims)) {
@@ -472,10 +474,13 @@ public class SqlQueryParser implements QueryParser {
                 }
                 ontologyQuery.getDimensionMap()
                         .computeIfAbsent(metricModel, k -> Sets.newHashSet()).add(boundDim);
-                fields.removeAll(getCandidateNames(
+                matchedAliases.addAll(getCandidateNames(
                         boundDim.getName(), boundDim.getBizName(), boundDim.getAlias()));
+                boundAny = true;
+            }
+            if (boundAny) {
+                fields.removeAll(matchedAliases);
                 fields.remove(field);
-                break;
             }
         }
     }
@@ -484,7 +489,10 @@ public class SqlQueryParser implements QueryParser {
         if (ontology == null || ontology.getDimensionMap() == null || StringUtils.isBlank(field)) {
             return null;
         }
-        for (List<DimSchemaResp> dims : ontology.getDimensionMap().values()) {
+        List<String> modelNames = new ArrayList<>(ontology.getDimensionMap().keySet());
+        Collections.sort(modelNames);
+        for (String modelName : modelNames) {
+            List<DimSchemaResp> dims = ontology.getDimensionMap().get(modelName);
             if (CollectionUtils.isEmpty(dims)) {
                 continue;
             }

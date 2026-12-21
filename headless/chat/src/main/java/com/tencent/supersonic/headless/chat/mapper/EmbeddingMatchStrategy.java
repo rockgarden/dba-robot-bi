@@ -32,7 +32,6 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.tencent.supersonic.headless.chat.mapper.MapperConfig.*;
@@ -174,9 +173,12 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                             .contains(detectLower)) {
                 continue;
             }
-            // 规则 3: 原文精确字面值直通
+            // 规则 3: 原文精确字面值直通（提升 similarity=1.0，避免 2 字符值如 HR/IT/北京 被 MapFilter 误杀）
             if (isLiteralValueMentionedInQuery(queryText, valueWord)) {
-                exactValueResults.add(result);
+                EmbeddingResult exactMatch = new EmbeddingResult();
+                BeanUtils.copyProperties(result, exactMatch);
+                exactMatch.setSimilarity(1.0);
+                exactValueResults.add(exactMatch);
                 if (StringUtils.isNotBlank(detectLower)) {
                     exactCoveredDetectKeys.add(dsKey + "|" + detectLower);
                 }
@@ -305,18 +307,31 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
             String metaName = meta.get("name");
             if (StringUtils.isNotBlank(metaName)) {
                 int colonIdx = metaName.indexOf(':');
-                if (colonIdx >= 0 && colonIdx + 1 < metaName.length()) {
-                    return metaName.substring(colonIdx + 1).trim();
-                }
-                return metaName.trim();
+                String rawVal = (colonIdx >= 0 && colonIdx + 1 < metaName.length())
+                        ? metaName.substring(colonIdx + 1)
+                        : metaName;
+                return deduplicateRepeatedValueText(rawVal);
             }
         }
         String name = StringUtils.defaultString(result.getName());
         int colonIdx = name.indexOf(':');
-        if (colonIdx >= 0 && colonIdx + 1 < name.length()) {
-            return name.substring(colonIdx + 1).trim();
+        String rawVal = (colonIdx >= 0 && colonIdx + 1 < name.length())
+                ? name.substring(colonIdx + 1)
+                : name;
+        return deduplicateRepeatedValueText(rawVal);
+    }
+
+    private String deduplicateRepeatedValueText(String raw) {
+        String trimmed = StringUtils.trimToEmpty(raw);
+        int len = trimmed.length();
+        if (len >= 3 && (len % 2 == 1) && Character.isWhitespace(trimmed.charAt(len / 2))) {
+            String firstHalf = trimmed.substring(0, len / 2);
+            String secondHalf = trimmed.substring(len / 2 + 1);
+            if (firstHalf.equalsIgnoreCase(secondHalf)) {
+                return firstHalf;
+            }
         }
-        return name.trim();
+        return trimmed;
     }
 
     private boolean containsLetterOrCjk(String text) {
@@ -332,11 +347,32 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
         }
         boolean isAscii = valueWord.codePoints().allMatch(cp -> cp < 128);
         if (isAscii) {
-            Pattern pattern = Pattern.compile(
-                    "(?i)(?<![A-Za-z0-9_])" + Pattern.quote(valueWord) + "(?![A-Za-z0-9_])");
-            return pattern.matcher(queryText).find();
+            int valLen = valueWord.length();
+            int queryLen = queryText.length();
+            int fromIndex = 0;
+            while (fromIndex <= queryLen - valLen) {
+                int idx = StringUtils.indexOfIgnoreCase(queryText, valueWord, fromIndex);
+                if (idx < 0) {
+                    return false;
+                }
+                int end = idx + valLen;
+                boolean leftOk = idx == 0 || !isAsciiWordChar(queryText.charAt(idx - 1));
+                boolean rightOk = end >= queryLen || !isAsciiWordChar(queryText.charAt(end));
+                if (leftOk && rightOk) {
+                    return true;
+                }
+                fromIndex = idx + 1;
+            }
+            return false;
         }
-        return queryText.toLowerCase(Locale.ROOT).contains(valueWord.toLowerCase(Locale.ROOT));
+        return StringUtils.containsIgnoreCase(queryText, valueWord);
+    }
+
+    private boolean isAsciiWordChar(char c) {
+        return (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')
+                || c == '_';
     }
 
     private List<EmbeddingResult> pruneValueNoisePerDimension(
@@ -353,7 +389,7 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                 nonValues.add(result);
                 continue;
             }
-            String dataSetId = meta.getOrDefault("dataSetId", "");
+            String dataSetId = extractDataSetIdKey(meta.get("dataSetId"));
             String dimKey = extractValueDimensionKey(result);
             valuesByDimension.computeIfAbsent(dataSetId + "|" + dimKey, k -> new ArrayList<>())
                     .add(result);

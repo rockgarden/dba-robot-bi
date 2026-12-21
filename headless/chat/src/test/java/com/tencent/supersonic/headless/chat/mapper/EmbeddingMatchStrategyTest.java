@@ -393,6 +393,76 @@ class EmbeddingMatchStrategyTest {
     }
 
     @Test
+    void detectPromotesExactTwoCharLiteralValueWithoutBizNameToSimilarityOne() {
+        EmbeddingMatchStrategy strategy = new EmbeddingMatchStrategy();
+        MapperConfig mapperConfig = buildAgentSkipMapperConfig("0.9");
+
+        MetaEmbeddingService embeddingService = mock(MetaEmbeddingService.class);
+        when(embeddingService.retrieveQuery(any(RetrieveQuery.class), anyInt(), any(), any()))
+                .thenAnswer(invocation -> {
+                    RetrieveQuery rq = invocation.getArgument(0);
+                    List<RetrieveQueryResult> out = new ArrayList<>();
+                    for (String q : rq.getQueryTextsList()) {
+                        RetrieveQueryResult rqr = new RetrieveQueryResult();
+                        rqr.setQuery(q);
+                        List<Retrieval> retrievals = new ArrayList<>();
+                        retrievals.add(buildRetrieval("3_metric", "访问次数", 0.99, "1_", "METRIC", "访问次数", null));
+                        if (q.contains("HR")) {
+                            // 无 bizName、仅 name="部门:HR HR"、向量 similarity=0.95
+                            retrievals.add(buildRetrieval("1_HR_value", "部门:HR HR", 0.95, "1_", "VALUE", "部门:HR HR", null));
+                        }
+                        rqr.setRetrieval(retrievals);
+                        out.add(rqr);
+                    }
+                    return out;
+                });
+
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(2, 2, 10, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>());
+        ReflectionTestUtils.setField(strategy, "mapperConfig", mapperConfig);
+        ReflectionTestUtils.setField(strategy, "metaEmbeddingService", embeddingService);
+        ReflectionTestUtils.setField(strategy, "executor", executor);
+
+        QueryNLReq req = new QueryNLReq();
+        req.setQueryText("最近一年 HR 各页面的访问次数");
+        req.setDataSetIds(Set.of(1L));
+        ChatQueryContext ctx = new ChatQueryContext(req);
+        ctx.setAgentEnabled(true);
+        ctx.setModelIdToDataSetIds(Collections.emptyMap());
+        ctx.setSemanticSchema(buildS2SemanticSchema());
+
+        ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class)) {
+            provider.when(() -> ModelProvider.getChatModel(any())).thenReturn(mockModel);
+
+            List<EmbeddingResult> results = strategy.detect(ctx, Collections.emptyList(),
+                    Set.of(1L));
+
+            // 原文字面出现 HR，跳过 LLM Filter 且将 similarity 提升为 1.0
+            verifyNoInteractions(mockModel);
+            EmbeddingResult hrResult = results.stream()
+                    .filter(r -> "1_HR_value".equals(r.getId()))
+                    .findFirst().orElseThrow();
+            assertEquals(1.0, hrResult.getSimilarity());
+            assertFalse(hrResult.isLlmMatched());
+
+            // llmMatched=false 但 similarity=1.0 时，MapFilter.twoCharactersMustEqual 不得误删
+            SchemaElement deptDim = SchemaElement.builder()
+                    .id(1L).dataSetId(1L).name("部门").type(SchemaElementType.VALUE).build();
+            SchemaElementMatch hrMatch = SchemaElementMatch.builder()
+                    .element(deptDim).word("HR").detectWord(hrResult.getDetectWord())
+                    .similarity(hrResult.getSimilarity()).llmMatched(hrResult.isLlmMatched()).build();
+            ctx.getMapInfo().getDataSetElementMatches()
+                    .put(1L, new ArrayList<>(Collections.singletonList(hrMatch)));
+            MapFilter.filter(ctx);
+            assertEquals(1, ctx.getMapInfo().getDataSetElementMatches().get(1L).size());
+            assertEquals("HR", ctx.getMapInfo().getDataSetElementMatches().get(1L).get(0).getWord());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void detectInvokesLlmFilterInAgentModeWhenSkipFlagDisabled() {
         EmbeddingMatchStrategy strategy = new EmbeddingMatchStrategy();
         MapperConfig mapperConfig = mock(MapperConfig.class);

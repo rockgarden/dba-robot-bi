@@ -1283,7 +1283,8 @@ class QueryPlannerTest {
                 SchemaElement.builder().name("年营业额").bizName("annual_turnover").build(),
                 SchemaElement.builder().name("利润同比增长").bizName("profit_growth_yoy").build())));
         corpSchema.setDimensions(new HashSet<>(Arrays.asList(
-                SchemaElement.builder().name("财年").bizName("year_time").build(),
+                SchemaElement.builder().name("财年").bizName("year_time")
+                        .alias(Collections.singletonList("报告财年")).build(),
                 SchemaElement.builder().name("成立时间").bizName("found_date").build(),
                 SchemaElement.builder().name("品牌成立时间").bizName("brand_found_date").build(),
                 SchemaElement.builder().name("注册地区").bizName("reg_region").build(),
@@ -1322,15 +1323,23 @@ class QueryPlannerTest {
             // 缺失指标 -> 不跳过澄清
             assertFalse(QueryPlanner.canShortCircuitClearClarification(
                     context, "对比一下各部门", Collections.singletonList(corpCandidate)));
-            // 多时间维度 + 含年份未显式写出时间维度名 -> 不跳过澄清
+            // 多时间维度 + 含年份/季度/过去N天未显式写出时间维度名 -> 不跳过澄清
             assertFalse(QueryPlanner.canShortCircuitClearClarification(
                     context, "2023年利润同比增长最快的前3个品牌", Collections.singletonList(corpCandidate)));
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "上季度利润同比增长最快的前3个品牌", Collections.singletonList(corpCandidate)));
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "过去30天营收", Collections.singletonList(corpCandidate)));
+            assertFalse(QueryPlanner.canShortCircuitClearClarification(
+                    context, "2024年Q1营收", Collections.singletonList(corpCandidate)));
             // 共享后缀维度 ("地区" 匹配 注册地区/下单地区) -> 不跳过澄清
             assertFalse(QueryPlanner.canShortCircuitClearClarification(
                     context, "按地区统计营收", Collections.singletonList(corpCandidate)));
-            // 显式写出时间维度名且无共享后缀歧义 -> 允许跳过澄清
+            // 显式写出时间维度名或别名且无共享后缀歧义 -> 允许跳过澄清
             assertTrue(QueryPlanner.canShortCircuitClearClarification(
                     context, "财年为2024的注册地区营收", Collections.singletonList(corpCandidate)));
+            assertTrue(QueryPlanner.canShortCircuitClearClarification(
+                    context, "报告财年为2024的注册地区营收", Collections.singletonList(corpCandidate)));
 
             // 顺序多步问句与双问号 -> 不跳过必要性
             assertFalse(QueryPlanner.canShortCircuitSingleStepNecessity(

@@ -1,8 +1,11 @@
 package com.tencent.supersonic.headless.chat.mapper;
 
+import com.google.common.collect.Lists;
 import com.tencent.supersonic.common.config.ParameterConfig;
 import com.tencent.supersonic.common.pojo.Parameter;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service("HeadlessMapperConfig")
 public class MapperConfig extends ParameterConfig {
@@ -71,4 +74,17 @@ public class MapperConfig extends ParameterConfig {
     public static final Parameter EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE =
             new Parameter("s2.mapper.embedding.allowed-segment-nature", "['v', 'd', 'a','n','nr','ns','nt','nz']",
                     "使用LLM召回二次处理时对问题分词词性的控制", "分词后允许的词性才会进行向量召回", "list", "Mapper相关配置");
+
+    @Override
+    public List<Parameter> getSysParameters() {
+        return Lists.newArrayList(
+                MAPPER_DETECTION_SIZE, MAPPER_DETECTION_MAX_SIZE,
+                MAPPER_NAME_THRESHOLD, MAPPER_NAME_THRESHOLD_MIN,
+                MAPPER_DIMENSION_VALUE_SIZE, MAPPER_VALUE_THRESHOLD, MAPPER_VALUE_THRESHOLD_MIN,
+                EMBEDDING_MAPPER_TEXT_SIZE, EMBEDDING_MAPPER_TEXT_STEP,
+                EMBEDDING_MAPPER_BATCH, EMBEDDING_MAPPER_NUMBER,
+                EMBEDDING_MAPPER_THRESHOLD, EMBEDDING_MAPPER_ROUND_NUMBER,
+                EMBEDDING_MAPPER_USE_LLM, EMBEDDING_MAPPER_AGENT_SKIP_LLM_FILTER,
+                EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE);
+    }
 }

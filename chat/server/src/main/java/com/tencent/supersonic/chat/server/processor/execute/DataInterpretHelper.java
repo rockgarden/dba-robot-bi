@@ -439,7 +439,7 @@ public final class DataInterpretHelper {
             hints.add(semanticExpansionHint);
         }
         SemanticParseInfo parseInfo = executeContext.getParseInfo();
-        if (parseInfo != null && parseInfo.getSqlInfo() != null
+        if (CollectionUtils.isNotEmpty(rows) && parseInfo != null && parseInfo.getSqlInfo() != null
                 && StringUtils.isNotBlank(parseInfo.getSqlInfo().getFanOutRiskWarning())) {
             hints.add("Potential 1:N / N:M join fan-out risk detected during SQL translation ("
                     + parseInfo.getSqlInfo().getFanOutRiskWarning()

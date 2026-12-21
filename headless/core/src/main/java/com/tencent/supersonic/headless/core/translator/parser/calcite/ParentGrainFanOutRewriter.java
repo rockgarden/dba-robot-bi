@@ -1,6 +1,7 @@
 package com.tencent.supersonic.headless.core.translator.parser.calcite;
 
 import com.tencent.supersonic.common.jsqlparser.SqlReplaceHelper;
+import com.tencent.supersonic.common.jsqlparser.SqlSelectHelper;
 import com.tencent.supersonic.common.trace.PipelineTrace;
 import com.tencent.supersonic.headless.api.pojo.Dimension;
 import com.tencent.supersonic.headless.api.pojo.Identify;
@@ -124,29 +125,29 @@ public class ParentGrainFanOutRewriter {
         if (StringUtils.isBlank(candidateSql)) {
             return Collections.emptyList();
         }
+        Set<String> selectAndGroupByCols = new LinkedHashSet<>();
         PreparedSelect prepared = planner.preparePlainSelect(candidateSql, sqlQuery.getTable(),
                 sqlQuery.isSupportWith());
-        if (prepared == null || prepared.plainSelect == null) {
-            return Collections.emptyList();
-        }
-        PlainSelect plainSelect = prepared.plainSelect;
-        stripFromTableQualifiers(plainSelect, sqlQuery.getTable());
-
-        Set<String> selectAndGroupByCols = new LinkedHashSet<>();
-        if (CollectionUtils.isNotEmpty(plainSelect.getSelectItems())) {
-            for (SelectItem<?> item : plainSelect.getSelectItems()) {
-                if (item.getExpression() != null) {
-                    planner.collectColumnNames(item.getExpression(), selectAndGroupByCols);
+        if (prepared != null && prepared.plainSelect != null) {
+            PlainSelect plainSelect = prepared.plainSelect;
+            stripFromTableQualifiers(plainSelect, sqlQuery.getTable());
+            if (CollectionUtils.isNotEmpty(plainSelect.getSelectItems())) {
+                for (SelectItem<?> item : plainSelect.getSelectItems()) {
+                    if (item.getExpression() != null) {
+                        planner.collectColumnNames(item.getExpression(), selectAndGroupByCols);
+                    }
                 }
             }
-        }
-        GroupByElement groupBy = plainSelect.getGroupBy();
-        if (groupBy != null && groupBy.getGroupByExpressionList() != null) {
-            for (Object obj : groupBy.getGroupByExpressionList()) {
-                if (obj instanceof Expression) {
-                    planner.collectColumnNames((Expression) obj, selectAndGroupByCols);
+            GroupByElement groupBy = plainSelect.getGroupBy();
+            if (groupBy != null && groupBy.getGroupByExpressionList() != null) {
+                for (Object obj : groupBy.getGroupByExpressionList()) {
+                    if (obj instanceof Expression) {
+                        planner.collectColumnNames((Expression) obj, selectAndGroupByCols);
+                    }
                 }
             }
+        } else {
+            collectColumnsFallback(candidateSql, sqlQuery.getTable(), selectAndGroupByCols);
         }
         if (selectAndGroupByCols.isEmpty()) {
             return Collections.emptyList();
@@ -178,12 +179,71 @@ public class ParentGrainFanOutRewriter {
         return offendingPeerFacts;
     }
 
+    private void collectColumnsFallback(String candidateSql, String tableName,
+            Set<String> targetCols) {
+        try {
+            List<String> selectFields = SqlSelectHelper.getSelectFields(candidateSql);
+            if (CollectionUtils.isNotEmpty(selectFields)) {
+                for (String field : selectFields) {
+                    addNormalizedFallbackColumn(field, tableName, targetCols);
+                }
+            }
+            List<String> groupByFields = SqlSelectHelper.getGroupByFields(candidateSql);
+            if (CollectionUtils.isNotEmpty(groupByFields)) {
+                for (String field : groupByFields) {
+                    addNormalizedFallbackColumn(field, tableName, targetCols);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Fallback column extraction failed for peer-fact detection: {}",
+                    e.getMessage());
+        }
+    }
+
+    private void addNormalizedFallbackColumn(String rawField, String tableName,
+            Set<String> targetCols) {
+        if (StringUtils.isBlank(rawField)) {
+            return;
+        }
+        String col = rawField.trim();
+        if (StringUtils.isNotBlank(tableName)) {
+            String prefix = tableName.trim() + ".";
+            if (col.length() > prefix.length()
+                    && col.regionMatches(true, 0, prefix, 0, prefix.length())) {
+                col = col.substring(prefix.length());
+            }
+        } else {
+            int dotIdx = col.lastIndexOf('.');
+            if (dotIdx >= 0 && dotIdx + 1 < col.length()) {
+                col = col.substring(dotIdx + 1);
+            }
+        }
+        col = col.replace("`", "").replace("\"", "").trim();
+        if (StringUtils.isNotBlank(col)) {
+            targetCols.add(col);
+        }
+    }
+
     private boolean isFactLikeModel(String modelName, ModelResp model, Ontology ontology) {
         if (model == null) {
             return false;
         }
+        if (hasPartitionTimeDimension(modelName, model, ontology)) {
+            return true;
+        }
         return extractPrimaryKeys(model).isEmpty()
-                || hasPartitionTimeDimension(modelName, model, ontology);
+                && hasMeasuresOrMetrics(modelName, model, ontology);
+    }
+
+    private boolean hasMeasuresOrMetrics(String modelName, ModelResp model, Ontology ontology) {
+        if (model != null && CollectionUtils.isNotEmpty(model.getMeasures())) {
+            return true;
+        }
+        if (ontology != null && ontology.getMetricMap() != null) {
+            List<MetricSchemaResp> metrics = ontology.getMetricMap().get(modelName);
+            return CollectionUtils.isNotEmpty(metrics);
+        }
+        return false;
     }
 
     public RewriteResult tryRewrite(QueryStatement queryStatement, SqlBuilder sqlBuilder)
