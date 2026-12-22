@@ -13,7 +13,11 @@
       --s2-success: #15803d; --s2-success-soft: #f0fdf4; --s2-success-border: #bbf7d0;
       --s2-error: #e5484d; --s2-error-soft: #fdecec; --s2-error-border: #f5b5b7;
       --s2-warning: #b45309; --s2-warning-soft: #fffbeb; --s2-warning-border: #fde68a;
+      --s2-accent: #6e56cf; --s2-accent-soft: #f0edff; --s2-accent-border: #d9d2ff;
+      --fs-caption: 12px; --fs-body-s: 13px; --fs-body: 14px; --fs-title-s: 15px; --fs-title: 16px;
+      --lh-tight: 1.4; --lh-body: 1.6;
       --s2-toggle-off: #cbd5e1; --s2-shadow: 0 1px 2px rgba(15,23,42,.04); --s2-shadow-lg: 0 8px 24px rgba(15,23,42,.12);
+      --s2-overlay: rgba(15,23,42,.34);
       --s2-line: #c9dcfb; color-scheme: light;
     }
     .theme-dark {
@@ -23,7 +27,11 @@
       --s2-success: #4ade80; --s2-success-soft: rgba(74,222,128,.12); --s2-success-border: rgba(74,222,128,.32);
       --s2-error: #f2666b; --s2-error-soft: rgba(242,102,107,.14); --s2-error-border: rgba(242,102,107,.36);
       --s2-warning: #fbbf24; --s2-warning-soft: rgba(251,191,36,.14); --s2-warning-border: rgba(251,191,36,.35);
-      --s2-toggle-off: #3a4352; --s2-shadow: 0 1px 2px rgba(0,0,0,.25); --s2-shadow-lg: 0 8px 24px rgba(0,0,0,.45);
+      --s2-accent: #a78bfa; --s2-accent-soft: rgba(167,139,250,.14); --s2-accent-border: rgba(167,139,250,.36);
+      --fs-caption: 12px; --fs-body-s: 13px; --fs-body: 14px; --fs-title-s: 15px; --fs-title: 16px;
+      --lh-tight: 1.4; --lh-body: 1.6;
+      --s2-toggle-off: #3a4352; --s2-shadow: 0 1px 2px rgba(0,0,0,.25); --s2-shadow-lg: 0 8px 24px rgba(0,0,0,.6);
+      --s2-overlay: rgba(0,0,0,.52);
       --s2-line: rgba(64,150,255,.4); color-scheme: dark;
     }
     #appRoot { background: var(--s2-bg); color: var(--s2-fg); min-height: 100vh; transition: background-color .2s, color .2s; }
@@ -43,6 +51,8 @@
     .s2-input { background: var(--s2-card); color: var(--s2-fg); border: 1px solid var(--s2-border); }
     .s2-input:focus { outline: none; border-color: var(--s2-primary); box-shadow: 0 0 0 2px var(--s2-primary-soft); }
     .badge-primary { background: var(--s2-primary-soft); color: var(--s2-primary); border: 1px solid var(--s2-primary-border); }
+    .badge-success, .badge-warning, .badge-muted, .badge-primary { white-space: nowrap; }
+    .badge-error { background: var(--s2-error-soft); color: var(--s2-error); border: 1px solid var(--s2-error-border); white-space: nowrap; }
     .badge-success { background: var(--s2-success-soft); color: var(--s2-success); border: 1px solid var(--s2-success-border); }
     .badge-warning { background: var(--s2-warning-soft); color: var(--s2-warning); border: 1px solid var(--s2-warning-border); }
     .badge-muted { background: var(--s2-subtle); color: var(--s2-muted); border: 1px solid var(--s2-border); }
@@ -73,7 +83,7 @@
 
     /* Horizontal stepper */
     .stage-card { background: var(--s2-card); border: 1px solid var(--s2-border); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
-    .stage-card.has-active { border-color: var(--s2-primary-border); box-shadow: 0 0 0 3px var(--s2-primary-soft); }
+    .stage-card.has-active { border-color: var(--s2-primary-border); box-shadow: inset 3px 0 0 var(--s2-primary), 0 0 0 3px var(--s2-primary-soft); }
     .stage-arrow { display: flex; align-items: center; justify-content: center; color: var(--s2-line); flex-shrink: 0; }
     .scene-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: background-color .15s, border-color .15s; }
     .scene-chip:hover { background: var(--s2-subtle); }
@@ -111,6 +121,40 @@
       border-color: rgba(255, 255, 255, 0.98);
       box-shadow: 0 10px 24px rgba(109, 74, 255, 0.44), 0 4px 10px rgba(244, 63, 94, 0.28);
       opacity: 1; filter: saturate(1); transform: translateY(-2px) scale(1.04);
+    }
+
+    /* ===== Design polish ===== */
+    /* 字号 token：新组件统一引用，存量 text-xs/text-sm 不做批量迁移（避免纵向布局抖动） */
+    .t-caption { font-size: var(--fs-caption); line-height: var(--lh-tight); }
+    .t-body-s { font-size: var(--fs-body-s); line-height: 1.45; }
+    .t-body { font-size: var(--fs-body); line-height: var(--lh-body); }
+    .t-title-s { font-size: var(--fs-title-s); line-height: var(--lh-tight); }
+    .t-title { font-size: var(--fs-title); line-height: var(--lh-tight); font-weight: 600; }
+    /* 次级文字 12px→13px：中文 12px 过密，统一提一档并保持既有层级 */
+    #appRoot .text-xs { font-size: var(--fs-body-s); line-height: 1.45; }
+    /* 键盘焦点可见（输入控件已有 focus 环，不重复加） */
+    #appRoot button:focus-visible, #appRoot a:focus-visible, #appRoot [tabindex]:focus-visible { outline: 2px solid var(--s2-primary); outline-offset: 2px; }
+    /* 「自定义/覆盖」语义色：紫色，与选中/激活态的蓝色区分 */
+    .badge-accent { background: var(--s2-accent-soft); color: var(--s2-accent); border: 1px solid var(--s2-accent-border); }
+    /* 主按钮轻投影，增强可点层级 */
+    .s2-primary-btn { box-shadow: 0 1px 2px rgba(22, 114, 250, .22); }
+    /* 助理卡片悬停微抬升 */
+    #agentCardGrid > div { transition: transform .15s ease, box-shadow .15s ease; }
+    #agentCardGrid > div:hover { transform: translateY(-2px); box-shadow: var(--s2-shadow-lg); }
+    /* 浮层动效（display:none → 显示时自动重放） */
+    @keyframes s2FadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes s2SlideInRight { from { transform: translateX(28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes s2Rise { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes s2DropIn { from { transform: translate(-50%, -10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+    @keyframes s2Pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    #versionDrawerOverlay { animation: s2FadeIn .2s ease-out; }
+    #versionDrawer { animation: s2SlideInRight .24s cubic-bezier(.22, 1, .36, 1); }
+    #draftSaveBar > div { animation: s2Rise .22s cubic-bezier(.22, 1, .36, 1); }
+    #confirmOverlay > div { animation: s2Pop .18s ease-out; }
+    #toast { animation: s2DropIn .2s ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      #versionDrawerOverlay, #versionDrawer, #draftSaveBar > div, #confirmOverlay > div, #toast { animation: none; }
+      #agentCardGrid > div { transition: none; }
     }
   </style>
 </head>
@@ -410,7 +454,7 @@
           </div>
           <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background: var(--s2-primary);"></span>已启用</span>
           <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background: var(--s2-toggle-off);"></span>未启用</span>
-          <span class="inline-flex items-center gap-1"><span class="badge-primary px-1 rounded">自定义</span>已覆盖提示词</span>
+          <span class="inline-flex items-center gap-1"><span class="badge-accent px-1 rounded">自定义</span>已覆盖提示词</span>
         </div>
       </div>
 
@@ -507,7 +551,7 @@
 
           <div id="editorPanes" class="grid grid-cols-1 flex-1" style="background: var(--s2-editor-bg);">
             <div class="flex flex-col min-w-0">
-              <div id="myPaneLabel" class="hidden px-4 pt-2 text-xs font-medium s2-muted">我的模板（当前生效）</div>
+              <div id="myPaneLabel" class="hidden px-4 pt-2 text-xs font-medium s2-muted">我的模板（当前生效）<span id="myPaneDiffBadge" class="ml-2 px-1.5 py-0 rounded-full badge-muted"></span></div>
               <textarea id="promptTextarea" rows="20" spellcheck="false"
                 class="w-full flex-1 p-4 bg-transparent s2-fg font-mono text-xs leading-relaxed resize-y focus:outline-none block"
                 placeholder="当前跟随系统默认模板（随「提示词语言套件」与外部 .md 热重载自动生效）。&#10;&#10;直接输入即可为当前助理单独定制，或点击右上角「载入系统模板并自定义」。"></textarea>
@@ -1357,7 +1401,7 @@
   </div>
 
   <!-- ============ 2.10 SQL DataSource Editor Drawer (SQL编辑 · 免建表数据源) ============ -->
-  <div id="sqlEditorOverlay" class="hidden fixed inset-0 z-[45] justify-end" style="background: rgba(15,23,42,.34);">
+  <div id="sqlEditorOverlay" class="hidden fixed inset-0 z-[45] justify-end" style="background: var(--s2-overlay);">
     <div id="sqlEditorMask" class="absolute inset-0"></div>
     <div class="relative z-10 w-full sm:w-[720px] h-full flex flex-col" style="background: var(--s2-card); box-shadow: var(--s2-shadow-lg);">
       <div class="px-5 py-3.5 border-b s2-bd flex flex-wrap items-center justify-between gap-2">
@@ -1500,7 +1544,7 @@
     <!-- Main 2-Column Body: Collapsible Domain Tree + Active Tab Workspace -->
     <div class="relative">
       <!-- Mobile backdrop for Domain Tree drawer -->
-      <div id="smTreeBackdrop" class="hidden lg:hidden fixed inset-0 z-30" style="background: rgba(15,23,42,0.32);"></div>
+      <div id="smTreeBackdrop" class="hidden lg:hidden fixed inset-0 z-30" style="background: var(--s2-overlay);"></div>
 
       <div class="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 items-start">
 
@@ -1755,7 +1799,7 @@
   </div>
 
   <!-- ============ Agent Detail: version history & publish drawer (版本历史与发布) ============ -->
-  <div id="versionDrawerOverlay" class="hidden fixed inset-0 z-[56]" style="background: rgba(15,23,42,.34); backdrop-filter: blur(3px);">
+  <div id="versionDrawerOverlay" class="hidden fixed inset-0 z-[56]" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
     <aside id="versionDrawer" class="absolute right-0 top-0 h-full w-[min(520px,100vw)] s2-card flex flex-col" style="box-shadow: var(--s2-shadow-lg);">
       <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
@@ -1776,10 +1820,7 @@
             <button type="button" id="btnVdPublish" class="px-3.5 py-1.5 rounded-lg s2-primary-btn font-medium cursor-pointer">发布新版本</button>
           </div>
         </div>
-        <div id="vdDiffBox" class="hidden rounded-xl border s2-bd overflow-hidden">
-          <div class="px-3.5 py-2.5 s2-subtle border-b s2-bd font-semibold">变更预览（相对当前生效版本）</div>
-          <div id="vdDiffList" class="divide-y s2-bd" style="background: var(--s2-card);"></div>
-        </div>
+        <div id="vdDiffBox" class="hidden rounded-xl border s2-bd overflow-hidden" style="background: var(--s2-card);"></div>
         <div class="space-y-2.5">
           <div class="font-semibold text-sm">历史版本</div>
           <div id="vdHistoryList" class="space-y-2"></div>
@@ -1789,7 +1830,7 @@
   </div>
 
   <!-- ============ 3.5. Copilot Dialog Modal (方案 B 改版设计 · 全响应式竖屏适配) ============ -->
-  <div id="copilotOverlay" class="hidden fixed inset-0 z-[45] flex items-center justify-center p-0 sm:p-5" style="background: rgba(15, 23, 42, 0.34); backdrop-filter: blur(3px);">
+  <div id="copilotOverlay" class="hidden fixed inset-0 z-[45] flex items-center justify-center p-0 sm:p-5" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
     <div id="copilotMask" class="absolute inset-0"></div>
     <div class="relative z-10 w-full h-full sm:w-[min(1400px,96vw)] sm:h-[min(880px,92vh)] rounded-none sm:rounded-2xl overflow-hidden flex border-0 sm:border s2-bd" style="background: var(--s2-bg); box-shadow: var(--s2-shadow-lg);">
 
@@ -1797,7 +1838,7 @@
       <div id="cpChatShell" class="relative flex-1 min-w-0 flex overflow-hidden">
 
       <!-- Narrow-screen backdrop when sidebar opens as slide-over drawer -->
-      <div id="cpSidebarBackdrop" class="hidden md:hidden absolute inset-0 z-20" style="background: rgba(15, 23, 42, 0.32);"></div>
+      <div id="cpSidebarBackdrop" class="hidden md:hidden absolute inset-0 z-20" style="background: var(--s2-overlay);"></div>
 
       <!-- Unified Collapsible Left Sidebar (Docked on >=md, Slide-over Drawer on <md) -->
       <aside id="cpSidebar" class="annotatable absolute md:static inset-y-0 left-0 z-30 w-[min(280px,84vw)] md:w-[276px] border-r s2-bd flex flex-col flex-shrink-0" style="background: var(--s2-card); box-shadow: var(--s2-shadow-lg);">
@@ -2045,9 +2086,9 @@
   </button>
 
   <div id="helpPopover" class="s2-help-popover"></div>
-  <div id="toast" class="fixed bottom-16 right-5 z-50 hidden px-3.5 py-2 rounded-lg s2-card text-xs font-medium" style="border-color: var(--s2-primary); box-shadow: var(--s2-shadow-lg);"></div>
+  <div id="toast" class="fixed top-[60px] left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-3.5 py-2 rounded-lg s2-card text-xs font-medium" style="box-shadow: var(--s2-shadow-lg);"></div>
 
-  <div id="confirmOverlay" class="hidden fixed inset-0 z-[55] items-center justify-center p-4" style="background: rgba(15,23,42,.34); backdrop-filter: blur(3px);">
+  <div id="confirmOverlay" class="hidden fixed inset-0 z-[55] items-center justify-center p-4" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
     <div class="s2-card rounded-xl p-5 w-full max-w-[380px] space-y-4" style="box-shadow: var(--s2-shadow-lg);">
       <div class="flex items-start gap-3">
         <span class="w-9 h-9 rounded-full flex items-center justify-center text-base flex-shrink-0" style="background: var(--s2-error-soft); color: var(--s2-error);">⚠</span>
@@ -2169,7 +2210,14 @@
   const helpHtml = s => `<span class="s2-help-trigger" tabindex="0" role="button" aria-label="${s2EscAttr(s.label)}说明" data-help-title="${s2EscAttr(s.label)}" data-help-desc="${s2EscAttr(s.desc)}">?</span>`;
 
   function markUnsaved() { const b = $('unsavedIndicator'); b.classList.remove('hidden'); b.classList.add('inline-flex'); }
-  function showToast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('hidden'), 2000); }
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, 2200);
+  }
 
   // ================= 统一「草稿 + 发布」保存模型 =================
   // 所有 Tab 的修改统一进草稿；顶部保存条聚合全部脏状态并列出变更项
@@ -2181,6 +2229,17 @@
     perm: { label: '权限管理', items: ['成员与可见范围', '组织权限'] }
   };
   const dirtySections = new Set();
+  // 字段级变更记录：{ sec, field, from, to, scene? }，供版本抽屉「查看变更」渲染字段级 diff
+  let draftChanges = [];
+  // 提示词基线：进入编辑器时记录原值，输入过程中只更新 to，避免逐键产生噪音记录
+  const promptBaseline = {};
+  function recordChange(sec, field, from, to, scene) {
+    const key = scene ? `${sec}:${scene}:${field}` : `${sec}:${field}`;
+    const existing = draftChanges.find(c => c._key === key);
+    if (existing) { existing.to = to; existing.field = field; }
+    else draftChanges.push({ _key: key, sec, field, from, to, scene });
+    markUnsavedSection(sec);
+  }
   function markUnsavedSection(sec) {
     dirtySections.add(sec);
     markUnsaved();
@@ -2193,7 +2252,7 @@
     bar.classList.toggle('hidden', n === 0);
     if (n) $('draftSaveBarText').textContent = `${n} 个分区有未保存更改：${[...dirtySections].map(s => DRAFT_SECTIONS[s].label).join('、')}`;
   }
-  function clearDirty() { dirtySections.clear(); renderSaveBar(); }
+  function clearDirty() { dirtySections.clear(); draftChanges = []; Object.keys(promptBaseline).forEach(k => delete promptBaseline[k]); renderSaveBar(); }
 
   // ---- Version history & publish drawer ----
   const VERSION_HISTORY = {
@@ -2219,7 +2278,10 @@
     $('vdDraftBadge').textContent = hasDraft ? '有未发布更改' : '无待发布更改';
     $('vdDraftBadge').className = `${hasDraft ? 'badge-warning' : 'badge-success'} px-2 py-0.5 rounded-full`;
     $('vdDraftSections').innerHTML = hasDraft
-      ? [...dirtySections].map(s => `<div class="flex items-center justify-between rounded-lg px-2.5 py-1.5 s2-subtle"><span>${DRAFT_SECTIONS[s].label}</span><span class="s2-muted">${DRAFT_SECTIONS[s].items.join('、')}</span></div>`).join('')
+      ? [...dirtySections].map(s => {
+          const n = draftChanges.filter(c => c.sec === s).length;
+          return `<div class="flex items-center justify-between rounded-lg px-2.5 py-1.5 s2-subtle"><span>${DRAFT_SECTIONS[s].label}</span><span class="s2-muted">${n ? `${n} 项变更` : DRAFT_SECTIONS[s].items.join('、')}</span></div>`;
+        }).join('')
       : '<div class="s2-muted">当前草稿与生效版本一致</div>';
     const hist = VERSION_HISTORY[activeAgentId] || [];
     $('vdHistoryList').innerHTML = hist.length ? hist.map((h, i) => `
@@ -2242,24 +2304,94 @@
       renderVersionDrawer();
     });
   }
+  // 行级 LCS diff：返回 [{type:'same'|'del'|'add', text}]，差异过大时返回 null（整段替换）
+  function lineDiff(a, b) {
+    const la = a.split('\n'), lb = b.split('\n');
+    if (la.length * lb.length > 25000) return null;
+    const n = la.length, m = lb.length;
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = la[i] === lb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const out = []; let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (la[i] === lb[j]) { out.push({ type: 'same', text: la[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: 'del', text: la[i] }); i++; }
+      else { out.push({ type: 'add', text: lb[j] }); j++; }
+    }
+    while (i < n) out.push({ type: 'del', text: la[i++] });
+    while (j < m) out.push({ type: 'add', text: lb[j++] });
+    const changed = out.filter(r => r.type !== 'same').length;
+    // 变更行占比过高视为整段替换，逐行对照反而误导
+    if (changed > Math.max(la.length, lb.length) * 0.7) return null;
+    return out;
+  }
+  const changeKind = c => (c.from === '' || c.from == null) ? 'add' : (c.to === '' || c.to == null) ? 'del' : 'mod';
+  const CHANGE_KIND_META = { add: { label: '新增', cls: 'badge-success' }, del: { label: '删除', cls: 'badge-error' }, mod: { label: '修改', cls: 'badge-warning' } };
   function renderDiff() {
-    const rows = [...dirtySections].map(s => `
-      <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
-        <span class="font-medium">${DRAFT_SECTIONS[s].label}</span>
-        <span class="s2-muted">${DRAFT_SECTIONS[s].items.map(i => `<span class="badge-primary px-1.5 py-0 rounded mr-1">${i}</span>`).join('')}</span>
-      </div>`);
-    $('vdDiffList').innerHTML = rows.length ? rows.join('') : '<div class="px-3.5 py-3 s2-muted">无变更</div>';
-    $('vdDiffBox').classList.toggle('hidden', rows.length === 0);
+    const box = $('vdDiffBox');
+    if (!dirtySections.size) { box.classList.add('hidden'); return; }
+    const sections = [...dirtySections];
+    box.innerHTML = sections.map(sec => {
+      const changes = draftChanges.filter(c => c.sec === sec);
+      const meta = DRAFT_SECTIONS[sec];
+      const rows = changes.map((c, idx) => {
+        const kind = changeKind(c);
+        const km = CHANGE_KIND_META[kind];
+        const sceneTag = c.scene ? `<span class="badge-muted px-1.5 py-0 rounded mr-1.5">${s2EscAttr(SCENES[c.scene]?.label || c.scene)}</span>` : '';
+        const isPrompt = c.field === '提示词';
+        const diffId = `vdLineDiff-${sec}-${idx}`;
+        const hasLineDiff = isPrompt && c.from && c.to;
+        const summary = isPrompt
+          ? `<span class="s2-muted">${c.from === c.to ? '内容已调整' : `${c.from ? `${c.from.split('\n').length} 行` : '空'} → ${c.to ? `${c.to.split('\n').length} 行` : '空'}`}</span>`
+          : `<span class="s2-muted">${s2EscAttr(String(c.from ?? '（空）'))} → ${s2EscAttr(String(c.to ?? '（空）'))}</span>`;
+        return `
+        <div class="border-t s2-bd first:border-t-0">
+          <button type="button" data-vd-toggle="${diffId}" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--s2-subtle)]">
+            <span class="min-w-0 flex items-center gap-1.5 flex-wrap">${sceneTag}<span class="font-medium">${s2EscAttr(c.field)}</span><span class="${km.cls} px-1.5 py-0 rounded text-xs">${km.label}</span></span>
+            <span class="flex items-center gap-2 flex-shrink-0">${summary}${hasLineDiff ? '<span class="text-xs s2-pri">展开 ▾</span>' : ''}</span>
+          </button>
+          ${hasLineDiff ? `<div id="${diffId}" class="hidden px-3.5 pb-3"><div class="rounded-lg border s2-bd overflow-hidden font-mono text-xs" style="background: var(--s2-editor-bg);">${renderLineDiffRows(c)}</div></div>` : ''}
+        </div>`;
+      }).join('');
+      return `
+      <div class="vd-diff-sec">
+        <button type="button" data-vd-sec="${sec}" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer s2-subtle">
+          <span class="font-semibold">${meta.label}</span>
+          <span class="flex items-center gap-2"><span class="badge-primary px-1.5 py-0 rounded text-xs">${changes.length} 项变更</span><span class="text-xs s2-muted">▾</span></span>
+        </button>
+        <div data-vd-sec-body="${sec}">${rows}</div>
+      </div>`;
+    }).join('');
+    box.classList.remove('hidden');
+    box.querySelectorAll('[data-vd-sec]').forEach(b => b.onclick = () => {
+      const body = box.querySelector(`[data-vd-sec-body="${b.dataset.vdSec}"]`);
+      body.classList.toggle('hidden');
+    });
+    box.querySelectorAll('[data-vd-toggle]').forEach(b => b.onclick = () => {
+      const el = $(b.dataset.vdToggle);
+      if (el) { el.classList.toggle('hidden'); b.querySelector('span:last-child').textContent = el.classList.contains('hidden') ? '展开 ▾' : '收起 ▴'; }
+    });
+  }
+  function renderLineDiffRows(c) {
+    const rows = lineDiff(c.from, c.to);
+    if (!rows) return `<div class="px-3 py-2 s2-muted" style="font-family: inherit;">变更幅度较大，视为整段替换，不做逐行对照。</div>`;
+    return rows.map(r => {
+      if (r.type === 'same') return `<div class="px-3 py-0.5 s2-muted whitespace-pre-wrap">${s2EscAttr(r.text) || ' '}</div>`;
+      const bg = r.type === 'del' ? 'var(--s2-error-soft)' : 'var(--s2-success-soft)';
+      const fg = r.type === 'del' ? 'var(--s2-error)' : 'var(--s2-success)';
+      const sign = r.type === 'del' ? '−' : '+';
+      return `<div class="px-3 py-0.5 whitespace-pre-wrap" style="background:${bg};color:${fg};">${sign} ${s2EscAttr(r.text) || ' '}</div>`;
+    }).join('');
   }
   async function publishDraft() {
     if (!dirtySections.size) { showToast('当前没有待发布的更改'); return; }
-    const ok = await showConfirm({ title: '发布新版本', message: `将发布包含 ${dirtySections.size} 个分区更改的新版本，发布后立即对用户生效。`, okText: '确认发布' });
+    const ok = await showConfirm({ title: '发布新版本', message: `将发布包含 ${dirtySections.size} 个分区、${draftChanges.length} 项字段更改的新版本，发布后立即对用户生效。`, okText: '确认发布' });
     if (!ok) return;
     const ag = AGENTS.find(x => x.id === activeAgentId);
     if (ag) {
       const hist = VERSION_HISTORY[ag.id] || (VERSION_HISTORY[ag.id] = []);
       const nextNum = hist.length ? parseInt(hist[0].v.slice(1), 10) + 1 : 1;
-      hist.unshift({ v: 'v' + nextNum, at: '刚刚', by: 'admin', note: `发布 ${[...dirtySections].map(s => DRAFT_SECTIONS[s].label).join('、')} 更改` });
+      hist.unshift({ v: 'v' + nextNum, at: '刚刚', by: 'admin', note: `发布 ${[...dirtySections].map(s => DRAFT_SECTIONS[s].label).join('、')} 等 ${draftChanges.length} 项更改` });
       ag.version = 'v' + nextNum;
       ag.updatedAt = '刚刚';
       $('detailVersionBadge').textContent = `${ag.version} 生效中`;
@@ -2311,7 +2443,7 @@
           <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" style="background:${s.enabled ? 'var(--s2-primary)' : 'var(--s2-toggle-off)'}"></span>
           <span class="truncate ${activeKey === k ? 's2-pri font-medium' : ''}">${s.label}</span>
           ${helpHtml(s)}
-          ${custom ? '<span class="badge-primary px-1 rounded text-xs flex-shrink-0">自定义</span>' : ''}
+          ${custom ? '<span class="badge-accent px-1 rounded text-xs flex-shrink-0">自定义</span>' : ''}
           ${miss ? '<span class="badge-warning px-1 rounded text-xs flex-shrink-0">缺模型</span>' : ''}
         </div>
         ${toggleHtml(k, s.enabled)}
@@ -2405,7 +2537,7 @@
           <span class="${activeKey === k ? 's2-pri font-medium' : ''}">${s.label}</span>
           ${helpHtml(s)}
           <span class="text-xs" style="color:${s.enabled ? 'var(--s2-primary)' : 'var(--s2-muted)'}">${s.enabled ? '已启用' : '未启用'}</span>
-          ${s.hasPrompt && !following(s) ? '<span class="badge-primary px-1 rounded">自定义</span>' : ''}
+          ${s.hasPrompt && !following(s) ? '<span class="badge-accent px-1 rounded">自定义</span>' : ''}
           ${toggleHtml(k, s.enabled)}
         </div>`;
     }).join('') + (branchHidden.length
@@ -2427,7 +2559,8 @@
       e.stopPropagation();
       const k = btn.getAttribute('data-toggle-scene');
       SCENES[k].enabled = !SCENES[k].enabled;
-      markUnsavedSection('qa'); renderAll();
+      recordChange('qa', '场景启用', SCENES[k].enabled ? '未启用' : '已启用', SCENES[k].enabled ? '已启用' : '未启用', k);
+      renderAll();
     });
     document.querySelectorAll('[data-adv-toggle]').forEach(b => b.onclick = () => { advOpen = !advOpen; renderStepper(); });
     bindHelp();
@@ -2466,6 +2599,7 @@
     $('defaultPane').classList.toggle('hidden', !split);
     $('defaultPane').classList.toggle('flex', split);
     $('myPaneLabel').classList.toggle('hidden', !split);
+    if (split && typeof SCENES !== 'undefined' && SCENES[activeKey]) updateDiffBadge(SCENES[activeKey]);
   }
 
   function updateStats(t) {
@@ -2479,7 +2613,7 @@
 
   function updatePromptChrome(s) {
     const f = following(s);
-    $('promptStatusBadge').className = `${f ? 'badge-success' : 'badge-primary'} px-2 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1`;
+    $('promptStatusBadge').className = `${f ? 'badge-success' : 'badge-accent'} px-2 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1`;
     $('promptStatusText').textContent = f ? '跟随系统默认' : '已自定义覆盖';
     $('promptActionIcon').textContent = s.prompt.trim() ? '↺' : '✎';
     $('promptActionLabel').textContent = s.prompt.trim() ? '恢复跟随系统默认' : '载入系统模板并自定义';
@@ -2504,7 +2638,7 @@
       alert.className = 'mx-5 mt-4 rounded-lg p-3 text-xs flex flex-wrap items-center justify-between gap-3 badge-warning';
       alert.innerHTML = `<span><b>配置尚未就绪：</b>已启用「${s.label}」但未选择应用模型。</span>
         <button type="button" id="btnFill" class="px-2.5 py-1 rounded-md s2-primary-btn font-medium cursor-pointer">一键填充默认模型</button>`;
-      $('btnFill').onclick = () => { s.model = 'OpenAI模型DEMO'; markUnsavedSection('qa'); renderAll(); showToast('已填充 OpenAI模型DEMO'); };
+      $('btnFill').onclick = () => { recordChange('qa', '应用模型', SCENES[activeKey].model || '（空）', 'OpenAI模型DEMO', activeKey); s.model = 'OpenAI模型DEMO'; renderAll(); showToast('已填充 OpenAI模型DEMO'); };
     } else {
       alert.className = 'hidden';
     }
@@ -2518,21 +2652,29 @@
     updatePromptChrome(s);
     updateStats(s.prompt);
     renderViewButtons();
+    updateDiffBadge(s);
 
-    $('varList').innerHTML = s.vars.map(([tok, tip]) => `
+    $('varList').innerHTML = s.vars.map(([tok, tip]) => {
+      const used = s.prompt.split(tok).length - 1;
+      return `
       <div class="var-row" data-insert-var="${tok}">
         <code class="font-mono text-xs s2-pri flex-shrink-0">${tok}</code>
         <span class="text-xs s2-muted flex-1">${tip}</span>
+        ${used ? `<span class="badge-accent px-1.5 py-0 rounded-full text-xs flex-shrink-0" title="当前模板中已使用 ${used} 次">×${used}</span>` : ''}
         <span class="var-insert text-xs s2-pri flex-shrink-0">插入</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     $('varList').querySelectorAll('[data-insert-var]').forEach(row => row.onclick = () => {
       const tok = row.dataset.insertVar;
       const ta = $('promptTextarea');
       const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? ta.value.length;
+      const s = SCENES[activeKey];
+      if (!(activeKey in promptBaseline)) promptBaseline[activeKey] = s.prompt;
       ta.value = ta.value.slice(0, a) + tok + ta.value.slice(b);
       s.prompt = ta.value;
       ta.focus(); ta.setSelectionRange(a + tok.length, a + tok.length);
-      markUnsavedSection('qa'); updatePromptChrome(s); updateStats(s.prompt); refreshCustomBadges();
+      recordChange('qa', '提示词', promptBaseline[activeKey], s.prompt, activeKey);
+      updatePromptChrome(s); updateStats(s.prompt); updateDiffBadge(s); refreshCustomBadges();
       showToast(`已插入 ${tok}`);
     });
 
@@ -2550,11 +2692,28 @@
 
   const btnTheme = $('btnThemeToggle');
   btnTheme.onclick = () => applyTheme($('appRoot').classList.contains('theme-dark') ? 'light' : 'dark');
-  $('editorEnableToggle').onclick = () => { SCENES[activeKey].enabled = !SCENES[activeKey].enabled; markUnsavedSection('qa'); renderAll(); };
-  $('interceptToggle').onclick = () => { SCENES[activeKey].intercept = !SCENES[activeKey].intercept; markUnsavedSection('qa'); renderEditor(); };
-  $('modelSelect').onchange = e => { SCENES[activeKey].model = e.target.value; markUnsavedSection('qa'); renderAll(); };
-  $('tempInput').oninput = e => { SCENES[activeKey].temperature = e.target.value; markUnsavedSection('qa'); };
-  $('promptTextarea').oninput = e => { const s = SCENES[activeKey]; s.prompt = e.target.value; markUnsavedSection('qa'); updateStats(s.prompt); updatePromptChrome(s); refreshCustomBadges(); };
+  $('editorEnableToggle').onclick = () => { const s = SCENES[activeKey]; s.enabled = !s.enabled; recordChange('qa', '场景启用', s.enabled ? '未启用' : '已启用', s.enabled ? '已启用' : '未启用', activeKey); renderAll(); };
+  $('interceptToggle').onclick = () => { const s = SCENES[activeKey]; s.intercept = !s.intercept; recordChange('qa', '解析失败拦截', s.intercept ? '关闭' : '开启', s.intercept ? '开启' : '关闭', activeKey); renderEditor(); };
+  $('modelSelect').onchange = e => { const s = SCENES[activeKey]; recordChange('qa', '应用模型', s.model || '（空）', e.target.value || '（空）', activeKey); s.model = e.target.value; renderAll(); };
+  $('tempInput').oninput = e => { const s = SCENES[activeKey]; recordChange('qa', '温度', s.temperature || '（默认）', e.target.value || '（默认）', activeKey); s.temperature = e.target.value; };
+  $('promptTextarea').oninput = e => {
+    const s = SCENES[activeKey];
+    if (!(activeKey in promptBaseline)) promptBaseline[activeKey] = s.prompt;
+    s.prompt = e.target.value;
+    recordChange('qa', '提示词', promptBaseline[activeKey], s.prompt, activeKey);
+    updateStats(s.prompt); updatePromptChrome(s); updateDiffBadge(s); refreshCustomBadges();
+  };
+  // 分屏对照时，在「我的模板」侧标注与系统默认的差异规模
+  function updateDiffBadge(s) {
+    const badge = $('myPaneDiffBadge');
+    if (!badge) return;
+    if (viewMode !== 'split') { badge.textContent = ''; return; }
+    const a = s.prompt, b = s.sysDefault;
+    if (a === b) { badge.textContent = '与系统默认一致'; return; }
+    const la = a.split('\n').length, lb = b.split('\n').length;
+    badge.textContent = `+${la} 行 / −${lb} 行（相对系统默认）`;
+    badge.className = 'ml-2 px-1.5 py-0 rounded-full ' + (a.trim() ? 'badge-accent' : 'badge-muted');
+  }
   // 输入时仅更新「自定义」徽标，避免全量重建流水线 DOM 造成卡顿
   function refreshCustomBadges() {
     document.querySelectorAll('[data-scene]').forEach(el => {
@@ -2564,7 +2723,7 @@
       let badge = el.querySelector('[data-custom-badge]');
       if (custom && !badge) {
         badge = document.createElement('span');
-        badge.className = 'badge-primary px-1 rounded text-xs flex-shrink-0';
+        badge.className = 'badge-accent px-1 rounded text-xs flex-shrink-0';
         badge.setAttribute('data-custom-badge', '');
         badge.textContent = '自定义';
         el.querySelector('.flex.items-center.gap-1\\.5')?.appendChild(badge);
@@ -2575,11 +2734,14 @@
   }
   $('btnPromptAction').onclick = () => {
     const s = SCENES[activeKey];
+    const from = s.prompt;
     if (s.prompt.trim()) { s.prompt = ''; showToast('已恢复跟随系统默认'); }
     else { s.prompt = s.sysDefault; showToast('已载入系统模板，可直接修改'); }
-    markUnsavedSection('qa'); renderAll();
+    recordChange('qa', '提示词', from, s.prompt, activeKey);
+    delete promptBaseline[activeKey];
+    renderAll();
   };
-  document.querySelectorAll('.view-btn').forEach(b => b.onclick = () => { viewMode = b.dataset.view; renderViewButtons(); });
+  document.querySelectorAll('.view-btn').forEach(b => b.onclick = () => { viewMode = b.dataset.view; renderViewButtons(); updateDiffBadge(SCENES[activeKey]); });
   document.querySelectorAll('[data-toast]').forEach(b => b.onclick = () => showToast(b.dataset.toast));
   $('btnSaveDraft').onclick = () => { clearDirty(); showToast('草稿已保存（演示）'); };
   $('btnSaveDraftBar').onclick = () => { clearDirty(); showToast('草稿已保存（演示）'); };
@@ -2681,7 +2843,10 @@
         </div>`;
     }).join('');
     $('switchList').querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
-      const k = b.dataset.sw; BASIC.switches[k] = !BASIC.switches[k]; markUnsavedSection('basic'); renderBasic();
+      const k = b.dataset.sw; BASIC.switches[k] = !BASIC.switches[k];
+      const def = SWITCH_DEFS.find(d => d.key === k);
+      recordChange('basic', def ? def.title : k, BASIC.switches[k] ? '关闭' : '开启', BASIC.switches[k] ? '开启' : '关闭');
+      renderBasic();
     });
   }
 
@@ -2693,8 +2858,8 @@
         <input data-ex="${i}" type="text" value="${esc(q)}" placeholder="示例问题" class="flex-1 px-3 py-1.5 rounded-lg s2-input text-sm" />
         <button type="button" data-ex-del="${i}" title="删除" class="w-8 h-8 rounded-lg s2-default-btn flex items-center justify-center cursor-pointer">✕</button>
       </div>`).join('') || '<div class="text-xs s2-muted text-center py-3">暂无示例问题，点击下方按钮添加</div>';
-    $('exList').querySelectorAll('[data-ex]').forEach(inp => inp.oninput = () => { BASIC.examples[+inp.dataset.ex] = inp.value; markUnsavedSection('basic'); renderPreview(); });
-    $('exList').querySelectorAll('[data-ex-del]').forEach(b => b.onclick = () => { BASIC.examples.splice(+b.dataset.exDel, 1); markUnsavedSection('basic'); renderExamples(); renderPreview(); });
+    $('exList').querySelectorAll('[data-ex]').forEach(inp => inp.oninput = () => { const i = +inp.dataset.ex; if (!('ex' + i in promptBaseline)) promptBaseline['ex' + i] = BASIC.examples[i] || ''; BASIC.examples[i] = inp.value; recordChange('basic', `示例问题 #${i + 1}`, promptBaseline['ex' + i] || '（空）', inp.value || '（空）'); renderPreview(); });
+    $('exList').querySelectorAll('[data-ex-del]').forEach(b => b.onclick = () => { const i = +b.dataset.exDel; recordChange('basic', `示例问题 #${i + 1}`, BASIC.examples[i] || '（空）', '（已删除）'); BASIC.examples.splice(i, 1); renderExamples(); renderPreview(); });
   }
 
   function renderPreview() {
@@ -2735,10 +2900,10 @@
 
   $('btnGoPerm').onclick = () => setTab('perm');
 
-  $('fName').oninput = e => { BASIC.name = e.target.value; markUnsavedSection('basic'); $('nameCount').textContent = `${BASIC.name.length}/30`; $('nameErr').classList.toggle('hidden', Boolean(BASIC.name.trim())); $('fName').style.borderColor = BASIC.name.trim() ? '' : 'var(--s2-error)'; renderPreview(); };
-  $('fDesc').oninput = e => { BASIC.desc = e.target.value; markUnsavedSection('basic'); $('descCount').textContent = `${BASIC.desc.length}/200`; renderPreview(); };
-  $('fProfile').onchange = e => { BASIC.profile = e.target.value; markUnsavedSection('basic'); renderBasic(); };
-  $('btnAddEx').onclick = () => { BASIC.examples.push(''); markUnsavedSection('basic'); renderExamples(); renderPreview(); const ins = $('exList').querySelectorAll('input'); ins[ins.length - 1].focus(); };
+  $('fName').oninput = e => { if (!( 'name' in promptBaseline)) promptBaseline['name'] = BASIC.name; BASIC.name = e.target.value; recordChange('basic', '名称', promptBaseline['name'] || '（空）', BASIC.name || '（空）'); $('nameCount').textContent = `${BASIC.name.length}/30`; $('nameErr').classList.toggle('hidden', Boolean(BASIC.name.trim())); $('fName').style.borderColor = BASIC.name.trim() ? '' : 'var(--s2-error)'; renderPreview(); };
+  $('fDesc').oninput = e => { if (!('desc' in promptBaseline)) promptBaseline['desc'] = BASIC.desc; BASIC.desc = e.target.value; recordChange('basic', '描述', promptBaseline['desc'] || '（空）', BASIC.desc || '（空）'); $('descCount').textContent = `${BASIC.desc.length}/200`; renderPreview(); };
+  $('fProfile').onchange = e => { recordChange('basic', '语言套件', PROFILE_HINT[BASIC.profile] ? BASIC.profile || '跟随系统' : BASIC.profile, e.target.value || '跟随系统'); BASIC.profile = e.target.value; renderBasic(); };
+  $('btnAddEx').onclick = () => { BASIC.examples.push(''); recordChange('basic', `示例问题 #${BASIC.examples.length}`, '（新增）', '（空）'); renderExamples(); renderPreview(); const ins = $('exList').querySelectorAll('input'); ins[ins.length - 1].focus(); };
 
   // ================= Tools Config Tab =================
   const TOOL_TYPE_META = {
@@ -2826,10 +2991,10 @@
       const ok = await showConfirm({ title: '删除工具', message: `确定要删除工具「${name}」吗？删除后不可恢复。` });
       if (!ok) return;
       const i = TOOLS.findIndex(x => x.id === id);
-      if (i >= 0) TOOLS.splice(i, 1);
+      if (i >= 0) { recordChange('tools', `工具「${name}」`, '存在', '已删除'); TOOLS.splice(i, 1); }
       if (toolDraft && toolDraft.id === id) loadToolDraft(TOOLS[0]?.id || null);
       renderTools();
-      markUnsavedSection('tools'); showToast('已删除工具');
+      showToast('已删除工具');
     });
   }
 
@@ -2906,8 +3071,9 @@
     if (!ok) return;
     const i = TOOLS.findIndex(x => x.id === toolDraft.id);
     if (i >= 0) TOOLS.splice(i, 1);
+    recordChange('tools', `工具「${name}」`, '存在', '已删除');
     loadToolDraft(TOOLS[0]?.id || null);
-    renderTools(); markUnsavedSection('tools'); showToast('已删除工具');
+    renderTools(); showToast('已删除工具');
   };
   $('btnToolSave').onclick = () => {
     const item = JSON.parse(JSON.stringify(toolDraft));
@@ -2915,12 +3081,14 @@
     if (item.id) {
       const idx = TOOLS.findIndex(x => x.id === item.id);
       if (idx >= 0) TOOLS[idx] = item;
-      markUnsavedSection('tools'); showToast(`已保存「${item.name}」`);
+      recordChange('tools', `工具「${item.name}」`, '已修改', '已保存');
+      showToast(`已保存「${item.name}」`);
     } else {
       item.id = 't' + Date.now();
       TOOLS.push(item);
       toolDraft = JSON.parse(JSON.stringify(item));
-      markUnsavedSection('tools'); showToast(`已添加「${item.name}」`);
+      recordChange('tools', `工具「${item.name}」`, '（新增）', '已添加');
+      showToast(`已添加「${item.name}」`);
     }
     renderTools();
   };
@@ -3168,8 +3336,8 @@
     renderMemTable();
   };
   $('btnBatchClear').onclick = () => { memSelectedIds.clear(); renderMemTable(); };
-  $('btnBatchEnable').onclick = () => { MEMORIES.forEach(m => { if (memSelectedIds.has(m.id)) m.status = 'ENABLED'; }); memSelectedIds.clear(); renderMemory(); markUnsavedSection('memory'); showToast('已批量启用所选记忆'); };
-  $('btnBatchDisable').onclick = () => { MEMORIES.forEach(m => { if (memSelectedIds.has(m.id)) m.status = 'DISABLED'; }); memSelectedIds.clear(); renderMemory(); markUnsavedSection('memory'); showToast('已批量禁用所选记忆'); };
+  $('btnBatchEnable').onclick = () => { const n = memSelectedIds.size; MEMORIES.forEach(m => { if (memSelectedIds.has(m.id)) m.status = 'ENABLED'; }); memSelectedIds.clear(); renderMemory(); recordChange('memory', '记忆状态', '禁用', '启用', null); showToast(`已批量启用 ${n} 条记忆`); };
+  $('btnBatchDisable').onclick = () => { const n = memSelectedIds.size; MEMORIES.forEach(m => { if (memSelectedIds.has(m.id)) m.status = 'DISABLED'; }); memSelectedIds.clear(); renderMemory(); recordChange('memory', '记忆状态', '启用', '禁用', null); showToast(`已批量禁用 ${n} 条记忆`); };
   $('btnBatchDelete').onclick = async () => {
     const n = memSelectedIds.size;
     if (!n) { showToast('请先勾选记忆'); return; }
@@ -3178,12 +3346,12 @@
     for (let i = MEMORIES.length - 1; i >= 0; i--) if (memSelectedIds.has(MEMORIES[i].id)) MEMORIES.splice(i, 1);
     memSelectedIds.clear();
     if (memDraft && !MEMORIES.some(m => m.id === memDraft.id)) loadMemDraft(MEMORIES[0]?.id || null);
-    renderMemory(); markUnsavedSection('memory'); showToast('已批量删除所选记忆');
+    renderMemory(); recordChange('memory', `记忆条目 ×${n}`, '存在', '已删除'); showToast('已批量删除所选记忆');
   };
   $('btnNewMem').onclick = () => { loadMemDraft(null); renderMemory(); $('mQuestion').focus(); };
-  document.querySelectorAll('.med-status-btn').forEach(b => b.onclick = () => { memDraft.status = b.dataset.edStatus; markUnsavedSection('memory'); renderMemEditor(); });
-  $('btnUnlockMem').onclick = () => { memDraft.status = 'PENDING'; markUnsavedSection('memory'); renderMemEditor(); showToast('已切换为「待定」，现在可以编辑'); };
-  document.querySelectorAll('.human-ret-btn').forEach(b => b.onclick = () => { memDraft.humanReviewRet = b.dataset.humanRet; markUnsavedSection('memory'); renderMemEditor(); });
+  document.querySelectorAll('.med-status-btn').forEach(b => b.onclick = () => { recordChange('memory', '记忆状态', memDraft.status, b.dataset.edStatus); memDraft.status = b.dataset.edStatus; renderMemEditor(); });
+  $('btnUnlockMem').onclick = () => { recordChange('memory', '记忆状态', memDraft.status, 'PENDING'); memDraft.status = 'PENDING'; renderMemEditor(); showToast('已切换为「待定」，现在可以编辑'); };
+  document.querySelectorAll('.human-ret-btn').forEach(b => b.onclick = () => { recordChange('memory', '人工审核结论', memDraft.humanReviewRet, b.dataset.humanRet); memDraft.humanReviewRet = b.dataset.humanRet; renderMemEditor(); });
   $('mQuestion').oninput = e => { memDraft.question = e.target.value; };
   $('mSql').oninput = e => { memDraft.s2sql = e.target.value; };
   $('mSchema').oninput = e => { memDraft.dbSchema = e.target.value; };
@@ -3197,8 +3365,9 @@
     const i = MEMORIES.findIndex(m => m.id === memDraft.id);
     if (i >= 0) MEMORIES.splice(i, 1);
     memSelectedIds.delete(memDraft.id);
+    recordChange('memory', `记忆 #${memDraft.id}`, '存在', '已删除');
     loadMemDraft(MEMORIES[0]?.id || null);
-    renderMemory(); markUnsavedSection('memory'); showToast('已删除该条记忆');
+    renderMemory(); showToast('已删除该条记忆');
   };
   $('btnMemSave').onclick = () => {
     if (!memDraft.question.trim()) { showToast('请输入用户问题'); $('mQuestion').focus(); return; }
@@ -3208,13 +3377,15 @@
     if (item.id) {
       const idx = MEMORIES.findIndex(m => m.id === item.id);
       if (idx >= 0) MEMORIES[idx] = item;
-      markUnsavedSection('memory'); showToast(`已保存记忆 #${item.id}`);
+      recordChange('memory', `记忆 #${item.id}`, '已修改', '已保存');
+      showToast(`已保存记忆 #${item.id}`);
     } else {
       item.id = Math.max(1040, ...MEMORIES.map(m => m.id)) + 1;
       item.createdAt = now;
       MEMORIES.unshift(item);
       memDraft = JSON.parse(JSON.stringify(item));
-      markUnsavedSection('memory'); showToast(`已新增记忆 #${item.id}`);
+      recordChange('memory', `记忆 #${item.id}`, '（新增）', '已添加');
+      showToast(`已新增记忆 #${item.id}`);
     }
     renderMemory();
   };
@@ -3237,22 +3408,27 @@
       `<input data-padd="${listKey}" type="text" placeholder="${placeholder}" class="flex-1 min-w-[130px] bg-transparent text-xs s2-fg focus:outline-none px-1 py-1" />`;
     box.querySelectorAll('[data-prm]').forEach(b => b.onclick = () => {
       const [k, i] = b.dataset.prm.split(':');
+      const u = BASIC[k][i];
       BASIC[k].splice(+i, 1);
       renderPerm();
-      markUnsavedSection('perm'); showToast('权限变更已计入草稿');
+      recordChange('perm', k === 'admins' ? `管理员 ${u}` : `使用者 ${u}`, '有权限', '已移除');
+      showToast('权限变更已计入草稿');
     });
     box.querySelector('[data-padd]').onkeydown = e => {
       const v = e.target.value.trim();
       if (e.key === 'Enter' && v) {
         if (!BASIC[listKey].includes(v)) BASIC[listKey].push(v);
         renderPerm();
-        markUnsavedSection('perm'); showToast(`已授权 ${v}（随草稿发布生效）`);
+        recordChange('perm', `${listKey === 'admins' ? '管理员' : '使用者'} ${v}`, '无权限', '已授权');
+        showToast(`已授权 ${v}（随草稿发布生效）`);
         setTimeout(() => $(boxId).querySelector('[data-padd]').focus(), 0);
       }
       if (e.key === 'Backspace' && !e.target.value && BASIC[listKey].length) {
+        const u = BASIC[listKey][BASIC[listKey].length - 1];
         BASIC[listKey].pop();
         renderPerm();
-        markUnsavedSection('perm'); showToast('权限变更已计入草稿');
+        recordChange('perm', `${listKey === 'admins' ? '管理员' : '使用者'} ${u}`, '有权限', '已移除');
+        showToast('权限变更已计入草稿');
       }
     };
   }
@@ -3265,9 +3441,11 @@
     }).join('');
     box.querySelectorAll('[data-org]').forEach(b => b.onclick = () => {
       const [k, org] = b.dataset.org.split(':');
+      const adding = !PERM[k].includes(org);
       PERM[k] = PERM[k].includes(org) ? PERM[k].filter(x => x !== org) : [...PERM[k], org];
       renderPerm();
-      markUnsavedSection('perm'); showToast('组织权限变更已计入草稿');
+      recordChange('perm', `${k === 'adminOrgs' ? '管理组织' : '可见组织'} ${org}`, adding ? '未授权' : '已授权', adding ? '已授权' : '未授权');
+      showToast('组织权限变更已计入草稿');
     });
   }
 
@@ -3308,7 +3486,8 @@
   $('permOpenToggle').onclick = () => {
     PERM.isOpen = !PERM.isOpen;
     renderPerm();
-    markUnsavedSection('perm'); showToast(PERM.isOpen ? '已设为全员公开（随草稿发布生效）' : '已切换为指定范围可见（随草稿发布生效）');
+    recordChange('perm', '可见范围', PERM.isOpen ? '指定范围可见' : '全员公开', PERM.isOpen ? '全员公开' : '指定范围可见');
+    showToast(PERM.isOpen ? '已设为全员公开（随草稿发布生效）' : '已切换为指定范围可见（随草稿发布生效）');
   };
 
   function setTab(t) {
@@ -3434,7 +3613,7 @@
               </div>
             </div>
             <label class="inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0" data-stop>
-              <button type="button" data-toggle-agent="${a.id}" class="toggle-track ${a.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
+              <button type="button" data-toggle-agent="${a.id}" role="switch" aria-checked="${a.status === 1}" aria-label="${esc(a.name)} 启用开关" class="toggle-track ${a.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
             </label>
           </div>
           <p class="text-xs s2-muted leading-relaxed min-h-[36px]">${esc(a.desc)}</p>
@@ -3473,7 +3652,7 @@
         </td>
         <td class="py-3.5 px-3 whitespace-nowrap" data-stop>
           <div class="inline-flex items-center gap-1.5">
-            <button type="button" data-toggle-agent="${a.id}" class="toggle-track ${a.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
+            <button type="button" data-toggle-agent="${a.id}" role="switch" aria-checked="${a.status === 1}" aria-label="${esc(a.name)} 启用开关" class="toggle-track ${a.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
           </div>
         </td>
         <td class="py-3.5 px-3 whitespace-nowrap s2-muted">${esc(a.updatedBy)} · ${esc(a.updatedAt)}</td>
@@ -3496,7 +3675,13 @@
     });
     document.querySelectorAll('[data-toggle-agent]').forEach(b => b.onclick = () => {
       const ag = AGENTS.find(x => x.id === +b.dataset.toggleAgent);
-      if (ag) { ag.status = ag.status === 1 ? 0 : 1; renderAgentList(); showToast(`${ag.name} 已${ag.status === 1 ? '启用' : '禁用'}`); }
+      if (ag) {
+        ag.status = ag.status === 1 ? 0 : 1;
+        b.classList.toggle('on', ag.status === 1);
+        b.setAttribute('aria-checked', String(ag.status === 1));
+        renderAgentList();
+        showToast(`${ag.name} 已${ag.status === 1 ? '启用' : '禁用'}`);
+      }
     });
     document.querySelectorAll('[data-del-agent]').forEach(b => b.onclick = async () => {
       const idx = AGENTS.findIndex(x => x.id === +b.dataset.delAgent);
@@ -3531,8 +3716,7 @@
   }
 
   function openAgentDetail(agentId, defaultTab = 'basic') {
-    clearDirty();
-    if (agentId) {
+    clearDirty();    if (agentId) {
       const ag = AGENTS.find(x => x.id === agentId);
       if (ag) {
         activeAgentId = ag.id;
@@ -3543,6 +3727,7 @@
         $('detailVersionBadge').textContent = ag.version ? `${ag.version} 生效中` : '未发布';
         $('agentStatusToggle').classList.toggle('on', ag.status === 1); $('agentStatusToggle').setAttribute('aria-checked', String(ag.status === 1));
       }
+      delete promptBaseline['name']; delete promptBaseline['desc'];
     } else {
       activeAgentId = null;
       BASIC.name = '';
@@ -3556,6 +3741,7 @@
       PERM.adminOrgs = [];
       PERM.viewOrgs = [];
       Object.values(SCENES).forEach(s => { s.enabled = false; s.prompt = ''; s.model = ''; s.temperature = ''; if ('intercept' in s) s.intercept = true; });
+      Object.keys(promptBaseline).forEach(k => delete promptBaseline[k]);
       $('detailAgentTitle').textContent = '新建助理';
       $('detailVersionBadge').textContent = '未发布';
       $('agentStatusToggle').classList.remove('on');
