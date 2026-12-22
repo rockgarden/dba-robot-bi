@@ -296,7 +296,7 @@ export const genneratorFormItemList = (itemList: ConfigParametersItem[]) => {
         return itemList;
       }
       case 'list': {
-        const { candidateValues = [] } = item;
+        const candidateValues = Array.isArray(item.candidateValues) ? item.candidateValues : [];
         const options = candidateValues.map((item: string | { label: string; value: string }) => {
           if (isString(item)) {
             return { label: item, value: item };

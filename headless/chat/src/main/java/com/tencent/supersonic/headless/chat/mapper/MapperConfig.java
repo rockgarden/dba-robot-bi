@@ -73,7 +73,7 @@ public class MapperConfig extends ParameterConfig {
 
     public static final Parameter EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE =
             new Parameter("s2.mapper.embedding.allowed-segment-nature", "['v', 'd', 'a','n','nr','ns','nt','nz']",
-                    "使用LLM召回二次处理时对问题分词词性的控制", "分词后允许的词性才会进行向量召回", "list", "Mapper相关配置");
+                    "使用LLM召回二次处理时对问题分词词性的控制", "分词后允许的词性才会进行向量召回", "string", "Mapper相关配置");
 
     @Override
     public List<Parameter> getSysParameters() {
