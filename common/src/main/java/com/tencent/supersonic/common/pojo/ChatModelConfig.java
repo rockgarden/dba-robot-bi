@@ -14,6 +14,8 @@ import java.io.Serializable;
 @NoArgsConstructor
 public class ChatModelConfig implements Serializable {
     private static final long serialVersionUID = 1L;
+    /** 在 JSON 文本配置中用于占位已有密钥，保存时表示沿用原值。 */
+    public static final String API_KEY_MASK = "******";
     private String provider;
     private String baseUrl;
     private String apiKey;

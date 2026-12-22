@@ -2,10 +2,18 @@ package com.tencent.supersonic.common.service.impl;
 
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.tencent.supersonic.common.config.ChatModel;
+import com.tencent.supersonic.common.langchain4j.provider.DifyModelFactory;
+import com.tencent.supersonic.common.langchain4j.provider.OllamaModelFactory;
+import com.tencent.supersonic.common.langchain4j.provider.OpenAiModelFactory;
 import com.tencent.supersonic.common.persistence.dataobject.ChatModelDO;
 import com.tencent.supersonic.common.persistence.mapper.ChatModelMapper;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
+import com.tencent.supersonic.common.pojo.ChatModelJsonSaveReq;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.service.ChatModelService;
 import com.tencent.supersonic.common.util.JsonUtil;
@@ -13,16 +21,29 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModelDO>
         implements ChatModelService {
+    private static final Set<String> SUPPORTED_PROVIDERS = Set.of(OpenAiModelFactory.PROVIDER,
+            OllamaModelFactory.PROVIDER, DifyModelFactory.PROVIDER);
+    // H2 schema 中 name/description 列长度较小，按最小公共长度校验，避免落库时被截断。
+    private static final int MAX_NAME_LENGTH = 100;
+    private static final int MAX_DESCRIPTION_LENGTH = 500;
+
     @Override
     public List<ChatModel> getChatModels(User user) {
         return list().stream().map(this::convert).filter(chatModel -> {
@@ -110,11 +131,242 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
     }
 
     private boolean checkAdminPermission(User user, ChatModel chatModel) {
+        if (user == null || chatModel == null) {
+            return false;
+        }
         String admin = chatModel.getAdmin();
         if (user.isSuperAdmin()) {
             return true;
         }
         return admin != null && admin.equals(user.getName())
-                || chatModel.getCreatedBy().equals(user.getName());
+                || StringUtils.equals(chatModel.getCreatedBy(), user.getName());
+    }
+
+    private boolean checkAdminPermission(User user, ChatModelDO chatModelDO) {
+        if (user == null || chatModelDO == null) {
+            return false;
+        }
+        if (user.isSuperAdmin()) {
+            return true;
+        }
+        return StringUtils.equals(chatModelDO.getAdmin(), user.getName())
+                || StringUtils.equals(chatModelDO.getCreatedBy(), user.getName());
+    }
+
+    @Override
+    public List<ChatModel> getChatModelJsonConfig(User user) {
+        requireLogin(user);
+        return list().stream().filter(item -> checkAdminPermission(user, item))
+                .sorted(Comparator.comparing(ChatModelDO::getId)).map(this::convert)
+                .peek(this::maskApiKey).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<ChatModel> saveChatModelJsonConfig(ChatModelJsonSaveReq req, User user) {
+        requireLogin(user);
+        if (req == null || req.getModels() == null) {
+            throw new InvalidArgumentException("模型配置 JSON 必须是一个连接数组");
+        }
+
+        List<ChatModelDO> allRecords = list();
+        Map<Integer, ChatModelDO> existingById = new HashMap<>();
+        for (ChatModelDO record : allRecords) {
+            existingById.put(record.getId(), record);
+        }
+
+        List<Integer> deleteIds = req.getDeleteIds() == null ? new ArrayList<>()
+                : req.getDeleteIds();
+        Set<Integer> deleteIdSet = new LinkedHashSet<>();
+        for (Integer deleteId : deleteIds) {
+            if (deleteId == null || deleteId <= 0 || !deleteIdSet.add(deleteId)) {
+                throw new InvalidArgumentException("待删除的连接 ID 不合法或存在重复");
+            }
+            ChatModelDO target = existingById.get(deleteId);
+            if (target == null) {
+                throw new InvalidArgumentException("待删除的连接不存在，请重新读取配置");
+            }
+            if (!checkAdminPermission(user, target)) {
+                throw new InvalidPermissionException("没有权限删除该模型连接");
+            }
+        }
+
+        Set<Integer> inputIds = new HashSet<>();
+        List<UpdateOperation> updates = new ArrayList<>();
+        List<ChatModelDO> inserts = new ArrayList<>();
+        Date now = new Date();
+        for (int i = 0; i < req.getModels().size(); i++) {
+            ChatModel input = req.getModels().get(i);
+            String prefix = "第 " + (i + 1) + " 个连接：";
+            ValidatedConnection validated = validateConnection(prefix, input);
+            ChatModelConfig inputConfig = validated.config;
+            ChatModelDO target = null;
+            if (input.getId() != null) {
+                int id = input.getId();
+                if (id <= 0 || !inputIds.add(id)) {
+                    throw new InvalidArgumentException(prefix + "id 不合法或在配置中重复出现");
+                }
+                target = existingById.get(id);
+                if (target == null) {
+                    throw new InvalidArgumentException(prefix + "id=" + id + " 不存在，请重新读取配置");
+                }
+                if (!checkAdminPermission(user, target)) {
+                    throw new InvalidPermissionException(prefix + "没有权限修改该模型连接");
+                }
+                ChatModelConfig existingConfig =
+                        JsonUtil.toObject(target.getConfig(), ChatModelConfig.class);
+                String existingApiKey = existingConfig == null ? null : existingConfig.getApiKey();
+                if (inputConfig.getApiKey() == null
+                        || ChatModelConfig.API_KEY_MASK.equals(inputConfig.getApiKey())) {
+                    inputConfig.setApiKey(existingApiKey);
+                }
+            } else if (ChatModelConfig.API_KEY_MASK.equals(inputConfig.getApiKey())) {
+                throw new InvalidArgumentException(
+                        prefix + "新增连接不能使用 API Key 占位符 " + ChatModelConfig.API_KEY_MASK);
+            }
+
+            String configJson = JsonUtil.toString(inputConfig);
+            if (target == null) {
+                ChatModelDO insert = new ChatModelDO();
+                insert.setName(validated.name);
+                insert.setDescription(validated.description);
+                insert.setConfig(configJson);
+                insert.setCreatedAt(now);
+                insert.setCreatedBy(user.getName());
+                insert.setUpdatedAt(now);
+                insert.setUpdatedBy(user.getName());
+                insert.setAdmin(user.getName());
+                insert.setViewer("[]");
+                insert.setIsOpen(0);
+                inserts.add(insert);
+            } else {
+                updates.add(new UpdateOperation(target.getId(), validated.name,
+                        validated.description, configJson));
+            }
+        }
+
+        for (Integer inputId : inputIds) {
+            if (deleteIdSet.contains(inputId)) {
+                throw new InvalidArgumentException(
+                        "连接 id=" + inputId + " 不能同时出现在保存列表和删除列表中");
+            }
+        }
+
+        for (UpdateOperation operation : updates) {
+            UpdateWrapper<ChatModelDO> wrapper = new UpdateWrapper<ChatModelDO>()
+                    .eq("id", operation.id).set("name", operation.name)
+                    .set("description", operation.description)
+                    .set("config", operation.configJson).set("updated_at", now)
+                    .set("updated_by", user.getName());
+            if (!update(wrapper)) {
+                throw new InvalidArgumentException(
+                        "连接 id=" + operation.id + " 保存失败，可能已被其他操作修改，请重新读取配置");
+            }
+        }
+        for (ChatModelDO insert : inserts) {
+            if (!save(insert)) {
+                throw new InvalidArgumentException("新增连接保存失败，请重试");
+            }
+        }
+        if (!deleteIdSet.isEmpty()
+                && !remove(new QueryWrapper<ChatModelDO>().in("id", deleteIdSet))) {
+            throw new InvalidArgumentException("删除连接失败，请重新读取配置后重试");
+        }
+        return getChatModelJsonConfig(user);
+    }
+
+    private void requireLogin(User user) {
+        if (user == null) {
+            throw new InvalidPermissionException("请先登录后再维护模型配置");
+        }
+    }
+
+    private void maskApiKey(ChatModel chatModel) {
+        if (chatModel.getConfig() != null
+                && StringUtils.isNotBlank(chatModel.getConfig().getApiKey())) {
+            chatModel.getConfig().setApiKey(ChatModelConfig.API_KEY_MASK);
+        }
+    }
+
+    private ValidatedConnection validateConnection(String prefix, ChatModel input) {
+        if (input == null) {
+            throw new InvalidArgumentException(prefix + "配置项不能为空");
+        }
+        if (input.getId() != null && input.getId() <= 0) {
+            throw new InvalidArgumentException(prefix + "id 必须是正整数");
+        }
+        if (StringUtils.isBlank(input.getName())) {
+            throw new InvalidArgumentException(prefix + "name 不能为空");
+        }
+        String name = input.getName().trim();
+        if (name.length() > MAX_NAME_LENGTH) {
+            throw new InvalidArgumentException(
+                    prefix + "name 长度不能超过 " + MAX_NAME_LENGTH + " 个字符");
+        }
+        String description = input.getDescription();
+        if (description != null && description.length() > MAX_DESCRIPTION_LENGTH) {
+            throw new InvalidArgumentException(
+                    prefix + "description 长度不能超过 " + MAX_DESCRIPTION_LENGTH + " 个字符");
+        }
+        ChatModelConfig config = input.getConfig();
+        if (config == null) {
+            throw new InvalidArgumentException(prefix + "config 不能为空");
+        }
+        if (StringUtils.isBlank(config.getProvider())
+                || !SUPPORTED_PROVIDERS.contains(config.getProvider())) {
+            throw new InvalidArgumentException(prefix + "config.provider 不受支持，可选值："
+                    + String.join("、", SUPPORTED_PROVIDERS));
+        }
+        if (StringUtils.isBlank(config.getBaseUrl())) {
+            throw new InvalidArgumentException(prefix + "config.baseUrl 不能为空");
+        }
+        if (StringUtils.isBlank(config.getModelName())) {
+            throw new InvalidArgumentException(prefix + "config.modelName 不能为空");
+        }
+        config.setProvider(config.getProvider().trim());
+        config.setBaseUrl(config.getBaseUrl().trim());
+        config.setModelName(config.getModelName().trim());
+        if (config.getTemperature() == null) {
+            throw new InvalidArgumentException(prefix + "config.temperature 不能为 null");
+        }
+        if (!Double.isFinite(config.getTemperature()) || config.getTemperature() < 0
+                || config.getTemperature() > 2) {
+            throw new InvalidArgumentException(prefix + "config.temperature 必须在 0 到 2 之间");
+        }
+        if (config.getTopP() != null
+                && (!Double.isFinite(config.getTopP()) || config.getTopP() < 0
+                        || config.getTopP() > 1)) {
+            throw new InvalidArgumentException(prefix + "config.topP 必须在 0 到 1 之间");
+        }
+        if (config.getTimeOut() == null) {
+            throw new InvalidArgumentException(prefix + "config.timeOut 不能为 null");
+        }
+        if (config.getTimeOut() <= 0) {
+            throw new InvalidArgumentException(prefix + "config.timeOut 必须是正整数");
+        }
+        if (config.getMaxRetries() == null) {
+            throw new InvalidArgumentException(prefix + "config.maxRetries 不能为 null");
+        }
+        if (config.getMaxRetries() < 0) {
+            throw new InvalidArgumentException(prefix + "config.maxRetries 不能为负数");
+        }
+        if (config.getLogRequests() == null || config.getLogResponses() == null
+                || config.getEnableSearch() == null || config.getJsonFormat() == null
+                || config.getEnableThinking() == null) {
+            throw new InvalidArgumentException(prefix + "config 的布尔开关字段不能为 null");
+        }
+        if (Boolean.TRUE.equals(config.getJsonFormat())
+                && StringUtils.isBlank(config.getJsonFormatType())) {
+            throw new InvalidArgumentException(
+                    prefix + "config.jsonFormatType 在开启 jsonFormat 时不能为空");
+        }
+        return new ValidatedConnection(name, description, config);
+    }
+
+    private record ValidatedConnection(String name, String description, ChatModelConfig config) {
+    }
+
+    private record UpdateOperation(Integer id, String name, String description,
+            String configJson) {
     }
 }

@@ -30,3 +30,16 @@ export function getLlmConfig(): Promise<any> {
     method: 'GET',
   });
 }
+
+export function getLlmJsonConfig(): Promise<any> {
+  return request(`${process.env.CHAT_API_BASE_URL}model/json`, {
+    method: 'GET',
+  });
+}
+
+export function saveLlmJsonConfig(data: any): Promise<any> {
+  return request(`${process.env.CHAT_API_BASE_URL}model/json`, {
+    method: 'PUT',
+    data,
+  });
+}

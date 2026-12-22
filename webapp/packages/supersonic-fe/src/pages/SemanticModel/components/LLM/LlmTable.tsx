@@ -1,8 +1,9 @@
-﻿import type { ActionType, ProColumns } from '@ant-design/pro-components';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
 import { message, Button, Space, Popconfirm } from 'antd';
 import React, { useRef, useState, useEffect } from 'react';
 import LlmSettingModal from './LlmSettingModal';
+import LlmJsonConfigModal from './LlmJsonConfigModal';
 import { ISemantic } from '../../data';
 import { deleteLlmConfig } from '../../service';
 import { getLlmList } from '@/services/system';
@@ -12,6 +13,7 @@ type Props = Record<string, never>;
 
 const LlmTable: React.FC<Props> = ({}) => {
   const [createModalVisible, setCreateModalVisible] = useState<boolean>(false);
+  const [jsonModalVisible, setJsonModalVisible] = useState<boolean>(false);
   const [llmItem, setLlmItem] = useState<ISemantic.IDatabaseItem>();
   const [dataBaseList, setDataBaseList] = useState<any[]>([]);
 
@@ -134,6 +136,9 @@ const LlmTable: React.FC<Props> = ({}) => {
         size="small"
         options={{ reload: false, density: false, fullScreen: false }}
         toolBarRender={() => [
+          <Button key="jsonConfig" onClick={() => setJsonModalVisible(true)}>
+            JSON 文本配置
+          </Button>,
           <Button
             key="create"
             type="primary"
@@ -155,6 +160,17 @@ const LlmTable: React.FC<Props> = ({}) => {
           }}
           onSubmit={() => {
             setCreateModalVisible(false);
+            queryLlmList();
+          }}
+        />
+      )}
+      {jsonModalVisible && (
+        <LlmJsonConfigModal
+          onCancel={() => {
+            setJsonModalVisible(false);
+          }}
+          onSaved={() => {
+            setJsonModalVisible(false);
             queryLlmList();
           }}
         />
