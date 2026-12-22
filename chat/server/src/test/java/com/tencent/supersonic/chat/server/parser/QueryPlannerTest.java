@@ -1418,4 +1418,50 @@ class QueryPlannerTest {
                     context, "近7天各部门的访问次数", Collections.singletonList(multiTimeCandidate)));
         }
     }
+
+    @Test
+    void parseIntentOutputAlignsWhitespaceAndCaseVariantsWhileBlockingHallucinations() {
+        // 1. 复现线上 qwen3.5-9b-4bit 输出：原文 "品牌top 3"，模型加空格 "品牌 top 3"
+        String question = "利润最高的品牌top 3？统计歌手数据集的歌手数量？访问过超音数的部门有哪些？";
+        String outputWithSpace = "{\n"
+                + "\"intent\": \"DATA_QUERY\",\n"
+                + "\"requirements\": [\n"
+                + "{\"id\": 1, \"source\": \"利润最高的品牌 top 3\", \"description\": \"查询利润最高的品牌前三名\"},\n"
+                + "{\"id\": 2, \"source\": \"统计歌手数据集的歌手数量\", \"description\": \"统计歌手数据集中的歌手总数\"},\n"
+                + "{\"id\": 3, \"source\": \"访问过超音数的部门有哪些\", \"description\": \"查询访问过超音数的部门列表\"}\n"
+                + "],\n"
+                + "\"reason\": \"用户输入包含三个明确的数据查询诉求\"\n"
+                + "}";
+        IntentDecision.IntentAnalysisResult aligned =
+                QueryPlanner.parseIntentOutput(question, outputWithSpace);
+        assertEquals(IntentDecision.IntentType.DATA_QUERY, aligned.getIntent());
+        assertFalse(aligned.isUncertain());
+        assertEquals(3, aligned.getRequirements().size());
+        assertEquals("利润最高的品牌top 3", aligned.getRequirements().get(0).getSource());
+
+        // 2. 无空格 + 大小写变体 "Top3" + 句末标点归一化同样对齐回原文精确切片
+        String outputCompactCase = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"利润最高的品牌Top3？\",\"description\":\"查询利润最高的品牌前三名\"}]}";
+        IntentDecision.IntentAnalysisResult alignedCase =
+                QueryPlanner.parseIntentOutput(question, outputCompactCase);
+        assertFalse(alignedCase.isUncertain());
+        assertEquals("利润最高的品牌top 3？", alignedCase.getRequirements().get(0).getSource());
+
+        // 3. 跳词拼凑、ASCII 数字截断、重复锚点必须仍判为 uncertain
+        String stitched = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"利润最高top 3\",\"description\":\"跳过品牌词拼凑\"}]}";
+        assertTrue(QueryPlanner.parseIntentOutput(question, stitched).isUncertain());
+
+        String truncatedNumber = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"利润最高的品牌top 3\",\"description\":\"截断30\"}]}";
+        assertTrue(QueryPlanner.parseIntentOutput("利润最高的品牌top 30", truncatedNumber).isUncertain());
+
+        String repeated = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"品牌 top 3\",\"description\":\"重复锚点\"}]}";
+        assertTrue(QueryPlanner.parseIntentOutput("品牌top 3和品牌top 3", repeated).isUncertain());
+
+        // 4. unwrapJsonPayload 兼容 <think> 标签与 Markdown ```json 围栏
+        String wrapped = "<think>先拆解两个独立问题</think>\n```json\n[{\"id\":1}]\n```";
+        assertEquals("[{\"id\":1}]", QueryPlanner.unwrapJsonPayload(wrapped));
+    }
 }

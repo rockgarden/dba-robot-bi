@@ -292,11 +292,167 @@ class QueryPlanner {
                 || Pattern.compile("(和|与).{0,8}之比").matcher(text).find();
     }
 
+    static String unwrapJsonPayload(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return "";
+        }
+        String text = raw.trim();
+        String lower = text.toLowerCase(Locale.ROOT);
+        int thinkEnd = lower.lastIndexOf("</think>");
+        if (thinkEnd >= 0) {
+            text = text.substring(thinkEnd + "</think>".length()).trim();
+        }
+        if (text.startsWith("```")) {
+            int firstNewline = text.indexOf('\n');
+            int lastFence = text.lastIndexOf("```");
+            if (firstNewline > 0 && lastFence > firstNewline) {
+                text = text.substring(firstNewline + 1, lastFence).trim();
+            } else {
+                text = text.replace("```json", "").replace("```", "").trim();
+            }
+        }
+        return text;
+    }
+
+    static String resolveUniqueSourceSpan(String question, String rawSource) {
+        if (StringUtils.isBlank(question) || StringUtils.isBlank(rawSource)) {
+            return null;
+        }
+        int rawCount = StringUtils.countMatches(question, rawSource);
+        if (rawCount == 1) {
+            int idx = question.indexOf(rawSource);
+            return hasValidAsciiBoundaries(question, idx, idx + rawSource.length())
+                    ? rawSource : null;
+        }
+        if (rawCount > 1) {
+            return null;
+        }
+        String trimmedSource = rawSource.trim();
+        if (!trimmedSource.equals(rawSource)) {
+            int trimmedCount = StringUtils.countMatches(question, trimmedSource);
+            if (trimmedCount == 1) {
+                int idx = question.indexOf(trimmedSource);
+                return hasValidAsciiBoundaries(question, idx, idx + trimmedSource.length())
+                        ? trimmedSource : null;
+            }
+            if (trimmedCount > 1) {
+                return null;
+            }
+        }
+        List<Integer> origIndices = new ArrayList<>();
+        String normQ = normalizeForSpanMatch(question, origIndices);
+        String normS = normalizeForSpanMatch(trimmedSource, null);
+        if (StringUtils.isEmpty(normQ) || StringUtils.isEmpty(normS)) {
+            return null;
+        }
+        int[] matchResult = findUniqueSpanIndices(question, normQ, origIndices, normS);
+        if (matchResult != null) {
+            return matchResult[0] >= 0
+                    ? question.substring(matchResult[0], matchResult[1]) : null;
+        }
+        String strippedNormS = stripTrailingSpanPunctuation(normS);
+        if (!strippedNormS.equals(normS) && StringUtils.isNotEmpty(strippedNormS)) {
+            int[] retryResult = findUniqueSpanIndices(question, normQ, origIndices, strippedNormS);
+            if (retryResult != null && retryResult[0] >= 0) {
+                return question.substring(retryResult[0], retryResult[1]);
+            }
+        }
+        return null;
+    }
+
+    private static int[] findUniqueSpanIndices(String question, String normQ,
+            List<Integer> origIndices, String normS) {
+        int foundStart = -1;
+        int foundEnd = -1;
+        int from = 0;
+        while (from <= normQ.length() - normS.length()) {
+            int idx = normQ.indexOf(normS, from);
+            if (idx < 0) {
+                break;
+            }
+            from = idx + 1;
+            int startInQ = origIndices.get(idx);
+            int endInQExclusive = origIndices.get(idx + normS.length() - 1) + 1;
+            if (!hasValidAsciiBoundaries(question, startInQ, endInQExclusive)) {
+                continue;
+            }
+            if (foundStart >= 0) {
+                // 重复出现：返回 {-1, -1} 表示明确歧义，禁止后续退化重试
+                return new int[] {-1, -1};
+            }
+            foundStart = startInQ;
+            foundEnd = endInQExclusive;
+        }
+        return foundStart >= 0 ? new int[] {foundStart, foundEnd} : null;
+    }
+
+    private static boolean hasValidAsciiBoundaries(String question, int startInQ,
+            int endInQExclusive) {
+        if (isAsciiAlnum(question.charAt(startInQ))
+                && startInQ > 0 && isAsciiAlnum(question.charAt(startInQ - 1))) {
+            return false;
+        }
+        if (isAsciiAlnum(question.charAt(endInQExclusive - 1))
+                && endInQExclusive < question.length()
+                && isAsciiAlnum(question.charAt(endInQExclusive))) {
+            return false;
+        }
+        return true;
+    }
+
+    private static String normalizeForSpanMatch(String text, List<Integer> origIndices) {
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isWhitespace(ch) || ch == '\u00A0' || ch == '\u3000') {
+                continue;
+            }
+            if (ch >= '\uFF01' && ch <= '\uFF5E') {
+                ch = (char) (ch - 0xFEE0);
+            } else if (ch == '、') {
+                ch = ',';
+            } else if (ch == '。') {
+                ch = '.';
+            } else if (ch == '“' || ch == '”') {
+                ch = '"';
+            } else if (ch == '‘' || ch == '’') {
+                ch = '\'';
+            }
+            if (ch >= 'A' && ch <= 'Z') {
+                ch = (char) (ch + ('a' - 'A'));
+            }
+            sb.append(ch);
+            if (origIndices != null) {
+                origIndices.add(i);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String stripTrailingSpanPunctuation(String normS) {
+        int end = normS.length();
+        while (end > 0) {
+            char ch = normS.charAt(end - 1);
+            if (ch == '?' || ch == ',' || ch == '.' || ch == ';' || ch == ':' || ch == '!') {
+                end--;
+            } else {
+                break;
+            }
+        }
+        return normS.substring(0, end);
+    }
+
+    private static boolean isAsciiAlnum(char ch) {
+        return (ch >= 'a' && ch <= 'z')
+                || (ch >= 'A' && ch <= 'Z')
+                || (ch >= '0' && ch <= '9');
+    }
+
     static Boolean parseNecessityDecision(String output) {
         if (StringUtils.isBlank(output)) {
             return null;
         }
-        String text = output.trim();
+        String text = unwrapJsonPayload(output);
         if ("true".equalsIgnoreCase(text)) {
             return Boolean.TRUE;
         }
@@ -330,16 +486,7 @@ class QueryPlanner {
         }
         String text;
         try {
-            text = output.trim();
-            if (text.startsWith("```")) {
-                int firstNewline = text.indexOf('\n');
-                if (firstNewline > 0 && text.contains("```")) {
-                    text = text.substring(firstNewline + 1,
-                            text.lastIndexOf("```"));
-                } else {
-                    text = text.replace("```json", "").replace("```", "");
-                }
-            }
+            text = unwrapJsonPayload(output);
             JSONObject json = JSON.parseObject(text);
             if (json == null) {
                 throw new JSONException("not a JSON object");
@@ -370,11 +517,12 @@ class QueryPlanner {
                         continue;
                     }
                     String source = StringUtils.defaultIfBlank(requirement.getSource(), "");
-                    if (StringUtils.isBlank(source)
-                            || !question.contains(source)
-                            || StringUtils.countMatches(question, source) != 1) {
-                        // source 必须是原文中唯一出现的一次连续子串，防止模型拼凑或重复锚点
+                    String resolvedSource = resolveUniqueSourceSpan(question, source);
+                    if (resolvedSource == null) {
+                        // source 必须是原文中唯一出现的一次连续子串（仅容忍空白、大小写与全半角差异）
                         result.setUncertain(true);
+                    } else {
+                        requirement.setSource(resolvedSource);
                     }
                     result.getRequirements().add(requirement);
                 }
@@ -1631,7 +1779,8 @@ class QueryPlanner {
                 LOGGER.warn("QUERY_DECOMPOSE rejected model output because it is empty or oversized");
                 return false;
             }
-            List<SubQuestion> subQuestions = JSON.parseArray(output, SubQuestion.class);
+            List<SubQuestion> subQuestions =
+                    JSON.parseArray(unwrapJsonPayload(output), SubQuestion.class);
             parser.normalizeSubQuestions(subQuestions);
             LOGGER.info("QUERY_DECOMPOSE model result count={}",
                     subQuestions == null ? 0 : subQuestions.size());
