@@ -1,8 +1,8 @@
 ### headless-chat SPIs
 
 com.tencent.supersonic.headless.chat.mapper.SchemaMapper=\
-    com.tencent.supersonic.headless.chat.mapper.EmbeddingMapper, \
     com.tencent.supersonic.headless.chat.mapper.AgentDataSetMapper, \
+    com.tencent.supersonic.headless.chat.mapper.EmbeddingMapper, \
     com.tencent.supersonic.headless.chat.mapper.KeywordMapper, \
     com.tencent.supersonic.headless.chat.mapper.QueryFilterMapper, \
     com.tencent.supersonic.headless.chat.mapper.PartitionTimeMapper,\

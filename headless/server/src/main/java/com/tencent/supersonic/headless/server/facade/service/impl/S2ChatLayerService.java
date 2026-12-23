@@ -16,6 +16,7 @@ import com.tencent.supersonic.headless.chat.corrector.GrammarCorrector;
 import com.tencent.supersonic.headless.chat.corrector.LLMPhysicalSqlCorrector;
 import com.tencent.supersonic.headless.chat.corrector.SchemaCorrector;
 import com.tencent.supersonic.headless.chat.knowledge.builder.BaseWordBuilder;
+import com.tencent.supersonic.headless.chat.mapper.AgentDataSetMapper;
 import com.tencent.supersonic.headless.chat.utils.ComponentFactory;
 import com.tencent.supersonic.headless.server.facade.service.ChatLayerService;
 import com.tencent.supersonic.headless.server.service.DataSetService;
@@ -51,6 +52,7 @@ public class S2ChatLayerService implements ChatLayerService {
             ComponentFactory.getSchemaMappers().forEach(
                     mapper -> PipelineTrace.runSpi("MAPPING", mapper, () -> true,
                             () -> mapper.map(queryCtx)));
+            AgentDataSetMapper.refreshCandidateElementMatches(queryCtx);
             MapResp mapResp = new MapResp(queryNLReq.getQueryText(), queryCtx.getMapInfo(),
                     queryCtx.getDataSetCandidates());
             mapResp.setDataSetRecallFailed(queryCtx.isDataSetRecallFailed());

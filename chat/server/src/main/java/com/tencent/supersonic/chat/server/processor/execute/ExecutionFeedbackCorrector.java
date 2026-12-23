@@ -1,5 +1,6 @@
 package com.tencent.supersonic.chat.server.processor.execute;
 
+import com.tencent.supersonic.chat.api.pojo.enums.MemoryStatus;
 import com.tencent.supersonic.chat.api.pojo.request.ChatExecuteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
@@ -36,6 +37,7 @@ import com.tencent.supersonic.headless.chat.corrector.S2SqlGuardrailHelper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.parser.llm.OnePassSCSqlGenStrategy;
 import com.tencent.supersonic.headless.chat.parser.llm.S2SqlSchemaValidator;
+import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMSqlQuery;
 import com.tencent.supersonic.headless.server.facade.service.SemanticLayerService;
 import com.tencent.supersonic.headless.server.utils.ModelConfigHelper;
 import dev.langchain4j.data.message.AiMessage;
@@ -57,6 +59,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -930,6 +933,9 @@ public class ExecutionFeedbackCorrector {
                 if (chatContextService != null) {
                     ChatContext chatCtx = chatContextService.getOrCreateContext(request.getChatId());
                     if (chatCtx != null) {
+                        if (executeContext.getPreviousChatContextParseInfo() == null) {
+                            executeContext.setPreviousChatContextParseInfo(chatCtx.getParseInfo());
+                        }
                         chatCtx.setParseInfo(parseInfo);
                         chatContextService.updateContext(chatCtx);
                     }
@@ -940,7 +946,8 @@ public class ExecutionFeedbackCorrector {
             }
         }
 
-        // 5. Sync ChatMemory.s2sql so original broken SQL does not pollute few-shot store
+        // 5. Sync ChatMemory.s2sql so original broken SQL does not pollute few-shot store;
+        //    if initial execution failed and skipped memory creation, create PENDING memory now.
         if (request != null && request.getQueryId() != null) {
             try {
                 MemoryService memoryService = resolveMemoryService();
@@ -961,6 +968,29 @@ public class ExecutionFeedbackCorrector {
                             memoryService.updateMemory(updateReq, user);
                         }
                         PipelineTrace.attr("syncedMemoryCount", memories.size());
+                    } else if (request.getAgentVersion() == null
+                            && parseInfo != null
+                            && LLMSqlQuery.QUERY_MODE.equals(parseInfo.getQueryMode())
+                            && executeContext.getAgent() != null
+                            && executeContext.getAgent().getId() != null) {
+                        Text2SQLExemplar exemplar = resolveExemplar(parseInfo);
+                        if (exemplar != null) {
+                            String userName = request.getUser() != null
+                                    ? request.getUser().getName() : null;
+                            memoryService.createMemory(ChatMemory.builder()
+                                    .queryId(request.getQueryId())
+                                    .agentId(executeContext.getAgent().getId())
+                                    .status(MemoryStatus.PENDING)
+                                    .question(exemplar.getQuestion())
+                                    .sideInfo(exemplar.getSideInfo())
+                                    .dbSchema(exemplar.getDbSchema())
+                                    .s2sql(candidateSql)
+                                    .createdBy(userName)
+                                    .updatedBy(userName)
+                                    .createdAt(new Date())
+                                    .build());
+                            PipelineTrace.attr("createdMemoryCount", 1);
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -968,6 +998,27 @@ public class ExecutionFeedbackCorrector {
                         request.getQueryId(), e);
             }
         }
+    }
+
+    private Text2SQLExemplar resolveExemplar(SemanticParseInfo parseInfo) {
+        if (parseInfo == null || parseInfo.getProperties() == null) {
+            return null;
+        }
+        Object raw = parseInfo.getProperties().get(Text2SQLExemplar.PROPERTY_KEY);
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Text2SQLExemplar) {
+            return (Text2SQLExemplar) raw;
+        }
+        if (raw instanceof Map) {
+            try {
+                return JsonUtil.toObject(JsonUtil.toString(raw), Text2SQLExemplar.class);
+            } catch (Exception e) {
+                log.debug("Failed to deserialize Text2SQLExemplar: {}", e.getMessage());
+            }
+        }
+        return null;
     }
 
     private void syncExemplarSql(SemanticParseInfo parseInfo, String candidateSql) {

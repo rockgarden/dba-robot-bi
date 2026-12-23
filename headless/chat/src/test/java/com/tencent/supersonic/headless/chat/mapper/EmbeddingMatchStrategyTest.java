@@ -342,9 +342,9 @@ class EmbeddingMatchStrategyTest {
                         rqr.setQuery(q);
                         List<Retrieval> retrievals = new ArrayList<>();
                         retrievals.add(buildRetrieval("1_metric", "停留时长", 0.99, "1_", "METRIC", "停留时长", null));
-                        if ("202".equals(q)) {
+                        if ("2026".equals(q)) {
                             retrievals.add(buildRetrieval("1_strategy_value", "部门:strategy strategy", 0.9017, "1_", "VALUE", "部门:strategy strategy", "strategy"));
-                        } else if ("分部2".equals(q)) {
+                        } else if ("火星分".equals(q)) {
                             retrievals.add(buildRetrieval("1_HR_value", "部门:HR HR", 0.9341, "1_", "VALUE", "部门:HR HR", "HR"));
                             retrievals.add(buildRetrieval("1_sales_value", "部门:sales sales", 0.9218, "1_", "VALUE", "部门:sales sales", "sales"));
                         }
@@ -520,6 +520,36 @@ class EmbeddingMatchStrategyTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void extractSlidingWindowSegmentsRespectsAsciiWordAndPunctuationBoundaries() {
+        EmbeddingMatchStrategy strategy = new EmbeddingMatchStrategy();
+        MapperConfig mapperConfig = mock(MapperConfig.class);
+        when(mapperConfig.getParameterValue(MapperConfig.EMBEDDING_MAPPER_TEXT_SIZE)).thenReturn("3");
+        when(mapperConfig.getParameterValue(MapperConfig.EMBEDDING_MAPPER_TEXT_STEP)).thenReturn("2");
+        ReflectionTestUtils.setField(strategy, "mapperConfig", mapperConfig);
+
+        Set<String> segments = strategy.extractSlidingWindowSegments("查询sales部门2024年访问量");
+        assertTrue(segments.contains("sales"));
+        assertTrue(segments.contains("2024"));
+        assertTrue(segments.contains("查询"));
+        assertTrue(segments.contains("部门"));
+        assertTrue(segments.contains("年访问"));
+
+        assertFalse(segments.contains("sal"));
+        assertFalse(segments.contains("les"));
+        assertFalse(segments.contains("202"));
+        assertFalse(segments.contains("024"));
+        assertFalse(segments.contains("询sa"));
+        assertFalse(segments.contains("es部"));
+
+        // Punctuation and whitespace boundaries prevent cross-punctuation fragments
+        Set<String> punctuated = strategy.extractSlidingWindowSegments("利润，top 3！");
+        assertTrue(punctuated.contains("利润"));
+        assertTrue(punctuated.contains("top"));
+        assertFalse(punctuated.contains("p 3"));
+        assertFalse(punctuated.contains("润，t"));
     }
 
     private static MapperConfig buildAgentSkipMapperConfig(String threshold) {

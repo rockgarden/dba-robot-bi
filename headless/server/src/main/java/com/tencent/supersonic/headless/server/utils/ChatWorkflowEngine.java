@@ -22,6 +22,7 @@ import com.tencent.supersonic.headless.api.pojo.response.*;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.corrector.LLMPhysicalSqlCorrector;
 import com.tencent.supersonic.headless.chat.corrector.SemanticCorrector;
+import com.tencent.supersonic.headless.chat.mapper.AgentDataSetMapper;
 import com.tencent.supersonic.headless.chat.mapper.SchemaMapper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.parser.SemanticParser;
@@ -188,6 +189,7 @@ public class ChatWorkflowEngine {
                 for (SchemaMapper mapper : schemaMappers) {
                     PipelineTrace.runSpi("MAPPING", mapper, () -> true, () -> mapper.map(queryCtx));
                 }
+                AgentDataSetMapper.refreshCandidateElementMatches(queryCtx);
                 if (queryCtx.isNoMatchingDataSet()) {
                     PipelineTrace.status(TraceNode.TraceStatus.FAILED);
                     PipelineTrace.summary("未命中相关数据集");

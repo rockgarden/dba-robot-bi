@@ -20,6 +20,7 @@ import com.tencent.supersonic.headless.chat.parser.llm.ParseResult;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMReq;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMSqlResp;
+import dev.ai4j.openai4j.OpenAiHttpException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -236,6 +237,31 @@ class LLMSqlParserTest {
         verify(requestService, times(1)).runText2SQL(llmReq);
         verify(responseService, times(1)).addParseInfo(eq(queryCtx), any(ParseResult.class),
                 eq(HALLUCINATED_SQL), anyDouble());
+    }
+
+    @Test
+    void abortsImmediatelyOnNonRetryableHttp404WithoutRunningRemainingRetries() {
+        LLMRequestService requestService = mock(LLMRequestService.class);
+        LLMResponseService responseService = mock(LLMResponseService.class);
+        LLMParserConfig llmParserConfig = new LLMParserConfig();
+        llmParserConfig.setRecallMaxRetries(3);
+        ParserConfig parserConfig = mockParserConfig(true, false);
+
+        ChatQueryContext queryCtx = buildQueryContext();
+        LLMReq llmReq = buildLlmReq();
+        when(requestService.getDataSetId(queryCtx)).thenReturn(1L);
+        when(requestService.getLlmReq(queryCtx, 1L)).thenReturn(llmReq);
+        when(requestService.runText2SQL(any(LLMReq.class)))
+                .thenThrow(new RuntimeException("Upstream error",
+                        new OpenAiHttpException(404, "model not found")));
+
+        try (MockedStatic<ContextUtils> contextUtils = mockStatic(ContextUtils.class)) {
+            stubBeans(contextUtils, requestService, responseService, llmParserConfig, parserConfig);
+            new LLMSqlParser().parse(queryCtx);
+        }
+
+        verify(requestService, times(1)).runText2SQL(llmReq);
+        verify(responseService, times(0)).addParseInfo(any(), any(), anyString(), anyDouble());
     }
 
     private void stubBeans(MockedStatic<ContextUtils> contextUtils,

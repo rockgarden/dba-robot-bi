@@ -5,7 +5,11 @@ import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.trace.PipelineTrace;
 import com.tencent.supersonic.common.trace.PipelineTraceContext;
 import com.tencent.supersonic.common.trace.TraceNode;
+import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
+import com.tencent.supersonic.headless.api.pojo.SchemaElement;
+import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
+import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
 import com.tencent.supersonic.headless.api.pojo.SqlInfo;
 import com.tencent.supersonic.headless.api.pojo.enums.ChatWorkflowState;
@@ -17,6 +21,7 @@ import com.tencent.supersonic.headless.api.pojo.response.SemanticTranslateResp;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.corrector.LLMPhysicalSqlCorrector;
 import com.tencent.supersonic.headless.chat.corrector.SemanticCorrector;
+import com.tencent.supersonic.headless.chat.mapper.SchemaMapper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.query.SemanticQuery;
 import org.junit.jupiter.api.Test;
@@ -311,6 +316,46 @@ class ChatWorkflowEngineTest {
         assertFalse(names.contains("VALIDATING"));
         assertFalse(names.contains("SQL_CORRECTING"));
         assertFalse(names.contains("PROCESSING"));
+    }
+
+    @Test
+    void testPerformMapping_refreshesCandidateElementMatchesAfterDownstreamMappersWriteValues() {
+        SchemaMapper frontAgentMapper = queryCtx -> {
+            DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+            candidate.setDataSetId(1L);
+            candidate.setDataSetName("超音数数据集");
+            candidate.setElementMatches(Collections.emptyList());
+            queryCtx.setDataSetCandidates(Collections.singletonList(candidate));
+            SchemaElement ds = SchemaElement.builder()
+                    .id(1L).dataSetId(1L).name("超音数数据集")
+                    .type(SchemaElementType.DATASET).build();
+            queryCtx.getMapInfo().setMatchedElements(1L, Lists.newArrayList(
+                    SchemaElementMatch.builder().element(ds).word("超音数数据集")
+                            .detectWord("超音数数据集").similarity(0.95).llmMatched(true).build()));
+        };
+        SchemaMapper downstreamValueMapper = queryCtx -> {
+            SchemaElement hrVal = SchemaElement.builder()
+                    .id(101L).dataSetId(1L).name("部门")
+                    .type(SchemaElementType.VALUE).build();
+            queryCtx.getMapInfo().getMatchedElements(1L).add(
+                    SchemaElementMatch.builder().element(hrVal).word("HR")
+                            .detectWord("人力资源部").similarity(0.95).llmMatched(true).build());
+        };
+
+        ChatWorkflowEngine engine = new ChatWorkflowEngine(
+                Lists.newArrayList(frontAgentMapper, downstreamValueMapper),
+                Collections.emptyList(),
+                Collections.emptyList(),
+                Runnable::run);
+
+        ChatQueryContext ctx = buildContext(Collections.emptyList());
+        engine.start(ChatWorkflowState.MAPPING, ctx);
+
+        assertEquals(1, ctx.getDataSetCandidates().size());
+        List<SchemaElementMatch> refreshed = ctx.getDataSetCandidates().get(0).getElementMatches();
+        assertTrue(refreshed.stream().anyMatch(m ->
+                SchemaElementType.VALUE.equals(m.getElement().getType())
+                        && "HR".equals(m.getWord())));
     }
 
     private ChatWorkflowEngine newEngine(String strategy,

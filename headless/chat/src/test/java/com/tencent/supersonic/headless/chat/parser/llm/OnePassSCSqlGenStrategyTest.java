@@ -5,6 +5,7 @@ import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.Text2SQLExemplar;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMReq;
+import dev.ai4j.openai4j.OpenAiHttpException;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.service.AiServices;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OnePassSCSqlGenStrategyTest {
@@ -244,6 +248,159 @@ class OnePassSCSqlGenStrategyTest {
         org.mockito.Mockito.verify(strategy).getChatLanguageModel(configCaptor.capture());
         assertEquals(0.35, configCaptor.getValue().getTemperature());
         assertEquals(0.0, sharedConfig.getTemperature());
+    }
+
+    @Test
+    void isolatesSingleBranchExceptionSoRemainingParallelBranchesVoteNormally() {
+        PromptHelper helper = mock(PromptHelper.class);
+        Text2SQLExemplar good1 = Text2SQLExemplar.builder().question("good1").build();
+        Text2SQLExemplar good2 = Text2SQLExemplar.builder().question("good2").build();
+        Text2SQLExemplar bad = Text2SQLExemplar.builder().question("bad").build();
+        when(helper.getFewShotExemplars(any())).thenReturn(Arrays.asList(
+                Collections.singletonList(good1),
+                Collections.singletonList(good2),
+                Collections.singletonList(bad)));
+
+        OnePassSCSqlGenStrategy strategy = spy(new OnePassSCSqlGenStrategy());
+        ReflectionTestUtils.setField(strategy, "promptHelper", helper);
+        ReflectionTestUtils.setField(strategy, "parserConfig", mock(ParserConfig.class));
+        ChatLanguageModel primaryModel = mock(ChatLanguageModel.class);
+        ChatLanguageModel fallbackModel = mock(ChatLanguageModel.class);
+        when(fallbackModel.generate(anyString())).thenReturn("not valid sql");
+        doReturn(primaryModel, fallbackModel).when(strategy).getChatLanguageModel(any());
+        when(helper.buildSchemaStr(any())).thenReturn("schema");
+        when(helper.buildSideInformation(any())).thenReturn("info");
+
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        when(extractor.generateSemanticSql(anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            if (prompt.contains("Question:bad")) {
+                throw new RuntimeException("MalformedJsonException: Unterminated string");
+            }
+            OnePassSCSqlGenStrategy.SemanticSql sql = new OnePassSCSqlGenStrategy.SemanticSql();
+            sql.setSql("SELECT `品牌名称`, SUM(`利润`) FROM `企业数据集` GROUP BY `品牌名称`");
+            return sql;
+        });
+
+        com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp resp;
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    eq(primaryModel))).thenReturn(extractor);
+            resp = strategy.generate(request());
+        }
+
+        assertEquals("SELECT `品牌名称`, SUM(`利润`) FROM `企业数据集` GROUP BY `品牌名称`",
+                resp.getSqlOutput());
+    }
+
+    @Test
+    void rescuesSqlFromDirtyJsonViaFallbackModelWhenStructuredExtractionThrows() {
+        PromptHelper helper = mock(PromptHelper.class);
+        when(helper.getFewShotExemplars(any()))
+                .thenReturn(Collections.singletonList(Collections.emptyList()));
+        ParserConfig parserConfig = mock(ParserConfig.class);
+        when(parserConfig.getParameterValue(ParserConfig.PARSER_FORMAT_JSON_TYPE))
+                .thenReturn("json_schema");
+
+        OnePassSCSqlGenStrategy strategy = spy(new OnePassSCSqlGenStrategy());
+        ReflectionTestUtils.setField(strategy, "promptHelper", helper);
+        ReflectionTestUtils.setField(strategy, "parserConfig", parserConfig);
+        ChatLanguageModel primaryModel = mock(ChatLanguageModel.class);
+        ChatLanguageModel fallbackModel = mock(ChatLanguageModel.class);
+        doReturn(primaryModel, fallbackModel).when(strategy).getChatLanguageModel(any());
+        when(helper.buildSchemaStr(any())).thenReturn("schema");
+        when(helper.buildSideInformation(any())).thenReturn("info");
+
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        when(extractor.generateSemanticSql(anyString()))
+                .thenThrow(new RuntimeException("MalformedJsonException: bad thought"));
+        // Dirty JSON with unescaped quotes and newline inside "thought"
+        String dirtyJson = "{\n  \"thought\": \"User asked for \"top 3\"\nby profit\",\n"
+                + "  \"sql\": \"SELECT `品牌名称`, SUM(`利润`) FROM `企业数据集` GROUP BY `品牌名称` LIMIT 3;\"\n}";
+        when(fallbackModel.generate(anyString())).thenReturn(dirtyJson);
+
+        org.mockito.ArgumentCaptor<ChatModelConfig> configCaptor =
+                org.mockito.ArgumentCaptor.forClass(ChatModelConfig.class);
+        com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp resp;
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    eq(primaryModel))).thenReturn(extractor);
+            resp = strategy.generate(request());
+        }
+
+        verify(strategy, times(2)).getChatLanguageModel(configCaptor.capture());
+        List<ChatModelConfig> configs = configCaptor.getAllValues();
+        assertEquals(Boolean.TRUE, configs.get(0).getJsonFormat());
+        assertEquals("json_schema", configs.get(0).getJsonFormatType());
+        assertEquals(Boolean.FALSE, configs.get(1).getJsonFormat());
+        assertEquals(null, configs.get(1).getJsonFormatType());
+        assertEquals("SELECT `品牌名称`, SUM(`利润`) FROM `企业数据集` GROUP BY `品牌名称` LIMIT 3",
+                resp.getSqlOutput());
+    }
+
+    @Test
+    void skipsRawFallbackOnHttp404ButAllowsRawFallbackOnHttp400() {
+        PromptHelper helper = mock(PromptHelper.class);
+        when(helper.getFewShotExemplars(any()))
+                .thenReturn(Collections.singletonList(Collections.emptyList()));
+
+        // Case 1: HTTP 404 -> skip raw fallback and propagate fatal error
+        OnePassSCSqlGenStrategy strategy404 = spy(new OnePassSCSqlGenStrategy());
+        ReflectionTestUtils.setField(strategy404, "promptHelper", helper);
+        ReflectionTestUtils.setField(strategy404, "parserConfig", mock(ParserConfig.class));
+        ChatLanguageModel primary404 = mock(ChatLanguageModel.class);
+        doReturn(primary404).when(strategy404).getChatLanguageModel(any());
+        when(helper.buildSchemaStr(any())).thenReturn("schema");
+        when(helper.buildSideInformation(any())).thenReturn("info");
+
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor404 =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        when(extractor404.generateSemanticSql(anyString()))
+                .thenThrow(new RuntimeException("HTTP error",
+                        new OpenAiHttpException(404, "model not found")));
+
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    eq(primary404))).thenReturn(extractor404);
+            RuntimeException thrown =
+                    assertThrows(RuntimeException.class, () -> strategy404.generate(request()));
+            assertTrue(thrown.getCause() instanceof OpenAiHttpException);
+            assertEquals(404, ((OpenAiHttpException) thrown.getCause()).code());
+        }
+        verify(strategy404, times(1)).getChatLanguageModel(any());
+        verify(primary404, never()).generate(anyString());
+
+        // Case 2: HTTP 400 -> still allows raw fallback (e.g., unsupported response_format)
+        OnePassSCSqlGenStrategy strategy400 = spy(new OnePassSCSqlGenStrategy());
+        ReflectionTestUtils.setField(strategy400, "promptHelper", helper);
+        ReflectionTestUtils.setField(strategy400, "parserConfig", mock(ParserConfig.class));
+        ChatLanguageModel primary400 = mock(ChatLanguageModel.class);
+        ChatLanguageModel fallback400 = mock(ChatLanguageModel.class);
+        doReturn(primary400, fallback400).when(strategy400).getChatLanguageModel(any());
+        when(fallback400.generate(anyString()))
+                .thenReturn("{\"sql\":\"SELECT `部门`, SUM(`访问次数`) FROM `超音数数据集` GROUP BY `部门`\"}");
+
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor400 =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        when(extractor400.generateSemanticSql(anyString()))
+                .thenThrow(new RuntimeException("HTTP error",
+                        new OpenAiHttpException(400, "response_format not supported")));
+
+        com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp resp400;
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    eq(primary400))).thenReturn(extractor400);
+            resp400 = strategy400.generate(request());
+        }
+        verify(strategy400, times(2)).getChatLanguageModel(any());
+        assertEquals("SELECT `部门`, SUM(`访问次数`) FROM `超音数数据集` GROUP BY `部门`",
+                resp400.getSqlOutput());
     }
 
     private String captureRenderedPrompt(String promptTemplate) {

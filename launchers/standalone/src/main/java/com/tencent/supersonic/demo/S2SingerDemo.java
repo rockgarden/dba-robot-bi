@@ -149,6 +149,7 @@ public class S2SingerDemo extends S2BaseDemo {
         metricReq.setBizName("singer_count");
         metricReq.setDescription("歌手的数量");
         metricReq.setAlias("歌手数量,歌手总数");
+        metricReq.setUnit("人");
         MetricDefineByFieldParams metricTypeParams = new MetricDefineByFieldParams();
         metricTypeParams.setExpr("count(distinct singer_name)");
         List<FieldParam> fieldParams = new ArrayList<>();

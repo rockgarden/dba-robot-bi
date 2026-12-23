@@ -12,6 +12,7 @@ import com.tencent.supersonic.common.prompt.SchemaLanguageDetector;
 import com.tencent.supersonic.common.trace.PipelineTrace;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import com.tencent.supersonic.headless.chat.corrector.S2SqlGuardrailHelper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMReq;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp;
@@ -38,6 +39,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_FORMAT_JSON_TYPE;
 
@@ -62,7 +65,7 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
 
     @Data
     static class SemanticSql {
-        @Description("thought or remarks to tell users about the sql, make it short.")
+        @Description("brief single-line remark under 25 words without line breaks or double quotes")
         private String thought;
 
         @Description("sql to generate")
@@ -116,28 +119,104 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
         // 3.perform multiple self-consistency inferences parallelly
         List<String> outputs = new CopyOnWriteArrayList<>();
         Map<String, List<Text2SQLExemplar>> output2Exemplars = new ConcurrentHashMap<>();
+        AtomicReference<RuntimeException> fatalError = new AtomicReference<>();
+        AtomicReference<ChatLanguageModel> fallbackModelRef = new AtomicReference<>();
+        boolean[] fallbackInitialized = new boolean[] {false};
+        Object fallbackLock = new Object();
+        Supplier<ChatLanguageModel> fallbackModelSupplier = () -> {
+            synchronized (fallbackLock) {
+                if (!fallbackInitialized[0]) {
+                    ChatModelConfig fallbackConfig = new ChatModelConfig();
+                    BeanUtils.copyProperties(chatModelConfig, fallbackConfig);
+                    fallbackConfig.setJsonFormat(false);
+                    fallbackConfig.setJsonFormatType(null);
+                    fallbackModelRef.set(getChatLanguageModel(fallbackConfig));
+                    fallbackInitialized[0] = true;
+                }
+                return fallbackModelRef.get();
+            }
+        };
+
         List<Runnable> workers = new ArrayList<>(promptTasks.size());
         for (Pair<RenderedPrompt, List<Text2SQLExemplar>> task : promptTasks) {
             workers.add(PromptScopeContext.wrap(() -> {
                 RenderedPrompt renderedPrompt = task.getLeft();
                 Prompt prompt = renderedPrompt.toLangChainPrompt();
+                String promptText = prompt.toUserMessage().singleText();
                 long callStart = System.currentTimeMillis();
-                SemanticSql s2Sql = extractor.generateSemanticSql(prompt.toUserMessage().singleText());
-                KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "OnePassSCSqlGenStrategy",
-                        llmReq.getQueryText(), renderedPrompt, s2Sql, callStart);
-                if (s2Sql == null || StringUtils.isBlank(s2Sql.getSql())) {
-                    log.warn("SQL generation returned an empty SQL response");
-                    return;
+                try {
+                    SemanticSql s2Sql = extractor.generateSemanticSql(promptText);
+                    KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "OnePassSCSqlGenStrategy",
+                            llmReq.getQueryText(), renderedPrompt, s2Sql, callStart);
+                    if (s2Sql == null || StringUtils.isBlank(s2Sql.getSql())) {
+                        log.warn("SQL generation returned an empty SQL response");
+                        return;
+                    }
+                    String sql = s2Sql.getSql().trim();
+                    outputs.add(sql);
+                    output2Exemplars.putIfAbsent(sql, task.getRight());
+                } catch (Exception e) {
+                    KeyPipelineLogUtils.logTimedCall(keyPipelineLog, "OnePassSCSqlGenStrategy",
+                            llmReq.getQueryText(), renderedPrompt,
+                            "EXCEPTION: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
+                            callStart);
+                    if (S2SqlGuardrailHelper.isNonRetryableLlmFailure(e)) {
+                        RuntimeException runtimeEx = e instanceof RuntimeException
+                                ? (RuntimeException) e : new RuntimeException(e);
+                        fatalError.compareAndSet(null, runtimeEx);
+                        log.error("OnePassSCSqlGenStrategy hit non-retryable LLM failure, "
+                                + "skipping raw fallback", e);
+                        return;
+                    }
+                    log.warn("OnePassSCSqlGenStrategy structured extraction failed, trying raw "
+                            + "fallback: {}", e.getMessage());
+                    long fallbackStart = System.currentTimeMillis();
+                    try {
+                        ChatLanguageModel fallbackModel = fallbackModelSupplier.get();
+                        if (fallbackModel == null) {
+                            log.warn("OnePassSCSqlGenStrategy fallback model is null, skipping "
+                                    + "branch");
+                            return;
+                        }
+                        fallbackStart = System.currentTimeMillis();
+                        String raw = fallbackModel.generate(promptText);
+                        KeyPipelineLogUtils.logTimedCall(keyPipelineLog,
+                                "OnePassSCSqlGenStrategyFallback", llmReq.getQueryText(),
+                                renderedPrompt, raw, fallbackStart);
+                        String extractedSql =
+                                S2SqlGuardrailHelper.extractSqlFromTolerantJsonOrText(raw);
+                        if (StringUtils.isBlank(extractedSql)) {
+                            log.warn("OnePassSCSqlGenStrategy fallback returned no valid SQL");
+                            return;
+                        }
+                        outputs.add(extractedSql);
+                        output2Exemplars.putIfAbsent(extractedSql, task.getRight());
+                    } catch (Exception fallbackEx) {
+                        KeyPipelineLogUtils.logTimedCall(keyPipelineLog,
+                                "OnePassSCSqlGenStrategyFallback", llmReq.getQueryText(),
+                                renderedPrompt,
+                                "EXCEPTION: " + fallbackEx.getClass().getSimpleName() + ": "
+                                        + fallbackEx.getMessage(),
+                                fallbackStart);
+                        if (S2SqlGuardrailHelper.isNonRetryableLlmFailure(fallbackEx)) {
+                            RuntimeException runtimeEx = fallbackEx instanceof RuntimeException
+                                    ? (RuntimeException) fallbackEx
+                                    : new RuntimeException(fallbackEx);
+                            fatalError.compareAndSet(null, runtimeEx);
+                        }
+                        log.warn("OnePassSCSqlGenStrategy raw fallback failed, skipping branch: {}",
+                                fallbackEx.getMessage());
+                    }
                 }
-                String sql = s2Sql.getSql().trim();
-                outputs.add(sql);
-                output2Exemplars.putIfAbsent(sql, task.getRight());
             }));
         }
         workers.parallelStream().forEach(Runnable::run);
 
         // 4.format response.
         if (outputs.isEmpty()) {
+            if (fatalError.get() != null) {
+                throw fatalError.get();
+            }
             throw new IllegalStateException("SQL generation returned no valid SQL");
         }
         Pair<String, Map<String, Double>> sqlMapPair = ResponseHelper.selfConsistencyVote(outputs);

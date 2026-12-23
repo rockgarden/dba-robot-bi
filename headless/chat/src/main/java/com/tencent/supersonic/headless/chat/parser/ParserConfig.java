@@ -111,6 +111,12 @@ public class ParserConfig extends ParameterConfig {
             "对单需求唯一高分数据集且无指标/时间/维度歧义信号的清晰查询，0ms确定性跳过冗余的澄清与拆解必要性LLM调用",
             "bool", "语义解析配置");
 
+    public static final Parameter CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE = new Parameter(
+            "s2.corrector.preserve-explicit-metric.enable", "true",
+            "语义SQL修正器保留问题显式指标护栏",
+            "当原S2SQL无Schema及语义违规且已包含用户问题显式提及的指标时，禁止修正器将其替换为问题未提及的其他指标",
+            "bool", "语义解析配置");
+
     @Override
     public List<Parameter> getSysParameters() {
         return Lists.newArrayList(PARSER_LINKING_VALUE_ENABLE, PARSER_RULE_CORRECTOR_ENABLE,
@@ -119,6 +125,6 @@ public class ParserConfig extends ParameterConfig {
                 INTENT_ANALYSIS_TIMEOUT_SECONDS, PARSER_SCHEMA_VALIDATE_RETRY_ENABLE,
                 NO_MATCH_DATASET_REJECT_ENABLE, AGENT_TOP1_FALLBACK_ENABLE,
                 SUBQUESTION_MAX_CONCURRENCY, PARSER_CANDIDATE_STRATEGY,
-                PLANNER_FAST_GATE_ENABLE);
+                PLANNER_FAST_GATE_ENABLE, CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE);
     }
 }

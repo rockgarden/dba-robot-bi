@@ -61,18 +61,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.util.CollectionUtils;
 
-import java.io.InterruptedIOException;
-import java.net.ConnectException;
-import java.net.NoRouteToHostException;
-import java.net.SocketTimeoutException;
-import java.net.UnknownHostException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +75,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.tencent.supersonic.headless.chat.parser.ParserConfig.CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE;
 import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_FORMAT_JSON_TYPE;
 import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_RULE_CORRECTOR_ENABLE;
 
@@ -333,6 +328,27 @@ public class LLMSqlCorrector extends BaseSemanticCorrector {
                 PipelineTrace.summary("护栏拦截：候选 SQL 引入非法语义/聚合用法 "
                         + newlyIntroducedViolations + "，已拒绝");
                 return;
+            }
+        }
+
+        // 5. Preserve explicitly mentioned metrics when original SQL has no schema or semantic error
+        if (dsSchema != null && isPreserveExplicitMetricEnabled()) {
+            boolean originalSchemaValid = S2SqlSchemaValidator
+                    .validate(originalSql, dsSchema, isRuleCorrectorEnabled()).isValid();
+            boolean originalSemanticValid =
+                    findSemanticViolations(originalSql, dsSchema, validTables).isEmpty();
+            if (originalSchemaValid && originalSemanticValid) {
+                List<String> dropped = S2SqlGuardrailHelper.findDroppedExplicitMetrics(
+                        chatQueryContext.getRequest().getQueryText(), originalSql, candidateSql,
+                        dsSchema);
+                if (!dropped.isEmpty()) {
+                    log.warn("LLMSqlCorrector: proposed SQL dropped explicitly requested valid "
+                                    + "metric(s) {}. Rejecting correction. Proposed SQL: {}",
+                            dropped, candidateSql);
+                    PipelineTrace.summary("护栏拦截：候选 SQL 丢弃了用户显式查询的合法指标 "
+                            + dropped + "，已拒绝");
+                    return;
+                }
             }
         }
 
@@ -635,19 +651,12 @@ public class LLMSqlCorrector extends BaseSemanticCorrector {
     }
 
     private boolean isNonRetryableTransportFailure(Throwable throwable) {
-        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        Throwable current = throwable;
-        while (current != null && visited.add(current)) {
-            if (current instanceof SocketTimeoutException
-                    || current instanceof InterruptedIOException
-                    || current instanceof ConnectException
-                    || current instanceof UnknownHostException
-                    || current instanceof NoRouteToHostException) {
-                return true;
-            }
-            current = current.getCause();
-        }
-        return false;
+        return S2SqlGuardrailHelper.isNonRetryableLlmFailure(throwable);
+    }
+
+    private boolean isPreserveExplicitMetricEnabled() {
+        String value = getParserConfigValue(CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE);
+        return StringUtils.isBlank(value) || Boolean.parseBoolean(value.trim());
     }
 
     private boolean isRuleCorrectorEnabled() {

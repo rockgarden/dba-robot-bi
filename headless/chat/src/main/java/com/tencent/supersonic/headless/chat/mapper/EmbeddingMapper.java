@@ -19,6 +19,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A mapper that recognizes schema elements with vector embedding.
@@ -43,6 +44,7 @@ public class EmbeddingMapper extends BaseMapper {
         SchemaMapInfo mappedInfo = chatQueryContext.getMapInfo();
 
         // 1. Query from embedding by queryText
+        Set<Long> effectiveDataSetIds = resolveEffectiveDataSetIds(chatQueryContext);
         EmbeddingMatchStrategy matchStrategy = ContextUtils.getBean(EmbeddingMatchStrategy.class);
         List<EmbeddingResult> matchResults = getMatches(chatQueryContext, matchStrategy);
 
@@ -54,8 +56,12 @@ public class EmbeddingMapper extends BaseMapper {
             Long elementId = Retrieval.getLongId(matchResult.getId());
             Long dataSetId = Retrieval.getLongId(matchResult.getMetadata().get("dataSetId"));
 
-            // Skip if dataSetId is null
+            // Skip if dataSetId is null or outside effective scoped datasets
             if (Objects.isNull(dataSetId)) {
+                continue;
+            }
+            if (!CollectionUtils.isEmpty(effectiveDataSetIds)
+                    && !effectiveDataSetIds.contains(dataSetId)) {
                 continue;
             }
             SchemaElementType elementType =

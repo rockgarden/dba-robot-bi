@@ -7,6 +7,7 @@ import com.tencent.supersonic.common.util.EditDistanceUtils;
 import com.tencent.supersonic.common.util.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.JSQLParserException;
+import net.sf.jsqlparser.expression.AnyComparisonExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
@@ -512,89 +513,149 @@ public class SqlReplaceHelper {
         }
         List<String> withNameList = SqlSelectHelper.getWithName(sql);
         Select selectStatement = SqlSelectHelper.getSelect(sql);
-        List<PlainSelect> plainSelectList = SqlSelectHelper.getWithItem(selectStatement);
+        processSelectBody(selectStatement, tableName, withNameList);
+        return selectStatement.toString();
+    }
 
-        if (!CollectionUtils.isEmpty(plainSelectList)) {
-            plainSelectList.forEach(
-                    plainSelect -> processPlainSelect(plainSelect, tableName, withNameList));
+    private static void processSelectBody(Select selectBody, String tableName,
+            List<String> withNameList) {
+        if (selectBody == null) {
+            return;
         }
-        if (selectStatement instanceof PlainSelect) {
-            processPlainSelect((PlainSelect) selectStatement, tableName, withNameList);
-        } else if (selectStatement instanceof SetOperationList) {
-            SetOperationList setOperationList = (SetOperationList) selectStatement;
-            if (!CollectionUtils.isEmpty(setOperationList.getSelects())) {
-                setOperationList.getSelects()
-                        .forEach(subSelectBody -> processPlainSelect((PlainSelect) subSelectBody,
-                                tableName, withNameList));
+        List<String> effectiveWithNames = withNameList == null
+                ? new ArrayList<>() : new ArrayList<>(withNameList);
+        if (!CollectionUtils.isEmpty(selectBody.getWithItemsList())) {
+            for (WithItem withItem : selectBody.getWithItemsList()) {
+                if (withItem != null && withItem.getAlias() != null
+                        && StringUtils.isNotBlank(withItem.getAlias().getName())) {
+                    effectiveWithNames.add(withItem.getAlias().getName());
+                }
+            }
+            for (WithItem withItem : selectBody.getWithItemsList()) {
+                if (withItem != null && withItem.getSelect() != null) {
+                    processSelectBody(withItem.getSelect(), tableName, effectiveWithNames);
+                }
             }
         }
-
-        return selectStatement.toString();
+        if (selectBody instanceof PlainSelect plainSelect) {
+            processPlainSelect(plainSelect, tableName, effectiveWithNames);
+        } else if (selectBody instanceof ParenthesedSelect parenthesedSelect) {
+            processSelectBody(parenthesedSelect.getSelect(), tableName, effectiveWithNames);
+        } else if (selectBody instanceof SetOperationList setOperationList) {
+            if (!CollectionUtils.isEmpty(setOperationList.getSelects())) {
+                for (Select subSelectBody : setOperationList.getSelects()) {
+                    processSelectBody(subSelectBody, tableName, effectiveWithNames);
+                }
+            }
+        }
     }
 
     private static void processPlainSelect(PlainSelect plainSelect, String tableName,
             List<String> withNameList) {
-        if (plainSelect.getFromItem() instanceof Table) {
-            replaceSingleTable(plainSelect, tableName, withNameList);
-        } else if (plainSelect.getFromItem() instanceof ParenthesedSelect) {
-            ParenthesedSelect parenthesedSelect = (ParenthesedSelect) plainSelect.getFromItem();
-            PlainSelect subPlainSelect = parenthesedSelect.getPlainSelect();
-            replaceSingleTable(subPlainSelect, tableName, withNameList);
+        if (plainSelect == null) {
+            return;
         }
-        replaceSubTable(plainSelect, tableName, withNameList);
-    }
-
-    public static void replaceSingleTable(PlainSelect plainSelect, String tableName,
-            List<String> withNameList) {
-        List<PlainSelect> plainSelects =
-                SqlSelectHelper.getPlainSelects(Collections.singletonList(plainSelect));
-        plainSelects.forEach(painSelect -> {
-            painSelect.accept(new SelectVisitorAdapter() {
-                @Override
-                public void visit(PlainSelect plainSelect) {
-                    if (Objects.nonNull(plainSelect.getFromItem())) {
-                        plainSelect.getFromItem().accept(new TableNameReplaceVisitor(tableName,
-                                new HashSet<>(withNameList)));
-                    }
-                }
-            });
-            replaceJoins(painSelect, tableName, withNameList);
-        });
-    }
-
-    private static void replaceJoins(PlainSelect plainSelect, String tableName,
-            List<String> withNameList) {
-        List<Join> joins = plainSelect.getJoins();
         TableNameReplaceVisitor fromItemVisitor =
                 new TableNameReplaceVisitor(tableName, new HashSet<>(withNameList));
+        replaceFromItemTable(plainSelect.getFromItem(), tableName, withNameList, fromItemVisitor);
+
+        ExpressionVisitorAdapter subSelectVisitor = new ExpressionVisitorAdapter() {
+            @Override
+            public void visit(ParenthesedSelect subSelect) {
+                if (subSelect != null) {
+                    processSelectBody(subSelect.getSelect(), tableName, withNameList);
+                }
+            }
+
+            @Override
+            public void visit(Select subSelect) {
+                if (subSelect instanceof ParenthesedSelect parenthesed) {
+                    processSelectBody(parenthesed.getSelect(), tableName, withNameList);
+                } else {
+                    processSelectBody(subSelect, tableName, withNameList);
+                }
+            }
+
+            @Override
+            public void visit(AnyComparisonExpression anyComparisonExpression) {
+                if (anyComparisonExpression != null) {
+                    processSelectBody(anyComparisonExpression.getSelect(), tableName, withNameList);
+                }
+            }
+        };
+
+        List<Join> joins = plainSelect.getJoins();
         if (!CollectionUtils.isEmpty(joins)) {
             for (Join join : joins) {
-                if (join.getRightItem() instanceof ParenthesedFromItem) {
-                    List<PlainSelect> subPlainSelects = SqlSelectHelper.getPlainSelects(
-                            Collections.singletonList((PlainSelect) join.getRightItem()));
-                    subPlainSelects.forEach(subPlainSelect -> {
-                        subPlainSelect.getFromItem().accept(fromItemVisitor);
-                    });
-                } else if (join.getRightItem() instanceof Table) {
-                    join.getRightItem().accept(fromItemVisitor);
+                if (join == null) {
+                    continue;
+                }
+                replaceFromItemTable(join.getRightItem(), tableName, withNameList, fromItemVisitor);
+                if (!CollectionUtils.isEmpty(join.getOnExpressions())) {
+                    for (Expression onExpr : join.getOnExpressions()) {
+                        if (onExpr != null) {
+                            onExpr.accept(subSelectVisitor);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (plainSelect.getWhere() != null) {
+            plainSelect.getWhere().accept(subSelectVisitor);
+        }
+        if (plainSelect.getHaving() != null) {
+            plainSelect.getHaving().accept(subSelectVisitor);
+        }
+        if (!CollectionUtils.isEmpty(plainSelect.getSelectItems())) {
+            for (SelectItem<?> item : plainSelect.getSelectItems()) {
+                if (item != null && item.getExpression() != null) {
+                    item.getExpression().accept(subSelectVisitor);
+                }
+            }
+        }
+        if (!CollectionUtils.isEmpty(plainSelect.getOrderByElements())) {
+            for (OrderByElement orderBy : plainSelect.getOrderByElements()) {
+                if (orderBy != null && orderBy.getExpression() != null) {
+                    orderBy.getExpression().accept(subSelectVisitor);
                 }
             }
         }
     }
 
+    private static void replaceFromItemTable(FromItem fromItem, String tableName,
+            List<String> withNameList, TableNameReplaceVisitor fromItemVisitor) {
+        if (fromItem == null) {
+            return;
+        }
+        if (fromItem instanceof Table) {
+            fromItem.accept(fromItemVisitor);
+        } else if (fromItem instanceof ParenthesedSelect parenthesedSelect) {
+            processSelectBody(parenthesedSelect.getSelect(), tableName, withNameList);
+        } else if (fromItem instanceof ParenthesedFromItem) {
+            fromItem.accept(fromItemVisitor);
+        }
+    }
+
+    public static void replaceSingleTable(PlainSelect plainSelect, String tableName,
+            List<String> withNameList) {
+        processPlainSelect(plainSelect, tableName, withNameList);
+    }
+
     public static void replaceSubTable(PlainSelect plainSelect, String tableName,
             List<String> withNameList) {
-        if (plainSelect.getFromItem() instanceof ParenthesedSelect) {
-            ParenthesedSelect parenthesedSelect = (ParenthesedSelect) plainSelect.getFromItem();
-            replaceSingleTable(parenthesedSelect.getPlainSelect(), tableName, withNameList);
+        if (plainSelect == null) {
+            return;
+        }
+        if (plainSelect.getFromItem() instanceof ParenthesedSelect parenthesedSelect) {
+            processSelectBody(parenthesedSelect.getSelect(), tableName, withNameList);
         }
 
         List<Join> joinList = plainSelect.getJoins();
         if (!CollectionUtils.isEmpty(joinList)) {
             joinList.forEach(join -> {
-                if (join.getFromItem() instanceof ParenthesedSelect) {
-                    ParenthesedSelect parenthesedSelect = (ParenthesedSelect) join.getFromItem();
-                    replaceSingleTable(parenthesedSelect.getPlainSelect(), tableName, withNameList);
+                if (join != null && join.getRightItem() instanceof ParenthesedSelect parenthesed) {
+                    processSelectBody(parenthesed.getSelect(), tableName, withNameList);
                 }
             });
         }

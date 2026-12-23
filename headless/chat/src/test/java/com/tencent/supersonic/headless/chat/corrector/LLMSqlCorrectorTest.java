@@ -26,6 +26,7 @@ import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
+import dev.ai4j.openai4j.OpenAiHttpException;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.input.Prompt;
 import dev.langchain4j.service.AiServices;
@@ -564,6 +565,128 @@ class LLMSqlCorrectorTest {
         overlapResp.setSql(overlapSql);
         runWithMockedExtractor(corrector, overlapCtx, overlapParse, overlapResp);
         assertEquals(overlapSql, overlapParse.getSqlInfo().getCorrectedS2SQL());
+    }
+
+    @Test
+    void skipsFallbackOnHttp404ButAllowsFallbackOnHttp400() {
+        LLMSqlCorrector corrector = new LLMSqlCorrector();
+        ChatApp chatApp = enabledChatApp(null);
+        ChatQueryContext ctx = buildContext("2025年各公司营收", chatApp, buildDataSetSchema());
+        String original = "SELECT `公司名称`, SUM(`营收`) FROM `企业数据集` WHERE YEAR(`数据日期`) = 2025 GROUP BY `公司名称`";
+        String corrected = "SELECT `公司名称`, SUM(`营收`) FROM `企业数据集` WHERE `数据日期` >= '2025-01-01' AND `数据日期` <= '2025-12-31' GROUP BY `公司名称`";
+
+        // 1. HTTP 404 -> skip fallback
+        SemanticParseInfo parse404 = buildParseInfo(original);
+        ChatLanguageModel model404 = mock(ChatLanguageModel.class);
+        LLMSqlCorrector.SemanticSqlExtractor extractor404 =
+                mock(LLMSqlCorrector.SemanticSqlExtractor.class);
+        when(extractor404.generateSemanticSql(anyString()))
+                .thenThrow(new RuntimeException("HTTP failed",
+                        new OpenAiHttpException(404, "model not found")));
+
+        try (MockedStatic<ModelProvider> modelProvider = mockStatic(ModelProvider.class);
+                MockedStatic<AiServices> aiServices = mockStatic(AiServices.class)) {
+            modelProvider.when(() -> ModelProvider.getChatModel(any())).thenReturn(model404);
+            aiServices.when(() -> AiServices.create(
+                    eq(LLMSqlCorrector.SemanticSqlExtractor.class), eq(model404)))
+                    .thenReturn(extractor404);
+            corrector.doCorrect(ctx, parse404);
+            verify(model404, never()).generate(anyString());
+        }
+        assertEquals(original, parse404.getSqlInfo().getCorrectedS2SQL());
+
+        // 2. HTTP 400 -> allow fallback
+        SemanticParseInfo parse400 = buildParseInfo(original);
+        ChatLanguageModel primary400 = mock(ChatLanguageModel.class);
+        ChatLanguageModel fallback400 = mock(ChatLanguageModel.class);
+        LLMSqlCorrector.SemanticSqlExtractor extractor400 =
+                mock(LLMSqlCorrector.SemanticSqlExtractor.class);
+        when(extractor400.generateSemanticSql(anyString()))
+                .thenThrow(new RuntimeException("HTTP failed",
+                        new OpenAiHttpException(400, "json_schema unsupported")));
+        when(fallback400.generate(anyString()))
+                .thenReturn("{\"opinion\":\"NEGATIVE\",\"sql\":\"" + corrected + "\"}");
+
+        try (MockedStatic<ModelProvider> modelProvider = mockStatic(ModelProvider.class);
+                MockedStatic<AiServices> aiServices = mockStatic(AiServices.class)) {
+            modelProvider.when(() -> ModelProvider.getChatModel(any()))
+                    .thenReturn(primary400, fallback400);
+            aiServices.when(() -> AiServices.create(
+                    eq(LLMSqlCorrector.SemanticSqlExtractor.class), eq(primary400)))
+                    .thenReturn(extractor400);
+            corrector.doCorrect(ctx, parse400);
+            verify(fallback400).generate(anyString());
+        }
+        assertEquals(corrected, parse400.getSqlInfo().getCorrectedS2SQL());
+    }
+
+    @Test
+    void rejectsDroppingExplicitMetricOrUnaggregatedMetricWithGroupByButAllowsDisambiguatingLongerMetric() {
+        LLMSqlCorrector corrector = new LLMSqlCorrector();
+        DataSetSchema profitSchema = buildProfitBrandSchema();
+
+        // 1. Query explicitly asks for "利润": rewriting to "利润同比增长" (aggregated) is rejected
+        ChatQueryContext profitCtx = buildContext("查询利润最高的品牌前三名", enabledChatApp(null), profitSchema);
+        String validOriginal = "SELECT `品牌名称`, SUM(`利润`) AS `利润` FROM `企业数据集` "
+                + "GROUP BY `品牌名称` ORDER BY `利润` DESC LIMIT 3";
+        SemanticParseInfo droppedMetricParse = buildParseInfo(validOriginal);
+        LLMSqlCorrector.SemanticSql droppedMetricResp = new LLMSqlCorrector.SemanticSql();
+        droppedMetricResp.setOpinion("NEGATIVE");
+        droppedMetricResp.setSql("SELECT `品牌名称`, AVG(`利润同比增长`) AS `利润同比增长` FROM `企业数据集` "
+                + "GROUP BY `品牌名称` ORDER BY `利润同比增长` DESC LIMIT 3");
+        runWithMockedExtractor(corrector, profitCtx, droppedMetricParse, droppedMetricResp);
+        assertEquals(validOriginal, droppedMetricParse.getSqlInfo().getCorrectedS2SQL());
+
+        // 2. Candidate drops aggregation on pure metric alongside GROUP BY -> rejected by UNAGGREGATED_METRIC_WITH_GROUP_BY
+        SemanticParseInfo unaggParse = buildParseInfo(validOriginal);
+        LLMSqlCorrector.SemanticSql unaggResp = new LLMSqlCorrector.SemanticSql();
+        unaggResp.setOpinion("NEGATIVE");
+        unaggResp.setSql("SELECT `品牌名称`, `利润同比增长` FROM `企业数据集` GROUP BY `品牌名称`");
+        runWithMockedExtractor(corrector, profitCtx, unaggParse, unaggResp);
+        assertEquals(validOriginal, unaggParse.getSqlInfo().getCorrectedS2SQL());
+        Set<String> unaggViolations = corrector.findSemanticViolations(
+                "SELECT `品牌名称`, `利润同比增长` FROM `企业数据集` GROUP BY `品牌名称`",
+                profitSchema, Set.of("企业数据集"));
+        assertTrue(unaggViolations.contains("UNAGGREGATED_METRIC_WITH_GROUP_BY:利润同比增长"));
+
+        // 3. Query asks for "利润同比增长": longest-term-first locks "利润同比增长" instead of "利润",
+        //    so correcting mistaken SUM(利润) -> AVG(利润同比增长) is ALLOWED!
+        ChatQueryContext yoyCtx =
+                buildContext("查询利润同比增长最高的品牌", enabledChatApp(null), profitSchema);
+        String mistakenOriginal = "SELECT `品牌名称`, SUM(`利润`) AS `利润` FROM `企业数据集` "
+                + "GROUP BY `品牌名称` ORDER BY `利润` DESC LIMIT 1";
+        String fixedYoySql = "SELECT `品牌名称`, AVG(`利润同比增长`) AS `利润同比增长` FROM `企业数据集` "
+                + "GROUP BY `品牌名称` ORDER BY `利润同比增长` DESC LIMIT 1";
+        SemanticParseInfo yoyParse = buildParseInfo(mistakenOriginal);
+        LLMSqlCorrector.SemanticSql yoyResp = new LLMSqlCorrector.SemanticSql();
+        yoyResp.setOpinion("NEGATIVE");
+        yoyResp.setSql(fixedYoySql);
+        runWithMockedExtractor(corrector, yoyCtx, yoyParse, yoyResp);
+        assertEquals(fixedYoySql, yoyParse.getSqlInfo().getCorrectedS2SQL());
+    }
+
+    private DataSetSchema buildProfitBrandSchema() {
+        DataSetSchema schema = new DataSetSchema();
+        SchemaElement ds = SchemaElement.builder()
+                .id(1L).dataSetId(1L).name("企业数据集").bizName("company_ds")
+                .description("企业财务指标数据集").type(SchemaElementType.DATASET).build();
+        schema.setDataSet(ds);
+
+        Set<SchemaElement> metrics = new HashSet<>();
+        metrics.add(SchemaElement.builder()
+                .id(11L).dataSetId(1L).name("利润").bizName("profit").defaultAgg("SUM")
+                .type(SchemaElementType.METRIC).build());
+        metrics.add(SchemaElement.builder()
+                .id(12L).dataSetId(1L).name("利润同比增长").bizName("profit_yoy").defaultAgg("AVG")
+                .type(SchemaElementType.METRIC).build());
+        schema.setMetrics(metrics);
+
+        Set<SchemaElement> dimensions = new HashSet<>();
+        dimensions.add(SchemaElement.builder()
+                .id(20L).dataSetId(1L).name("品牌名称").bizName("brand_name")
+                .type(SchemaElementType.DIMENSION).build());
+        schema.setDimensions(dimensions);
+        return schema;
     }
 
     private SemanticParseInfo buildVisitsParseInfo(String sql) {

@@ -1,5 +1,6 @@
 package com.tencent.supersonic.headless.chat.mapper;
 
+import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
@@ -15,10 +16,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -126,13 +129,52 @@ public abstract class BaseMapper implements SchemaMapper {
         return element.getAlias();
     }
 
+    protected Set<Long> resolveEffectiveDataSetIds(ChatQueryContext chatQueryContext) {
+        Set<Long> requestDataSetIds = chatQueryContext == null
+                || chatQueryContext.getRequest() == null
+                ? null : chatQueryContext.getRequest().getDataSetIds();
+        if (chatQueryContext == null
+                || !isAgentScopedRecallEnabled()
+                || !chatQueryContext.isAgentEnabled()
+                || chatQueryContext.isDataSetRecallFailed()
+                || CollectionUtils.isEmpty(chatQueryContext.getAgentSelectedDataSetIds())) {
+            return requestDataSetIds;
+        }
+        Set<Long> agentSelected = chatQueryContext.getAgentSelectedDataSetIds();
+        if (CollectionUtils.isEmpty(requestDataSetIds)) {
+            return new LinkedHashSet<>(agentSelected);
+        }
+        Set<Long> intersection = new LinkedHashSet<>();
+        for (Long id : requestDataSetIds) {
+            if (agentSelected.contains(id)) {
+                intersection.add(id);
+            }
+        }
+        return intersection.isEmpty() ? requestDataSetIds : intersection;
+    }
+
+    private boolean isAgentScopedRecallEnabled() {
+        try {
+            MapperConfig mapperConfig = ContextUtils.getBean(MapperConfig.class);
+            if (mapperConfig == null) {
+                return true;
+            }
+            String value = mapperConfig.getParameterValue(
+                    MapperConfig.MAPPER_AGENT_SCOPED_RECALL_ENABLE);
+            return StringUtils.isBlank(value) || Boolean.parseBoolean(value.trim());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     public <T> List<T> getMatches(ChatQueryContext chatQueryContext, MatchStrategy matchStrategy) {
         String queryText = chatQueryContext.getRequest().getQueryText();
+        Set<Long> effectiveDataSetIds = resolveEffectiveDataSetIds(chatQueryContext);
         List<S2Term> terms =
                 HanlpHelper.getTerms(queryText, chatQueryContext.getModelIdToDataSetIds());
-        terms = HanlpHelper.getTerms(terms, chatQueryContext.getRequest().getDataSetIds());
+        terms = HanlpHelper.getTerms(terms, effectiveDataSetIds);
         Map<MatchText, List<T>> matchResult = matchStrategy.match(chatQueryContext, terms,
-                chatQueryContext.getRequest().getDataSetIds());
+                effectiveDataSetIds);
         List<T> matches = new ArrayList<>();
         if (Objects.isNull(matchResult) || matchResult.isEmpty()) {
             return matches;

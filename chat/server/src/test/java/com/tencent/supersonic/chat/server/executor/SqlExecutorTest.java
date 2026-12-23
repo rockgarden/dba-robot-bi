@@ -173,6 +173,47 @@ class SqlExecutorTest {
     }
 
     @Test
+    void marksQueryInvalidAndSkipsChatContextAndMemoryWhenQueryRespHasErrorMsg() throws Exception {
+        SemanticLayerService semanticLayer = mock(SemanticLayerService.class);
+        ChatContextService chatContextService = mock(ChatContextService.class);
+        MemoryService memoryService = mock(MemoryService.class);
+        SemanticQueryResp queryResp = new SemanticQueryResp();
+        queryResp.setErrorMsg("syntax error near 'FROM'");
+        queryResp.setColumns(Collections.emptyList());
+        queryResp.setResultList(Collections.emptyList());
+        when(semanticLayer.queryByReq(any(), any())).thenReturn(queryResp);
+
+        ExecuteContext executeContext = buildExecuteContext(false);
+        Agent agent = new Agent();
+        agent.setId(9);
+        executeContext.setAgent(agent);
+        SemanticParseInfo parseInfo = executeContext.getParseInfo();
+        parseInfo.setQueryMode(LLMSqlQuery.QUERY_MODE);
+        parseInfo.getProperties().put(Text2SQLExemplar.PROPERTY_KEY, Text2SQLExemplar.builder()
+                .question("查询营收")
+                .dbSchema("Table=[企业数据集]")
+                .sql("SELECT `营收` FROM `企业数据集`")
+                .build());
+
+        try (MockedStatic<ContextUtils> contextUtils = mockStatic(ContextUtils.class)) {
+            contextUtils.when(() -> ContextUtils.getBean(SemanticLayerService.class))
+                    .thenReturn(semanticLayer);
+            contextUtils.when(() -> ContextUtils.getBean(ChatContextService.class))
+                    .thenReturn(chatContextService);
+            contextUtils.when(() -> ContextUtils.getBean(MemoryService.class))
+                    .thenReturn(memoryService);
+
+            QueryResult result = new SqlExecutor().execute(executeContext);
+
+            assertEquals(QueryState.INVALID, result.getQueryState());
+            assertEquals("syntax error near 'FROM'", result.getErrorMsg());
+            verify(chatContextService, never()).getOrCreateContext(any());
+            verify(chatContextService, never()).updateContext(any());
+            verify(memoryService, never()).createMemory(any());
+        }
+    }
+
+    @Test
     void acceptValidatesQueryModeAndExecutableSql() {
         SqlExecutor executor = new SqlExecutor();
         assertFalse(executor.accept(null));

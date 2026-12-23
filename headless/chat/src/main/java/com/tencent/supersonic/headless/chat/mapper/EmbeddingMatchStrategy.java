@@ -424,20 +424,96 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
         return StringUtils.defaultString(result.getName());
     }
 
-    private Set<String> extractSlidingWindowSegments(String text) {
+    Set<String> extractSlidingWindowSegments(String text) {
         Set<String> detectSegments = new LinkedHashSet<>();
-        int embeddingTextSize = Integer
-                .parseInt(mapperConfig.getParameterValue(MapperConfig.EMBEDDING_MAPPER_TEXT_SIZE));
-        int embeddingTextStep = Integer
-                .parseInt(mapperConfig.getParameterValue(MapperConfig.EMBEDDING_MAPPER_TEXT_STEP));
-        for (int startIndex = 0; startIndex < text.length(); startIndex += embeddingTextStep) {
-            int endIndex = Math.min(startIndex + embeddingTextSize, text.length());
-            String detectSegment = text.substring(startIndex, endIndex).trim();
-            if (StringUtils.isNotBlank(detectSegment)) {
-                detectSegments.add(detectSegment);
+        if (StringUtils.isBlank(text)) {
+            return detectSegments;
+        }
+        int embeddingTextSize =
+                Math.max(1, parseIntConfig(MapperConfig.EMBEDDING_MAPPER_TEXT_SIZE, 3));
+        int embeddingTextStep =
+                Math.max(1, parseIntConfig(MapperConfig.EMBEDDING_MAPPER_TEXT_STEP, 2));
+
+        int len = text.length();
+        int i = 0;
+        while (i < len) {
+            char ch = text.charAt(i);
+            if (isSegmentDelimiter(ch)) {
+                i++;
+                continue;
+            }
+            if (isAsciiWordChar(ch)) {
+                int start = i;
+                while (i < len && isAsciiWordChar(text.charAt(i))) {
+                    i++;
+                }
+                String asciiToken = text.substring(start, i);
+                if (asciiToken.length() >= 2) {
+                    detectSegments.add(asciiToken);
+                }
+                continue;
+            }
+            int start = i;
+            while (i < len && !isSegmentDelimiter(text.charAt(i))
+                    && !isAsciiWordChar(text.charAt(i))) {
+                i++;
+            }
+            String nonAsciiChunk = text.substring(start, i).trim();
+            if (StringUtils.isBlank(nonAsciiChunk)) {
+                continue;
+            }
+            if (nonAsciiChunk.length() <= embeddingTextSize) {
+                detectSegments.add(nonAsciiChunk);
+            } else {
+                for (int startIndex = 0; startIndex < nonAsciiChunk.length();
+                        startIndex += embeddingTextStep) {
+                    int endIndex = Math.min(startIndex + embeddingTextSize, nonAsciiChunk.length());
+                    String detectSegment = nonAsciiChunk.substring(startIndex, endIndex).trim();
+                    if (StringUtils.isNotBlank(detectSegment)) {
+                        detectSegments.add(detectSegment);
+                    }
+                    if (endIndex == nonAsciiChunk.length()) {
+                        break;
+                    }
+                }
             }
         }
         return detectSegments;
+    }
+
+    private int parseIntConfig(com.tencent.supersonic.common.pojo.Parameter parameter,
+            int defaultValue) {
+        if (mapperConfig == null) {
+            return defaultValue;
+        }
+        try {
+            String value = mapperConfig.getParameterValue(parameter);
+            if (StringUtils.isBlank(value)) {
+                return defaultValue;
+            }
+            return Integer.parseInt(value.trim());
+        } catch (Exception e) {
+            return defaultValue;
+        }
+    }
+
+    private boolean isSegmentDelimiter(char c) {
+        if (Character.isWhitespace(c)) {
+            return true;
+        }
+        if (c < 128) {
+            return !isAsciiWordChar(c);
+        }
+        if ("，。？！、；：（）【】《》“”‘’·—…～｜「」『』".indexOf(c) >= 0) {
+            return true;
+        }
+        int type = Character.getType(c);
+        return type == Character.DASH_PUNCTUATION
+                || type == Character.START_PUNCTUATION
+                || type == Character.END_PUNCTUATION
+                || type == Character.OTHER_PUNCTUATION
+                || type == Character.INITIAL_QUOTE_PUNCTUATION
+                || type == Character.FINAL_QUOTE_PUNCTUATION;
     }
 
     /**

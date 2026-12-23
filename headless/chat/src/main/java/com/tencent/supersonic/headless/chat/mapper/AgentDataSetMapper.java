@@ -74,7 +74,25 @@ public class AgentDataSetMapper extends BaseMapper {
 
     @Override
     public boolean accept(ChatQueryContext chatQueryContext) {
-        return chatQueryContext.isAgentEnabled();
+        return chatQueryContext.isAgentEnabled()
+                && (chatQueryContext.getRequest() == null
+                        || !chatQueryContext.getRequest().isDescriptionMapped());
+    }
+
+    public static void refreshCandidateElementMatches(ChatQueryContext queryCtx) {
+        if (queryCtx == null || queryCtx.getMapInfo() == null
+                || CollectionUtils.isEmpty(queryCtx.getDataSetCandidates())) {
+            return;
+        }
+        for (DataSetCandidateInfo candidate : queryCtx.getDataSetCandidates()) {
+            if (candidate == null || candidate.getDataSetId() == null) {
+                continue;
+            }
+            List<SchemaElementMatch> matches =
+                    queryCtx.getMapInfo().getMatchedElements(candidate.getDataSetId());
+            candidate.setElementMatches(matches == null
+                    ? new ArrayList<>() : new ArrayList<>(matches));
+        }
     }
 
     @Override

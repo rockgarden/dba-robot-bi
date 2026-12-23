@@ -259,6 +259,43 @@ class SqlReplaceHelperTest {
         Assert.assertEquals("SELECT max(report_month) AS report_month FROM tbl_34", replacedBacktickSql);
     }
 
+    @Test
+    void testReplaceTableHandlesNestedSubqueriesAndPreservesCteAliases() {
+        // 1. WHERE col IN (SELECT ... FROM 企业数据集)
+        String inSubquerySql = "SELECT 品牌名称, SUM(利润) FROM 企业数据集 "
+                + "WHERE 品牌名称 IN (SELECT 品牌名称 FROM 企业数据集 WHERE 行业 = '科技') "
+                + "GROUP BY 品牌名称";
+        Assert.assertEquals(
+                "SELECT 品牌名称, SUM(利润) FROM t_2 "
+                        + "WHERE 品牌名称 IN (SELECT 品牌名称 FROM t_2 WHERE 行业 = '科技') "
+                        + "GROUP BY 品牌名称",
+                SqlReplaceHelper.replaceTable(inSubquerySql, "t_2"));
+
+        // 2. HAVING x > ALL (SELECT MAX(x) FROM 企业数据集)
+        String havingAllSql = "SELECT 品牌名称, SUM(利润) FROM 企业数据集 "
+                + "GROUP BY 品牌名称 HAVING SUM(利润) > ALL (SELECT MAX(利润) FROM 企业数据集)";
+        Assert.assertEquals(
+                "SELECT 品牌名称, SUM(利润) FROM t_2 "
+                        + "GROUP BY 品牌名称 HAVING SUM(利润) > ALL(SELECT MAX(利润) FROM t_2)",
+                SqlReplaceHelper.replaceTable(havingAllSql, "t_2"));
+
+        // 3. Scalar subquery in SELECT list: SELECT (SELECT ... FROM 企业数据集)
+        String scalarSelectSql = "SELECT 品牌名称, (SELECT MAX(利润) FROM 企业数据集) AS 最大利润 FROM 企业数据集";
+        Assert.assertEquals(
+                "SELECT 品牌名称, (SELECT MAX(利润) FROM t_2) AS 最大利润 FROM t_2",
+                SqlReplaceHelper.replaceTable(scalarSelectSql, "t_2"));
+
+        // 4. WITH cte AS (SELECT ... FROM 企业数据集) with subquery referencing both cte and 企业数据集
+        String cteAndDatasetSql = "WITH cte AS (SELECT 品牌名称, SUM(利润) AS 总利润 FROM 企业数据集 GROUP BY 品牌名称) "
+                + "SELECT c.品牌名称, c.总利润 FROM cte c "
+                + "WHERE c.品牌名称 IN (SELECT a.品牌名称 FROM cte a JOIN 企业数据集 b ON a.品牌名称 = b.品牌名称)";
+        Assert.assertEquals(
+                "WITH cte AS (SELECT 品牌名称, SUM(利润) AS 总利润 FROM t_2 GROUP BY 品牌名称) "
+                        + "SELECT c.品牌名称, c.总利润 FROM cte c "
+                        + "WHERE c.品牌名称 IN (SELECT a.品牌名称 FROM cte a JOIN t_2 b ON a.品牌名称 = b.品牌名称)",
+                SqlReplaceHelper.replaceTable(cteAndDatasetSql, "t_2"));
+    }
+
 
     @Test
     void testReplaceFunctionName() {

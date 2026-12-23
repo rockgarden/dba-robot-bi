@@ -1,5 +1,6 @@
 package com.tencent.supersonic.chat.server.processor.execute;
 
+import com.tencent.supersonic.chat.api.pojo.enums.MemoryStatus;
 import com.tencent.supersonic.chat.api.pojo.request.ChatExecuteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
@@ -260,6 +261,69 @@ class ExecutionFeedbackCorrectorTest {
         assertEquals(99L, memCaptor.getValue().getId());
         assertEquals("SELECT SUM(sales) FROM sales WHERE region = '华东区'",
                 memCaptor.getValue().getS2sql());
+    }
+
+    @Test
+    void executionErrorSelfHealingRestoresSuccessBacksUpPreviousContextAndCreatesPendingMemory()
+            throws Exception {
+        ChatLanguageModel mockModel = mock(ChatLanguageModel.class);
+        when(mockModel.generate(any(ChatMessage[].class)))
+                .thenReturn(Response.from(AiMessage.from(
+                        "SELECT SUM(sales) FROM sales WHERE region = '华东区'")));
+
+        SemanticLayerService mockSemantic = mock(SemanticLayerService.class);
+        SemanticQueryResp healedResp = new SemanticQueryResp();
+        healedResp.setSql("SELECT SUM(amt) FROM dw_sales WHERE area = '华东区'");
+        healedResp.setColumns(Collections.singletonList(buildMetricCol("销售额", "sales")));
+        healedResp.setResultList(Collections.singletonList(Collections.singletonMap("sales", 9900)));
+        when(mockSemantic.queryByReq(any(QuerySqlReq.class), any(User.class)))
+                .thenReturn(healedResp);
+
+        ChatContextService mockChatCtxService = mock(ChatContextService.class);
+        ChatContext existingCtx = new ChatContext();
+        SemanticParseInfo previousParseInfo = buildParseInfo("SELECT 1", "SELECT 1");
+        existingCtx.setParseInfo(previousParseInfo);
+        when(mockChatCtxService.getOrCreateContext(10)).thenReturn(existingCtx);
+
+        // Initial execution failed -> SqlExecutor did NOT create ChatMemory, so getMemories is empty
+        MemoryService mockMemoryService = mock(MemoryService.class);
+        when(mockMemoryService.getMemories(any(ChatMemoryFilter.class)))
+                .thenReturn(Collections.emptyList());
+
+        StubExecuteCorrectionConfig config = new StubExecuteCorrectionConfig(
+                ExecuteCorrectionConfig.MODE_ON, 1, "EXECUTION_ERROR", false);
+        TestableExecutionFeedbackCorrector corrector = new TestableExecutionFeedbackCorrector(
+                config, mockModel, mockSemantic, buildSalesSchema(),
+                mockChatCtxService, mockMemoryService);
+
+        ExecuteContext ctx = buildContext(301L, 10, "华东区销售额",
+                "SELECT SUM(sales) FROM sales WHERE bad_col = '华东'",
+                "SELECT SUM(amt) FROM dw_sales WHERE bad_col = '华东'",
+                Collections.emptyList(), Collections.emptyList(),
+                QueryState.INVALID, "syntax error", null);
+        ctx.getAgent().setId(7);
+
+        ExecutionFeedbackCorrector.CorrectionResult result = corrector.tryHealPreInterpret(ctx);
+
+        assertTrue(result.isTriggered());
+        assertTrue(result.isAdopted());
+        assertEquals(QueryState.SUCCESS, ctx.getResponse().getQueryState());
+        assertNull(ctx.getResponse().getErrorMsg());
+
+        // Verify previous ChatContext.parseInfo was backed up before overwriting
+        assertEquals(previousParseInfo, ctx.getPreviousChatContextParseInfo());
+        assertEquals(ctx.getParseInfo(), existingCtx.getParseInfo());
+        verify(mockChatCtxService).updateContext(existingCtx);
+
+        // Verify PENDING ChatMemory was created with healed S2SQL
+        ArgumentCaptor<ChatMemory> createdMemCaptor = ArgumentCaptor.forClass(ChatMemory.class);
+        verify(mockMemoryService).createMemory(createdMemCaptor.capture());
+        verify(mockMemoryService, never()).updateMemory(any(), any());
+        ChatMemory created = createdMemCaptor.getValue();
+        assertEquals(301L, created.getQueryId());
+        assertEquals(7, created.getAgentId());
+        assertEquals(MemoryStatus.PENDING, created.getStatus());
+        assertEquals("SELECT SUM(sales) FROM sales WHERE region = '华东区'", created.getS2sql());
     }
 
     @Test

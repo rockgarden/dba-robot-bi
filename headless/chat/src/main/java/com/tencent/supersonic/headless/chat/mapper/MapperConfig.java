@@ -71,6 +71,12 @@ public class MapperConfig extends ParameterConfig {
             "Agent模式下METRIC/DIMENSION/MODEL跳过EmbeddingLlmFilter；维度值先经0ms规则预过滤，仅对残留的非精确语义VALUE候选触发轻量Value-Only LLM过滤",
             "bool", "Mapper相关配置");
 
+    public static final Parameter MAPPER_AGENT_SCOPED_RECALL_ENABLE = new Parameter(
+            "s2.mapper.agent-scoped-recall.enable", "true",
+            "Agent模式下限定候选数据集范围召回",
+            "Agent模式下先由AgentDataSetMapper锁定候选数据集范围，再对命中数据集做限定域向量与关键词召回；数据集召回失败时自动回退全量召回",
+            "bool", "Mapper相关配置");
+
     public static final Parameter EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE =
             new Parameter("s2.mapper.embedding.allowed-segment-nature", "['v', 'd', 'a','n','nr','ns','nt','nz']",
                     "使用LLM召回二次处理时对问题分词词性的控制", "分词后允许的词性才会进行向量召回", "string", "Mapper相关配置");
@@ -85,6 +91,7 @@ public class MapperConfig extends ParameterConfig {
                 EMBEDDING_MAPPER_BATCH, EMBEDDING_MAPPER_NUMBER,
                 EMBEDDING_MAPPER_THRESHOLD, EMBEDDING_MAPPER_ROUND_NUMBER,
                 EMBEDDING_MAPPER_USE_LLM, EMBEDDING_MAPPER_AGENT_SKIP_LLM_FILTER,
+                MAPPER_AGENT_SCOPED_RECALL_ENABLE,
                 EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE);
     }
 }

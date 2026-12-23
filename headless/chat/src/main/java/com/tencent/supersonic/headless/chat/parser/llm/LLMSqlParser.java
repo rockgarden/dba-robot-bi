@@ -7,6 +7,7 @@ import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
+import com.tencent.supersonic.headless.chat.corrector.S2SqlGuardrailHelper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.parser.SemanticParser;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMReq;
@@ -160,6 +161,12 @@ public class LLMSqlParser implements SemanticParser {
                     }
                 }
             } catch (Exception e) {
+                if (S2SqlGuardrailHelper.isNonRetryableLlmFailure(e)) {
+                    PipelineTrace.attr("nonRetryableLlmError", e.getMessage());
+                    log.error("currentRetryRound:{}, runText2SQL hit non-retryable LLM failure, "
+                            + "aborting retries", currentRetry, e);
+                    break;
+                }
                 log.error("currentRetryRound:{}, runText2SQL failed", currentRetry, e);
             }
             if (currentRetry < maxRetries && shouldBumpTemperature) {

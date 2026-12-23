@@ -132,11 +132,11 @@ class UnitCompletionSqlGenStrategyTest {
         assertEquals("毫秒", result.get(1).get("unit"));
         assertEquals("hours", result.get(2).get("unit"));
 
-        // Ambiguous suffixes like _min (minimum) or _hr (HR) must NOT be misclassified deterministically
+        // Ambiguous suffixes like _min (minimum) or _hr (HR) must NOT be misclassified as minutes/hours
         assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
                 field("6", "price_min", "最低价格", "NUMBER", null)));
         assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
-                field("7", "count_hr", "HR人数", "NUMBER", null)));
+                field("7", "score_hr", "HR评分", "NUMBER", null)));
     }
 
     @Test
@@ -260,11 +260,39 @@ class UnitCompletionSqlGenStrategyTest {
         assertEquals("人", empCol.get("unit"));
         assertEquals("次", visitCountCol.get("unit"));
 
-        // 反向安全断言：泛称“人数”或无关财务指标仍不能误推断
-        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+        // 扩展后的零歧义计数后缀：人 / 次
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "singer_count", "歌手数", "NUMBER", null)));
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "singer_cnt", "歌手数量", "NUMBER", null)));
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "singer_total", "歌手总数", "NUMBER", null)));
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
                 field("7", "count_hr", "HR人数", "NUMBER", null)));
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "customer_cnt", "客户数", "NUMBER", null)));
+        assertEquals("人", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "member_cnt", "会员数", "NUMBER", null)));
+        assertEquals("次", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "js_play_cnt", "播放量", "NUMBER", null)));
+        assertEquals("次", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "down_cnt", "下载量", "NUMBER", null)));
+        assertEquals("次", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "favor_cnt", "收藏量", "NUMBER", null)));
+        assertEquals("次", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "view_cnt", "浏览量", "NUMBER", null)));
+        assertEquals("次", UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("7", "click_cnt", "点击量", "NUMBER", null)));
+
+        // 反向安全断言：金额类财务指标仍返回 null，避免币种/量级误推断
         assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
                 field("6", "revenue", "营收", "NUMBER", null)));
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("6", "profit", "利润", "NUMBER", null)));
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("6", "annual_turnover", "年营业额", "NUMBER", null)));
+        assertNull(UnitCompletionSqlGenStrategy.inferDeterministicUnit(
+                field("6", "registered_capital", "注册资本", "NUMBER", null)));
     }
 
     private static Map<String, Object> field(String modelId, String bizName, String name,

@@ -367,12 +367,23 @@ public class UnitCompletionSqlGenStrategy extends SqlGenStrategy {
             }
         }
         String trimmedName = name == null ? "" : name.trim();
-        if (trimmedName.endsWith("次数")) {
+        if (trimmedName.endsWith("次数")
+                || trimmedName.endsWith("播放量")
+                || trimmedName.endsWith("下载量")
+                || trimmedName.endsWith("收藏量")
+                || trimmedName.endsWith("浏览量")
+                || trimmedName.endsWith("点击量")) {
             return "次";
         }
         if (trimmedName.endsWith("用户数")
                 || trimmedName.endsWith("访客数")
-                || trimmedName.endsWith("员工数")) {
+                || trimmedName.endsWith("员工数")
+                || trimmedName.endsWith("人数")
+                || trimmedName.endsWith("歌手数")
+                || trimmedName.endsWith("歌手数量")
+                || trimmedName.endsWith("歌手总数")
+                || trimmedName.endsWith("客户数")
+                || trimmedName.endsWith("会员数")) {
             return "人";
         }
         return null;

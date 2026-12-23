@@ -5,6 +5,7 @@ import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
@@ -646,6 +647,38 @@ class AgentDataSetMapperTest {
             assertTrue(matches.stream().anyMatch(m -> m.getElement().getType() == SchemaElementType.METRIC
                     && "利润".equals(m.getElement().getName())));
         }
+    }
+
+    @Test
+    void skipsWhenDescriptionMappedAndRefreshesCandidateElementMatchesAfterDownstreamMappers() {
+        AgentDataSetMapper mapper = new AgentDataSetMapper();
+        QueryNLReq descReq = new QueryNLReq();
+        descReq.setDescriptionMapped(true);
+        ChatQueryContext descCtx = new ChatQueryContext(descReq);
+        descCtx.setAgentEnabled(true);
+        assertFalse(mapper.accept(descCtx));
+
+        descReq.setDescriptionMapped(false);
+        assertTrue(mapper.accept(descCtx));
+
+        // Simulate candidate snapshot created before downstream EmbeddingMapper writes VALUE HR
+        DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+        candidate.setDataSetId(1L);
+        candidate.setDataSetName("超音数数据集");
+        candidate.setElementMatches(Collections.emptyList());
+        descCtx.setDataSetCandidates(Collections.singletonList(candidate));
+
+        SchemaElement hrValue = SchemaElement.builder()
+                .id(101L).dataSetId(1L).name("部门").type(SchemaElementType.VALUE).build();
+        descCtx.getMapInfo().setMatchedElements(1L, Collections.singletonList(
+                SchemaElementMatch.builder().element(hrValue).word("HR")
+                        .detectWord("人力资源部").similarity(0.95).llmMatched(true).build()));
+
+        AgentDataSetMapper.refreshCandidateElementMatches(descCtx);
+
+        assertEquals(1, candidate.getElementMatches().size());
+        assertEquals(SchemaElementType.VALUE, candidate.getElementMatches().get(0).getElement().getType());
+        assertEquals("HR", candidate.getElementMatches().get(0).getWord());
     }
 
     private SchemaElement element(long id, String name, String bizName, SchemaElementType type) {

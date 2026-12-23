@@ -56,6 +56,7 @@ public class KeywordMapper extends BaseMapper {
             return;
         }
 
+        Set<Long> effectiveDataSetIds = resolveEffectiveDataSetIds(chatQueryContext);
         HanlpHelper.transLetterOriginal(mapResults);
         Map<String, Long> wordNatureToFrequency =
                 terms.stream().collect(Collectors.toMap(term -> term.getWord() + term.getNature(),
@@ -65,6 +66,10 @@ public class KeywordMapper extends BaseMapper {
             for (String nature : hanlpMapResult.getNatures()) {
                 Long dataSetId = NatureHelper.getDataSetId(nature);
                 if (Objects.isNull(dataSetId)) {
+                    continue;
+                }
+                if (!CollectionUtils.isEmpty(effectiveDataSetIds)
+                        && !effectiveDataSetIds.contains(dataSetId)) {
                     continue;
                 }
                 SchemaElementType elementType = NatureHelper.convertToElementType(nature);
@@ -128,8 +133,20 @@ public class KeywordMapper extends BaseMapper {
 
     private void convertMapResultToMapInfo(ChatQueryContext chatQueryContext,
             List<DatabaseMapResult> mapResults) {
+        if (CollectionUtils.isEmpty(mapResults)) {
+            return;
+        }
+        Set<Long> effectiveDataSetIds = resolveEffectiveDataSetIds(chatQueryContext);
         for (DatabaseMapResult match : mapResults) {
             SchemaElement schemaElement = match.getSchemaElement();
+            if (Objects.isNull(schemaElement)) {
+                continue;
+            }
+            Long dataSetId = schemaElement.getDataSetId();
+            if (!CollectionUtils.isEmpty(effectiveDataSetIds)
+                    && (Objects.isNull(dataSetId) || !effectiveDataSetIds.contains(dataSetId))) {
+                continue;
+            }
             Set<Long> regElementSet =
                     getRegElementSet(chatQueryContext.getMapInfo(), schemaElement);
             if (regElementSet.contains(schemaElement.getId())) {

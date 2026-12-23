@@ -121,13 +121,14 @@ public class SqlExecutor implements ChatQueryExecutor {
                 semanticLayer.queryByReq(sqlReq, executeContext.getRequest().getUser());
         queryResult.setQueryTimeCost(System.currentTimeMillis() - startTime);
         if (queryResp != null) {
+            boolean hasExecError = StringUtils.isNotBlank(queryResp.getErrorMsg());
             queryResult.setQueryAuthorization(queryResp.getQueryAuthorization());
             queryResult.setQuerySql(finalSql);
             queryResult.setQueryResults(queryResp.getResultList());
             queryResult.setQueryColumns(queryResp.getColumns());
-            queryResult.setQueryState(QueryState.SUCCESS);
+            queryResult.setQueryState(hasExecError ? QueryState.INVALID : QueryState.SUCCESS);
             queryResult.setErrorMsg(queryResp.getErrorMsg());
-            if (!executeContext.getRequest().isDecompositionChild()) {
+            if (!hasExecError && !executeContext.getRequest().isDecompositionChild()) {
                 ChatContext chatCtx =
                         chatContextService.getOrCreateContext(executeContext.getRequest().getChatId());
                 executeContext.setPreviousChatContextParseInfo(chatCtx.getParseInfo());
