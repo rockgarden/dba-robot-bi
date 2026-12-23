@@ -439,12 +439,29 @@ public final class DataInterpretHelper {
             hints.add(semanticExpansionHint);
         }
         SemanticParseInfo parseInfo = executeContext.getParseInfo();
-        if (CollectionUtils.isNotEmpty(rows) && parseInfo != null && parseInfo.getSqlInfo() != null
+        String fanOutWarning = null;
+        if (parseInfo != null && parseInfo.getSqlInfo() != null
                 && StringUtils.isNotBlank(parseInfo.getSqlInfo().getFanOutRiskWarning())) {
+            fanOutWarning = parseInfo.getSqlInfo().getFanOutRiskWarning();
+        } else if (parseInfo != null && parseInfo.getProperties() != null) {
+            Object propWarn = parseInfo.getProperties().get("fanOutRiskWarning");
+            if (propWarn instanceof String && StringUtils.isNotBlank((String) propWarn)) {
+                fanOutWarning = (String) propWarn;
+            }
+        }
+        if (CollectionUtils.isNotEmpty(rows) && StringUtils.isNotBlank(fanOutWarning)) {
             hints.add("Potential 1:N / N:M join fan-out risk detected during SQL translation ("
-                    + parseInfo.getSqlInfo().getFanOutRiskWarning()
+                    + fanOutWarning
                     + "). Aggregated numbers may be inflated; do NOT classify as STATUS: PASS"
                     + " — classify as STATUS: WARNING and explicitly alert the user.");
+        }
+        if (parseInfo != null && parseInfo.getProperties() != null) {
+            Object alignmentSummary = parseInfo.getProperties().get("crossDataSetAlignmentSummary");
+            if (alignmentSummary instanceof String && StringUtils.isNotBlank((String) alignmentSummary)) {
+                hints.add("Cross-dataset entity alignment note: " + alignmentSummary
+                        + " Explicitly mention the aligned entity pairs in the summary so users "
+                        + "understand how cross-dataset rows were matched.");
+            }
         }
         return String.join(" ", hints);
     }

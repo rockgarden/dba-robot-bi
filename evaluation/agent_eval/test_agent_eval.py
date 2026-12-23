@@ -305,7 +305,7 @@ class AgentEvalTest(unittest.TestCase):
         example_path = SCRIPT_DIR / "questions.multi_dataset.example.json"
         qs = run_eval.load_question_set(str(example_path))
         self.assertEqual(qs.agent_name, "多数据集查询助手")
-        self.assertEqual(len(qs.cases), 22)
+        self.assertEqual(len(qs.cases), 26)
         ids = [c.case_id for c in qs.cases]
         for expected_id in (
             "S2-01", "S2-02", "S2-03",

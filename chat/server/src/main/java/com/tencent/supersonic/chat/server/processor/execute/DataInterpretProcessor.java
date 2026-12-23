@@ -126,6 +126,10 @@ public class DataInterpretProcessor implements ExecuteResultProcessor {
         if (executeContext == null || executeContext.getResponse() == null) {
             return false;
         }
+        if (executeContext.getRequest() != null
+                && executeContext.getRequest().isSkipDataInterpret()) {
+            return false;
+        }
         if (executeContext.getParseInfo() != null
                 && PlainTextParser.QUERY_MODE.equals(executeContext.getParseInfo().getQueryMode())) {
             return false;

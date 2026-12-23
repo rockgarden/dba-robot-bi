@@ -25,6 +25,7 @@ import com.tencent.supersonic.common.service.impl.ExemplarServiceImpl;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import com.tencent.supersonic.headless.api.pojo.CrossDataSetSynthesisSpec;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
@@ -1377,6 +1378,8 @@ public class NL2SQLParser implements ChatQueryParser {
             group.setDataSetId(subQuestion.getDataSetId());
             group.setDependsOn(subQuestion.getDependsOn());
             group.setDependencySlot(subQuestion.getDependencySlot());
+            group.setRole(subQuestion.getRole());
+            group.setJoinKey(subQuestion.getJoinKey());
             groups.add(group);
             if (StringUtils.isNotBlank(subQuestion.getCannotAnswerReason())) {
                 group.setStatus(SubQuestionGroup.GroupStatus.FAILED);
@@ -1575,6 +1578,11 @@ public class NL2SQLParser implements ChatQueryParser {
         response.setSelectedParses(allParses);
         response.setAllParses(new ArrayList<>(allParses));
         response.setSubQuestionGroups(groups);
+        CrossDataSetSynthesisSpec synthesisSpec =
+                buildCrossDataSetSynthesisSpec(parseContext, groups);
+        if (synthesisSpec != null) {
+            response.setCrossDataSetSynthesisSpec(synthesisSpec);
+        }
         boolean incomplete = groups.stream().anyMatch(group ->
                 group.getStatus() != SubQuestionGroup.GroupStatus.SUCCEEDED);
         List<SubQuestionGroup> groupSummaries = groups.stream().map(group -> {
@@ -1584,6 +1592,8 @@ public class NL2SQLParser implements ChatQueryParser {
             summary.setDataSetId(group.getDataSetId());
             summary.setDependsOn(group.getDependsOn());
             summary.setDependencySlot(group.getDependencySlot());
+            summary.setRole(group.getRole());
+            summary.setJoinKey(group.getJoinKey());
             summary.setStatus(group.getStatus());
             summary.setErrorMsg(group.getErrorMsg());
             return summary;
@@ -1595,11 +1605,61 @@ public class NL2SQLParser implements ChatQueryParser {
                 parse.setProperties(properties);
             }
             properties.put("subQuestionGroups", groupSummaries);
+            if (synthesisSpec != null) {
+                properties.put("crossDataSetSynthesisSpec", synthesisSpec);
+            }
         }
         response.setDecompositionStatus(incomplete ? "PARTIAL" : "SUCCEEDED");
         response.setState(ParseResp.ParseState.COMPLETED);
         response.getParseTimeCost().setParseTime(System.currentTimeMillis() - startTime);
         return true;
+    }
+
+    private CrossDataSetSynthesisSpec buildCrossDataSetSynthesisSpec(
+            ParseContext parseContext, List<SubQuestionGroup> groups) {
+        if (!QueryPlanner.isCrossDataSetSynthesisEnabled() || CollectionUtils.isEmpty(groups)) {
+            return null;
+        }
+        List<SubQuestionGroup> fetchGroups = groups.stream()
+                .filter(g -> g != null
+                        && CrossDataSetSynthesisSpec.ROLE_FETCH.equalsIgnoreCase(g.getRole())
+                        && g.getStatus() == SubQuestionGroup.GroupStatus.SUCCEEDED
+                        && StringUtils.isNotBlank(g.getJoinKey())
+                        && g.getDataSetId() != null)
+                .collect(Collectors.toList());
+        long distinctDataSets = fetchGroups.stream()
+                .map(SubQuestionGroup::getDataSetId)
+                .distinct().count();
+        if (fetchGroups.size() < 2 || distinctDataSets < 2) {
+            return null;
+        }
+        String entityCategory = fetchGroups.stream()
+                .map(g -> QueryPlanner.classifyEntityCategoryByText(g.getJoinKey()))
+                .filter(StringUtils::isNotBlank)
+                .findFirst().orElse("GENERIC");
+        List<CrossDataSetSynthesisSpec.FetchTableSpec> tables = new ArrayList<>();
+        for (int i = 0; i < fetchGroups.size(); i++) {
+            SubQuestionGroup g = fetchGroups.get(i);
+            String dataSetName = null;
+            if (!CollectionUtils.isEmpty(g.getCandidateParses())
+                    && g.getCandidateParses().get(0).getDataSet() != null) {
+                dataSetName = g.getCandidateParses().get(0).getDataSet().getName();
+            }
+            tables.add(CrossDataSetSynthesisSpec.FetchTableSpec.builder()
+                    .subQuestionId(g.getSubQuestionId())
+                    .tableAlias("t_" + (i + 1))
+                    .dataSetId(g.getDataSetId())
+                    .dataSetName(dataSetName)
+                    .joinKey(g.getJoinKey())
+                    .rewrittenQuestion(g.getRewrittenQuestion())
+                    .build());
+        }
+        return CrossDataSetSynthesisSpec.builder()
+                .enabled(true)
+                .synthesisGoal(parseContext.getRequest().getQueryText())
+                .entityCategory(entityCategory)
+                .tables(tables)
+                .build();
     }
 
     void linkDependentSubQuestions(List<SubQuestion> subQuestions) {

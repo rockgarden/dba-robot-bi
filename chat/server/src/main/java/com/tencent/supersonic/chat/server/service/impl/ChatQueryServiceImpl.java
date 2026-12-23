@@ -13,7 +13,9 @@ import com.tencent.supersonic.chat.api.pojo.response.ChatPaseAndExecuteResp;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.executor.ChatQueryExecutor;
+import com.tencent.supersonic.chat.server.executor.cross.CrossDataSetFederationExecutor;
 import com.tencent.supersonic.chat.server.parser.ChatQueryParser;
+import com.tencent.supersonic.chat.server.parser.NL2SQLParser;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatQueryDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.DictDO;
@@ -47,6 +49,7 @@ import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.enums.FilterOperatorEnum;
 import com.tencent.supersonic.common.util.DateUtils;
 import com.tencent.supersonic.common.util.JsonUtil;
+import com.tencent.supersonic.headless.api.pojo.CrossDataSetSynthesisSpec;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
@@ -57,18 +60,23 @@ import com.tencent.supersonic.headless.api.pojo.request.DimensionValueReq;
 import com.tencent.supersonic.headless.api.pojo.request.QueryFilter;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.api.pojo.request.SemanticQueryReq;
+import com.tencent.supersonic.headless.api.pojo.response.DatabaseResp;
 import com.tencent.supersonic.headless.api.pojo.response.QueryState;
 import com.tencent.supersonic.headless.api.pojo.response.ParseResp;
 import com.tencent.supersonic.headless.api.pojo.response.SearchResult;
 import com.tencent.supersonic.headless.api.pojo.response.SubQuestionGroup;
 import com.tencent.supersonic.headless.api.pojo.response.SemanticQueryResp;
 import com.tencent.supersonic.headless.api.pojo.response.SemanticTranslateResp;
+import com.tencent.supersonic.headless.chat.parser.llm.OnePassSCSqlGenStrategy;
 import com.tencent.supersonic.headless.chat.parser.llm.UnitCompletionSqlGenStrategy;
 import com.tencent.supersonic.headless.chat.query.QueryManager;
 import com.tencent.supersonic.headless.chat.query.SemanticQuery;
 import com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMSqlQuery;
 import com.tencent.supersonic.headless.server.facade.service.ChatLayerService;
 import com.tencent.supersonic.headless.server.facade.service.SemanticLayerService;
+import com.tencent.supersonic.headless.server.service.DatabaseService;
+import com.tencent.supersonic.headless.server.service.DataSetService;
+import com.tencent.supersonic.headless.server.service.ModelService;
 import com.tencent.supersonic.headless.server.utils.ModelConfigHelper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -114,6 +122,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     private static final int MAX_DEPENDENCY_DEPTH = 2;
     private static final int MAX_DEPENDENCY_SLOT_LENGTH = 512;
     private static final ObjectMapper UNIT_OBJECT_MAPPER = new ObjectMapper();
+    private CrossDataSetFederationExecutor crossDataSetFederationExecutor =
+            new CrossDataSetFederationExecutor();
 
     @Autowired
     private ChatManageService chatManageService;
@@ -639,6 +649,21 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                                 request.getQueryId(), status);
                     }
                 });
+        parseInfos.stream().map(SemanticParseInfo::getProperties).filter(Objects::nonNull)
+                .map(properties -> properties.get("crossDataSetSynthesisSpec"))
+                .filter(Objects::nonNull)
+                .findFirst().ifPresent(rawSpec -> {
+                    try {
+                        CrossDataSetSynthesisSpec restored = JSON.parseObject(
+                                JSON.toJSONString(rawSpec), CrossDataSetSynthesisSpec.class);
+                        if (restored != null && restored.isEnabled()) {
+                            parseResponse.setCrossDataSetSynthesisSpec(restored);
+                        }
+                    } catch (RuntimeException e) {
+                        log.warn("Ignoring invalid persisted crossDataSetSynthesisSpec for queryId={}",
+                                request.getQueryId(), e);
+                    }
+                });
         return executeSubQuestionGroupsWithTrace(request, parseResponse, 0);
     }
 
@@ -866,6 +891,10 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         List<CompletableFuture<QueryResult>> futures = new ArrayList<>();
         List<QueryResult> branchResults = new ArrayList<>();
         List<SubQuestionGroup> groups = parseResp.getSubQuestionGroups();
+        CrossDataSetSynthesisSpec synthesisSpec = parseResp.getCrossDataSetSynthesisSpec();
+        boolean synthesisActive = synthesisSpec != null && synthesisSpec.isEnabled()
+                && !CollectionUtils.isEmpty(synthesisSpec.getTables())
+                && synthesisSpec.getTables().size() >= 2;
         Map<String, String> callerMdc = MDC.getCopyOfContextMap();
         int maxConcurrency = resolveSubQuestionMaxConcurrency();
         Semaphore concurrencyLimiter = maxConcurrency > 1 ? new Semaphore(maxConcurrency) : null;
@@ -875,10 +904,12 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                 continue;
             }
             SemanticParseInfo parseInfo = group.getCandidateParses().get(0);
+            boolean skipChildInterpret = synthesisActive
+                    && CrossDataSetSynthesisSpec.ROLE_FETCH.equalsIgnoreCase(group.getRole());
             if (maxConcurrency <= 1) {
                 try {
                     branchResults.add(executeSubQuestion(chatParseReq, parseResp.getQueryId(),
-                            group, parseInfo, dependencyDepth));
+                            group, parseInfo, dependencyDepth, skipChildInterpret));
                 } catch (Exception e) {
                     log.warn("Subquestion {} processing failed", group.getSubQuestionId(), e);
                     branchResults.add(
@@ -887,7 +918,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                 continue;
             }
             try {
-                futures.add(CompletableFuture.supplyAsync(PromptScopeContext.wrap(() -> {
+                futures.add(CompletableFuture.supplyAsync(
+                        PipelineTrace.wrap(PromptScopeContext.wrap(() -> {
                     Map<String, String> previousMdc = MDC.getCopyOfContextMap();
                     if (callerMdc != null) {
                         MDC.setContextMap(callerMdc);
@@ -901,7 +933,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                             acquired = true;
                         }
                         return executeSubQuestion(chatParseReq, parseResp.getQueryId(), group,
-                                parseInfo, dependencyDepth);
+                                parseInfo, dependencyDepth, skipChildInterpret);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         log.warn("Subquestion {} interrupted while waiting for concurrency slot",
@@ -920,7 +952,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                             MDC.clear();
                         }
                     }
-                }), chatExecutor));
+                })), chatExecutor));
             } catch (RuntimeException e) {
                 log.warn("Subquestion {} could not be scheduled", group.getSubQuestionId(), e);
                 branchResults.add(
@@ -953,10 +985,31 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             return null;
         }
 
+        String synthesisFallbackWarning = null;
+        if (synthesisActive) {
+            QueryResult synthesized = trySynthesizeCrossDataSetResults(
+                    chatParseReq, parseResp, synthesisSpec, branchResults);
+            if (synthesized != null) {
+                ChatExecuteReq saveReq = new ChatExecuteReq();
+                saveReq.setQueryId(parseResp.getQueryId());
+                saveReq.setParseId(1);
+                saveReq.setQueryText(chatParseReq.getQueryText());
+                saveReq.setChatId(chatParseReq.getChatId());
+                saveReq.setAgentId(chatParseReq.getAgentId());
+                saveReq.setUser(chatParseReq.getUser() == null
+                        ? User.getDefaultUser() : chatParseReq.getUser());
+                saveReq.setSaveAnswer(chatParseReq.isSaveAnswer());
+                saveQueryResult(saveReq, synthesized);
+                return synthesized;
+            }
+            synthesisFallbackWarning = "跨数据集联合计算未完成，已为您分别展示各数据集查询结果。";
+        }
+
         QueryResult primary = branchResults.stream()
                 .filter(result -> QueryState.SUCCESS.equals(result.getQueryState()))
                 .findFirst().orElse(branchResults.get(0));
-        boolean complete = !parseResp.isDecompositionUncertain() && branchResults.stream()
+        boolean complete = synthesisFallbackWarning == null
+                && !parseResp.isDecompositionUncertain() && branchResults.stream()
                 .allMatch(this::isResultComplete)
                 && groups.stream().allMatch(group ->
                         group.getStatus() == SubQuestionGroup.GroupStatus.SUCCEEDED
@@ -970,7 +1023,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         branchResults.stream().filter(result -> result != primary).forEach(relatedResults::add);
         primary.setRelatedResults(relatedResults);
         primary.setDecompositionStatus(complete ? "SUCCEEDED" : "PARTIAL");
-        primary.setDecompositionWarning(parseResp.getDecompositionWarning());
+        primary.setDecompositionWarning(StringUtils.firstNonBlank(
+                synthesisFallbackWarning, parseResp.getDecompositionWarning()));
         if (parseResp.getBizStatus() != null) {
             primary.setBizStatus(parseResp.getBizStatus());
         }
@@ -1017,14 +1071,16 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     }
 
     private QueryResult executeSubQuestion(ChatParseReq chatParseReq, Long queryId,
-            SubQuestionGroup group, SemanticParseInfo parseInfo, int dependencyDepth) {
+            SubQuestionGroup group, SemanticParseInfo parseInfo, int dependencyDepth,
+            boolean skipDataInterpret) {
         return PipelineTrace.span("EXECUTING", "SubQuestion#" + group.getSubQuestionId(),
                 "SUB_QUESTION", () -> {
                     PipelineTrace.attr("subQuestionId", group.getSubQuestionId());
                     PipelineTrace.attr("dataSetId", group.getDataSetId());
                     PipelineTrace.attr("rewrittenQuestion", group.getRewrittenQuestion());
                     QueryResult res = doExecuteSubQuestion(
-                            chatParseReq, queryId, group, parseInfo, dependencyDepth);
+                            chatParseReq, queryId, group, parseInfo, dependencyDepth,
+                            skipDataInterpret);
                     PipelineTrace.attr("decompositionStatus", res.getDecompositionStatus());
                     if (res.getQueryState() != QueryState.SUCCESS) {
                         PipelineTrace.status(TraceNode.TraceStatus.FAILED);
@@ -1036,7 +1092,8 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     }
 
     private QueryResult doExecuteSubQuestion(ChatParseReq chatParseReq, Long queryId,
-            SubQuestionGroup group, SemanticParseInfo parseInfo, int dependencyDepth) {
+            SubQuestionGroup group, SemanticParseInfo parseInfo, int dependencyDepth,
+            boolean skipDataInterpret) {
         QueryResult result;
         try {
             ChatExecuteReq executeReq = new ChatExecuteReq();
@@ -1049,6 +1106,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             executeReq.setAgentId(chatParseReq.getAgentId());
             executeReq.setAgentVersion(chatParseReq.getAgentVersion());
             executeReq.setDecompositionChild(true);
+            executeReq.setSkipDataInterpret(skipDataInterpret);
             result = execute(executeReq);
             if (result == null) {
                 result = new QueryResult();
@@ -1090,6 +1148,251 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         result.setDecompositionStatus("FAILED");
         result.setErrorMsg(errorMessage);
         return result;
+    }
+
+    private QueryResult trySynthesizeCrossDataSetResults(ChatParseReq chatParseReq,
+            ChatParseResp parseResp, CrossDataSetSynthesisSpec spec,
+            List<QueryResult> branchResults) {
+        return PipelineTrace.span("EXECUTING", "CrossDataSetSynthesis", "RULE", () -> {
+            try {
+                Map<Integer, QueryResult> bySubId = new LinkedHashMap<>();
+                for (QueryResult r : branchResults) {
+                    if (r != null && r.getSubQuestionId() != null) {
+                        bySubId.put(r.getSubQuestionId(), r);
+                    }
+                }
+                List<CrossDataSetFederationExecutor.FetchTableBundle> bundles = new ArrayList<>();
+                for (CrossDataSetSynthesisSpec.FetchTableSpec tableSpec : spec.getTables()) {
+                    QueryResult qr = bySubId.get(tableSpec.getSubQuestionId());
+                    if (qr == null || qr.getQueryState() != QueryState.SUCCESS) {
+                        PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                        PipelineTrace.summary("上游 FETCH 子表#" + tableSpec.getSubQuestionId()
+                                + " 未成功，降级为并列展示");
+                        return null;
+                    }
+                    SchemaElement joinDim = resolveJoinDimensionSchema(
+                            tableSpec.getDataSetId(), tableSpec.getJoinKey());
+                    DatabaseResp physicalDb = resolveSingleDatabaseForDataSet(
+                            tableSpec.getDataSetId());
+                    bundles.add(CrossDataSetFederationExecutor.FetchTableBundle.builder()
+                            .tableSpec(tableSpec)
+                            .queryResult(qr)
+                            .joinDimension(joinDim)
+                            .physicalDatabase(physicalDb)
+                            .physicalSql(qr.getQuerySql())
+                            .build());
+                }
+
+                Agent agent = resolveAgent(chatParseReq.getAgentId(), chatParseReq.getAgentVersion());
+                ChatModelConfig modelConfig = resolveSynthesisModelConfig(agent);
+                String executionMode = resolveParserParam(
+                        ParserConfig.CROSS_DATASET_EXECUTION_MODE,
+                        ParserConfig.CROSS_DATASET_MODE_AUTO);
+                int maxFetchRows = resolveParserIntParam(
+                        ParserConfig.CROSS_DATASET_MAX_FETCH_ROWS,
+                        CrossDataSetFederationExecutor.DEFAULT_MAX_FETCH_ROWS);
+                int l2MaxCard = resolveParserIntParam(
+                        ParserConfig.CROSS_DATASET_BRIDGE_L2_MAX_CARDINALITY,
+                        com.tencent.supersonic.chat.server.executor.cross.CrossDataSetEntityBridge
+                                .DEFAULT_L2_MAX_CARDINALITY);
+                DatabaseService databaseService = getBeanSafely(DatabaseService.class);
+
+                CrossDataSetFederationExecutor.SynthesisOutcome outcome =
+                        crossDataSetFederationExecutor.execute(
+                                chatParseReq.getAgentId(), parseResp.getQueryId(), spec, bundles,
+                                modelConfig, databaseService, executionMode, maxFetchRows, l2MaxCard);
+
+                QueryResult synthesized = outcome.getQueryResult();
+                synthesized.setRelatedResults(new ArrayList<>(branchResults));
+                synthesized.setDecompositionStatus("SUCCEEDED");
+                synthesized.setDecompositionWarning(parseResp.getDecompositionWarning());
+                if (parseResp.getBizStatus() != null) {
+                    synthesized.setBizStatus(parseResp.getBizStatus());
+                }
+
+                // Run DataInterpretProcessor ONCE on the final synthesized result
+                runInterpretOnSynthesizedResult(chatParseReq, parseResp, agent, synthesized);
+
+                PipelineTrace.attr("executionPath", outcome.getExecutionPath());
+                PipelineTrace.attr("rowCount", synthesized.getQueryResults() == null
+                        ? 0 : synthesized.getQueryResults().size());
+                if (StringUtils.isNotBlank(outcome.getAlignmentSummary())) {
+                    PipelineTrace.attr("alignmentSummary", outcome.getAlignmentSummary());
+                }
+                PipelineTrace.sql("跨数据集联邦联算 SQL", outcome.getSynthesisSql());
+                PipelineTrace.summary("跨数据集联算完成 (" + outcome.getExecutionPath() + ") · "
+                        + (synthesized.getQueryResults() == null ? 0 : synthesized.getQueryResults().size())
+                        + " 行");
+                return synthesized;
+            } catch (Exception e) {
+                log.warn("Cross-dataset synthesis failed; gracefully degrading to parallel results", e);
+                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                PipelineTrace.summary("跨数据集联算失败，降级为并列结果: " + e.getMessage());
+                return null;
+            }
+        });
+    }
+
+    private void runInterpretOnSynthesizedResult(ChatParseReq chatParseReq,
+            ChatParseResp parseResp, Agent agent, QueryResult synthesized) {
+        if (agent == null || synthesized == null) {
+            return;
+        }
+        ChatExecuteReq synthExecReq = new ChatExecuteReq();
+        synthExecReq.setQueryId(parseResp.getQueryId());
+        synthExecReq.setParseId(1);
+        synthExecReq.setQueryText(chatParseReq.getQueryText());
+        synthExecReq.setChatId(chatParseReq.getChatId());
+        synthExecReq.setAgentId(chatParseReq.getAgentId());
+        synthExecReq.setAgentVersion(chatParseReq.getAgentVersion());
+        synthExecReq.setUser(chatParseReq.getUser() == null
+                ? User.getDefaultUser() : chatParseReq.getUser());
+        synthExecReq.setSaveAnswer(chatParseReq.isSaveAnswer());
+        synthExecReq.setStreamingResult(false);
+
+        ExecuteContext synthCtx = new ExecuteContext(synthExecReq);
+        synthCtx.setAgent(agent);
+        synthCtx.setParseInfo(synthesized.getChatContext());
+        synthCtx.setResponse(synthesized);
+        for (ExecuteResultProcessor processor : executeResultProcessors) {
+            if (processor instanceof DataInterpretProcessor) {
+                PipelineTrace.runSpi("POST_PROCESS", processor,
+                        () -> processor.accept(synthCtx),
+                        () -> processor.process(synthCtx));
+            }
+        }
+    }
+
+    private ChatModelConfig resolveSynthesisModelConfig(Agent agent) {
+        if (agent == null || agent.getChatAppConfig() == null) {
+            return null;
+        }
+        for (String key : Arrays.asList(
+                OnePassSCSqlGenStrategy.APP_KEY,
+                NL2SQLParser.APP_KEY_QUERY_PLANNER,
+                NL2SQLParser.APP_KEY_QUERY_DECOMPOSE)) {
+            ChatApp app = agent.getChatAppConfig().get(key);
+            if (app != null && app.getChatModelConfig() != null) {
+                return app.getChatModelConfig();
+            }
+        }
+        return agent.getChatAppConfig().values().stream()
+                .filter(app -> app != null && app.getChatModelConfig() != null)
+                .map(ChatApp::getChatModelConfig)
+                .findFirst().orElse(null);
+    }
+
+    private SchemaElement resolveJoinDimensionSchema(Long dataSetId, String joinKey) {
+        if (dataSetId == null || StringUtils.isBlank(joinKey)) {
+            return null;
+        }
+        try {
+            if (semanticLayerService == null) {
+                return null;
+            }
+            DataSetSchema schema = semanticLayerService.getDataSetSchema(dataSetId);
+            if (schema == null || CollectionUtils.isEmpty(schema.getDimensions())) {
+                return null;
+            }
+            String lower = joinKey.trim().toLowerCase(Locale.ROOT);
+            for (SchemaElement dim : schema.getDimensions()) {
+                if (dim == null) {
+                    continue;
+                }
+                if (lower.equalsIgnoreCase(StringUtils.trimToEmpty(dim.getName()))
+                        || lower.equalsIgnoreCase(StringUtils.trimToEmpty(dim.getBizName()))) {
+                    return dim;
+                }
+                if (!CollectionUtils.isEmpty(dim.getAlias()) && dim.getAlias().stream()
+                        .anyMatch(a -> lower.equalsIgnoreCase(StringUtils.trimToEmpty(a)))) {
+                    return dim;
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not resolve join dimension schema for dataSetId={}", dataSetId, e);
+        }
+        return null;
+    }
+
+    private DatabaseResp resolveSingleDatabaseForDataSet(Long dataSetId) {
+        if (dataSetId == null) {
+            return null;
+        }
+        try {
+            DataSetService dsService = getBeanSafely(DataSetService.class);
+            ModelService modelService = getBeanSafely(ModelService.class);
+            DatabaseService dbService = getBeanSafely(DatabaseService.class);
+            if (dsService == null || modelService == null || dbService == null) {
+                return null;
+            }
+            com.tencent.supersonic.headless.api.pojo.response.DataSetResp ds =
+                    dsService.getDataSet(dataSetId);
+            if (ds == null || ds.getDataSetDetail() == null
+                    || CollectionUtils.isEmpty(ds.getDataSetDetail().getDataSetModelConfigs())) {
+                return null;
+            }
+            Long dbId = null;
+            for (com.tencent.supersonic.headless.api.pojo.DataSetModelConfig cfg :
+                    ds.getDataSetDetail().getDataSetModelConfigs()) {
+                if (cfg == null || cfg.getId() == null) {
+                    continue;
+                }
+                com.tencent.supersonic.headless.api.pojo.response.ModelResp model =
+                        modelService.getModel(cfg.getId());
+                if (model == null || model.getDatabaseId() == null) {
+                    return null;
+                }
+                if (dbId == null) {
+                    dbId = model.getDatabaseId();
+                } else if (!dbId.equals(model.getDatabaseId())) {
+                    return null;
+                }
+            }
+            return dbId == null ? null : dbService.getDatabase(dbId);
+        } catch (Exception e) {
+            log.debug("Could not resolve physical database for dataSetId={}", dataSetId, e);
+            return null;
+        }
+    }
+
+    private String resolveParserParam(com.tencent.supersonic.common.pojo.Parameter param,
+            String defaultVal) {
+        try {
+            ParserConfig cfg = getBeanSafely(ParserConfig.class);
+            if (cfg != null) {
+                String v = cfg.getParameterValue(param);
+                if (StringUtils.isNotBlank(v)) {
+                    return v.trim();
+                }
+            }
+        } catch (Exception ignored) {
+            // fallback
+        }
+        return defaultVal;
+    }
+
+    private int resolveParserIntParam(com.tencent.supersonic.common.pojo.Parameter param,
+            int defaultVal) {
+        String raw = resolveParserParam(param, null);
+        if (StringUtils.isNotBlank(raw)) {
+            try {
+                int parsed = Integer.parseInt(raw);
+                if (parsed > 0) {
+                    return parsed;
+                }
+            } catch (NumberFormatException ignored) {
+                // fallback
+            }
+        }
+        return defaultVal;
+    }
+
+    private <T> T getBeanSafely(Class<T> clazz) {
+        try {
+            return ContextUtils.getBean(clazz);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private List<QueryResult> executePendingSubQuestions(ChatParseReq parentRequest,

@@ -14,6 +14,8 @@ public class SubQuestionGroup implements Serializable {
     private Long dataSetId;
     private Integer dependsOn;
     private String dependencySlot;
+    private String role;
+    private String joinKey;
     private GroupStatus status;
     private String errorMsg;
     private List<SemanticParseInfo> candidateParses = Lists.newArrayList();

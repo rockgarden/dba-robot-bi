@@ -7,7 +7,6 @@ import com.tencent.supersonic.common.util.ContextUtils;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.HashMap;
@@ -15,9 +14,10 @@ import java.util.Map;
 
 public class ModelProvider {
 
-    public static final ChatModelConfig DEMO_CHAT_MODEL = ChatModelConfig.builder()
-            .provider("OPEN_AI").baseUrl("http://211.90.243.162:8301/v1").apiKey("hzjtj2026Eastc0m")
-            .modelName("Qwen3.5-35B-A3B").temperature(0.0).timeOut(60L).build();
+    public static final ChatModelConfig DEMO_CHAT_MODEL = ChatModelConfig.builder().provider("OPEN_AI")
+            .baseUrl("http://127.0.0.1:7659/v1")
+            .apiKey("a01896ab981a9adc180287d1af9f06979965aaa8485266266b04132427bb0f25").modelName("qwen3.5-9b-8bit")
+            .temperature(0.0).timeOut(60L).build();
 
     private static final Map<String, ModelFactory> factories = new HashMap<>();
 
@@ -39,8 +39,7 @@ public class ModelProvider {
             return modelFactory.createChatModel(modelConfig);
         }
 
-        throw new RuntimeException(
-                "Unsupported ChatLanguageModel provider: " + modelConfig.getProvider());
+        throw new RuntimeException("Unsupported ChatLanguageModel provider: " + modelConfig.getProvider());
     }
 
     public static StreamingChatLanguageModel getChatStreamingModel(ChatModelConfig modelConfig) {
@@ -53,8 +52,7 @@ public class ModelProvider {
             return modelFactory.createChatStreamingModel(modelConfig);
         }
 
-        throw new RuntimeException(
-                "Unsupported ChatLanguageModel provider: " + modelConfig.getProvider());
+        throw new RuntimeException("Unsupported ChatLanguageModel provider: " + modelConfig.getProvider());
     }
 
     public static EmbeddingModel getEmbeddingModel() {
@@ -63,8 +61,7 @@ public class ModelProvider {
 
     public static EmbeddingModel getEmbeddingModel(EmbeddingModelConfig embeddingModel) {
         if (embeddingModel == null || StringUtils.isBlank(embeddingModel.getProvider())) {
-            EmbeddingModelParameterConfig parameterConfig =
-                    ContextUtils.getBean(EmbeddingModelParameterConfig.class);
+            EmbeddingModelParameterConfig parameterConfig = ContextUtils.getBean(EmbeddingModelParameterConfig.class);
             embeddingModel = parameterConfig.convert();
         }
         ModelFactory modelFactory = factories.get(embeddingModel.getProvider().toUpperCase());
@@ -72,7 +69,6 @@ public class ModelProvider {
             return modelFactory.createEmbeddingModel(embeddingModel);
         }
 
-        throw new RuntimeException(
-                "Unsupported EmbeddingModel provider: " + embeddingModel.getProvider());
+        throw new RuntimeException("Unsupported EmbeddingModel provider: " + embeddingModel.getProvider());
     }
 }

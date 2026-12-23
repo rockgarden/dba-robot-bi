@@ -47,7 +47,8 @@ public class S2MultiDataSetQueryDemo extends S2BaseDemo {
         datasetTool.setId("1");
         datasetTool.setType(AgentToolType.DATASET);
         List<Long> dataSetIds = dataSetService.getDataSets(
-                Lists.newArrayList("超音数数据集", "企业数据集", "歌手数据集"), defaultUser).stream()
+                Lists.newArrayList("超音数数据集", "企业数据集", "歌手数据集", S2DeptBudgetDemo.DATASET_NAME),
+                defaultUser).stream()
                 .map(dataSet -> dataSet == null ? null : dataSet.getId())
                 .filter(id -> id != null).collect(Collectors.toList());
         datasetTool.setDataSetIds(dataSetIds);
@@ -72,9 +73,65 @@ public class S2MultiDataSetQueryDemo extends S2BaseDemo {
 
     @Override
     protected boolean checkNeedToRun() {
-        List<String> agentNames = agentService.getAgents().stream()
-                .map(agent -> agent.getName()).collect(Collectors.toList());
-        return !agentNames.contains(AGENT_NAME);
+        List<Agent> agents = agentService.getAgents();
+        for (Agent existing : agents) {
+            if (AGENT_NAME.equals(existing.getName())) {
+                ensureDeptBudgetDataSetAttached(existing);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void ensureDeptBudgetDataSetAttached(Agent existing) {
+        try {
+            List<Long> budgetIds = dataSetService.getDataSets(
+                    Lists.newArrayList(S2DeptBudgetDemo.DATASET_NAME), defaultUser).stream()
+                    .map(ds -> ds == null ? null : ds.getId())
+                    .filter(id -> id != null)
+                    .collect(Collectors.toList());
+            if (budgetIds.isEmpty() || existing.getToolConfig() == null) {
+                return;
+            }
+            Long budgetId = budgetIds.get(0);
+            JSONObject toolConfigJson = JSONObject.parseObject(existing.getToolConfig());
+            if (toolConfigJson == null) {
+                return;
+            }
+            com.alibaba.fastjson.JSONArray tools = toolConfigJson.getJSONArray("tools");
+            if (tools == null) {
+                return;
+            }
+            boolean updated = false;
+            for (int i = 0; i < tools.size(); i++) {
+                JSONObject toolObj = tools.getJSONObject(i);
+                if (toolObj != null && "DATASET".equalsIgnoreCase(toolObj.getString("type"))) {
+                    com.alibaba.fastjson.JSONArray ids = toolObj.getJSONArray("dataSetIds");
+                    if (ids != null) {
+                        boolean exists = false;
+                        for (int j = 0; j < ids.size(); j++) {
+                            if (budgetId.equals(ids.getLong(j))) {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists) {
+                            ids.add(budgetId);
+                            updated = true;
+                        }
+                    }
+                }
+            }
+            if (updated) {
+                existing.setToolConfig(toolConfigJson.toJSONString());
+                agentService.updateAgent(existing, defaultUser);
+                log.info("Attached {} (id={}) to existing agent '{}'",
+                        S2DeptBudgetDemo.DATASET_NAME, budgetId, AGENT_NAME);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to auto-attach {} to existing agent '{}': {}",
+                    S2DeptBudgetDemo.DATASET_NAME, AGENT_NAME, e.getMessage());
+        }
     }
 
 }

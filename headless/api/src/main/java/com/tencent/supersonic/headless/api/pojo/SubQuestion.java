@@ -15,6 +15,10 @@ public class SubQuestion implements Serializable {
     private String rewrittenQuestion;
     private Integer dependsOn;
     private String dependencySlot;
+    /** Optional role in multi-step plan: null/"INDEPENDENT" or "FETCH" (input to cross-dataset synthesis). */
+    private String role;
+    /** Optional alignment dimension name in this dataset when role="FETCH". */
+    private String joinKey;
     private String cannotAnswerReason;
     private QueryFilters queryFilters;
     private List<SubQuestion> pendingSubQuestions = Lists.newArrayList();

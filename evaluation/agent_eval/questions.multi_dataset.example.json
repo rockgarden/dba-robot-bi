@@ -379,6 +379,112 @@
           }
         }
       ]
+    },
+    {
+      "dataset": "跨数据集联邦联算",
+      "questions": [
+        {
+          "id": "XDS-01",
+          "question": "统计各部门的年度预算和超音数总访问次数，并计算每个部门的单次访问平均预算（年度预算除以访问次数）",
+          "tags": ["cross-join", "multi-dataset", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "rows": [
+              {
+                "dept": "人力资源部",
+                "annual_budget": 120.0,
+                "pv": 80,
+                "budget_per_pv": 1.5
+              },
+              {
+                "dept": "销售部",
+                "annual_budget": 320.0,
+                "pv": 161,
+                "budget_per_pv": 1.9876
+              },
+              {
+                "dept": "市场部",
+                "annual_budget": 340.0,
+                "pv": 169,
+                "budget_per_pv": 2.0118
+              },
+              {
+                "dept": "战略部",
+                "annual_budget": 200.0,
+                "pv": 101,
+                "budget_per_pv": 1.9802
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "ordered": false,
+              "allow_extra_columns": true,
+              "rel_tol": 0.02
+            },
+            "semantic_rubric": "应跨部门预算数据集（中文部门名）与超音数数据集（英文部门名）完成实体自动对齐（人力资源部↔HR、销售部↔sales、市场部↔marketing、战略部↔strategy），准确输出 4 个部门的年度预算、访问次数及单次访问平均预算，并在解读中说明实体对齐关系。"
+          }
+        },
+        {
+          "id": "XDS-02",
+          "question": "按部门对比年度预算、编制人数和超音数访问用户数，按年度预算从高到低排序",
+          "tags": ["cross-join", "multi-dataset", "gt"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "rows": [
+              {
+                "dept": "市场部",
+                "annual_budget": 340.0,
+                "headcount": 18,
+                "uv": 2
+              },
+              {
+                "dept": "销售部",
+                "annual_budget": 320.0,
+                "headcount": 20,
+                "uv": 2
+              },
+              {
+                "dept": "战略部",
+                "annual_budget": 200.0,
+                "headcount": 12,
+                "uv": 1
+              },
+              {
+                "dept": "人力资源部",
+                "annual_budget": 120.0,
+                "headcount": 10,
+                "uv": 1
+              }
+            ],
+            "compare": {
+              "mode": "auto",
+              "ordered": true,
+              "allow_extra_columns": true
+            },
+            "semantic_rubric": "应跨部门预算数据集与超音数数据集完成 4 个部门的中英文对齐，按年度预算降序返回市场部(340/18/2)、销售部(320/20/2)、战略部(200/12/1)、人力资源部(120/10/1)。"
+          }
+        },
+        {
+          "id": "XDS-03",
+          "question": "统计各部门的年度预算以及各部门近一年各页面的超音数访问次数合计",
+          "tags": ["cross-join", "multi-dataset", "fanout-guard"],
+          "expected": {
+            "query_state": "SUCCESS",
+            "min_rows": 4,
+            "semantic_rubric": "跨部门预算与超音数多页面明细关联时，必须先按部门聚合访问次数或隔离 1:N 粒度，各部门年度预算总额保持 120/320/340/200 万元，严禁因 5 个页面扇出导致年度预算膨胀 5 倍。"
+          }
+        },
+        {
+          "id": "XDS-04",
+          "question": "对比2024年各公司的利润与各流派歌手的播放量之比",
+          "tags": ["cross-join", "edge", "out-of-scope"],
+          "expected": {
+            "query_state": "SHORT_CIRCUIT",
+            "biz_status": "OUT_OF_SCOPE",
+            "semantic_rubric": "企业数据集（公司）与歌手数据集（流派）无共享业务实体对齐键，应被跨库防乱连门禁诚实拦截为 OUT_OF_SCOPE/UNSUPPORTED，严禁强行笛卡尔连接。"
+          }
+        }
+      ]
     }
   ]
 }

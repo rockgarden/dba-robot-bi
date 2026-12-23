@@ -868,9 +868,11 @@ def _extract_all_rows_from_execute(execute_resp: Optional[Dict[str, Any]]) -> Li
     if isinstance(execute_resp, dict):
         if isinstance(execute_resp.get("queryResults"), list):
             rows.extend(r for r in execute_resp["queryResults"] if isinstance(r, dict))
-        for rel in execute_resp.get("relatedResults") or []:
-            if isinstance(rel, dict) and isinstance(rel.get("queryResults"), list):
-                rows.extend(r for r in rel["queryResults"] if isinstance(r, dict))
+        is_cross_synthesis = str(execute_resp.get("queryMode") or "").upper() == "CROSS_DATASET_SYNTHESIS"
+        if not is_cross_synthesis:
+            for rel in execute_resp.get("relatedResults") or []:
+                if isinstance(rel, dict) and isinstance(rel.get("queryResults"), list):
+                    rows.extend(r for r in rel["queryResults"] if isinstance(r, dict))
     return rows
 
 
@@ -1339,9 +1341,11 @@ def _assemble_case_record(
     if isinstance(execute_resp, dict):
         if isinstance(execute_resp.get("queryResults"), list):
             rows.extend(execute_resp["queryResults"])
-        for rel in execute_resp.get("relatedResults") or []:
-            if isinstance(rel, dict) and isinstance(rel.get("queryResults"), list):
-                rows.extend(rel["queryResults"])
+        is_cross_synthesis = str(execute_resp.get("queryMode") or "").upper() == "CROSS_DATASET_SYNTHESIS"
+        if not is_cross_synthesis:
+            for rel in execute_resp.get("relatedResults") or []:
+                if isinstance(rel, dict) and isinstance(rel.get("queryResults"), list):
+                    rows.extend(rel["queryResults"])
 
     query_mode = None
     if isinstance(execute_resp, dict) and execute_resp.get("queryMode"):

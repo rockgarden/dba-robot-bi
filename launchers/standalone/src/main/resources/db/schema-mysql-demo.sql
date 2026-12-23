@@ -121,3 +121,12 @@ CREATE TABLE IF NOT EXISTS `s2_chat_debug_trace`
     PRIMARY KEY (`id`),
     KEY `idx_debug_trace_question` (`question_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- S2DeptBudgetDemo
+CREATE TABLE IF NOT EXISTS `s2_dept_budget` (
+    `dept_name` varchar(200) NOT NULL,
+    `fiscal_year` varchar(20) NOT NULL,
+    `annual_budget` double NOT NULL,
+    `headcount` int NOT NULL,
+    PRIMARY KEY (`dept_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

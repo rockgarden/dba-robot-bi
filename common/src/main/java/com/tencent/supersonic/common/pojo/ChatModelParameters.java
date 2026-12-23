@@ -26,7 +26,7 @@ public class ChatModelParameters {
     public static final Parameter CHAT_MODEL_API_KEY = new Parameter("apiKey", "", "ApiKey", "",
             "password", MODULE_NAME, null, getApiKeyDependency());
 
-    public static final Parameter CHAT_MODEL_API_VERSION = new Parameter("apiVersion", "2024-02-01",
+    public static final Parameter CHAT_MODEL_API_VERSION = new Parameter("apiVersion", "2026-11-01",
             "ApiVersion", "", "string", MODULE_NAME, null, getApiVersionDependency());
 
     public static final Parameter CHAT_MODEL_TEMPERATURE =

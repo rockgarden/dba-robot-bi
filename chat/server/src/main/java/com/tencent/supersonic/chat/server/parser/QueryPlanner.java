@@ -233,16 +233,34 @@ class QueryPlanner {
         }
         boolean crossDataSet = multiDataSetScope
                 && hasCrossDataSetRequirement(requirement.getDescription());
-        if (crossDataSet) {
-            coverage.setState(IntentDecision.CoverageState.UNSUPPORTED);
-            coverage.setEvidence("需求需要跨数据集关联计算，当前执行器不支持，无法在一次请求内完成");
-            return coverage;
-        }
         boolean anyFallback = candidates.stream()
                 .anyMatch(DataSetCandidateInfo::isFallback);
         List<DataSetCandidateInfo> normalCandidates = candidates.stream()
                 .filter(candidate -> !candidate.isFallback())
                 .collect(Collectors.toList());
+        List<DataSetCandidateInfo> strongCandidates = normalCandidates.stream()
+                .filter(candidate -> candidate.getScore()
+                        >= INTENT_LOW_SCORE_THRESHOLD)
+                .collect(Collectors.toList());
+        if (crossDataSet) {
+            if (isCrossDataSetSynthesisEnabled()) {
+                String reqText = StringUtils.defaultString(requirement.getSource()) + " "
+                        + StringUtils.defaultString(requirement.getDescription());
+                String alignCategory = detectAlignableEntityCategory(reqText, strongCandidates);
+                if (StringUtils.isNotBlank(alignCategory)) {
+                    coverage.setState(IntentDecision.CoverageState.SUPPORTED);
+                    coverage.setSupportedDataSetIds(strongCandidates.stream()
+                            .map(DataSetCandidateInfo::getDataSetId)
+                            .collect(Collectors.toList()));
+                    coverage.setEvidence("命中跨数据集可对齐关联计算（category=" + alignCategory
+                            + "，候选数=" + strongCandidates.size() + "）");
+                    return coverage;
+                }
+            }
+            coverage.setState(IntentDecision.CoverageState.UNSUPPORTED);
+            coverage.setEvidence("需求需要跨数据集关联计算，当前执行器不支持，无法在一次请求内完成");
+            return coverage;
+        }
         // 无明确匹配依据带：所有真实候选（非 fallback）都低于"没有明确相关依据"上限时，
         // 判定为授权范围内无可用数据集；伪造的兜底候选不能算作匹配证据。
         if (CollectionUtils.isNotEmpty(normalCandidates)
@@ -254,10 +272,6 @@ class QueryPlanner {
                     + INTENT_NO_MATCH_SCORE_THRESHOLD + "，无明确匹配依据，判定为数据范围外");
             return coverage;
         }
-        List<DataSetCandidateInfo> strongCandidates = normalCandidates.stream()
-                .filter(candidate -> candidate.getScore()
-                        >= INTENT_LOW_SCORE_THRESHOLD)
-                .collect(Collectors.toList());
         if (!strongCandidates.isEmpty()) {
             coverage.setState(IntentDecision.CoverageState.SUPPORTED);
             coverage.setSupportedDataSetIds(strongCandidates.stream()
@@ -285,11 +299,170 @@ class QueryPlanner {
         String text = description.trim().toLowerCase(Locale.ROOT);
         if (text.contains("对比") || text.contains("比例") || text.contains("交叉")
                 || text.contains("关联计算") || text.contains("join")
-                || text.contains("之比") || text.contains("对比分析")) {
+                || text.contains("之比") || text.contains("对比分析")
+                || text.contains("除以")) {
             return true;
         }
         return Pattern.compile("(每一个|每个).{0,8}(和|与).{0,8}之比").matcher(text).find()
                 || Pattern.compile("(和|与).{0,8}之比").matcher(text).find();
+    }
+
+    public static boolean isCrossDataSetSynthesisEnabled() {
+        try {
+            ParserConfig config = ContextUtils.getBean(ParserConfig.class);
+            if (config != null) {
+                String value = config.getParameterValue(
+                        ParserConfig.PLANNER_CROSS_DATASET_SYNTHESIS_ENABLE);
+                if (StringUtils.isNotBlank(value)) {
+                    return Boolean.parseBoolean(value.trim());
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.debug("ParserConfig unavailable when checking cross-dataset synthesis switch");
+        }
+        return true;
+    }
+
+    /**
+     * 0ms 跨数据集可对齐维度门禁：仅当至少 2 个不同高分候选数据集共享同一实体/时间语义维度家族，
+     * 且与用户需求中的实体指向不冲突时返回该类别；否则返回 null（防无关库乱 JOIN）。
+     */
+    public static String detectAlignableEntityCategory(String requirementText,
+            List<DataSetCandidateInfo> candidates) {
+        if (CollectionUtils.isEmpty(candidates) || candidates.size() < 2) {
+            return null;
+        }
+        Map<String, Set<Long>> categoryToDataSetIds = new LinkedHashMap<>();
+        Map<String, Set<Long>> exactDimToDataSetIds = new LinkedHashMap<>();
+        Set<Long> distinctDataSetIds = new LinkedHashSet<>();
+        for (DataSetCandidateInfo candidate : candidates) {
+            if (candidate == null || candidate.getDataSetId() == null
+                    || candidate.getDataSetSchema() == null) {
+                continue;
+            }
+            Long dsId = candidate.getDataSetId();
+            distinctDataSetIds.add(dsId);
+            List<SchemaElement> elements = dependencyElements(candidate.getDataSetSchema());
+            for (SchemaElement element : elements) {
+                String category = classifyEntityCategory(element);
+                if (category != null) {
+                    categoryToDataSetIds.computeIfAbsent(category, k -> new LinkedHashSet<>())
+                            .add(dsId);
+                }
+                for (String term : dependencyNames(element)) {
+                    if (term.length() >= 2) {
+                        exactDimToDataSetIds.computeIfAbsent(term, k -> new LinkedHashSet<>())
+                                .add(dsId);
+                    }
+                }
+            }
+        }
+        if (distinctDataSetIds.size() < 2) {
+            return null;
+        }
+        String textLower = StringUtils.defaultString(requirementText).toLowerCase(Locale.ROOT);
+        // 优先命中需求中显式提及的共享实体类别
+        List<String> priorityOrder = Arrays.asList(
+                "DEPARTMENT", "COMPANY", "BRAND", "USER", "REGION", "TIME");
+        for (String cat : priorityOrder) {
+            Set<Long> dsIds = categoryToDataSetIds.get(cat);
+            if (dsIds != null && dsIds.size() >= 2 && isCategoryMentionedInText(cat, textLower)) {
+                return cat;
+            }
+        }
+        // 次优：若两个数据集共享精确同名维度且需求提及该维度
+        for (Map.Entry<String, Set<Long>> entry : exactDimToDataSetIds.entrySet()) {
+            if (entry.getValue().size() >= 2 && textLower.contains(entry.getKey())) {
+                return "GENERIC";
+            }
+        }
+        // 若需求未显式写出分组维度，但跨数据集共享核心业务实体且不涉及跨异类实体强拼（如公司 vs 歌手/流派），才放行
+        boolean mentionsUnrelatedPair = (textLower.contains("公司") || textLower.contains("企业"))
+                && (textLower.contains("歌手") || textLower.contains("流派") || textLower.contains("艺人"));
+        if (!mentionsUnrelatedPair) {
+            for (String cat : Arrays.asList("DEPARTMENT", "COMPANY", "BRAND", "USER")) {
+                Set<Long> dsIds = categoryToDataSetIds.get(cat);
+                if (dsIds != null && dsIds.size() >= 2) {
+                    return cat;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static String classifyEntityCategory(SchemaElement element) {
+        if (element == null) {
+            return null;
+        }
+        if (element.isPartitionTime()) {
+            return "TIME";
+        }
+        return classifyEntityCategoryByText(
+                StringUtils.defaultString(element.getName()) + " "
+                        + StringUtils.defaultString(element.getBizName()) + " "
+                        + (element.getAlias() == null ? "" : String.join(" ", element.getAlias())));
+    }
+
+    public static String classifyEntityCategoryByText(String text) {
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (lower.contains("部门") || lower.contains("department") || lower.contains("dept")) {
+            return "DEPARTMENT";
+        }
+        if (lower.contains("公司") || lower.contains("企业")
+                || lower.contains("company") || lower.contains("corp")) {
+            return "COMPANY";
+        }
+        if (lower.contains("品牌") || lower.contains("brand")) {
+            return "BRAND";
+        }
+        if (lower.contains("用户") || lower.contains("员工")
+                || lower.contains("user_name") || lower.contains("username")
+                || lower.contains("employee")) {
+            return "USER";
+        }
+        if (lower.contains("地区") || lower.contains("区域") || lower.contains("省份")
+                || lower.contains("城市") || lower.contains("region")
+                || lower.contains("area") || lower.contains("city")) {
+            return "REGION";
+        }
+        if (TIME_NAME_PATTERN.matcher(lower).find() || TIME_BIZ_NAME_PATTERN.matcher(lower).find()) {
+            return "TIME";
+        }
+        return null;
+    }
+
+    private static boolean isCategoryMentionedInText(String category, String textLower) {
+        if (StringUtils.isBlank(textLower)) {
+            return false;
+        }
+        switch (category) {
+            case "DEPARTMENT":
+                return textLower.contains("部门") || textLower.contains("department")
+                        || textLower.contains("dept");
+            case "COMPANY":
+                return textLower.contains("公司") || textLower.contains("企业")
+                        || textLower.contains("company");
+            case "BRAND":
+                return textLower.contains("品牌") || textLower.contains("brand");
+            case "USER":
+                return textLower.contains("用户") || textLower.contains("员工")
+                        || textLower.contains("user") || textLower.contains("employee");
+            case "REGION":
+                return textLower.contains("按地区") || textLower.contains("各地区")
+                        || textLower.contains("按区域") || textLower.contains("各区域")
+                        || textLower.contains("城市") || textLower.contains("省份")
+                        || textLower.contains("region");
+            case "TIME":
+                return textLower.contains("按年") || textLower.contains("各年")
+                        || textLower.contains("按月") || textLower.contains("各月")
+                        || textLower.contains("按日") || textLower.contains("每天")
+                        || textLower.contains("趋势");
+            default:
+                return false;
+        }
     }
 
     static String unwrapJsonPayload(String raw) {
@@ -787,6 +960,15 @@ class QueryPlanner {
             if (subQuestion == null) {
                 continue;
             }
+            if (StringUtils.isNotBlank(subQuestion.getRole())) {
+                String trimmedRole = subQuestion.getRole().trim().toUpperCase(Locale.ROOT);
+                subQuestion.setRole("FETCH".equals(trimmedRole) ? "FETCH" : null);
+            }
+            if (StringUtils.isNotBlank(subQuestion.getJoinKey())) {
+                subQuestion.setJoinKey(subQuestion.getJoinKey().trim());
+            } else {
+                subQuestion.setJoinKey(null);
+            }
             if (subQuestion.getDependsOn() != null
                     && StringUtils.isNotBlank(subQuestion.getRewrittenQuestion())) {
                 subQuestion.setRewrittenQuestion(
@@ -884,6 +1066,51 @@ class QueryPlanner {
             } else if (StringUtils.isNotBlank(subQuestion.getDependencySlot())
                     || subQuestion.getRewrittenQuestion().contains("{{slot}}")) {
                 return "slot specified without a dependency";
+            }
+            if ("FETCH".equalsIgnoreCase(subQuestion.getRole())) {
+                if (subQuestion.getDependsOn() != null) {
+                    subQuestion.setRole(null);
+                    subQuestion.setJoinKey(null);
+                } else {
+                    DataSetSchema fetchSchema = candidates.stream()
+                            .filter(candidate -> Objects.equals(candidate.getDataSetId(),
+                                    subQuestion.getDataSetId()) && candidate.getDataSetSchema() != null)
+                            .map(DataSetCandidateInfo::getDataSetSchema).findFirst().orElse(null);
+                    String resolvedJoinKey = resolveValidFetchJoinKey(
+                            subQuestion.getJoinKey(), fetchSchema);
+                    if (StringUtils.isNotBlank(resolvedJoinKey)) {
+                        subQuestion.setJoinKey(resolvedJoinKey);
+                    } else if (fetchSchema != null
+                            && !CollectionUtils.isEmpty(dependencyElements(fetchSchema))) {
+                        subQuestion.setRole(null);
+                        subQuestion.setJoinKey(null);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String resolveValidFetchJoinKey(String rawJoinKey, DataSetSchema schema) {
+        if (StringUtils.isBlank(rawJoinKey) || schema == null) {
+            return rawJoinKey;
+        }
+        List<SchemaElement> elements = dependencyElements(schema);
+        if (CollectionUtils.isEmpty(elements)) {
+            return rawJoinKey;
+        }
+        String keyLower = rawJoinKey.trim().toLowerCase(Locale.ROOT);
+        for (SchemaElement element : elements) {
+            if (dependencyNames(element).contains(keyLower)) {
+                return StringUtils.defaultIfBlank(element.getName(), rawJoinKey);
+            }
+        }
+        String category = classifyEntityCategoryByText(rawJoinKey);
+        if (category != null) {
+            for (SchemaElement element : elements) {
+                if (category.equals(classifyEntityCategory(element))) {
+                    return StringUtils.defaultIfBlank(element.getName(), rawJoinKey);
+                }
             }
         }
         return null;
@@ -1241,7 +1468,7 @@ class QueryPlanner {
     }
 
     @SuppressWarnings("unchecked")
-    static <T> List<T> runWithConcurrency(List<Supplier<T>> tasks, Executor executor,
+    public static <T> List<T> runWithConcurrency(List<Supplier<T>> tasks, Executor executor,
             int maxConcurrency) {
         if (CollectionUtils.isEmpty(tasks)) {
             return Collections.emptyList();
@@ -1288,7 +1515,7 @@ class QueryPlanner {
 
     static Runnable withMdc(Runnable runnable) {
         Map<String, String> callerMdc = MDC.getCopyOfContextMap();
-        Runnable scopedRunnable = PromptScopeContext.wrap(runnable);
+        Runnable scopedRunnable = PipelineTrace.wrap(PromptScopeContext.wrap(runnable));
         return () -> {
             Map<String, String> previousMdc = MDC.getCopyOfContextMap();
             if (callerMdc != null) {
@@ -1743,7 +1970,20 @@ class QueryPlanner {
                     parseContext.getIntentResult());
             String unsupportedRequirementSummary = parser.buildUnsupportedRequirementSummary(
                     parseContext.getIntentResult());
-            Prompt prompt = parser.buildDecomposePrompt(decomposeApp.getPrompt(),
+            String decomposeInstruction = decomposeApp.getPrompt();
+            if (candidates.size() >= 2 && isCrossDataSetSynthesisEnabled()
+                    && StringUtils.isNotBlank(decomposeInstruction)
+                    && !decomposeInstruction.contains("role=\"FETCH\"")) {
+                String crossRule = "\n【跨数据集联合计算规则】：若用户需要对多个数据集的指标做跨数据集对比、比率计算（如 A 除以 B）或联合排序，请将各数据集的数据拉取拆为并行子问题（dependsOn=null），并在每项附加 role=\"FETCH\" 与 joinKey=\"<本数据集真实存在的共享对齐维度名>\"，确保 rewrittenQuestion 显式要求按该对齐维度分组输出全部明细（切勿在单个数据集子问题内虚构另一数据集的指标或除法计算）；互不相关的并列问题无需填 role/joinKey。";
+                if (decomposeInstruction.contains("用户问题：")) {
+                    decomposeInstruction = decomposeInstruction.replace("用户问题：", crossRule + "\n用户问题：");
+                } else if (decomposeInstruction.contains("User Question:")) {
+                    decomposeInstruction = decomposeInstruction.replace("User Question:", crossRule + "\nUser Question:");
+                } else {
+                    decomposeInstruction = decomposeInstruction + crossRule;
+                }
+            }
+            Prompt prompt = parser.buildDecomposePrompt(decomposeInstruction,
                     queryNLReq.getQueryText(), candidateSummary,
                     requirementCoverageSummary, unsupportedRequirementSummary);
             if (prompt.text().length() > NL2SQLParser.MAX_DECOMPOSE_PROMPT_LENGTH) {

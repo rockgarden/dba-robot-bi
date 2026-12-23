@@ -98,9 +98,9 @@ public class DemoSupport {
             return chatModels.get(0);
         }
         ChatModel chatModel = new ChatModel();
-        chatModel.setName("OpenAI模型DEMO");
+        chatModel.setName("Local LLM");
         chatModel.setDescription(
-                "由langchain4j社区提供仅用于体验(单次请求最大token数1000), 正式使用请切换大模型");
+                "本地私有化部署LLM。");
         chatModel.setConfig(ModelProvider.DEMO_CHAT_MODEL);
         if (StringUtils.isNotBlank(environment.getProperty("OPENAI_BASE_URL"))) {
             chatModel.getConfig().setBaseUrl(environment.getProperty("OPENAI_BASE_URL"));

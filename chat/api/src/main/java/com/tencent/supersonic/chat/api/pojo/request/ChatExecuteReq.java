@@ -22,4 +22,6 @@ public class ChatExecuteReq {
     private boolean saveAnswer;
     private boolean streamingResult;
     private boolean decompositionChild;
+    /** Skip DataInterpretProcessor for intermediate FETCH subqueries feeding cross-dataset synthesis. */
+    private boolean skipDataInterpret;
 }

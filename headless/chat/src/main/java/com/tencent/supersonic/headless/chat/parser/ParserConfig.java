@@ -117,6 +117,37 @@ public class ParserConfig extends ParameterConfig {
             "当原S2SQL无Schema及语义违规且已包含用户问题显式提及的指标时，禁止修正器将其替换为问题未提及的其他指标",
             "bool", "语义解析配置");
 
+    public static final String CROSS_DATASET_MODE_AUTO = "AUTO";
+    public static final String CROSS_DATASET_MODE_DUCKDB_MEMORY = "DUCKDB_MEMORY";
+    public static final String CROSS_DATASET_MODE_PG_CTE_PUSHDOWN = "PG_CTE_PUSHDOWN";
+
+    public static final Parameter PLANNER_CROSS_DATASET_SYNTHESIS_ENABLE = new Parameter(
+            "s2.parser.planner.cross-dataset-synthesis.enable", "true",
+            "是否开启跨数据集联邦关联计算",
+            "当多个高分数据集存在可对齐的业务实体或时间维度时，允许拆解并发拉取各子表并执行跨数据集对齐与联合计算",
+            "bool", "语义解析配置");
+
+    public static final Parameter CROSS_DATASET_EXECUTION_MODE = new Parameter(
+            "s2.parser.cross-dataset.execution-mode", CROSS_DATASET_MODE_AUTO,
+            "跨数据集联邦联算执行模式",
+            "AUTO: 智能选择同PG数据源CTE直推或沙箱DuckDB内存联算; DUCKDB_MEMORY: 统一使用沙箱DuckDB(PG方言)内存联算; "
+                    + "PG_CTE_PUSHDOWN: 同PG实例优先下推原生CTE单次执行",
+            "list", "语义解析配置",
+            Lists.newArrayList(CROSS_DATASET_MODE_AUTO, CROSS_DATASET_MODE_DUCKDB_MEMORY,
+                    CROSS_DATASET_MODE_PG_CTE_PUSHDOWN));
+
+    public static final Parameter CROSS_DATASET_MAX_FETCH_ROWS = new Parameter(
+            "s2.parser.cross-dataset.max-fetch-rows", "5000",
+            "跨数据集单子表内存联算最大行数",
+            "保护JVM与沙箱内存安全，单子查询结果超过该行数时拒绝内存联算并降级展示",
+            "number", "语义解析配置");
+
+    public static final Parameter CROSS_DATASET_BRIDGE_L2_MAX_CARDINALITY = new Parameter(
+            "s2.parser.cross-dataset.bridge-l2-max-cardinality", "50",
+            "跨域实体对齐L2残余值基数上限",
+            "仅当两侧未匹配对齐键去重值个数均不超过该上限时触发百token批量LLM等价确认，高基数列自动退回L1确定性对齐",
+            "number", "语义解析配置");
+
     @Override
     public List<Parameter> getSysParameters() {
         return Lists.newArrayList(PARSER_LINKING_VALUE_ENABLE, PARSER_RULE_CORRECTOR_ENABLE,
@@ -125,6 +156,8 @@ public class ParserConfig extends ParameterConfig {
                 INTENT_ANALYSIS_TIMEOUT_SECONDS, PARSER_SCHEMA_VALIDATE_RETRY_ENABLE,
                 NO_MATCH_DATASET_REJECT_ENABLE, AGENT_TOP1_FALLBACK_ENABLE,
                 SUBQUESTION_MAX_CONCURRENCY, PARSER_CANDIDATE_STRATEGY,
-                PLANNER_FAST_GATE_ENABLE, CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE);
+                PLANNER_FAST_GATE_ENABLE, CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE,
+                PLANNER_CROSS_DATASET_SYNTHESIS_ENABLE, CROSS_DATASET_EXECUTION_MODE,
+                CROSS_DATASET_MAX_FETCH_ROWS, CROSS_DATASET_BRIDGE_L2_MAX_CARDINALITY);
     }
 }

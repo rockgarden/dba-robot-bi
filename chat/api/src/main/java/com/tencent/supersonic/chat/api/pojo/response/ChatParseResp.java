@@ -3,6 +3,7 @@ package com.tencent.supersonic.chat.api.pojo.response;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.common.collect.Lists;
 import com.tencent.supersonic.chat.api.pojo.IntentDecision;
+import com.tencent.supersonic.headless.api.pojo.CrossDataSetSynthesisSpec;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.common.pojo.Text2SQLExemplar;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
@@ -43,6 +44,8 @@ public class ChatParseResp {
     private IntentDecision.ClarificationInfo clarification;
     /** 逐需求覆盖判定明细 */
     private List<IntentDecision.RequirementCoverage> requirementCoverages = Lists.newArrayList();
+    /** 跨数据集联邦联算计划（仅多数据集关联计算时非空） */
+    private CrossDataSetSynthesisSpec crossDataSetSynthesisSpec;
     public ChatParseResp(Long queryId) {
         this.queryId = queryId;
     }

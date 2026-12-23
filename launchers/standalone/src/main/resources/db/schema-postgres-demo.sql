@@ -119,3 +119,11 @@ CREATE TABLE IF NOT EXISTS s2_chat_debug_trace (
     create_time timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_debug_trace_question ON s2_chat_debug_trace (question_id);
+
+-- S2DeptBudgetDemo
+CREATE TABLE IF NOT EXISTS s2_dept_budget (
+    dept_name varchar(200) NOT NULL PRIMARY KEY,
+    fiscal_year varchar(20) NOT NULL,
+    annual_budget double precision NOT NULL,
+    headcount integer NOT NULL
+);

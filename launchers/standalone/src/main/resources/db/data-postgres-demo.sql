@@ -1089,3 +1089,9 @@ insert into brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_
 insert into brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_138',13800000000, 3800000000,20,10);
 insert into brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_139',13900000000, 3900000000,60,70);
 insert into brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_140',14000000000, 4000000000,80,100);
+
+-- S2DeptBudgetDemo
+INSERT INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('人力资源部', '2026', 120.0, 10) ON CONFLICT (dept_name) DO NOTHING;
+INSERT INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('销售部', '2026', 320.0, 20) ON CONFLICT (dept_name) DO NOTHING;
+INSERT INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('市场部', '2026', 340.0, 18) ON CONFLICT (dept_name) DO NOTHING;
+INSERT INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('战略部', '2026', 200.0, 12) ON CONFLICT (dept_name) DO NOTHING;

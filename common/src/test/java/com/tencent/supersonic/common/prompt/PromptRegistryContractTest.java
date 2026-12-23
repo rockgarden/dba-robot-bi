@@ -33,6 +33,8 @@ class PromptRegistryContractTest {
             "DATA_INTERPRETER",
             "REWRITE_ERROR_MESSAGE",
             "MEMORY_REVIEW",
+            "ENTITY_BRIDGE_MATCH",
+            "CROSS_DATASET_SYNTHESIS",
             // Mapper (5)
             "DATASET_MATCH",
             "DECOMPOSE_DATASET_MATCH",

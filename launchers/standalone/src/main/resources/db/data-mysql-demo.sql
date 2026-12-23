@@ -1092,3 +1092,9 @@ INSERT INTO brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_
 INSERT INTO brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_138',13800000000, 3800000000,20,10);
 INSERT INTO brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_139',13900000000, 3900000000,60,70);
 INSERT INTO brand_revenue(year_time,brand_id,revenue,profit,revenue_growth_year_on_year,profit_growth_year_on_year) VALUES ('2024','item_brand_13_140',14000000000, 4000000000,80,100);
+
+-- S2DeptBudgetDemo
+INSERT IGNORE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('人力资源部', '2026', 120.0, 10);
+INSERT IGNORE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('销售部', '2026', 320.0, 20);
+INSERT IGNORE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('市场部', '2026', 340.0, 18);
+INSERT IGNORE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('战略部', '2026', 200.0, 12);

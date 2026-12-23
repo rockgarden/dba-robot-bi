@@ -6,6 +6,12 @@ MERGE INTO s2_user_department (user_name, department) values ('john','strategy')
 MERGE INTO s2_user_department (user_name, department) values ('alice','sales');
 MERGE INTO s2_user_department (user_name, department) values ('dean','marketing');
 
+-------S2DeptBudgetDemo
+MERGE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('人力资源部', '2026', 120.0, 10);
+MERGE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('销售部', '2026', 320.0, 20);
+MERGE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('市场部', '2026', 340.0, 18);
+MERGE INTO s2_dept_budget (dept_name, fiscal_year, annual_budget, headcount) VALUES ('战略部', '2026', 200.0, 12);
+
 INSERT INTO s2_pv_uv_statis (imp_date, user_name, page) VALUES (CURRENT_DATE(), 'lucy', 'p1');
 INSERT INTO s2_pv_uv_statis (imp_date, user_name, page) VALUES (CURRENT_DATE(), 'jack', 'p1');
 INSERT INTO s2_pv_uv_statis (imp_date, user_name, page) VALUES (CURRENT_DATE(), 'lucy', 'p4');

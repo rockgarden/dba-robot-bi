@@ -125,3 +125,13 @@ CREATE TABLE IF NOT EXISTS `s2_chat_debug_trace`
     PRIMARY KEY (`id`)
 );
 CREATE INDEX IF NOT EXISTS `idx_debug_trace_question` ON `s2_chat_debug_trace` (`question_id`);
+
+-------S2DeptBudgetDemo
+CREATE TABLE IF NOT EXISTS `s2_dept_budget` (
+    `dept_name` varchar(200) NOT NULL,
+    `fiscal_year` varchar(20) NOT NULL,
+    `annual_budget` DOUBLE NOT NULL,
+    `headcount` INT NOT NULL,
+    PRIMARY KEY (`dept_name`)
+);
+COMMENT ON TABLE s2_dept_budget IS 'department_budget_info';

@@ -20,7 +20,7 @@ public class OpenAiModelFactory implements ModelFactory, InitializingBean {
     public static final String DEFAULT_BASE_URL = "https://api.openai.com/v1";
     public static final String DEFAULT_MODEL_NAME = "gpt-4o-mini";
     public static final String DEFAULT_EMBEDDING_MODEL_NAME = "text-embedding-ada-002";
-    public static final String DEFAULT_API_VERSION = "2024-02-01";
+    public static final String DEFAULT_API_VERSION = "2026-11-01";
     private static final int MAX_CHAT_MODEL_CACHE_SIZE = 128;
     private static final Duration CHAT_MODEL_CACHE_EXPIRE_AFTER_ACCESS = Duration.ofMinutes(30);
 
