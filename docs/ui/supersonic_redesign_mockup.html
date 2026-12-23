@@ -7,32 +7,32 @@
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     .theme-light {
-      --s2-bg: #f4f6fa; --s2-card: #ffffff; --s2-editor-bg: #fafbfc; --s2-subtle: #f3f5f9;
-      --s2-border: #e5e8ef; --s2-fg: #1f2329; --s2-muted: #646a73;
-      --s2-primary: #1672fa; --s2-primary-fg: #ffffff; --s2-primary-soft: #edf4ff; --s2-primary-border: #b7d3ff;
-      --s2-success: #15803d; --s2-success-soft: #f0fdf4; --s2-success-border: #bbf7d0;
+      --s2-bg: #f6f5f2; --s2-card: #ffffff; --s2-editor-bg: #faf9f7; --s2-subtle: #f4f3f0;
+      --s2-border: #e6e4df; --s2-fg: #272622; --s2-muted: #6b675f;
+      --s2-primary: #0f766e; --s2-primary-fg: #ffffff; --s2-primary-soft: #effcf9; --s2-primary-border: #99e2d6;
+      --s2-success: #4d7c0f; --s2-success-soft: #f7fee7; --s2-success-border: #d9f99d;
       --s2-error: #e5484d; --s2-error-soft: #fdecec; --s2-error-border: #f5b5b7;
       --s2-warning: #b45309; --s2-warning-soft: #fffbeb; --s2-warning-border: #fde68a;
-      --s2-accent: #6e56cf; --s2-accent-soft: #f0edff; --s2-accent-border: #d9d2ff;
+      --s2-accent: #c026d3; --s2-accent-soft: #fdf0ff; --s2-accent-border: #f0c7fa;
       --fs-caption: 12px; --fs-body-s: 13px; --fs-body: 14px; --fs-title-s: 15px; --fs-title: 16px;
       --lh-tight: 1.4; --lh-body: 1.6;
-      --s2-toggle-off: #cbd5e1; --s2-shadow: 0 1px 2px rgba(15,23,42,.04); --s2-shadow-lg: 0 8px 24px rgba(15,23,42,.12);
-      --s2-overlay: rgba(15,23,42,.34);
-      --s2-line: #c9dcfb; color-scheme: light;
+      --s2-toggle-off: #cfcac1; --s2-shadow: 0 1px 2px rgba(28,25,23,.05); --s2-shadow-lg: 0 8px 24px rgba(28,25,23,.12);
+      --s2-overlay: rgba(28,25,23,.34);
+      --s2-line: #a8e6da; color-scheme: light;
     }
     .theme-dark {
-      --s2-bg: #0d1117; --s2-card: #161b22; --s2-editor-bg: #0f141b; --s2-subtle: #1c222b;
-      --s2-border: #2b3340; --s2-fg: #e6edf3; --s2-muted: #8b949e;
-      --s2-primary: #4096ff; --s2-primary-fg: #ffffff; --s2-primary-soft: rgba(64,150,255,.14); --s2-primary-border: rgba(64,150,255,.36);
-      --s2-success: #4ade80; --s2-success-soft: rgba(74,222,128,.12); --s2-success-border: rgba(74,222,128,.32);
+      --s2-bg: #151412; --s2-card: #1d1c1a; --s2-editor-bg: #171614; --s2-subtle: #242220;
+      --s2-border: #33302c; --s2-fg: #e8e6e1; --s2-muted: #948f87;
+      --s2-primary: #2dd4bf; --s2-primary-fg: #ffffff; --s2-primary-soft: rgba(45,212,191,.14); --s2-primary-border: rgba(45,212,191,.38);
+      --s2-success: #a3e635; --s2-success-soft: rgba(163,230,53,.12); --s2-success-border: rgba(163,230,53,.32);
       --s2-error: #f2666b; --s2-error-soft: rgba(242,102,107,.14); --s2-error-border: rgba(242,102,107,.36);
       --s2-warning: #fbbf24; --s2-warning-soft: rgba(251,191,36,.14); --s2-warning-border: rgba(251,191,36,.35);
-      --s2-accent: #a78bfa; --s2-accent-soft: rgba(167,139,250,.14); --s2-accent-border: rgba(167,139,250,.36);
+      --s2-accent: #e879f9; --s2-accent-soft: rgba(232,121,249,.14); --s2-accent-border: rgba(232,121,249,.36);
       --fs-caption: 12px; --fs-body-s: 13px; --fs-body: 14px; --fs-title-s: 15px; --fs-title: 16px;
       --lh-tight: 1.4; --lh-body: 1.6;
-      --s2-toggle-off: #3a4352; --s2-shadow: 0 1px 2px rgba(0,0,0,.25); --s2-shadow-lg: 0 8px 24px rgba(0,0,0,.6);
+      --s2-toggle-off: #413d38; --s2-shadow: 0 1px 2px rgba(0,0,0,.25); --s2-shadow-lg: 0 8px 24px rgba(0,0,0,.6);
       --s2-overlay: rgba(0,0,0,.52);
-      --s2-line: rgba(64,150,255,.4); color-scheme: dark;
+      --s2-line: rgba(45,212,191,.4); color-scheme: dark;
     }
     #appRoot { background: var(--s2-bg); color: var(--s2-fg); min-height: 100vh; transition: background-color .2s, color .2s; }
     .s2-card { background: var(--s2-card); border: 1px solid var(--s2-border); box-shadow: var(--s2-shadow); }
@@ -55,6 +55,7 @@
     .badge-error { background: var(--s2-error-soft); color: var(--s2-error); border: 1px solid var(--s2-error-border); white-space: nowrap; }
     .badge-success { background: var(--s2-success-soft); color: var(--s2-success); border: 1px solid var(--s2-success-border); }
     .badge-warning { background: var(--s2-warning-soft); color: var(--s2-warning); border: 1px solid var(--s2-warning-border); }
+    .s2-warn-note { background: var(--s2-warning-soft); color: var(--s2-warning); border: 1px solid var(--s2-warning-border); border-radius: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.5; white-space: normal; }
     .badge-muted { background: var(--s2-subtle); color: var(--s2-muted); border: 1px solid var(--s2-border); }
     .top-nav-active { color: var(--s2-primary); background: var(--s2-primary-soft); font-weight: 600; }
     .top-nav-idle { color: var(--s2-muted); }
@@ -64,7 +65,7 @@
     #btnThemeToggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--s2-border); background: transparent; cursor: pointer; transition: background-color .15s, border-color .15s; }
     #btnThemeToggle:hover { background: var(--s2-subtle); border-color: var(--s2-primary); }
     #btnThemeToggle svg { display: none; }
-    .theme-light #btnThemeToggle .icon-moon { display: block; color: #64748b; }   /* light 下显示月亮 → 点击切 dark */
+    .theme-light #btnThemeToggle .icon-moon { display: block; color: #78716c; }   /* light 下显示月亮 → 点击切 dark */
     .theme-dark #btnThemeToggle .icon-sun { display: block; color: #fbbf24; }     /* dark 下显示太阳 → 点击切 light */
 
     .s2-logo-wordmark { color: var(--s2-primary); font-size: 20px; font-weight: 700; font-style: italic; letter-spacing: -0.02em; line-height: 1; position: relative; display: inline-block; }
@@ -106,12 +107,27 @@
     #appRoot.show-annotations .callout-tag { display: inline-flex; }
     #appRoot.show-annotations .annotatable { outline: 1.5px dashed var(--s2-primary); outline-offset: 2px; }
 
+    /* Admin 用户下拉菜单（对应线上 ant-dropdown-menu：用户管理/我的数据/访问令牌/修改密码/退出登录） */
+    #adminUserWrap { position: relative; }
+    #adminUserWrap:focus-visible { outline: 2px solid var(--s2-primary); outline-offset: 2px; border-radius: 6px; }
+    #adminDropdown { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; min-width: 128px; padding: 4px; border-radius: 8px; background: var(--s2-card); border: 1px solid var(--s2-border); box-shadow: 0 6px 16px 0 rgba(0,0,0,.08), 0 3px 6px -4px rgba(0,0,0,.12), 0 9px 28px 8px rgba(0,0,0,.05); transform-origin: top right; animation: s2MenuIn .16s ease-out; }
+    #adminDropdown.open { display: block; }
+    #adminDropdown .admin-menu-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--s2-fg); cursor: pointer; white-space: nowrap; transition: background-color .15s; }
+    #adminDropdown .admin-menu-item:hover, #adminDropdown .admin-menu-item:focus-visible { background: var(--s2-subtle); outline: none; }
+    #adminDropdown .admin-menu-item svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--s2-muted); }
+    #adminDropdown .admin-menu-item:hover svg, #adminDropdown .admin-menu-item:focus-visible svg { color: var(--s2-primary); }
+    #adminDropdown .admin-menu-item.danger { position: relative; margin-top: 4px; padding-top: 8px; color: var(--s2-error); }
+    #adminDropdown .admin-menu-item.danger::before { content: ''; position: absolute; top: 0; left: -14px; right: -14px; height: 1px; background: var(--s2-border); }
+    #adminDropdown .admin-menu-item.danger svg { color: var(--s2-error); }
+    #adminDropdown .admin-menu-item.danger:hover, #adminDropdown .admin-menu-item.danger:focus-visible { background: var(--s2-error-soft); }
+    @media (prefers-reduced-motion: reduce) { #adminDropdown { animation: none; } }
+
     /* Original SuperSonic Copilot Floating Button (from chat-sdk/src/Copilot/style.module.less) */
     .s2-copilot-fab {
       position: fixed; right: 12px; bottom: 84px; z-index: 40;
       display: flex; align-items: center; justify-content: center;
       width: 54px; height: 54px; color: #ffffff;
-      background: linear-gradient(135deg, #1672fa 0%, #6d4aff 55%, #f43f5e 100%);
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #f43f5e 100%);
       border: 2px solid rgba(255, 255, 255, 0.88); border-radius: 50%;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
       opacity: 0.85; filter: saturate(0.8); transform: scale(0.96);
@@ -137,7 +153,7 @@
     /* 「自定义/覆盖」语义色：紫色，与选中/激活态的蓝色区分 */
     .badge-accent { background: var(--s2-accent-soft); color: var(--s2-accent); border: 1px solid var(--s2-accent-border); }
     /* 主按钮轻投影，增强可点层级 */
-    .s2-primary-btn { box-shadow: 0 1px 2px rgba(22, 114, 250, .22); }
+    .s2-primary-btn { box-shadow: 0 1px 2px rgba(15, 118, 110, .22); }
     /* 助理卡片悬停微抬升 */
     #agentCardGrid > div { transition: transform .15s ease, box-shadow .15s ease; }
     #agentCardGrid > div:hover { transform: translateY(-2px); box-shadow: var(--s2-shadow-lg); }
@@ -147,6 +163,7 @@
     @keyframes s2Rise { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
     @keyframes s2DropIn { from { transform: translate(-50%, -10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
     @keyframes s2Pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes s2MenuIn { from { transform: translateY(-4px) scale(.98); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
     #versionDrawerOverlay { animation: s2FadeIn .2s ease-out; }
     #versionDrawer { animation: s2SlideInRight .24s cubic-bezier(.22, 1, .36, 1); }
     #draftSaveBar > div { animation: s2Rise .22s cubic-bezier(.22, 1, .36, 1); }
@@ -155,6 +172,36 @@
     @media (prefers-reduced-motion: reduce) {
       #versionDrawerOverlay, #versionDrawer, #draftSaveBar > div, #confirmOverlay > div, #toast { animation: none; }
       #agentCardGrid > div { transition: none; }
+    }
+
+    /* ===== 数据集编辑器视觉强化 ===== */
+    /* 区块标题：编号锚点 + 标题/辅助文案基线对齐 */
+    .dsEdSec { display: flex; align-items: baseline; gap: 8px; }
+    .dsEdSecNum {
+      flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; align-self: center;
+      font-size: 11px; font-weight: 600; color: var(--s2-primary);
+      background: var(--s2-primary-soft); border: 1px solid var(--s2-primary-border);
+    }
+    .dsEdSecHint { font-size: var(--fs-body-s); color: var(--s2-muted); font-weight: 400; }
+    /* 字段池 chips：📦 图标 + 选中态主色边 */
+    #dsEdModels [data-ds-pickm] { display: inline-flex; align-items: center; gap: 4px; transition: box-shadow .15s ease, transform .15s ease; }
+    #dsEdModels [data-ds-pickm]:hover { box-shadow: var(--s2-shadow); transform: translateY(-1px); }
+    /* 字段行：白底卡片化 + hover 抬边（池列表与已加入列表共用） */
+    #dsEdPoolList > label, #dsEdSelList > div {
+      background: var(--s2-card); border: 1px solid var(--s2-border);
+      padding: 5px 8px; transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    #dsEdPoolList > label:hover { border-color: var(--s2-primary-border); box-shadow: var(--s2-shadow); }
+    #dsEdSelList > div:hover { border-color: var(--s2-error-border); }
+    #dsEdPoolList > label:has(input:checked) { border-color: var(--s2-primary-border); background: var(--s2-primary-soft); }
+    /* 批量条：轻投影强调当前操作 */
+    #dsEdPoolBar { box-shadow: var(--s2-shadow); }
+    /* 底部 meta：水平单行，· 分隔 */
+    #dsEdMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    #dsEdMeta .dsEdMetaDot { color: var(--s2-border); }
+    @media (prefers-reduced-motion: reduce) {
+      #dsEdModels [data-ds-pickm]:hover, #dsEdPoolList > label:hover { transform: none; }
     }
   </style>
 </head>
@@ -174,13 +221,11 @@
         </a>
         <span class="hidden md:inline-block w-px h-5 flex-shrink-0" style="background: var(--s2-border);"></span>
         <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs sm:text-sm py-1" aria-label="主导航">
-          <span class="hidden xl:inline-block text-xs s2-muted px-1 select-none">资产配置</span>
           <a href="javascript:void(0)" id="navAgentMgmt" class="top-nav-active px-3 py-1.5 rounded-lg">助理管理</a>
           <a href="javascript:void(0)" id="navPlugin" class="top-nav-idle px-3 py-1.5 rounded-lg transition">插件管理</a>
           <a href="javascript:void(0)" id="navSemantic" class="top-nav-idle px-3 py-1.5 rounded-lg transition">语义建模</a>
           <a href="javascript:void(0)" id="navMetric" class="top-nav-idle px-3 py-1.5 rounded-lg transition">指标管理</a>
           <span class="hidden xl:inline-block w-px h-3.5 mx-1" style="background: var(--s2-border);"></span>
-          <span class="hidden xl:inline-block text-xs s2-muted px-1 select-none">平台设置</span>
           <a href="javascript:void(0)" id="navDatabase" class="top-nav-idle px-3 py-1.5 rounded-lg transition">数源配置</a>
           <a href="javascript:void(0)" id="navLlm" class="top-nav-idle px-3 py-1.5 rounded-lg transition">模型配置</a>
           <a href="javascript:void(0)" id="navSystem" class="top-nav-idle px-3 py-1.5 rounded-lg transition">系统设置</a>
@@ -191,9 +236,34 @@
           <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21.64 13.37A9.5 9.5 0 1 1 10.63 2.36a7.5 7.5 0 0 0 11.01 11.01z" /></svg>
           <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" /></svg>
         </button>
-        <div class="flex items-center gap-2 pl-2 border-l s2-bd cursor-pointer select-none">
-          <span class="w-7 h-7 rounded-full badge-primary flex items-center justify-center text-xs font-semibold">A</span>
-          <span class="hidden sm:inline text-xs font-medium">admin</span>
+        <div id="adminUserWrap" class="flex items-center gap-2 pl-2 border-l s2-bd cursor-pointer select-none">
+          <button type="button" id="adminUserTrigger" class="flex items-center gap-2 bg-transparent border-0 p-0 cursor-pointer" aria-haspopup="menu" aria-expanded="false" aria-controls="adminDropdown" title="Admin 账户菜单">
+            <span class="w-7 h-7 rounded-full badge-primary flex items-center justify-center text-xs font-semibold">A</span>
+            <span class="hidden sm:inline text-xs font-medium">admin</span>
+            <svg class="hidden sm:block w-3 h-3 s2-muted transition-transform" id="adminCaret" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true"><path d="M840.4 300H183.6c-19.7 0-30.7 20.8-18.5 35l328.4 380.8c9.4 10.9 27.5 10.9 37 0L858.9 335c12.2-14.2 1.2-35-18.5-35z"/></svg>
+          </button>
+          <div id="adminDropdown" role="menu" aria-label="Admin 账户菜单" aria-hidden="true">
+            <div class="admin-menu-item" role="menuitem" tabindex="-1" data-admin-menu="userManagement" title="用户管理">
+              <svg viewBox="64 64 896 896" fill="currentColor" aria-hidden="true"><path d="M858.5 763.6a374 374 0 00-80.6-119.5 375.63 375.63 0 00-119.5-80.6c-.4-.2-.8-.3-1.2-.5C719.5 518 760 444.7 760 362c0-137-111-248-248-248S264 225 264 362c0 82.7 40.5 156 102.8 201.1-.4.2-.8.3-1.2.5-44.8 18.9-85 46-119.5 80.6a375.63 375.63 0 00-80.6 119.5A371.7 371.7 0 00136 901.8a8 8 0 008 8.2h60c4.4 0 7.9-3.5 8-7.8 2-77.2 33-149.5 87.8-204.3 56.7-56.7 132-87.9 212.2-87.9s155.5 31.2 212.2 87.9C779 752.7 810 825 812 902.2c.1 4.4 3.6 7.8 8 7.8h60a8 8 0 008-8.2c-1-47.8-10.9-94.3-29.5-138.2zM512 534c-45.9 0-89.1-17.9-121.6-50.4S340 407.9 340 362c0-45.9 17.9-89.1 50.4-121.6S466.1 190 512 190s89.1 17.9 121.6 50.4S684 316.1 684 362c0 45.9-17.9 89.1-50.4 121.6S557.9 534 512 534z"/></svg>
+              <span>用户管理</span>
+            </div>
+            <div class="admin-menu-item" role="menuitem" tabindex="-1" data-admin-menu="myData" title="我的数据">
+              <svg viewBox="64 64 896 896" fill="currentColor" aria-hidden="true"><path d="M832 64H192c-17.7 0-32 14.3-32 32v832c0 17.7 14.3 32 32 32h640c17.7 0 32-14.3 32-32V96c0-17.7-14.3-32-32-32zm-600 72h560v208H232V136zm560 480H232V408h560v208zm0 272H232V680h560v208zM304 240a40 40 0 1080 0 40 40 0 10-80 0zm0 272a40 40 0 1080 0 40 40 0 10-80 0zm0 272a40 40 0 1080 0 40 40 0 10-80 0z"/></svg>
+              <span>我的数据</span>
+            </div>
+            <div class="admin-menu-item" role="menuitem" tabindex="-1" data-admin-menu="accessToken" title="访问令牌">
+              <svg viewBox="64 64 896 896" fill="currentColor" aria-hidden="true"><path d="M608 112c-167.9 0-304 136.1-304 304 0 70.3 23.9 135 63.9 186.5l-41.1 41.1-62.3-62.3a8.15 8.15 0 00-11.4 0l-39.8 39.8a8.15 8.15 0 000 11.4l62.3 62.3-44.9 44.9-62.3-62.3a8.15 8.15 0 00-11.4 0l-39.8 39.8a8.15 8.15 0 000 11.4l62.3 62.3-65.3 65.3a8.03 8.03 0 000 11.3l42.3 42.3c3.1 3.1 8.2 3.1 11.3 0l253.6-253.6A304.06 304.06 0 00608 720c167.9 0 304-136.1 304-304S775.9 112 608 112zm161.2 465.2C726.2 620.3 668.9 644 608 644c-60.9 0-118.2-23.7-161.2-66.8-43.1-43-66.8-100.3-66.8-161.2 0-60.9 23.7-118.2 66.8-161.2 43-43.1 100.3-66.8 161.2-66.8 60.9 0 118.2 23.7 161.2 66.8 43.1 43 66.8 100.3 66.8 161.2 0 60.9-23.7 118.2-66.8 161.2z"/></svg>
+              <span>访问令牌</span>
+            </div>
+            <div class="admin-menu-item" role="menuitem" tabindex="-1" data-admin-menu="changePassword" title="修改密码">
+              <svg viewBox="64 64 896 896" fill="currentColor" aria-hidden="true"><path d="M832 464H332V240c0-30.9 25.1-56 56-56h248c30.9 0 56 25.1 56 56v68c0 4.4 3.6 8 8 8h56c4.4 0 8-3.6 8-8v-68c0-70.7-57.3-128-128-128H388c-70.7 0-128 57.3-128 128v224h-68c-17.7 0-32 14.3-32 32v384c0 17.7 14.3 32 32 32h640c17.7 0 32-14.3 32-32V496c0-17.7-14.3-32-32-32zm-40 376H232V536h560v304zM484 701v53c0 4.4 3.6 8 8 8h40c4.4 0 8-3.6 8-8v-53a48.01 48.01 0 10-56 0z"/></svg>
+              <span>修改密码</span>
+            </div>
+            <div class="admin-menu-item danger" role="menuitem" tabindex="-1" data-admin-menu="logout" title="退出登录">
+              <svg viewBox="64 64 896 896" fill="currentColor" aria-hidden="true"><path d="M868 732h-70.3c-4.8 0-9.3 2.1-12.3 5.8-7 8.5-14.5 16.7-22.4 24.5a353.84 353.84 0 01-112.7 75.9A352.8 352.8 0 01512.4 866c-47.9 0-94.3-9.4-137.9-27.8a353.84 353.84 0 01-112.7-75.9 353.28 353.28 0 01-76-112.5C167.3 606.2 158 559.9 158 512s9.4-94.2 27.8-137.8c17.8-42.1 43.4-80 76-112.5s70.5-58.1 112.7-75.9c43.6-18.4 90-27.8 137.9-27.8 47.9 0 94.3 9.3 137.9 27.8 42.2 17.8 80.1 43.4 112.7 75.9 7.9 7.9 15.3 16.1 22.4 24.5 3 3.7 7.6 5.8 12.3 5.8H868c6.3 0 10.2-7 6.7-12.3C798 160.5 663.8 81.6 511.3 82 271.7 82.6 79.6 277.1 82 516.4 84.4 751.9 276.2 942 512.4 942c152.1 0 285.7-78.8 362.3-197.7 3.4-5.3-.4-12.3-6.7-12.3zm88.9-226.3L815 393.7c-5.3-4.2-13-.4-13 6.3v76H488c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h314v76c0 6.7 7.8 10.5 13 6.3l141.9-112a8 8 0 000-12.6z"/></svg>
+              <span>退出登录</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1400,6 +1470,253 @@
     </div>
   </div>
 
+  <!-- ============ 2.11 User Management Modal (用户管理 · Admin 下拉菜单) ============ -->
+  <div id="userMgmtOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div id="userMgmtMask" class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-[1080px] max-h-full flex flex-col rounded-xl overflow-hidden s2-card" style="box-shadow: var(--s2-shadow-lg); animation: s2Pop .18s ease-out;">
+      <div class="px-5 py-3.5 border-b s2-bd flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">用户管理</span>
+          <span id="usrSummary" class="badge-muted px-2 py-0.5 rounded-full text-xs">共 0 个用户</span>
+          <span class="hidden sm:inline-block text-xs s2-muted">管理平台登录账号、显示名称、邮箱与管理员角色</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="usrSearch" type="search" placeholder="搜索用户名、邮箱…" class="w-44 sm:w-52 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+          <button type="button" id="btnUsrNew" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">＋ 新增用户</button>
+          <button type="button" id="btnUsrClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
+        <section class="min-w-0 border-r s2-bd flex flex-col min-h-0 overflow-hidden">
+          <div class="flex-1 min-h-0 overflow-y-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b s2-bd s2-subtle text-xs s2-muted">
+                  <th class="py-2.5 pl-5 pr-3 font-medium whitespace-nowrap w-14">ID</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap">用户名</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap">显示名称</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap">邮箱</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap w-16">管理员</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap">最近登录</th>
+                  <th class="py-2.5 pl-3 pr-5 font-medium whitespace-nowrap text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="usrTableBody" class="divide-y s2-bd text-xs"></tbody>
+            </table>
+          </div>
+          <div class="px-5 py-2.5 border-t s2-bd s2-subtle text-xs s2-muted flex items-center justify-between flex-shrink-0">
+            <span id="usrPageInfo">第 1-0 条 / 总共 0 条</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background: var(--s2-toggle-off);"></span>单页展示（原型演示不分页）</span>
+          </div>
+        </section>
+
+        <aside class="min-w-0 flex flex-col min-h-0 overflow-hidden" style="background: var(--s2-subtle);">
+          <div class="px-5 py-3 border-b s2-bd flex items-center justify-between gap-2 flex-shrink-0" style="background: var(--s2-card);">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="usrEdBadge" class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">编辑用户</span>
+              <h3 id="usrEdTitle" class="text-sm font-semibold truncate">未命名用户</h3>
+            </div>
+            <button type="button" id="btnUsrDelete" class="text-xs hover:underline cursor-pointer hidden" style="color:var(--s2-error);">删除</button>
+          </div>
+          <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+            <div class="rounded-xl border s2-bd p-4 space-y-4" style="background: var(--s2-card);">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 用户名</label>
+                  <input id="usrName" type="text" spellcheck="false" placeholder="请输入用户名" class="w-full px-3 py-2 rounded-lg s2-input text-sm" />
+                </div>
+                <div class="space-y-1.5">
+                  <label class="block text-xs font-medium">显示名称</label>
+                  <input id="usrDisplay" type="text" placeholder="请输入显示名称" class="w-full px-3 py-2 rounded-lg s2-input text-sm" />
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs font-medium">邮箱</label>
+                <input id="usrEmail" type="email" spellcheck="false" placeholder="name@example.com" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+              </div>
+              <div class="rounded-xl s2-subtle border s2-bd px-4 py-3 flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-sm font-medium">管理员角色</div>
+                  <div class="text-xs s2-muted mt-0.5">开启后可进入系统设置与用户管理</div>
+                </div>
+                <button type="button" id="usrAdminToggle" role="switch" aria-checked="false" aria-label="管理员角色" class="toggle-track cursor-pointer"><span class="toggle-thumb"></span></button>
+              </div>
+              <div class="space-y-1.5">
+                <label class="flex items-center justify-between text-xs font-medium">
+                  <span>密码</span>
+                  <span id="usrPassHint" class="s2-muted font-normal">留空表示不修改</span>
+                </label>
+                <input id="usrPass" type="password" placeholder="请输入新密码" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+              </div>
+            </div>
+          </div>
+          <div class="px-5 py-3 border-t s2-bd s2-subtle flex items-center justify-between gap-2 flex-shrink-0" style="background: var(--s2-card);">
+            <span class="text-xs s2-muted">保存后即时生效</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnUsrReset" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">重置</button>
+              <button type="button" id="btnUsrSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保存用户</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2.12 My Data Modal (我的数据 · Admin 下拉菜单) ============ -->
+  <div id="myDataOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div id="myDataMask" class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-[960px] max-h-full flex flex-col rounded-xl overflow-hidden s2-card" role="dialog" aria-modal="true" aria-labelledby="mdTitle" style="box-shadow: var(--s2-shadow-lg); animation: s2Pop .18s ease-out;">
+      <div class="relative px-5 py-3.5 pr-12 border-b s2-bd flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="mdTitle" class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">我的数据</span>
+          <span id="mdSummary" class="badge-muted px-2 py-0.5 rounded-full text-xs">共 0 个数据集</span>
+          <span class="hidden sm:inline-block text-xs s2-muted">当前账号可见的数据集及其授权状态</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="mdSearch" type="search" placeholder="搜索数据集名称 / 英文名" aria-label="搜索数据集名称或英文名" class="w-44 sm:w-52 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+          <select id="mdAuthFilter" aria-label="按授权状态筛选" class="px-2.5 py-1.5 rounded-lg s2-input text-xs">
+            <option value="">全部授权状态</option>
+            <option value="granted">已授权</option>
+            <option value="denied">未授权</option>
+          </select>
+          <select id="mdRoleFilter" aria-label="按身份筛选" class="px-2.5 py-1.5 rounded-lg s2-input text-xs">
+            <option value="">全部身份</option>
+            <option value="admin">管理员</option>
+            <option value="viewer">使用者</option>
+          </select>
+        </div>
+        <button type="button" id="btnMdClose" aria-label="关闭我的数据" class="absolute top-1/2 -translate-y-1/2 right-5 w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div id="mdGroupList" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ============ 2.13 Access Token Modal (访问令牌 · Admin 下拉菜单) ============ -->
+  <div id="tokenOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div id="tokenMask" class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-[880px] max-h-full flex flex-col rounded-xl overflow-hidden s2-card" style="box-shadow: var(--s2-shadow-lg); animation: s2Pop .18s ease-out;">
+      <div class="px-5 py-3.5 border-b s2-bd flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">访问令牌</span>
+          <span id="tkSummary" class="badge-muted px-2 py-0.5 rounded-full text-xs">共 0 个令牌</span>
+          <span class="hidden sm:inline-block text-xs s2-muted">用于 Open API 与问答接口鉴权，请妥善保管</span>
+        </div>
+        <button type="button" id="btnTkClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-3">
+        <div id="tkListWrap" class="space-y-3">
+          <div class="overflow-x-auto rounded-xl border s2-bd" style="background: var(--s2-card);">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b s2-bd s2-subtle text-xs s2-muted">
+                  <th class="py-2.5 pl-4 pr-3 font-medium whitespace-nowrap w-1/5">名称</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap w-1/4">访问令牌</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap w-1/5">过期时间</th>
+                  <th class="py-2.5 px-3 font-medium whitespace-nowrap w-1/5">创建时间</th>
+                  <th class="py-2.5 pl-3 pr-4 font-medium whitespace-nowrap text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tkTableBody" class="divide-y s2-bd text-xs"></tbody>
+            </table>
+          </div>
+          <button type="button" id="btnTkNew" class="w-full py-2 rounded-lg border border-dashed s2-bd s2-muted text-xs cursor-pointer hover:opacity-80">＋ 新增访问令牌</button>
+        </div>
+
+        <div id="tkAddForm" class="hidden rounded-xl border s2-bd p-5 space-y-4" style="background: var(--s2-card);">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">新增令牌</span>
+              <h3 class="text-sm font-semibold">生成新的访问令牌</h3>
+            </div>
+            <button type="button" id="btnTkAddCancel" class="text-xs s2-muted hover:underline cursor-pointer">返回列表</button>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 名称</label>
+            <input id="tkName" type="text" placeholder="请输入令牌名称，如 openapi-prod" class="w-full px-3 py-2 rounded-lg s2-input text-sm" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 过期时间</label>
+            <input id="tkExpires" type="date" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+            <p class="text-xs s2-muted">令牌到期后自动失效，需重新生成</p>
+          </div>
+          <div class="rounded-lg px-3 py-2 text-xs badge-muted flex items-start gap-1.5">ℹ️<span>令牌仅在生成时完整展示一次，请立即复制保存；列表中仅显示脱敏摘要。</span></div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btnTkAddCancel2" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+            <button type="button" id="btnTkAddSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">生成令牌</button>
+          </div>
+        </div>
+
+        <div id="tkResultBox" class="hidden rounded-xl border p-4 space-y-2" style="background: var(--s2-primary-soft); border-color: var(--s2-primary-border);">
+          <div class="text-xs font-semibold" style="color: var(--s2-primary);">✓ 令牌生成成功，请立即复制保存（仅展示一次）</div>
+          <div class="flex items-center gap-2">
+            <code id="tkResultToken" class="flex-1 px-3 py-2 rounded-lg font-mono text-xs s2-input overflow-x-auto whitespace-nowrap"></code>
+            <button type="button" id="btnTkResultCopy" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer flex-shrink-0">复制</button>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btnTkResultDone" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">完成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2.14 Change Password Modal (修改密码 · Admin 下拉菜单) ============ -->
+  <div id="pwdOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div id="pwdMask" class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-[440px] max-h-full flex flex-col rounded-xl overflow-hidden s2-card" style="box-shadow: var(--s2-shadow-lg); animation: s2Pop .18s ease-out;">
+      <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between gap-2 flex-shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">修改密码</span>
+          <span class="hidden sm:inline-block text-xs s2-muted">修改后需使用新密码重新登录</span>
+        </div>
+        <button type="button" id="btnPwdClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 原密码</label>
+          <input id="pwdOld" type="password" placeholder="请输入原密码" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 新密码</label>
+          <input id="pwdNew" type="password" placeholder="请输入新密码" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+          <p class="text-xs s2-muted">建议 8 位以上，包含字母、数字与符号</p>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 确认密码</label>
+          <input id="pwdConfirm" type="password" placeholder="请再次输入新密码" class="w-full px-3 py-2 rounded-lg s2-input text-sm font-mono" />
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t s2-bd s2-subtle flex items-center justify-end gap-2 flex-shrink-0">
+        <button type="button" id="btnPwdCancel" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+        <button type="button" id="btnPwdSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">确认修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2.15 Login View (登录页 · 退出登录跳转) ============ -->
+  <div id="viewLogin" class="hidden fixed inset-0 z-[60] items-center justify-center p-4" style="background: linear-gradient(160deg, var(--s2-bg) 0%, var(--s2-subtle) 100%);">
+    <div class="w-full max-w-[420px] rounded-2xl s2-card p-8 space-y-5" style="box-shadow: var(--s2-shadow-lg); animation: s2Pop .18s ease-out;">
+      <div class="flex items-center justify-center gap-2">
+        <span class="w-9 h-9 rounded-xl badge-primary flex items-center justify-center text-base font-bold">S</span>
+        <span class="text-xl font-bold tracking-tight">SuperSonic</span>
+        <sup class="px-1.5 py-0.5 rounded text-[11px] font-extrabold italic text-white" style="background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%); transform: skewX(-10deg);">R</sup>
+      </div>
+      <p class="text-center text-xs s2-muted">Chat BI 与 Headless BI 一体化数据分析平台</p>
+      <div class="space-y-3 pt-1">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium">用户名</label>
+          <input id="loginName" type="text" placeholder="用户名: admin" class="w-full px-3 py-2.5 rounded-lg s2-input text-sm" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium">密码</label>
+          <input id="loginPass" type="password" placeholder="请输入密码" class="w-full px-3 py-2.5 rounded-lg s2-input text-sm font-mono" />
+        </div>
+        <button type="button" id="btnLogin" class="w-full py-2.5 rounded-lg s2-primary-btn text-sm font-medium cursor-pointer">登 录</button>
+      </div>
+      <p class="text-center text-xs s2-muted">原型演示 · 任意账号密码均可登录</p>
+    </div>
+  </div>
+
   <!-- ============ 2.10 SQL DataSource Editor Drawer (SQL编辑 · 免建表数据源) ============ -->
   <div id="sqlEditorOverlay" class="hidden fixed inset-0 z-[45] justify-end" style="background: var(--s2-overlay);">
     <div id="sqlEditorMask" class="absolute inset-0"></div>
@@ -1498,59 +1815,16 @@
   <!-- ============ 3.2. Semantic Modeling View (语义建模 · /model/domain/1/overview) ============ -->
   <div id="viewSemanticModel" class="hidden max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
 
-    <!-- Unified Rounded Card Header + Tabs (Matches 助理管理 & 系统设置 s2-card rounded-xl) -->
-    <section class="annotatable relative s2-card rounded-xl overflow-hidden">
-      <span class="callout-tag absolute -top-2.5 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">① 与「助理管理 / 系统设置」统一的圆角页头卡片，收敛面包屑、资产概览与 4 页签</span>
-
-      <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-        <div class="space-y-1 min-w-0">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" id="btnSmToggleTree" class="lg:hidden px-2.5 py-1 rounded-lg s2-default-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1">☰ 主题域</button>
-            <h1 class="text-base font-semibold tracking-tight inline-flex items-center gap-1.5">
-              <span>语义建模</span>
-              <span class="s2-muted font-normal">/</span>
-              <span id="smDomainIcon">📊</span>
-              <span id="smDomainTitle">超音数</span>
-            </h1>
-            <span id="smDomainStats" class="badge-primary px-2 py-0.5 rounded-full text-xs font-medium">2 数据集 · 3 模型 · 10 指标 · 21 维度</span>
-            <span id="smBreadcrumbTab" class="hidden sm:inline-flex badge-muted px-2 py-0.5 rounded-full text-xs">数据集管理</span>
-          </div>
-          <p id="smDomainDesc" class="text-xs s2-muted truncate">超音数产品用户访问、停留时长与部门使用分析</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
-          <button type="button" id="btnSmTestCopilot" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">💬 问答验证</button>
-          <button type="button" id="btnSmPrimaryAction" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1">
-            <span>＋</span><span id="smPrimaryLabel">创建数据集</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 4 Domain Tabs inside the same rounded header card -->
-      <nav class="px-4 sm:px-5 border-t s2-bd flex items-center gap-6 overflow-x-auto whitespace-nowrap text-xs sm:text-sm">
-        <a href="javascript:void(0)" data-sm-tab="overview" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
-          <span>数据集管理</span><span id="smBadgeOverview" class="badge-primary px-1.5 py-0 rounded-full text-xs">2</span>
-        </a>
-        <a href="javascript:void(0)" data-sm-tab="modelManage" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
-          <span>模型管理</span><span id="smBadgeModel" class="badge-muted px-1.5 py-0 rounded-full text-xs">3</span>
-        </a>
-        <a href="javascript:void(0)" data-sm-tab="termManage" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
-          <span>术语管理</span><span id="smBadgeTerm" class="badge-muted px-1.5 py-0 rounded-full text-xs">4</span>
-        </a>
-        <a href="javascript:void(0)" data-sm-tab="permissonSetting" class="sm-tab-link py-2.5 border-b-2">权限管理</a>
-      </nav>
-    </section>
-
-    <!-- Main 2-Column Body: Collapsible Domain Tree + Active Tab Workspace -->
+    <!-- Main 2-Column Body: Domain Tree (Level 1) + Active Domain Workspace (Level 2) -->
     <div class="relative">
       <!-- Mobile backdrop for Domain Tree drawer -->
       <div id="smTreeBackdrop" class="hidden lg:hidden fixed inset-0 z-30" style="background: var(--s2-overlay);"></div>
 
       <div class="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5 items-start">
 
-        <!-- Left Sidebar: Domain Directory Tree -->
+        <!-- Left Sidebar: Domain Directory Tree (Level 1) -->
         <aside id="smDomainTreeCol" class="annotatable hidden lg:block fixed lg:sticky inset-y-0 left-0 lg:top-[68px] z-40 lg:z-10 w-[276px] lg:w-auto h-full lg:h-auto s2-card lg:rounded-xl p-3.5 space-y-3 overflow-y-auto">
-          <span class="callout-tag absolute -top-2.5 right-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">② 主题域树透出资产计数，窄屏转为滑出抽屉</span>
+          <span class="callout-tag absolute -top-2.5 right-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">① 主题域目录为最高层级，选择主题域后右侧展示其管理页签</span>
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold">主题域目录</span>
             <div class="flex items-center gap-1.5">
@@ -1562,8 +1836,51 @@
           <div id="smDomainList" class="space-y-1"></div>
         </aside>
 
-        <!-- Right Main Workspace -->
+        <!-- Right Main Workspace: Current Domain Header + Tabs (Level 2) -->
         <div class="min-w-0 space-y-4">
+
+          <!-- Unified Rounded Card Header + Tabs -->
+          <section class="annotatable relative s2-card rounded-xl overflow-hidden">
+            <span class="callout-tag absolute -top-2.5 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">② 当前主题域信息 + 4 个管理页签，从属于左侧选中的主题域</span>
+
+            <!-- Domain Header -->
+            <div class="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4" style="background: var(--s2-subtle);">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <button type="button" id="btnSmToggleTree" class="lg:hidden px-2.5 py-1 rounded-lg s2-default-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1">☰ 主题域</button>
+                  <h1 class="text-base font-semibold tracking-tight inline-flex items-center gap-1.5">
+                    <span>语义建模</span>
+                    <span class="s2-muted font-normal">/</span>
+                    <span id="smDomainIcon">📊</span>
+                    <span id="smDomainTitle">超音数</span>
+                  </h1>
+                  <span id="smDomainStats" class="badge-primary px-2 py-0.5 rounded-full text-xs font-medium">2 数据集 · 3 模型 · 10 指标 · 21 维度</span>
+                </div>
+                <p id="smDomainDesc" class="text-xs s2-muted truncate">超音数产品用户访问、停留时长与部门使用分析</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                <button type="button" id="btnSmTestCopilot" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">💬 问答验证</button>
+                <button type="button" id="btnSmPrimaryAction" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1">
+                  <span>＋</span><span id="smPrimaryLabel">创建数据集</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Domain Tabs -->
+            <nav class="px-4 sm:px-5 border-t s2-bd flex items-center gap-6 overflow-x-auto whitespace-nowrap text-xs sm:text-sm" style="background: var(--s2-card);">
+              <a href="javascript:void(0)" data-sm-tab="overview" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
+                <span>数据集管理</span><span id="smBadgeOverview" class="badge-primary px-1.5 py-0 rounded-full text-xs">2</span>
+              </a>
+              <a href="javascript:void(0)" data-sm-tab="modelManage" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
+                <span>模型管理</span><span id="smBadgeModel" class="badge-muted px-1.5 py-0 rounded-full text-xs">3</span>
+              </a>
+              <a href="javascript:void(0)" data-sm-tab="termManage" class="sm-tab-link py-2.5 border-b-2 inline-flex items-center gap-1.5">
+                <span>术语管理</span><span id="smBadgeTerm" class="badge-muted px-1.5 py-0 rounded-full text-xs">4</span>
+              </a>
+              <a href="javascript:void(0)" data-sm-tab="permissonSetting" class="sm-tab-link py-2.5 border-b-2">权限管理</a>
+            </nav>
+          </section>
 
           <!-- ===== SM Tab 1: 数据集管理 (overview) ===== -->
           <div id="smPanelOverview" class="space-y-4">
@@ -1584,8 +1901,8 @@
               </div>
             </section>
 
-            <!-- Master + Optional Inline Editor Split -->
-            <div id="smDsLayout" class="grid grid-cols-1 gap-4 items-start">
+            <!-- Dataset List View -->
+            <div id="smDsLayout" class="space-y-4">
               <div class="min-w-0">
                 <div id="smDsCards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
                 <div id="smDsTableWrap" class="hidden s2-card rounded-xl overflow-hidden">
@@ -1606,56 +1923,122 @@
                   </div>
                 </div>
               </div>
+            </div>
 
-              <!-- Inline Dataset Quick Editor / Query Settings Drawer Card -->
-              <aside id="smDsEditor" class="hidden annotatable relative s2-card rounded-xl overflow-hidden lg:sticky lg:top-[68px]">
-                <span class="callout-tag absolute top-2 right-10 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">④ 行内侧边编辑与查询设置，无需反复开关弹窗</span>
-                <div class="px-4 py-3 border-b s2-bd flex items-center justify-between">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span id="smDsEdBadge" class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">编辑数据集</span>
-                    <span id="smDsEdTitle" class="text-sm font-semibold truncate"></span>
+            <!-- Full-Page Dataset Editor (hidden by default) -->
+            <div id="smDsEditorPage" class="hidden space-y-4">
+              <div class="s2-card rounded-xl p-5 space-y-5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-3">
+                    <button type="button" id="btnBackToDsList" class="w-8 h-8 rounded-lg s2-default-btn text-sm cursor-pointer flex items-center justify-center">←</button>
+                    <h2 id="smDsEdTitle" class="text-lg font-semibold"></h2>
                   </div>
-                  <button type="button" id="btnCloseDsEditor" class="w-7 h-7 rounded-lg s2-default-btn text-xs cursor-pointer">✕</button>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="btnCancelDsEd" class="px-4 py-2 rounded-lg s2-default-btn text-sm cursor-pointer">取消</button>
+                    <button type="button" id="btnSaveDsEd" class="px-4 py-2 rounded-lg s2-primary-btn text-sm font-medium cursor-pointer">保存数据集</button>
+                  </div>
                 </div>
-                <div class="p-4 space-y-3.5 text-xs">
-                  <div class="space-y-1">
-                    <label class="block font-medium">数据集名称</label>
-                    <input id="dsEdName" type="text" class="w-full px-3 py-1.5 rounded-lg s2-input text-xs" />
-                  </div>
-                  <div class="space-y-1">
-                    <label class="block font-medium">英文名称 (bizName)</label>
-                    <input id="dsEdBizName" type="text" class="w-full px-3 py-1.5 rounded-lg s2-input font-mono text-xs" />
-                  </div>
-                  <div class="space-y-1">
-                    <label class="block font-medium">关联模型（点击增删）</label>
-                    <div id="dsEdModels" class="flex flex-wrap gap-1.5 p-2 rounded-lg s2-subtle border s2-bd"></div>
-                  </div>
-                  <div class="space-y-1">
-                    <label class="block font-medium">查询设置 · 默认时间跨度与模式</label>
-                    <div class="grid grid-cols-2 gap-2">
-                      <select id="dsEdRange" class="px-2.5 py-1.5 rounded-lg s2-input text-xs">
-                        <option value="近 7 天">默认近 7 天</option>
-                        <option value="近 30 天">默认近 30 天</option>
-                        <option value="近 1 年">默认近 1 年</option>
-                        <option value="不限制">不限制时间</option>
-                      </select>
-                      <select id="dsEdMode" class="px-2.5 py-1.5 rounded-lg s2-input text-xs">
-                        <option value="聚合 + 明细">聚合 + 明细</option>
-                        <option value="仅聚合模式">仅聚合模式</option>
-                        <option value="仅明细模式">仅明细模式</option>
-                      </select>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  <!-- Left Column: Basic Info & Query Settings -->
+                  <div class="space-y-4">
+                    <div class="space-y-1">
+                      <label class="block text-sm font-medium"><span style="color:var(--s2-error);">*</span> 数据集名称</label>
+                      <input id="dsEdName" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" />
+                    </div>
+                    <div class="space-y-1">
+                      <label class="block text-sm font-medium"><span style="color:var(--s2-error);">*</span> 英文名称 (bizName)</label>
+                      <input id="dsEdBizName" type="text" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-sm" />
+                    </div>
+                    <div class="space-y-1">
+                      <label class="block text-sm font-medium">责任人</label>
+                      <input id="dsEdOwner" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="输入责任人用户名" />
+                    </div>
+                    <div class="space-y-1">
+                      <label class="block text-sm font-medium">查询设置 · 默认时间跨度与模式</label>
+                      <div class="grid grid-cols-2 gap-3">
+                        <select id="dsEdRange" class="px-3 py-2 rounded-lg s2-input text-sm">
+                          <option value="近 7 天">默认近 7 天</option>
+                          <option value="近 30 天">默认近 30 天</option>
+                          <option value="近 1 年">默认近 1 年</option>
+                          <option value="不限制">不限制时间</option>
+                        </select>
+                        <select id="dsEdMode" class="px-3 py-2 rounded-lg s2-input text-sm">
+                          <option value="聚合 + 明细">聚合 + 明细</option>
+                          <option value="仅聚合模式">仅聚合模式</option>
+                          <option value="仅明细模式">仅明细模式</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
-                  <div class="space-y-1">
-                    <label class="block font-medium">描述</label>
-                    <textarea id="dsEdDesc" rows="2" class="w-full px-3 py-1.5 rounded-lg s2-input text-xs resize-y"></textarea>
+
+                  <!-- Right Column: Description -->
+                  <div class="space-y-1 flex flex-col">
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="block text-sm font-medium flex-shrink-0">数据集描述</label>
+                      <div class="flex items-center gap-2 text-xs">
+                        <button type="button" id="dsEdDescLock" class="flex items-center gap-1 s2-muted hover:underline cursor-pointer" title="锁定后 AI 问答将不会自动改写该描述">
+                          <span id="dsEdDescLockIcon">🔓</span><span id="dsEdDescLockText">锁定</span>
+                        </button>
+                        <span class="s2-muted">|</span>
+                        <button type="button" id="dsEdDescAi" class="flex items-center gap-1 s2-pri hover:underline cursor-pointer" title="根据数据集名称与已选字段，由 AI 生成描述">
+                          智能填充 <span class="s2-muted">ⓘ</span>
+                        </button>
+                      </div>
+                    </div>
+                    <textarea id="dsEdDesc" rows="4" class="w-full flex-1 min-h-[160px] px-3 py-2 rounded-lg s2-input text-sm resize-y"></textarea>
                   </div>
                 </div>
-                <div class="px-4 py-3 border-t s2-bd s2-subtle flex items-center justify-end gap-2">
-                  <button type="button" id="btnCancelDsEd" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs cursor-pointer">取消</button>
-                  <button type="button" id="btnSaveDsEd" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保存数据集</button>
+
+                <!-- Full-width: associated models -->
+                <div class="space-y-1.5">
+                  <div class="dsEdSec">
+                    <span class="dsEdSecNum">1</span>
+                    <label class="block text-sm font-medium">关联模型</label>
+                    <span class="dsEdSecHint">点击增删 · 取消关联将同步移除该模型已选字段</span>
+                  </div>
+                  <div id="dsEdModels" class="flex flex-wrap gap-2 p-3 rounded-lg s2-subtle border s2-bd min-h-[56px]"></div>
                 </div>
-              </aside>
+
+                <!-- Full-width: field transfer -->
+                <div class="space-y-1.5">
+                  <div class="dsEdSec">
+                    <span class="dsEdSecNum">2</span>
+                    <label class="block text-sm font-medium">维度 / 指标选择</label>
+                    <span class="dsEdSecHint">字段池跨模型汇总 · 已加入列表标记重名/冗余 · 支持批量勾选</span>
+                  </div>
+                  <div class="rounded-lg border s2-bd p-3 space-y-2" style="background: var(--s2-card);">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-medium flex-shrink-0">字段池</span>
+                      <div id="dsEdPoolChips" class="flex flex-wrap gap-1 min-w-0"></div>
+                      <span class="flex-1"></span>
+                      <button type="button" id="dsEdPoolSelAll" class="text-xs s2-pri font-medium hover:underline cursor-pointer flex-shrink-0">全选</button>
+                      <input id="dsEdPoolSearch" type="search" placeholder="搜索字段名…" class="w-40 px-2 py-1 rounded-md s2-input text-xs" />
+                    </div>
+                    <div id="dsEdPoolList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-[300px] overflow-y-auto pr-1"></div>
+                    <div id="dsEdPoolBar" class="hidden flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-xs" style="background: var(--s2-primary-soft); border: 1px solid var(--s2-primary-border);">
+                      <span id="dsEdPoolBarCount" class="font-medium" style="color: var(--s2-primary);"></span>
+                      <span class="flex-1"></span>
+                      <button type="button" id="dsEdPoolBarCancel" class="px-2 py-0.5 rounded-md s2-default-btn cursor-pointer">取消勾选</button>
+                      <button type="button" id="dsEdPoolAdd" class="px-2 py-0.5 rounded-md s2-primary-btn font-medium cursor-pointer">加入所选 →</button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t s2-bd">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-xs font-medium flex-shrink-0">已加入维度/指标<span id="dsEdSelCount" class="s2-muted font-normal"></span></span>
+                        <div id="dsEdDupWarn" class="hidden min-w-0"></div>
+                      </div>
+                      <div class="flex items-center gap-2 flex-shrink-0">
+                        <input id="dsEdSelSearch" type="search" placeholder="搜索已加入字段…" class="w-36 px-2 py-1 rounded-md s2-input text-xs" />
+                        <button type="button" id="dsEdSelClear" class="text-xs s2-muted hover:underline cursor-pointer">清空</button>
+                      </div>
+                    </div>
+                    <div id="dsEdSelList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 max-h-[300px] overflow-y-auto pr-1"></div>
+                  </div>
+                </div>
+
+                <!-- Full-width: meta info -->
+                <div id="dsEdMeta" class="text-xs s2-muted pt-3 border-t s2-bd"></div>
+              </div>
             </div>
           </div>
 
@@ -1848,7 +2231,7 @@
         <div class="p-3.5 border-b s2-bd space-y-2.5 flex-shrink-0">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" style="background: linear-gradient(135deg, #1672fa 0%, #6d4aff 55%, #f43f5e 100%);">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0" style="background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #f43f5e 100%);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path fill-rule="evenodd" clip-rule="evenodd" d="M8.2 4.5C6.4 4.5 5 5.9 5 7.7V9.4C3.5 9.9 2.4 11.3 2.4 13V15.4C2.4 16.5 3.1 17.5 4.2 17.8L4.9 18C6.1 19.8 8.8 20.8 12 20.8C15.2 20.8 17.9 19.8 19.1 18L19.8 17.8C20.9 17.5 21.6 16.5 21.6 15.4V13C21.6 11.3 20.5 9.9 19 9.4V7.7C19 5.9 17.6 4.5 15.8 4.5H14.1C13.3 4.5 12.5 4.9 12 5.5C11.5 4.9 10.7 4.5 9.9 4.5H8.2ZM8.3 6.3H9.7C10.5 6.3 11.1 6.9 11.1 7.7V8.4C11.1 9.1 10.5 9.7 9.7 9.7H8.3C7.5 9.7 6.9 9.1 6.9 8.4V7.7C6.9 6.9 7.5 6.3 8.3 6.3ZM14.3 6.3H15.7C16.5 6.3 17.1 6.9 17.1 7.7V8.4C17.1 9.1 16.5 9.7 15.7 9.7H14.3C13.5 9.7 12.9 9.1 12.9 8.4V7.7C12.9 6.9 13.5 6.3 14.3 6.3ZM7.6 11.4H16.4C17.9 11.4 19 12.5 19 14V15C19 16.5 17.9 17.7 16.4 17.7H7.6C6.1 17.7 5 16.5 5 15V14C5 12.5 6.1 11.4 7.6 11.4Z" />
                   <rect x="8.4" y="13" width="1.9" height="3.2" rx="0.95" />
@@ -4129,13 +4512,13 @@
       id: 1, name: '超音数', icon: '📊', desc: '超音数产品用户访问、停留时长与部门使用分析',
       isOpen: true, admins: ['admin', 'jack'],
       datasets: [
-        { id: 1, name: '超音数数据集', bizName: 'supersonic_visit', status: 1, createdBy: 'admin', updatedAt: '2026-12-06 12:48', desc: '整合用户访问次数、停留时长与部门维度，供产品分析助手使用', models: ['用户访问模型', '停留时长模型', '用户部门维表'], metrics: 10, dims: 14, range: '近 7 天', mode: '聚合 + 明细' },
-        { id: 2, name: '超音数核心留存集', bizName: 'supersonic_retention', status: 1, createdBy: 'jack', updatedAt: '2026-12-04 18:10', desc: '聚焦日/周留存率与活跃部门覆盖率', models: ['用户访问模型', '用户部门维表'], metrics: 6, dims: 7, range: '近 30 天', mode: '仅聚合模式' }
+        { id: 1, name: '超音数数据集', bizName: 'supersonic_visit', status: 1, createdBy: 'admin', owner: 'admin', updatedAt: '2026-12-06 12:48', desc: '整合用户访问次数、停留时长与部门维度，供产品分析助手使用', models: ['用户访问模型', '停留时长模型', '用户部门维表'], metrics: 10, dims: 14, range: '近 7 天', mode: '聚合 + 明细', _selFields: ['用户访问模型|部门|维度', '用户访问模型|人均访问次数|指标', '用户访问模型|数据日期|维度', '用户访问模型|页面|维度', '用户访问模型|用户名|维度', '停留时长模型|停留时长|指标', '停留时长模型|数据日期|维度', '停留时长模型|页面|维度', '停留时长模型|用户名|维度'] },
+        { id: 2, name: '超音数核心留存集', bizName: 'supersonic_retention', status: 1, createdBy: 'jack', owner: 'jack', updatedAt: '2026-12-04 18:10', desc: '聚焦日/周留存率与活跃部门覆盖率', models: ['用户访问模型', '用户部门维表'], metrics: 6, dims: 7, range: '近 30 天', mode: '仅聚合模式', _selFields: ['用户访问模型|访问次数|指标', '用户访问模型|数据日期|维度', '用户访问模型|部门|维度', '用户部门维表|一级部门|维度', '用户部门维表|二级部门|维度'] }
       ],
       models: [
-        { id: 11, name: '用户访问模型', bizName: 's2_pv_uv_statis', db: 'H2_DEMO', pk: 'user_name', dims: 8, metrics: 6, status: 1, x: 40, y: 40, desc: '记录按天/部门/页面的 PV 与 UV 统计' },
-        { id: 12, name: '停留时长模型', bizName: 's2_stay_time_statis', db: 'H2_DEMO', pk: 'user_name', dims: 6, metrics: 4, status: 1, x: 40, y: 210, desc: '记录用户在各页面的平均与总停留时长' },
-        { id: 13, name: '用户部门维表', bizName: 's2_user_department', db: 'H2_DEMO', pk: 'user_name', dims: 7, metrics: 0, status: 1, x: 440, y: 125, desc: '员工与一级/二级部门归属维表' }
+        { id: 11, name: '用户访问模型', bizName: 's2_pv_uv_statis', db: 'H2_DEMO', pk: 'user_name', dims: 8, metrics: 6, status: 1, x: 40, y: 40, desc: '记录按天/部门/页面的 PV 与 UV 统计', fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '访问来源', t: '维度' }, { n: '设备类型', t: '维度' }, { n: '浏览器', t: '维度' }, { n: '操作系统', t: '维度' }, { n: '访问次数', t: '指标' }, { n: '访问用户数', t: '指标' }, { n: '人均访问次数', t: '指标' }, { n: '页面浏览量PV', t: '指标' }, { n: '独立访客数UV', t: '指标' }, { n: '跳出率', t: '指标' }] },
+        { id: 12, name: '停留时长模型', bizName: 's2_stay_time_statis', db: 'H2_DEMO', pk: 'user_name', dims: 6, metrics: 4, status: 1, x: 40, y: 210, desc: '记录用户在各页面的平均与总停留时长', fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '会话ID', t: '维度' }, { n: '入口页面', t: '维度' }, { n: '停留时长', t: '指标' }, { n: '平均停留时长', t: '指标' }, { n: '总停留时长', t: '指标' }, { n: '会话数', t: '指标' }] },
+        { id: 13, name: '用户部门维表', bizName: 's2_user_department', db: 'H2_DEMO', pk: 'user_name', dims: 7, metrics: 0, status: 1, x: 440, y: 125, desc: '员工与一级/二级部门归属维表', fields: [{ n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '一级部门', t: '维度' }, { n: '二级部门', t: '维度' }, { n: '员工编号', t: '维度' }, { n: '入职日期', t: '维度' }, { n: '职级', t: '维度' }] }
       ],
       edges: [
         { from: 11, to: 13, label: 'user_name = user_name' },
@@ -4152,11 +4535,11 @@
       id: 2, name: '企业经营', icon: '🏢', desc: '企业营收、利润、品牌与员工规模经营分析',
       isOpen: false, admins: ['admin'],
       datasets: [
-        { id: 3, name: '企业数据集', bizName: 'company_finance', status: 1, createdBy: 'admin', updatedAt: '2026-12-06 12:48', desc: '覆盖公司年度营收、净利润、品牌排行与员工数', models: ['企业营收利润模型', '品牌维表'], metrics: 8, dims: 9, range: '近 1 年', mode: '聚合 + 明细' }
+        { id: 3, name: '企业数据集', bizName: 'company_finance', status: 1, createdBy: 'admin', owner: 'admin', updatedAt: '2026-12-06 12:48', desc: '覆盖公司年度营收、净利润、品牌排行与员工数', models: ['企业营收利润模型', '品牌维表'], metrics: 8, dims: 9, range: '近 1 年', mode: '聚合 + 明细', _selFields: ['企业营收利润模型|年度|维度', '企业营收利润模型|公司名|维度', '企业营收利润模型|营收|指标', '企业营收利润模型|净利润|指标', '品牌维表|品牌名|维度', '品牌维表|行业|维度'] }
       ],
       models: [
-        { id: 21, name: '企业营收利润模型', bizName: 'company_metric', db: 'H2_DEMO', pk: 'company_id', dims: 5, metrics: 8, status: 1, x: 60, y: 120, desc: '按年度统计公司营收、利润、员工规模' },
-        { id: 22, name: '品牌维表', bizName: 'brand_dim', db: 'H2_DEMO', pk: 'brand_id', dims: 4, metrics: 0, status: 1, x: 440, y: 120, desc: '品牌归属公司与所属行业信息' }
+        { id: 21, name: '企业营收利润模型', bizName: 'company_metric', db: 'H2_DEMO', pk: 'company_id', dims: 5, metrics: 8, status: 1, x: 60, y: 120, desc: '按年度统计公司营收、利润、员工规模', fields: [{ n: '年度', t: '维度' }, { n: '公司名', t: '维度' }, { n: '行业', t: '维度' }, { n: '国家', t: '维度' }, { n: '币种', t: '维度' }, { n: '营收', t: '指标' }, { n: '净利润', t: '指标' }, { n: '毛利率', t: '指标' }, { n: '员工数', t: '指标' }, { n: '研发投入', t: '指标' }, { n: '资产总额', t: '指标' }, { n: '资产负债率', t: '指标' }, { n: '净利率', t: '指标' }] },
+        { id: 22, name: '品牌维表', bizName: 'brand_dim', db: 'H2_DEMO', pk: 'brand_id', dims: 4, metrics: 0, status: 1, x: 440, y: 120, desc: '品牌归属公司与所属行业信息', fields: [{ n: '品牌名', t: '维度' }, { n: '所属公司', t: '维度' }, { n: '行业', t: '维度' }, { n: '品牌等级', t: '维度' }] }
       ],
       edges: [{ from: 21, to: 22, label: 'company_id = company_id' }],
       terms: [
@@ -4168,10 +4551,10 @@
       id: 3, name: '艺人库', icon: '🎵', desc: '艺人流派、区域、专辑与播放热度分析',
       isOpen: true, admins: ['admin'],
       datasets: [
-        { id: 4, name: '艺人数据集', bizName: 'singer_analytics', status: 1, createdBy: 'admin', updatedAt: '2026-12-06 12:48', desc: '支持按流派、国家/地区统计歌手数量与播放热度', models: ['艺人信息模型'], metrics: 5, dims: 6, range: '不限制', mode: '聚合 + 明细' }
+        { id: 4, name: '艺人数据集', bizName: 'singer_analytics', status: 1, createdBy: 'admin', owner: 'admin', updatedAt: '2026-12-06 12:48', desc: '支持按流派、国家/地区统计歌手数量与播放热度', models: ['艺人信息模型'], metrics: 5, dims: 6, range: '不限制', mode: '聚合 + 明细', _selFields: ['艺人信息模型|艺人名|维度', '艺人信息模型|流派|维度', '艺人信息模型|国家/地区|维度', '艺人信息模型|播放量|指标', '艺人信息模型|热度指数|指标'] }
       ],
       models: [
-        { id: 31, name: '艺人信息模型', bizName: 'singer_base', db: 'H2_DEMO', pk: 'singer_id', dims: 6, metrics: 5, status: 1, x: 240, y: 120, desc: '艺人基础档案、流派与播放量指标' }
+        { id: 31, name: '艺人信息模型', bizName: 'singer_base', db: 'H2_DEMO', pk: 'singer_id', dims: 6, metrics: 5, status: 1, x: 240, y: 120, desc: '艺人基础档案、流派与播放量指标', fields: [{ n: '艺人名', t: '维度' }, { n: '流派', t: '维度' }, { n: '国家/地区', t: '维度' }, { n: '出生年份', t: '维度' }, { n: '活跃年代', t: '维度' }, { n: '性别', t: '维度' }, { n: '歌曲数量', t: '指标' }, { n: '播放量', t: '指标' }, { n: '收藏量', t: '指标' }, { n: '热度指数', t: '指标' }, { n: '粉丝数', t: '指标' }] }
       ],
       edges: [],
       terms: [
@@ -4242,7 +4625,6 @@
     $('smDomainIcon').textContent = d.icon;
     $('smDomainTitle').textContent = d.name;
     $('smDomainDesc').textContent = d.desc;
-    $('smBreadcrumbTab').textContent = SM_TAB_META[smTab].label;
     $('smPrimaryLabel').textContent = SM_TAB_META[smTab].primary;
     $('smDomainStats').textContent = `${d.datasets.length} 数据集 · ${d.models.length} 模型 · ${totalMetrics} 指标 · ${totalDims} 维度`;
     $('smBadgeOverview').textContent = d.datasets.length;
@@ -4290,8 +4672,8 @@
     $('smDsTableWrap').classList.toggle('hidden', isCard);
 
     const hasEd = Boolean(smDsDraft);
-    $('smDsLayout').className = `grid grid-cols-1 ${hasEd ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''} gap-4 items-start`;
-    $('smDsEditor').classList.toggle('hidden', !hasEd);
+    $('smDsLayout').classList.toggle('hidden', hasEd);
+    $('smDsEditorPage').classList.toggle('hidden', !hasEd);
 
     $('smDsCards').innerHTML = list.map(ds => {
       const active = smDsDraft && smDsDraft.id === ds.id;
@@ -4321,7 +4703,7 @@
           <div class="pt-2.5 border-t s2-bd flex items-center justify-between text-xs">
             <span class="s2-muted">${esc(ds.createdBy)} · ${esc(ds.updatedAt)}</span>
             <div class="flex items-center gap-2" data-stop>
-              <button type="button" data-ds-edit="${ds.id}" class="s2-pri font-medium hover:underline cursor-pointer">编辑 / 查询设置</button>
+              <button type="button" data-ds-edit="${ds.id}" class="s2-pri font-medium hover:underline cursor-pointer">设置</button>
               <button type="button" data-ds-del="${ds.id}" class="hover:underline cursor-pointer" style="color:var(--s2-error);">删除</button>
             </div>
           </div>
@@ -4377,23 +4759,155 @@
     if (!smDsDraft) return;
     const d = curSmDomain();
     const isNew = !smDsDraft.id;
-    $('smDsEdBadge').textContent = isNew ? '创建数据集' : '编辑与查询设置';
-    $('smDsEdTitle').textContent = smDsDraft.name || '未命名数据集';
+    $('smDsEdTitle').textContent = isNew ? '创建数据集' : (smDsDraft.name || '未命名数据集');
     $('dsEdName').value = smDsDraft.name;
     $('dsEdBizName').value = smDsDraft.bizName;
+    $('dsEdOwner').value = smDsDraft.owner || '';
     $('dsEdDesc').value = smDsDraft.desc;
     $('dsEdRange').value = smDsDraft.range || '近 7 天';
     $('dsEdMode').value = smDsDraft.mode || '聚合 + 明细';
     const allM = d.models.map(m => m.name);
     $('dsEdModels').innerHTML = allM.map(mn => {
       const sel = smDsDraft.models.includes(mn);
-      return `<button type="button" data-ds-pickm="${esc(mn)}" class="px-2 py-0.5 rounded-md text-xs cursor-pointer ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(mn)}</button>`;
+      return `<button type="button" data-ds-pickm="${esc(mn)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}"><span class="opacity-70">📦</span> ${sel ? '✓ ' : ''}${esc(mn)}</button>`;
     }).join('');
     $('dsEdModels').querySelectorAll('[data-ds-pickm]').forEach(b => b.onclick = () => {
       const v = b.dataset.dsPickm;
       smDsDraft.models = smDsDraft.models.includes(v) ? smDsDraft.models.filter(x => x !== v) : [...smDsDraft.models, v];
+      // Drop selected fields that belong to a removed model
+      smDsDraft._selFields = (smDsDraft._selFields || []).filter(k => smDsDraft.models.includes(k.split('|')[0]));
+      smDsDraft._poolSel = (smDsDraft._poolSel || []).filter(k => smDsDraft.models.includes(k.split('|')[0]));
+      if (smDsDraft._poolModel && smDsDraft._poolModel !== '全部' && !smDsDraft.models.includes(smDsDraft._poolModel)) smDsDraft._poolModel = '全部';
       renderSmDsEditor();
     });
+
+    // ===== Field transfer: cross-model field pool + joined summary =====
+    const poolChips = $('dsEdPoolChips');
+    const poolList = $('dsEdPoolList');
+    const selList = $('dsEdSelList');
+    const poolSearch = $('dsEdPoolSearch');
+    const selSearch = $('dsEdSelSearch');
+    const dupWarn = $('dsEdDupWarn');
+    const selCount = $('dsEdSelCount');
+
+    // Selected fields stored as "模型名|字段名|类型" keys
+    if (!smDsDraft._selFields) smDsDraft._selFields = [];
+    if (!smDsDraft._poolSel) smDsDraft._poolSel = [];
+    const fieldKey = (mn, f) => `${mn}|${f.n}|${f.t}`;
+    const allFields = () => smDsDraft.models.flatMap(mn => {
+      const m = d.models.find(x => x.name === mn);
+      return (m?.fields || []).map(f => ({ ...f, model: mn }));
+    });
+
+    // Model filter chips: 全部 + each associated model
+    poolChips.innerHTML = ['全部', ...smDsDraft.models].map(mn => {
+      const on = (smDsDraft._poolModel || '全部') === mn;
+      return `<button type="button" data-ds-poolm="${esc(mn)}" class="px-2 py-0.5 rounded-md text-xs cursor-pointer ${on ? 's2-primary-btn font-medium' : 's2-default-btn'}">${esc(mn)}</button>`;
+    }).join('');
+    poolChips.querySelectorAll('[data-ds-poolm]').forEach(b => b.onclick = () => {
+      smDsDraft._poolModel = b.dataset.dsPoolm;
+      smDsDraft._poolSel = [];
+      renderSmDsEditor();
+    });
+
+    // Field pool: grouped by model, searchable, checkbox multi-select + batch add
+    const kw = (poolSearch.value || '').trim();
+    const poolFields = allFields().filter(f => (smDsDraft._poolModel || '全部') === '全部' || f.model === smDsDraft._poolModel)
+      .filter(f => !kw || f.n.includes(kw) || f.model.includes(kw));
+    const inSel = new Set(smDsDraft._selFields);
+    const poolSel = new Set((smDsDraft._poolSel || []).filter(k => poolFields.some(f => fieldKey(f.model, f) === k && !inSel.has(k))));
+    smDsDraft._poolSel = [...poolSel];
+    poolList.innerHTML = poolFields.map(f => {
+      const k = fieldKey(f.model, f);
+      const added = inSel.has(k);
+      const checked = poolSel.has(k);
+      return `<label class="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${added ? 'opacity-50' : checked ? 'bg-black/5' : 'hover:bg-black/5 cursor-pointer'}">
+        <input type="checkbox" class="flex-shrink-0 cursor-pointer" ${added ? 'disabled' : ''} ${checked ? 'checked' : ''} data-ds-chk="${esc(k)}" />
+        <span class="badge-${f.t === '维度' ? 'primary' : 'warning'} px-1 py-0 rounded text-[10px] flex-shrink-0">${f.t}</span>
+        <span class="truncate">${esc(f.n)}</span>
+        <span class="s2-muted flex-shrink-0 truncate max-w-[40%] ml-auto">${esc(f.model)}</span>
+      </label>`;
+    }).join('') || '<div class="text-xs s2-muted text-center py-4 sm:col-span-2 xl:col-span-3">无匹配字段</div>';
+    poolList.querySelectorAll('[data-ds-chk]').forEach(cb => cb.onchange = () => {
+      if (cb.checked) smDsDraft._poolSel.push(cb.dataset.dsChk);
+      else smDsDraft._poolSel = smDsDraft._poolSel.filter(k => k !== cb.dataset.dsChk);
+      renderSmDsEditor();
+    });
+    // Select-all: check every addable field currently visible in the pool
+    $('dsEdPoolSelAll').onclick = () => {
+      const addable = poolFields.filter(f => !inSel.has(fieldKey(f.model, f))).map(f => fieldKey(f.model, f));
+      smDsDraft._poolSel = [...new Set([...(smDsDraft._poolSel || []), ...addable])];
+      renderSmDsEditor();
+    };
+    const poolBar = $('dsEdPoolBar');
+    const nPoolSel = smDsDraft._poolSel.length;
+    poolBar.classList.toggle('hidden', !nPoolSel);
+    if (nPoolSel) {
+      $('dsEdPoolBarCount').textContent = `已勾选 ${nPoolSel} 项`;
+      $('dsEdPoolAdd').onclick = () => {
+        smDsDraft._selFields.push(...smDsDraft._poolSel);
+        smDsDraft._poolSel = [];
+        renderSmDsEditor();
+      };
+      $('dsEdPoolBarCancel').onclick = () => { smDsDraft._poolSel = []; renderSmDsEditor(); };
+    }
+
+    // Joined summary: fields across models, with duplicate/redundancy marks
+    const selKw = (selSearch.value || '').trim();
+    const joined = smDsDraft._selFields.map(k => { const [mn, n, t] = k.split('|'); return { key: k, model: mn, n, t }; })
+      .filter(f => !selKw || f.n.includes(selKw) || f.model.includes(selKw));
+    const nameCount = {};
+    joined.forEach(f => { nameCount[f.n] = (nameCount[f.n] || 0) + 1; });
+    const dupNames = new Set(Object.keys(nameCount).filter(n => nameCount[n] > 1));
+    selCount.textContent = joined.length ? `（${joined.filter(f => f.t === '维度').length} 维度 · ${joined.filter(f => f.t === '指标').length} 指标）` : '';
+    dupWarn.className = dupNames.size ? 's2-warn-note min-w-0' : 'hidden';
+    dupWarn.innerHTML = dupNames.size ? `<span class="flex-shrink-0">⚠️ 重名：</span><span class="min-w-0">${[...dupNames].map(n => `${esc(n)}（${nameCount[n]} 个模型）`).join('、')}，查询时将产生歧义，请确认是否冗余</span>` : '';
+    selList.innerHTML = joined.map(f => {
+      const dup = dupNames.has(f.n);
+      return `<div class="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-black/5" data-ds-rm="${esc(f.key)}">
+        <span class="badge-${f.t === '维度' ? 'primary' : 'warning'} px-1 py-0 rounded text-[10px] flex-shrink-0">${f.t}</span>
+        <span class="truncate ${dup ? 'font-medium' : ''}" ${dup ? 'style="color:var(--s2-warning)"' : ''}>${esc(f.n)}</span>
+        ${dup ? '<span class="badge-warning px-1 py-0 rounded text-[10px] flex-shrink-0">重名</span>' : ''}
+        <span class="s2-muted truncate max-w-[100px]">${esc(f.model)}</span>
+        <span class="cursor-pointer s2-muted hover:opacity-70 flex-shrink-0 ml-auto" title="移除">✕</span>
+      </div>`;
+    }).join('') || '<div class="text-xs s2-muted text-center py-4 sm:col-span-2 xl:col-span-3">尚未加入字段，在上方勾选后批量加入</div>';
+    selList.querySelectorAll('[data-ds-rm]').forEach(el => el.onclick = () => {
+      smDsDraft._selFields = smDsDraft._selFields.filter(k => k !== el.dataset.dsRm);
+      renderSmDsEditor();
+    });
+    $('dsEdSelClear').onclick = () => { smDsDraft._selFields = []; smDsDraft._poolSel = []; renderSmDsEditor(); };
+    poolSearch.oninput = renderSmDsEditor;
+    selSearch.oninput = renderSmDsEditor;
+
+    // Description label actions: lock (prevent AI rewrite) + AI auto-fill
+    const lockBtn = $('dsEdDescLock');
+    const syncLock = () => {
+      const locked = !!smDsDraft._descLocked;
+      $('dsEdDescLockIcon').textContent = locked ? '🔒' : '🔓';
+      $('dsEdDescLockText').textContent = locked ? '已锁定' : '锁定';
+      $('dsEdDesc').readOnly = locked;
+      $('dsEdDesc').classList.toggle('opacity-60', locked);
+    };
+    syncLock();
+    lockBtn.onclick = () => {
+      smDsDraft._descLocked = !smDsDraft._descLocked;
+      syncLock();
+      showToast(smDsDraft._descLocked ? '描述已锁定，AI 问答不会自动改写' : '描述已解锁');
+    };
+    $('dsEdDescAi').onclick = () => {
+      if (smDsDraft._descLocked) { showToast('描述已锁定，请先解锁再智能填充'); return; }
+      const fns = [...new Set((smDsDraft._selFields || []).map(k => k.split('|')[1]))];
+      $('dsEdDesc').value = `整合${smDsDraft.models.join('、')}的字段（${fns.slice(0, 6).join('、') || '暂无'}等），供数据分析问答使用`;
+      showToast('已根据名称与已选字段生成描述（模拟）');
+    };
+
+    // Meta info: horizontal single line, · separated
+    $('dsEdMeta').innerHTML = `
+      <span>创建者 ${esc(smDsDraft.createdBy || 'admin')}</span><span class="dsEdMetaDot">·</span>
+      <span>最后更新 ${esc(smDsDraft.updatedAt || '刚刚')}</span><span class="dsEdMetaDot">·</span>
+      <span>维度/指标 <b style="color:var(--s2-fg);font-weight:600;">${smDsDraft.dims || 0}</b> / <b style="color:var(--s2-fg);font-weight:600;">${smDsDraft.metrics || 0}</b></span>
+    `;
   }
 
   function renderSmModels() {
@@ -4531,16 +5045,20 @@
   $('smDsSearch').oninput = e => { smDsQuery = e.target.value.trim(); renderSmDatasets(); };
   document.querySelectorAll('.ds-status-btn').forEach(b => b.onclick = () => { smDsStatus = b.dataset.dsStatus; renderSmDatasets(); });
   document.querySelectorAll('.ds-view-btn').forEach(b => b.onclick = () => { smDsView = b.dataset.dsView; renderSmDatasets(); });
-  $('btnCloseDsEditor').onclick = () => { smDsDraft = null; renderSmDatasets(); };
+  $('btnBackToDsList').onclick = () => { smDsDraft = null; renderSmDatasets(); };
   $('btnCancelDsEd').onclick = () => { smDsDraft = null; renderSmDatasets(); };
   $('btnSaveDsEd').onclick = () => {
     const d = curSmDomain();
     smDsDraft.name = $('dsEdName').value.trim() || '新建数据集';
     smDsDraft.bizName = $('dsEdBizName').value.trim() || 'custom_dataset';
+    smDsDraft.owner = $('dsEdOwner').value.trim();
     smDsDraft.desc = $('dsEdDesc').value.trim();
     smDsDraft.range = $('dsEdRange').value;
     smDsDraft.mode = $('dsEdMode').value;
     smDsDraft.updatedAt = '刚刚';
+    // Update dims/metrics count based on selected
+    smDsDraft.dims = (smDsDraft._selFields || []).filter(x => x.endsWith('|维度')).length;
+    smDsDraft.metrics = (smDsDraft._selFields || []).filter(x => x.endsWith('|指标')).length;
     if (smDsDraft.id) {
       const idx = d.datasets.findIndex(x => x.id === smDsDraft.id);
       if (idx >= 0) d.datasets[idx] = JSON.parse(JSON.stringify(smDsDraft));
@@ -4556,7 +5074,7 @@
   $('btnSmPrimaryAction').onclick = () => {
     const d = curSmDomain();
     if (smTab === 'overview') {
-      smDsDraft = { id: null, name: '', bizName: '', status: 1, createdBy: 'admin', updatedAt: '刚刚', desc: '', models: d.models.slice(0, 1).map(m => m.name), metrics: 0, dims: 0, range: '近 7 天', mode: '聚合 + 明细' };
+      smDsDraft = { id: null, name: '', bizName: '', status: 1, createdBy: 'admin', owner: '', updatedAt: '刚刚', desc: '', models: d.models.slice(0, 1).map(m => m.name), metrics: 0, dims: 0, range: '近 7 天', mode: '聚合 + 明细', _poolModel: '全部', _poolSel: [], _selFields: [] };
       renderSmDatasets();
     } else if (smTab === 'modelManage') {
       showToast('点击进入新建物理/语义模型向导');
@@ -4717,7 +5235,7 @@
     }
   };
 
-  const DBG_PHASE_COLORS = ['#1672fa', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899'];
+  const DBG_PHASE_COLORS = ['#0f766e', '#0d9488', '#8b5cf6', '#f59e0b', '#ec4899'];
   const DBG_KIND_STYLES = {
     PHASE: 'badge-primary',
     LLM: 'background: rgba(139,92,246,.14); color: #8b5cf6; border: 1px solid rgba(139,92,246,.32);',
@@ -6225,6 +6743,442 @@
   $('navMetric').onclick = async () => { if (await confirmLeaveDraft()) showMetricView(); };
   $('navDatabase').onclick = async () => { if (await confirmLeaveDraft()) showDatabaseView(); };
   $('navLlm').onclick = async () => { if (await confirmLeaveDraft()) showLlmView(); };
+
+  // Admin 用户下拉菜单
+  const ADMIN_MENU_LABELS = { userManagement: '用户管理', myData: '我的数据', accessToken: '访问令牌', changePassword: '修改密码', logout: '退出登录' };
+  const adminDropdown = $('adminDropdown');
+  const adminCaret = $('adminCaret');
+  const adminTrigger = $('adminUserTrigger');
+  const adminMenuItems = Array.from(adminDropdown.querySelectorAll('[data-admin-menu]'));
+  function toggleAdminDropdown(force) {
+    const open = force != null ? force : !adminDropdown.classList.contains('open');
+    adminDropdown.classList.toggle('open', open);
+    adminDropdown.setAttribute('aria-hidden', String(!open));
+    if (adminTrigger) adminTrigger.setAttribute('aria-expanded', String(open));
+    if (adminCaret) adminCaret.style.transform = open ? 'rotate(180deg)' : '';
+    if (open && adminMenuItems.length) adminMenuItems[0].focus();
+    if (!open && document.activeElement && adminDropdown.contains(document.activeElement)) adminTrigger && adminTrigger.focus();
+  }
+  adminTrigger.onclick = e => { e.stopPropagation(); toggleAdminDropdown(); };
+  document.addEventListener('click', e => {
+    if (adminDropdown.classList.contains('open') && !$('adminUserWrap').contains(e.target)) toggleAdminDropdown(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (adminDropdown.classList.contains('open')) { toggleAdminDropdown(false); return; }
+      const uov = $('userMgmtOverlay');
+      if (uov && !uov.classList.contains('hidden')) closeUserView();
+      const mov = $('myDataOverlay');
+      if (mov && !mov.classList.contains('hidden')) closeMyDataView();
+      const tov = $('tokenOverlay');
+      if (tov && !tov.classList.contains('hidden')) closeTokenView();
+      const pov = $('pwdOverlay');
+      if (pov && !pov.classList.contains('hidden')) closePwdView();
+    }
+  });
+  adminDropdown.addEventListener('keydown', e => {
+    const idx = adminMenuItems.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); adminMenuItems[(idx + 1 + adminMenuItems.length) % adminMenuItems.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); adminMenuItems[(idx - 1 + adminMenuItems.length) % adminMenuItems.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); adminMenuItems[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); adminMenuItems[adminMenuItems.length - 1].focus(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && idx >= 0) { e.preventDefault(); document.activeElement.click(); }
+    else if (e.key === 'Tab') toggleAdminDropdown(false);
+  });
+  adminMenuItems.forEach(item => item.onclick = e => {
+    e.stopPropagation();
+    const key = item.dataset.adminMenu;
+    toggleAdminDropdown(false);
+    if (key === 'userManagement') showUserView();
+    else if (key === 'myData') showMyDataView();
+    else if (key === 'accessToken') showTokenView();
+    else if (key === 'changePassword') showPwdView();
+    else if (key === 'logout') showLoginView();
+    else showToast(`已进入「${ADMIN_MENU_LABELS[key]}」（原型演示）`);
+  });
+
+  // ===== 用户管理 =====
+  const USERS = [
+    { id: 1, name: 'admin', display: '管理员', email: 'admin@xx.com', isAdmin: true, lastLogin: '2026-12-23 10:36:55' },
+    { id: 2, name: 'jack', display: 'Jack', email: 'jack@xx.com', isAdmin: false, lastLogin: null },
+    { id: 3, name: 'tom', display: 'Tom', email: 'tom@xx.com', isAdmin: false, lastLogin: null },
+    { id: 4, name: 'lucy', display: 'Lucy', email: 'lucy@xx.com', isAdmin: false, lastLogin: null },
+    { id: 5, name: 'alice', display: 'Alice', email: 'alice@xx.com', isAdmin: false, lastLogin: null }
+  ];
+  let userFilter = '';
+  let userActiveId = null;
+  let userDraft = null;
+
+  function loadUserDraft(id) {
+    userActiveId = id;
+    const u = USERS.find(x => x.id === id);
+    userDraft = u ? { ...u } : { id: null, name: '', display: '', email: '', isAdmin: false, lastLogin: null };
+    $('usrEdBadge').textContent = u ? '编辑用户' : '新增用户';
+    $('usrEdTitle').textContent = u ? (u.display || u.name) : '未命名用户';
+    $('usrName').value = userDraft.name;
+    $('usrDisplay').value = userDraft.display;
+    $('usrEmail').value = userDraft.email;
+    $('usrPass').value = '';
+    $('usrPassHint').textContent = u ? '留空表示不修改' : '新用户必填';
+    const t = $('usrAdminToggle');
+    t.classList.toggle('on', !!userDraft.isAdmin);
+    t.setAttribute('aria-checked', userDraft.isAdmin ? 'true' : 'false');
+    $('btnUsrDelete').classList.toggle('hidden', !u || !!u.isAdmin);
+  }
+
+  function renderUsers() {
+    const kw = userFilter.trim().toLowerCase();
+    const list = USERS.filter(u => !kw || u.name.toLowerCase().includes(kw) || (u.display || '').toLowerCase().includes(kw) || (u.email || '').toLowerCase().includes(kw));
+    $('usrSummary').textContent = `共 ${USERS.length} 个用户`;
+    $('usrPageInfo').textContent = `第 1-${list.length} 条 / 总共 ${USERS.length} 条`;
+    const body = $('usrTableBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" class="py-10 text-center s2-muted">未找到匹配的用户</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(u => `
+      <tr data-usr-row="${u.id}" class="cursor-pointer transition s2-row-hover ${u.id === userActiveId ? 's2-row-active' : ''}">
+        <td class="py-3 pl-5 pr-3 font-mono s2-muted">${u.id}</td>
+        <td class="py-3 px-3 font-medium">${esc(u.name)}</td>
+        <td class="py-3 px-3">${esc(u.display || '-')}</td>
+        <td class="py-3 px-3 font-mono s2-muted">${esc(u.email || '-')}</td>
+        <td class="py-3 px-3">${u.isAdmin ? '<span class="badge-error px-2 py-0.5 rounded-full">是</span>' : '<span class="badge-muted px-2 py-0.5 rounded-full">否</span>'}</td>
+        <td class="py-3 px-3 s2-muted whitespace-nowrap">${u.lastLogin ? esc(u.lastLogin) : '<span class="opacity-70">从未登录</span>'}</td>
+        <td class="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+          <button type="button" data-usr-edit="${u.id}" class="s2-pri hover:underline cursor-pointer font-medium">编辑</button>
+          <span class="mx-1.5 s2-bd">|</span>
+          ${u.isAdmin ? '<span class="s2-muted opacity-50 cursor-not-allowed" title="内置管理员不可删除">删除</span>' : `<button type="button" data-usr-del="${u.id}" class="hover:underline cursor-pointer font-medium" style="color:var(--s2-error);">删除</button>`}
+        </td>
+      </tr>`).join('');
+    body.querySelectorAll('[data-usr-row]').forEach(tr => tr.onclick = e => {
+      if (e.target.closest('button')) return;
+      loadUserDraft(Number(tr.dataset.usrRow));
+      renderUsers();
+    });
+    body.querySelectorAll('[data-usr-edit]').forEach(btn => btn.onclick = e => {
+      e.stopPropagation();
+      loadUserDraft(Number(btn.dataset.usrEdit));
+      renderUsers();
+    });
+    body.querySelectorAll('[data-usr-del]').forEach(btn => btn.onclick = async e => {
+      e.stopPropagation();
+      const u = USERS.find(x => x.id === Number(btn.dataset.usrDel));
+      if (!u) return;
+      const ok = await showConfirm({ title: '删除用户', message: `确定删除用户「${u.display || u.name}」吗？该操作不可恢复。`, okText: '删除' });
+      if (!ok) return;
+      const idx = USERS.findIndex(x => x.id === u.id);
+      USERS.splice(idx, 1);
+      if (userActiveId === u.id) loadUserDraft(null);
+      renderUsers();
+      showToast(`已删除用户「${u.display || u.name}」（原型演示）`);
+    });
+  }
+
+  function showUserView() {
+    const ov = $('userMgmtOverlay');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    if (!userDraft) loadUserDraft(USERS[0] ? USERS[0].id : null);
+    renderUsers();
+  }
+  function closeUserView() {
+    const ov = $('userMgmtOverlay');
+    ov.classList.add('hidden');
+    ov.classList.remove('flex');
+  }
+  $('btnUsrClose').onclick = closeUserView;
+  $('userMgmtMask').onclick = closeUserView;
+
+  $('usrSearch').oninput = e => { userFilter = e.target.value; renderUsers(); };
+  $('btnUsrNew').onclick = () => { loadUserDraft(null); renderUsers(); };
+  $('usrAdminToggle').onclick = () => {
+    userDraft.isAdmin = !userDraft.isAdmin;
+    const t = $('usrAdminToggle');
+    t.classList.toggle('on', userDraft.isAdmin);
+    t.setAttribute('aria-checked', userDraft.isAdmin ? 'true' : 'false');
+  };
+  $('btnUsrReset').onclick = () => { loadUserDraft(userActiveId); renderUsers(); showToast('已重置（原型演示）'); };
+  $('btnUsrSave').onclick = () => {
+    const name = $('usrName').value.trim();
+    if (!name) { showToast('请输入用户名'); return; }
+    const isNew = !userDraft.id;
+    if (isNew) {
+      const nextId = USERS.reduce((m, u) => Math.max(m, u.id), 0) + 1;
+      USERS.push({ id: nextId, name, display: $('usrDisplay').value.trim(), email: $('usrEmail').value.trim(), isAdmin: userDraft.isAdmin, lastLogin: null });
+      loadUserDraft(nextId);
+      showToast(`已新增用户「${name}」（原型演示）`);
+    } else {
+      const u = USERS.find(x => x.id === userDraft.id);
+      if (u) { u.name = name; u.display = $('usrDisplay').value.trim(); u.email = $('usrEmail').value.trim(); u.isAdmin = userDraft.isAdmin; }
+      loadUserDraft(userDraft.id);
+      showToast(`已保存用户「${name}」（原型演示）`);
+    }
+    renderUsers();
+  };
+  $('btnUsrDelete').onclick = async () => {
+    const u = USERS.find(x => x.id === userActiveId);
+    if (!u || u.isAdmin) return;
+    const ok = await showConfirm({ title: '删除用户', message: `确定删除用户「${u.display || u.name}」吗？该操作不可恢复。`, okText: '删除' });
+    if (!ok) return;
+    USERS.splice(USERS.findIndex(x => x.id === u.id), 1);
+    loadUserDraft(null);
+    renderUsers();
+    showToast(`已删除用户「${u.display || u.name}」（原型演示）`);
+  };
+
+  // ===== 我的数据 =====
+  let mdQuery = '';
+  let mdAuthFilter = '';
+  let mdRoleFilter = '';
+  const mdCollapsedGroups = new Set();
+
+  function mdHighlight(text, kw) {
+    const safe = esc(text);
+    if (!kw) return safe;
+    return safe.replace(new RegExp(`(${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '<mark class="rounded px-0.5" style="background: var(--s2-primary-soft); color: var(--s2-primary);">$1</mark>');
+  }
+
+  function renderMyData() {
+    const kw = mdQuery.trim().toLowerCase();
+    const kwRaw = mdQuery.trim();
+    const groups = SM_DOMAINS.map(d => {
+      const list = d.datasets.filter(ds => {
+        if (kw && !ds.name.toLowerCase().includes(kw) && !ds.bizName.toLowerCase().includes(kw)) return false;
+        if (mdAuthFilter === 'granted' && ds.status !== 1) return false;
+        if (mdAuthFilter === 'denied' && ds.status === 1) return false;
+        if (mdRoleFilter === 'admin' && !d.admins.includes('admin')) return false;
+        if (mdRoleFilter === 'viewer' && d.admins.includes('admin')) return false;
+        return true;
+      }).map(ds => ({ ...ds, domainName: d.name, domainIcon: d.icon }));
+      return { id: d.id, name: d.name, icon: d.icon, datasets: list };
+    }).filter(g => g.datasets.length);
+    const total = groups.reduce((n, g) => n + g.datasets.length, 0);
+    const granted = groups.reduce((n, g) => n + g.datasets.filter(ds => ds.status === 1).length, 0);
+    $('mdSummary').textContent = mdAuthFilter === 'denied'
+      ? `共 ${total} 个数据集，其中已授权 0 个`
+      : `共 ${total} 个数据集，其中已授权 ${granted} 个`;
+    const wrap = $('mdGroupList');
+    if (!groups.length) {
+      wrap.innerHTML = `
+        <div class="py-12 flex flex-col items-center gap-2 text-xs s2-muted">
+          <span class="text-2xl">🗂️</span>
+          <span>未找到匹配的数据集</span>
+          ${(mdQuery || mdAuthFilter || mdRoleFilter) ? '<button type="button" id="mdResetFilters" class="s2-pri hover:underline cursor-pointer font-medium">清除搜索与筛选条件</button>' : ''}
+        </div>`;
+      const reset = $('mdResetFilters');
+      if (reset) reset.onclick = () => {
+        mdQuery = ''; mdAuthFilter = ''; mdRoleFilter = '';
+        $('mdSearch').value = ''; $('mdAuthFilter').value = ''; $('mdRoleFilter').value = '';
+        renderMyData();
+      };
+      return;
+    }
+    wrap.innerHTML = groups.map(g => {
+      const collapsed = mdCollapsedGroups.has(g.id);
+      return `
+      <div class="rounded-xl border s2-bd overflow-hidden" style="background: var(--s2-card);">
+        <div data-md-group-toggle="${g.id}" class="px-4 py-2.5 s2-subtle border-b s2-bd flex items-center gap-2 text-xs cursor-pointer select-none" role="button" aria-expanded="${!collapsed}" title="点击折叠/展开">
+          <svg viewBox="0 0 1024 1024" width="10" height="10" fill="currentColor" aria-hidden="true" class="s2-muted transition-transform ${collapsed ? '' : 'rotate-90'}"><path d="M715.8 493.5L335 165.1c-14.2-12.2-35-1.2-35 18.5v656.8c0 19.7 20.8 30.7 35 18.5l380.8-328.4c10.9-9.4 10.9-27.6 0-37z"/></svg>
+          <span>${g.icon}</span>
+          <span class="font-semibold">${esc(g.name)}</span>
+          <span class="s2-muted">${g.datasets.length} 个数据集</span>
+        </div>
+        <div class="overflow-x-auto ${collapsed ? 'hidden' : ''}">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b s2-bd s2-subtle text-xs s2-muted">
+                <th class="py-2.5 pl-4 pr-3 font-medium whitespace-nowrap">数据集名称</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap">英文名</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap w-24">授权状态</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap w-24">身份</th>
+                <th class="py-2.5 px-3 font-medium whitespace-nowrap hidden md:table-cell">最近更新</th>
+                <th class="py-2.5 pl-3 pr-4 font-medium whitespace-nowrap text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y s2-bd text-xs">
+              ${g.datasets.map(ds => `
+                <tr class="transition s2-row-hover">
+                  <td class="py-3 pl-4 pr-3 font-medium" title="${esc(ds.desc)}">${mdHighlight(ds.name, kwRaw)}</td>
+                  <td class="py-3 px-3 font-mono s2-muted">${mdHighlight(ds.bizName, kwRaw)}</td>
+                  <td class="py-3 px-3"><span class="badge-success px-2 py-0.5 rounded-full">已授权</span></td>
+                  <td class="py-3 px-3"><span class="badge-primary px-2 py-0.5 rounded-full">管理员</span></td>
+                  <td class="py-3 px-3 whitespace-nowrap s2-muted hidden md:table-cell">${esc(ds.updatedAt)}</td>
+                  <td class="py-3 pl-3 pr-4 text-right"><button type="button" data-md-edit="${ds.id}" class="s2-pri hover:underline cursor-pointer font-medium">编辑</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    }).join('');
+    wrap.querySelectorAll('[data-md-group-toggle]').forEach(el => el.onclick = () => {
+      const id = +el.dataset.mdGroupToggle;
+      mdCollapsedGroups.has(id) ? mdCollapsedGroups.delete(id) : mdCollapsedGroups.add(id);
+      renderMyData();
+    });
+    wrap.querySelectorAll('[data-md-edit]').forEach(btn => btn.onclick = () => {
+      closeMyDataView();
+      showSemanticView();
+      showToast('已跳转至语义建模 · 数据集管理（原型演示）');
+    });
+  }
+
+  function showMyDataView() {
+    const ov = $('myDataOverlay');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    renderMyData();
+    $('mdSearch').focus();
+  }
+  function closeMyDataView() {
+    const ov = $('myDataOverlay');
+    ov.classList.add('hidden');
+    ov.classList.remove('flex');
+  }
+  $('btnMdClose').onclick = closeMyDataView;
+  $('myDataMask').onclick = closeMyDataView;
+  $('mdSearch').oninput = e => { mdQuery = e.target.value; renderMyData(); };
+  $('mdAuthFilter').onchange = e => { mdAuthFilter = e.target.value; renderMyData(); };
+  $('mdRoleFilter').onchange = e => { mdRoleFilter = e.target.value; renderMyData(); };
+
+  // ===== 访问令牌 =====
+  const TOKENS = [
+    { id: 1, name: 'test', token: 'eyJhb********7QE4Q', expires: '2026-12-26', created: '2026-12-23' }
+  ];
+
+  function renderTokens() {
+    $('tkSummary').textContent = `共 ${TOKENS.length} 个令牌`;
+    const body = $('tkTableBody');
+    if (!TOKENS.length) {
+      body.innerHTML = '<tr><td colspan="5" class="py-8 text-center s2-muted">暂无访问令牌</td></tr>';
+      return;
+    }
+    body.innerHTML = TOKENS.map(t => `
+      <tr class="transition s2-row-hover">
+        <td class="py-3 pl-4 pr-3 font-medium">${esc(t.name)}</td>
+        <td class="py-3 px-3 font-mono s2-muted">
+          <span class="inline-flex items-center gap-1.5">${esc(t.token)}
+            <button type="button" data-tk-copy="${t.id}" title="复制令牌" aria-label="复制令牌" class="cursor-pointer hover:opacity-75 flex-shrink-0" style="color: var(--s2-primary);">
+              <svg viewBox="64 64 896 896" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M832 64H296c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h496v688c0 4.4 3.6 8 8 8h56c4.4 0 8-3.6 8-8V96c0-17.7-14.3-32-32-32zM704 192H192c-17.7 0-32 14.3-32 32v530.7c0 8.5 3.4 16.6 9.4 22.6l173.3 173.3c2.2 2.2 4.7 4 7.4 5.5v1.9h4.2c3.5 1.3 7.2 2 11 2H704c17.7 0 32-14.3 32-32V224c0-17.7-14.3-32-32-32zM350 856.2L263.9 770H350v86.2zM664 888H414V746c0-22.1-17.9-40-40-40H232V264h432v624z"/></svg>
+            </button>
+          </span>
+        </td>
+        <td class="py-3 px-3 whitespace-nowrap">${esc(t.expires)}</td>
+        <td class="py-3 px-3 whitespace-nowrap s2-muted">${esc(t.created)}</td>
+        <td class="py-3 pl-3 pr-4 text-right"><button type="button" data-tk-del="${t.id}" class="hover:underline cursor-pointer font-medium" style="color:var(--s2-error);">删除</button></td>
+      </tr>`).join('');
+    body.querySelectorAll('[data-tk-copy]').forEach(btn => btn.onclick = () => {
+      const t = TOKENS.find(x => x.id === Number(btn.dataset.tkCopy));
+      if (t && navigator.clipboard) navigator.clipboard.writeText(t.token).catch(() => {});
+      showToast('令牌已复制到剪贴板（原型演示）');
+    });
+    body.querySelectorAll('[data-tk-del]').forEach(btn => btn.onclick = async () => {
+      const t = TOKENS.find(x => x.id === Number(btn.dataset.tkDel));
+      if (!t) return;
+      const ok = await showConfirm({ title: '删除访问令牌', message: `确定删除令牌「${t.name}」吗？使用该令牌的接口调用将立即失效。`, okText: '删除' });
+      if (!ok) return;
+      TOKENS.splice(TOKENS.findIndex(x => x.id === t.id), 1);
+      renderTokens();
+      showToast(`已删除令牌「${t.name}」（原型演示）`);
+    });
+  }
+
+  function showTokenView() {
+    const ov = $('tokenOverlay');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    renderTokens();
+  }
+  function closeTokenView() {
+    const ov = $('tokenOverlay');
+    ov.classList.add('hidden');
+    ov.classList.remove('flex');
+  }
+  $('btnTkClose').onclick = closeTokenView;
+  $('tokenMask').onclick = closeTokenView;
+  function tkShowPane(pane) {
+    $('tkListWrap').classList.toggle('hidden', pane !== 'list');
+    $('tkAddForm').classList.toggle('hidden', pane !== 'add');
+    $('tkResultBox').classList.toggle('hidden', pane !== 'result');
+  }
+  let tkPendingToken = null;
+  $('btnTkNew').onclick = () => {
+    $('tkName').value = '';
+    $('tkExpires').value = '';
+    tkShowPane('add');
+  };
+  $('btnTkAddCancel').onclick = () => tkShowPane('list');
+  $('btnTkAddCancel2').onclick = () => tkShowPane('list');
+  $('btnTkAddSave').onclick = () => {
+    const name = $('tkName').value.trim();
+    const expires = $('tkExpires').value;
+    if (!name) { showToast('请输入令牌名称'); return; }
+    if (!expires) { showToast('请选择过期时间'); return; }
+    const rand = Math.random().toString(36).slice(2, 10);
+    tkPendingToken = { id: Date.now(), name, token: `eyJhbGciOiJI.${rand}********${rand.slice(0, 4).toUpperCase()}`, expires, created: '2026-12-23' };
+    TOKENS.push(tkPendingToken);
+    $('tkResultToken').textContent = tkPendingToken.token;
+    tkShowPane('result');
+    renderTokens();
+  };
+  $('btnTkResultCopy').onclick = () => {
+    if (tkPendingToken && navigator.clipboard) navigator.clipboard.writeText(tkPendingToken.token).catch(() => {});
+    showToast('令牌已复制到剪贴板（原型演示）');
+  };
+  $('btnTkResultDone').onclick = () => { tkPendingToken = null; tkShowPane('list'); };
+
+  // ===== 修改密码 =====
+  function showPwdView() {
+    const ov = $('pwdOverlay');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    $('pwdOld').value = '';
+    $('pwdNew').value = '';
+    $('pwdConfirm').value = '';
+  }
+  function closePwdView() {
+    const ov = $('pwdOverlay');
+    ov.classList.add('hidden');
+    ov.classList.remove('flex');
+  }
+  $('btnPwdClose').onclick = closePwdView;
+  $('pwdMask').onclick = closePwdView;
+  $('btnPwdCancel').onclick = closePwdView;
+  $('btnPwdSave').onclick = () => {
+    const oldP = $('pwdOld').value;
+    const newP = $('pwdNew').value;
+    const confirmP = $('pwdConfirm').value;
+    if (!oldP) { showToast('请输入原密码'); return; }
+    if (!newP) { showToast('请输入新密码'); return; }
+    if (newP.length < 8) { showToast('新密码长度至少 8 位'); return; }
+    if (newP !== confirmP) { showToast('两次输入的新密码不一致'); return; }
+    if (newP === oldP) { showToast('新密码不能与原密码相同'); return; }
+    closePwdView();
+    showToast('密码修改成功，请重新登录（原型演示）');
+  };
+
+  // ===== 登录页（退出登录跳转） =====
+  function showLoginView() {
+    toggleAdminDropdown(false);
+    closeUserView(); closeMyDataView(); closeTokenView(); closePwdView();
+    const ov = $('viewLogin');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    $('loginName').value = '';
+    $('loginPass').value = '';
+  }
+  function closeLoginView() {
+    const ov = $('viewLogin');
+    ov.classList.add('hidden');
+    ov.classList.remove('flex');
+  }
+  $('btnLogin').onclick = () => {
+    const name = $('loginName').value.trim() || 'admin';
+    if (!$('loginPass').value) { showToast('请输入密码'); return; }
+    closeLoginView();
+    showSemanticView();
+    showToast(`欢迎回来，${name}（原型演示）`);
+  };
+  $('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnLogin').click(); });
 
   applyTheme('light');
   setScale('many');
