@@ -80,7 +80,7 @@ flowchart TD
 - **不做跨数据集 JOIN 或结果汇总**：各可执行子问题仍独立生成 S2SQL 并列展示，跨库关联计算类需求仍标为 `UNSUPPORTED`。
 - **不改写现有 `SchemaService` 的用户权限加载模型**：现有 [S2ChatLayerService.buildChatQueryContext](file:///Volumes/mini/git/supersonic-en/headless/server/src/main/java/com/tencent/supersonic/headless/server/facade/service/impl/S2ChatLayerService.java#L99-L107) 调用 `schemaService.getSemanticSchema(queryNLReq.getDataSetIds())` 按 Agent 配置的数据集 ID 集合加载在线 Schema（不带用户级过滤；用户数据权限仍由执行阶段 `S2DataPermissionAspect` 保障）。本计划严格围绕 Agent 授权范围边界收口，不超出范围改造底层 Schema 权限体系。
 - **不破坏老 Agent 配置零迁移与历史数据回放**：旧版仅配置了 `INTENT_ANALYSIS` / `QUERY_DECOMPOSE` / `QUERY_DECOMPOSE_NECESSITY` 的 Agent 无需迁移数据库即可继续生效，历史 `s2_chat_query` 与 `s2_chat_app_config` 零迁移回放。（注：Phase 1B 的 4 项安全/语义缺陷修复作用于共享 `QueryPlanner` 内核，详见「兼容性边界与分层回滚」说明。）
-- **不改动 `ModelProvider` 公共兜底逻辑**：延续现有模型安全闸门（缺 `chatModelId` / `provider` / `baseUrl` / `modelName` / `timeOut <= 0` 时安全回退，绝不静默调用 `DEMO_CHAT_MODEL`）。
+- **不改动 `ModelProvider` 公共兜底逻辑**：延续现有模型安全闸门（缺 `chatModelId` / `provider` / `baseUrl` / `modelName` / `timeOut <= 0` 时安全回退，绝不静默调用 `LOCAL_CHAT_MODEL`）。
 
 ---
 

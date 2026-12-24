@@ -14,7 +14,12 @@ import java.util.Map;
 
 public class ModelProvider {
 
-    public static final ChatModelConfig DEMO_CHAT_MODEL = ChatModelConfig.builder().provider("OPEN_AI")
+    public static final ChatModelConfig COMPANY_LLM_CHAT_MODEL = ChatModelConfig.builder().provider("OPEN_AI")
+            .baseUrl("http://192.168.97.111:3009/v1")
+            .apiKey("eastcom2026").modelName("Qwen4-35B-A3B-FP8")
+            .temperature(0.0).timeOut(60L).build();
+
+    public static final ChatModelConfig LOCAL_CHAT_MODEL = ChatModelConfig.builder().provider("OPEN_AI")
             .baseUrl("http://127.0.0.1:7659/v1")
             .apiKey("a01896ab981a9adc180287d1af9f06979965aaa8485266266b04132427bb0f25").modelName("qwen3.5-9b-8bit")
             .temperature(0.0).timeOut(60L).build();
@@ -32,7 +37,7 @@ public class ModelProvider {
     public static ChatLanguageModel getChatModel(ChatModelConfig modelConfig) {
         if (modelConfig == null || StringUtils.isBlank(modelConfig.getProvider())
                 || StringUtils.isBlank(modelConfig.getBaseUrl())) {
-            modelConfig = DEMO_CHAT_MODEL;
+            modelConfig = LOCAL_CHAT_MODEL;
         }
         ModelFactory modelFactory = factories.get(modelConfig.getProvider().toUpperCase());
         if (modelFactory != null) {
@@ -45,7 +50,7 @@ public class ModelProvider {
     public static StreamingChatLanguageModel getChatStreamingModel(ChatModelConfig modelConfig) {
         if (modelConfig == null || StringUtils.isBlank(modelConfig.getProvider())
                 || StringUtils.isBlank(modelConfig.getBaseUrl())) {
-            modelConfig = DEMO_CHAT_MODEL;
+            modelConfig = LOCAL_CHAT_MODEL;
         }
         ModelFactory modelFactory = factories.get(modelConfig.getProvider().toUpperCase());
         if (modelFactory != null) {

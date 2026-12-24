@@ -36,7 +36,7 @@ description: 为 SuperSonic 数据查询 Agent 维护意图识别与需求级覆
 3. 核对 `Agent.getDataSetIds()` 空集合语义——区分 `-1` 全模型与无数据集配置；在任何召回前校验 Agent 绑定范围及显式选择。Schema 元数据加载目前不做用户级过滤，执行阶段另做数据权限检查。
 4. 核对 `ChatParseResp`（`chat/api/.../ChatParseResp.java`：15-28 行）、`ChatQueryServiceImpl.parseAndExecute` 空候选 FAILED 分支（413-427 行，即短路模板）、`QueryState` 枚举（`headless/api/.../QueryState.java` 已有 `INVALID`，**复用、不新增枚举值**）、前端 `ChatItem/index.tsx` 解析失败判断（312-321 行）与 `ParseTip.tsx`——拒答若复用 FAILED 会被前端展示成系统错误，需要独立 `bizStatus` 通道；短路逻辑置于现有 FAILED 分支之前，返回 `QueryState.INVALID` + `bizStatus` + 简介。
 5. **`INTENT_ANALYSIS` 启用判断独立于 `QUERY_DECOMPOSE`**：`decomposeSkipReason` 的末尾"app 未启用"分支是针对 `QUERY_DECOMPOSE` 的，不可整体复用；应在 `parse()` 入口单独读 `chatAppConfig.get(APP_KEY_INTENT_ANALYSIS)` 判断启用，再叠加 agent/LLM/子请求/显式指定等前置条件，否则"仅开启意图分析而未开启拆解"的 Agent 无法生效。  
-6. 模型安全闸门与 `multi-dataset-query-decomposition` Skill 一致：`chatModelConfig` 为 null 或 provider/baseUrl 不完整时不得调用 `ModelProvider.getChatModel`（会静默回退 `DEMO_CHAT_MODEL` 预设端点），记录原因并回退。  
+6. 模型安全闸门与 `multi-dataset-query-decomposition` Skill 一致：`chatModelConfig` 为 null 或 provider/baseUrl 不完整时不得调用 `ModelProvider.getChatModel`（会静默回退 `LOCAL_CHAT_MODEL` 预设端点），记录原因并回退。  
   
 ## 推荐流程  
   

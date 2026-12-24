@@ -12,15 +12,15 @@ public class ChatModelParameters {
     private static final String MODULE_NAME = "对话模型配置";
 
     public static final Parameter CHAT_MODEL_PROVIDER =
-            new Parameter("provider", ModelProvider.DEMO_CHAT_MODEL.getProvider(), "接口协议", "",
+            new Parameter("provider", ModelProvider.LOCAL_CHAT_MODEL.getProvider(), "接口协议", "",
                     "list", MODULE_NAME, getCandidateProviders());
 
     public static final Parameter CHAT_MODEL_BASE_URL =
-            new Parameter("baseUrl", ModelProvider.DEMO_CHAT_MODEL.getBaseUrl(), "BaseUrl", "",
+            new Parameter("baseUrl", ModelProvider.LOCAL_CHAT_MODEL.getBaseUrl(), "BaseUrl", "",
                     "string", MODULE_NAME, null, getBaseUrlDependency());
 
     public static final Parameter CHAT_MODEL_NAME =
-            new Parameter("modelName", ModelProvider.DEMO_CHAT_MODEL.getModelName(), "ModelName",
+            new Parameter("modelName", ModelProvider.LOCAL_CHAT_MODEL.getModelName(), "ModelName",
                     "", "string", MODULE_NAME, null, getModelNameDependency());
 
     public static final Parameter CHAT_MODEL_API_KEY = new Parameter("apiKey", "", "ApiKey", "",
@@ -65,8 +65,8 @@ public class ChatModelParameters {
         return getDependency(CHAT_MODEL_PROVIDER.getName(),
                 Lists.newArrayList(OpenAiModelFactory.PROVIDER, DifyModelFactory.PROVIDER),
                 ImmutableMap.of(OpenAiModelFactory.PROVIDER,
-                        ModelProvider.DEMO_CHAT_MODEL.getApiKey(), DifyModelFactory.PROVIDER,
-                        ModelProvider.DEMO_CHAT_MODEL.getApiKey()));
+                        ModelProvider.LOCAL_CHAT_MODEL.getApiKey(), DifyModelFactory.PROVIDER,
+                        ModelProvider.LOCAL_CHAT_MODEL.getApiKey()));
     }
 
     private static List<Parameter.Dependency> getApiVersionDependency() {
@@ -97,7 +97,7 @@ public class ChatModelParameters {
     private static List<Parameter.Dependency> getSecretKeyDependency() {
         return getDependency(CHAT_MODEL_PROVIDER.getName(),
                 Lists.newArrayList(OpenAiModelFactory.PROVIDER), ImmutableMap.of(
-                        OpenAiModelFactory.PROVIDER, ModelProvider.DEMO_CHAT_MODEL.getApiKey()));
+                        OpenAiModelFactory.PROVIDER, ModelProvider.LOCAL_CHAT_MODEL.getApiKey()));
     }
 
     private static List<Parameter.Dependency> getDependency(String dependencyParameterName,

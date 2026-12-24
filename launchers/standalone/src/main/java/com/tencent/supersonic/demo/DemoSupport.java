@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ import com.tencent.supersonic.chat.server.service.ChatQueryService;
 import com.tencent.supersonic.chat.server.service.PluginService;
 import com.tencent.supersonic.common.config.ChatModel;
 import com.tencent.supersonic.common.langchain4j.provider.ModelProvider;
+import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
 import com.tencent.supersonic.common.pojo.enums.TypeEnums;
@@ -94,24 +96,49 @@ public class DemoSupport {
 
     public ChatModel addChatModelIfNotExist(User user) {
         List<ChatModel> chatModels = chatModelService.getChatModels(user);
-        if (!chatModels.isEmpty()) {
-            return chatModels.get(0);
+        // EN LLM 为默认模型，先创建以获得更小的 id，保证前端模型下拉默认选中 EN LLM
+        ChatModel enChatModel = getChatModelByName(chatModels, "EN LLM");
+        if (enChatModel == null) {
+            enChatModel = createChatModel(user, "EN LLM", "公司私有化部署LLM。",
+                    ModelProvider.COMPANY_LLM_CHAT_MODEL);
         }
+        if (getChatModelByName(chatModels, "Local LLM") == null) {
+            createChatModel(user, "Local LLM", "本地私有化部署LLM。", buildLocalChatModelConfig());
+        }
+        return enChatModel;
+    }
+
+    private ChatModel createChatModel(User user, String name, String description,
+            ChatModelConfig config) {
         ChatModel chatModel = new ChatModel();
-        chatModel.setName("Local LLM");
-        chatModel.setDescription(
-                "本地私有化部署LLM。");
-        chatModel.setConfig(ModelProvider.DEMO_CHAT_MODEL);
+        chatModel.setName(name);
+        chatModel.setDescription(description);
+        chatModel.setConfig(config);
+        return chatModelService.createChatModel(chatModel, user);
+    }
+
+    private ChatModelConfig buildLocalChatModelConfig() {
+        ChatModelConfig config = new ChatModelConfig();
+        BeanUtils.copyProperties(ModelProvider.LOCAL_CHAT_MODEL, config);
         if (StringUtils.isNotBlank(environment.getProperty("OPENAI_BASE_URL"))) {
-            chatModel.getConfig().setBaseUrl(environment.getProperty("OPENAI_BASE_URL"));
+            config.setBaseUrl(environment.getProperty("OPENAI_BASE_URL"));
         }
         if (StringUtils.isNotBlank(environment.getProperty("OPENAI_API_KEY"))) {
-            chatModel.getConfig().setApiKey(environment.getProperty("OPENAI_API_KEY"));
+            config.setApiKey(environment.getProperty("OPENAI_API_KEY"));
         }
         if (StringUtils.isNotBlank(environment.getProperty("OPENAI_MODEL_NAME"))) {
-            chatModel.getConfig().setModelName(environment.getProperty("OPENAI_MODEL_NAME"));
+            config.setModelName(environment.getProperty("OPENAI_MODEL_NAME"));
         }
-        return chatModelService.createChatModel(chatModel, user);
+        return config;
+    }
+
+    private ChatModel getChatModelByName(List<ChatModel> chatModels, String name) {
+        for (ChatModel chatModel : chatModels) {
+            if (name.equals(chatModel.getName())) {
+                return chatModel;
+            }
+        }
+        return null;
     }
 
     // ==================== 通用辅助方法 ====================

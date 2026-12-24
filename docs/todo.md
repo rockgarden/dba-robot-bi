@@ -295,7 +295,7 @@ P2 跨数据集联邦联算端到端实测 **4/4 全部精准命中真值**（[�
 
 2. **工作区混入本地硬编码 API Key、私有端口与 API Version 改动**
    - **定位**：[ModelProvider.java](file:///Volumes/mini/git/supersonic-en/common/src/main/java/com/tencent/supersonic/common/langchain4j/provider/ModelProvider.java#L17-L20)、[ChatModelParameters.java](file:///Volumes/mini/git/supersonic-en/common/src/main/java/com/tencent/supersonic/common/pojo/ChatModelParameters.java#L29-L30)、[ChatModelParameters.java](file:///Volumes/mini/git/supersonic-en/common/src/main/java/com/tencent/supersonic/common/pojo/ChatModelParameters.java#L64-L70)、[OpenAiModelFactory.java](file:///Volumes/mini/git/supersonic-en/common/src/main/java/com/tencent/supersonic/common/langchain4j/provider/OpenAiModelFactory.java#L23)。
-   - **根因**：`DEMO_CHAT_MODEL` 被写入了明文 `apiKey("a01896ab...")` 与 `http://127.0.0.1:7659/v1`（且通过 `getApiKeyDependency()` 暴露为前端配置默认值），同时 `DEFAULT_API_VERSION` 被改为 `"2026-11-01"`。
+   - **根因**：`LOCAL_CHAT_MODEL` 被写入了明文 `apiKey("a01896ab...")` 与 `http://127.0.0.1:7659/v1`（且通过 `getApiKeyDependency()` 暴露为前端配置默认值），同时 `DEFAULT_API_VERSION` 被改为 `"2026-11-01"`。
    - **修复建议**：提交前还原这 3 个文件中的硬编码凭据/版本，本地模型配置通过 [DemoSupport.java](file:///Volumes/mini/git/supersonic-en/launchers/standalone/src/main/java/com/tencent/supersonic/demo/DemoSupport.java#L105-L113) 已支持的 `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL_NAME` 环境变量或数据库配置注入。
 
 3. **联算 SQL 表白名单依赖正则，同时存在“误杀合法 PG 语法”与“逗号 JOIN 绕过”**

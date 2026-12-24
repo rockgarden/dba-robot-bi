@@ -37,7 +37,7 @@ description: 优化、维护或扩展 SuperSonic 的多数据集问题拆解与�
 
 - 多数据集问题的每个独立子问题都能在其授权 `dataSetId` 下产出可翻译、可执行的解析候选；
 - 任一子问题解析或执行失败不影响其他子问题，且部分失败或存在未完成依赖/覆盖不确定时，整体状态必须为 `PARTIAL`（或 `FAILED`），不得标为完整成功；
-- 拆解失败、模型配置/超时缺失、候选不足或召回失败等异常路径全部可观测，不阻断解析、不静默回退到 `ModelProvider.DEMO_CHAT_MODEL` 预设端点。
+- 拆解失败、模型配置/超时缺失、候选不足或召回失败等异常路径全部可观测，不阻断解析、不静默回退到 `ModelProvider.LOCAL_CHAT_MODEL` 预设端点。
 
 ### 边界声明
 
@@ -97,7 +97,7 @@ ChatParseReq
 
 - `QUERY_PLANNER`、`QUERY_DECOMPOSE`、`QUERY_DECOMPOSE_NECESSITY`、`INTENT_ANALYSIS` 均默认关闭；主开关启用时使用其模型，显式启用的旧场景可覆盖对应提示词/模型；关闭主开关时保留旧 Key 语义。配置更新遵循 `ChatAppConfigDO` 的 active 版本。
 - 模型安全闸门：在调用 `ModelProvider.getChatModel(...)` 前，必须同时校验 `chatModelId != null`、`chatModelConfig != null`、`provider`、`baseUrl`、`modelName` 非空以及 `timeOut != null && timeOut > 0`，并按场景裁剪超时上限（拆解/数据集映射 `<= 30s`，必要性/意图判定 `<= 15s`）。
-- 任一校验不通过时**绝不可**调用 `ModelProvider.getChatModel(...)` 或无参 `ModelProvider.getChatModel()`——`ModelProvider` 在配置缺失时会静默回退至硬编码的 `DEMO_CHAT_MODEL` 外部端点。应记录明确原因并安全回退（`AgentDataSetMapper` 在拆解路径抛异常由上游捕获回退）。公共 `ModelProvider` 移除 DEMO 回退另作独立安全改造，不作为本链路耦合项。
+- 任一校验不通过时**绝不可**调用 `ModelProvider.getChatModel(...)` 或无参 `ModelProvider.getChatModel()`——`ModelProvider` 在配置缺失时会静默回退至硬编码的 `LOCAL_CHAT_MODEL` 外部端点。应记录明确原因并安全回退（`AgentDataSetMapper` 在拆解路径抛异常由上游捕获回退）。公共 `ModelProvider` 移除 DEMO 回退另作独立安全改造，不作为本链路耦合项。
 - 严格限制输入与 prompt 长度（问题 `<= 2000` 字符、拆解 prompt/输出 `<= 12000` 字符、必要性/意图 prompt `<= 4000` 字符），日志复用 `KeyPipelineLogUtils`，不输出密钥或无关敏感数据。
 
 ### 3. 拆解、规范化与严格校验
@@ -157,7 +157,7 @@ ChatParseReq
 
 1. **开关与兼容**：默认关闭、旧 Agent 缺 key、经版本配置开启后保存重载、非 Agent 模式、LLM 禁用、显式 `dataSetId`、用户指定 `selectedParse`、`decompositionChild=true`，关闭路径无额外模型调用；
 2. **召回与边界**：`AgentDataSetMapper` 普通模式收敛（`refineBestDataset` + `boostBestDataset`）与 `preserveDataSetCandidates` 快照保留；LLM 返回 `[]`（`recallFailed=false`）vs 异常/非法输出（`recallFailed=true`）；授权白名单过滤、schema 缺失及候选数 `< 2` / `> 8`；
-3. **拆解与校验**：`QUERY_DECOMPOSE_NECESSITY` 跳过与多问句防误杀；有效拆解、空输出、越权/无效 ID、非连续 ID、重复子问题拒绝、同数据集多子问题、`{{slot}}` 规范化与非法占位符、`hasCompatibleDependency` 校验、`validateChildFilters` 失败隔离、超时/配置缺失不触发 `DEMO_CHAT_MODEL`；
+3. **拆解与校验**：`QUERY_DECOMPOSE_NECESSITY` 跳过与多问句防误杀；有效拆解、空输出、越权/无效 ID、非连续 ID、重复子问题拒绝、同数据集多子问题、`{{slot}}` 规范化与非法占位符、`hasCompatibleDependency` 校验、`validateChildFilters` 失败隔离、超时/配置缺失不触发 `LOCAL_CHAT_MODEL`；
 4. **上下文隔离**：原问题文本与共享 `ChatAppConfig`/`ChatModelConfig` 不被跨子问题污染；不同数据集的 `DateConf` 与动态示例互不覆盖；`LLMRequestServiceTest` 等已有测试保持通过；
 5. **状态、持久化与并发**：全成功、部分失败、全失败、`decompositionUncertain` 警告、`subQuestionGroups` 与 `parseInfo.properties` 持久化、历史回放恢复、`s2_chat_context` 并发写入不冲突；
 6. **端到端执行与前端**：多数据集并行子问题经 `parseAndExecute` 及 `parse`→`executeDecomposed` 返回聚合 `QueryResult`（含 `relatedResults`）与单分支失败隔离；依赖型子问题验证 `pendingSubQuestions` 挂载、单行 slot 回填、多行拒绝、空/超长 slot 跳过、`MAX_DEPENDENCY_DEPTH=2` 上限及链式依赖透传；前端 `DecompositionResults` 正确展示分组、警告与失败分支。

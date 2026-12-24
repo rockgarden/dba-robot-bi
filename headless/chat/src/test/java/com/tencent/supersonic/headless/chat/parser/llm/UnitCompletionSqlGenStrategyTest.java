@@ -171,7 +171,7 @@ class UnitCompletionSqlGenStrategyTest {
         assertEquals("小时", disabledFields.get(0).get("unit"));
         assertNull(disabledFields.get(1).get("unit"));
 
-        // 2. Agent enabled without valid model config -> skips LLM (no fallback to DEMO_CHAT_MODEL)
+        // 2. Agent enabled without valid model config -> skips LLM (no fallback to LOCAL_CHAT_MODEL)
         ChatApp incompleteApp = ChatApp.builder().enable(true).chatModelConfig(null).build();
         List<Map<String, Object>> incompleteFields = new ArrayList<>();
         incompleteFields.add(field("2", "revenue", "营收", "NUMBER", null));

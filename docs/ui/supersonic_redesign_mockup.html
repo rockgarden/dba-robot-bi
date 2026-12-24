@@ -46,6 +46,13 @@
     .s2-pri { color: var(--s2-primary); }
     .s2-primary-btn { background: var(--s2-primary); color: var(--s2-primary-fg); }
     .s2-primary-btn:hover { filter: brightness(1.06); }
+    /* 全局选中态：soft-fill 底 + 主色粗描边 + 外圈光晕，与信息 badge（1px 浅描边）和实心主按钮区分 */
+    .s2-selected {
+      background: var(--s2-primary-soft); color: var(--s2-primary);
+      border: 1.5px solid var(--s2-primary);
+      box-shadow: 0 0 0 2px var(--s2-primary-soft);
+    }
+    .s2-selected:hover { background: var(--s2-primary-soft); filter: none; box-shadow: 0 0 0 2px var(--s2-primary-soft), var(--s2-shadow); }
     .s2-default-btn { background: var(--s2-card); color: var(--s2-fg); border: 1px solid var(--s2-border); }
     .s2-default-btn:hover { border-color: var(--s2-primary); color: var(--s2-primary); }
     .s2-input { background: var(--s2-card); color: var(--s2-fg); border: 1px solid var(--s2-border); }
@@ -184,9 +191,14 @@
       background: var(--s2-primary-soft); border: 1px solid var(--s2-primary-border);
     }
     .dsEdSecHint { font-size: var(--fs-body-s); color: var(--s2-muted); font-weight: 400; }
-    /* 字段池 chips：📦 图标 + 选中态主色边 */
+    /* 字段池 chips：📦 图标 + 选中态走全局 .s2-selected（与操作按钮区分） */
     #dsEdModels [data-ds-pickm] { display: inline-flex; align-items: center; gap: 4px; transition: box-shadow .15s ease, transform .15s ease; }
     #dsEdModels [data-ds-pickm]:hover { box-shadow: var(--s2-shadow); transform: translateY(-1px); }
+    #dsEdModels [data-ds-pickm].s2-selected:hover {
+      background: var(--s2-primary-soft);
+      filter: none;
+      box-shadow: 0 0 0 2px var(--s2-primary-soft), var(--s2-shadow);
+    }
     /* 字段行：白底卡片化 + hover 抬边（池列表与已加入列表共用） */
     #dsEdPoolList > label, #dsEdSelList > div {
       background: var(--s2-card); border: 1px solid var(--s2-border);
@@ -1860,7 +1872,6 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
-                <button type="button" id="btnSmTestCopilot" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">💬 问答验证</button>
                 <button type="button" id="btnSmPrimaryAction" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1">
                   <span>＋</span><span id="smPrimaryLabel">创建数据集</span>
                 </button>
@@ -1934,8 +1945,8 @@
                     <h2 id="smDsEdTitle" class="text-lg font-semibold"></h2>
                   </div>
                   <div class="flex items-center gap-2">
-                    <button type="button" id="btnCancelDsEd" class="px-4 py-2 rounded-lg s2-default-btn text-sm cursor-pointer">取消</button>
-                    <button type="button" id="btnSaveDsEd" class="px-4 py-2 rounded-lg s2-primary-btn text-sm font-medium cursor-pointer">保存数据集</button>
+                    <button type="button" id="btnCancelDsEd" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+                    <button type="button" id="btnSaveDsEd" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保存数据集</button>
                   </div>
                 </div>
 
@@ -2873,7 +2884,7 @@
         <div class="stage-card ${hasActive ? 'has-active' : ''} flex-1 min-w-0 ${many ? 'xl:min-w-[250px]' : ''} p-3 ${noMatch ? 'opacity-50' : ''}">
           <div class="flex items-start justify-between gap-2 mb-2">
             <div class="flex items-start gap-2 min-w-0">
-              <span class="w-6 h-6 rounded-full ${hasActive ? 's2-primary-btn' : 'badge-primary'} flex items-center justify-center text-xs font-bold flex-shrink-0">${st.num}</span>
+              <span class="w-6 h-6 rounded-full ${hasActive ? 's2-selected' : 'badge-primary'} flex items-center justify-center text-xs font-bold flex-shrink-0">${st.num}</span>
               <div class="min-w-0">
                 <div class="text-xs font-semibold truncate">${st.title}</div>
                 <div class="text-xs s2-muted truncate">${st.desc}</div>
@@ -3401,7 +3412,7 @@
 
     $('tDatasetsPicker').innerHTML = ALL_DATASETS.map(ds => {
       const sel = d.datasets.includes(ds);
-      return `<button type="button" data-pick-ds="${esc(ds)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(ds)}</button>`;
+      return `<button type="button" data-pick-ds="${esc(ds)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(ds)}</button>`;
     }).join('');
     $('tDatasetsPicker').querySelectorAll('[data-pick-ds]').forEach(b => b.onclick = () => {
       const v = b.dataset.pickDs;
@@ -3411,7 +3422,7 @@
 
     $('tModesPicker').innerHTML = ALL_MODES.map(md => {
       const sel = d.modes.includes(md.v);
-      return `<button type="button" data-pick-md="${md.v}" class="px-3 py-1.5 rounded-lg text-xs cursor-pointer transition ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${md.l}</button>`;
+      return `<button type="button" data-pick-md="${md.v}" class="px-3 py-1.5 rounded-lg text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${md.l}</button>`;
     }).join('');
     $('tModesPicker').querySelectorAll('[data-pick-md]').forEach(b => b.onclick = () => {
       const v = b.dataset.pickMd;
@@ -3429,7 +3440,7 @@
 
     $('tPluginsPicker').innerHTML = ALL_PLUGINS.map(pl => {
       const sel = d.plugins.includes(pl);
-      return `<button type="button" data-pick-pl="${esc(pl)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(pl)}</button>`;
+      return `<button type="button" data-pick-pl="${esc(pl)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(pl)}</button>`;
     }).join('');
     $('tPluginsPicker').querySelectorAll('[data-pick-pl]').forEach(b => b.onclick = () => {
       const v = b.dataset.pickPl;
@@ -3820,7 +3831,7 @@
     const box = $(boxId);
     box.innerHTML = ALL_ORGS.map(org => {
       const sel = PERM[listKey].includes(org);
-      return `<button type="button" data-org="${listKey}:${esc(org)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(org)}</button>`;
+      return `<button type="button" data-org="${listKey}:${esc(org)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(org)}</button>`;
     }).join('');
     box.querySelectorAll('[data-org]').forEach(b => b.onclick = () => {
       const [k, org] = b.dataset.org.split(':');
@@ -4287,7 +4298,7 @@
       const sel = p.value.split(',').filter(Boolean);
       return `<div class="flex flex-wrap gap-1.5 md:justify-end">${p.options.map(([v, l]) => {
         const on = sel.includes(v);
-        return `<button type="button" data-sys-multi="${k}" data-opt="${v}" ${d} class="px-2 py-1 rounded-md text-xs ${on ? 's2-primary-btn font-medium' : 's2-default-btn'} ${dis ? '' : 'cursor-pointer'}">${on ? '✓ ' : ''}${esc(l)}</button>`;
+        return `<button type="button" data-sys-multi="${k}" data-opt="${v}" ${d} class="px-2 py-1 rounded-md text-xs ${on ? 's2-selected font-medium' : 's2-default-btn'} ${dis ? '' : 'cursor-pointer'}">${on ? '✓ ' : ''}${esc(l)}</button>`;
       }).join('')}</div>`;
     }
     if (p.type === 'number') {
@@ -4769,7 +4780,7 @@
     const allM = d.models.map(m => m.name);
     $('dsEdModels').innerHTML = allM.map(mn => {
       const sel = smDsDraft.models.includes(mn);
-      return `<button type="button" data-ds-pickm="${esc(mn)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}"><span class="opacity-70">📦</span> ${sel ? '✓ ' : ''}${esc(mn)}</button>`;
+      return `<button type="button" data-ds-pickm="${esc(mn)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer ${sel ? 's2-selected font-medium' : 's2-default-btn'}"><span class="opacity-70">📦</span> ${sel ? '✓ ' : ''}${esc(mn)}</button>`;
     }).join('');
     $('dsEdModels').querySelectorAll('[data-ds-pickm]').forEach(b => b.onclick = () => {
       const v = b.dataset.dsPickm;
@@ -4802,7 +4813,7 @@
     // Model filter chips: 全部 + each associated model
     poolChips.innerHTML = ['全部', ...smDsDraft.models].map(mn => {
       const on = (smDsDraft._poolModel || '全部') === mn;
-      return `<button type="button" data-ds-poolm="${esc(mn)}" class="px-2 py-0.5 rounded-md text-xs cursor-pointer ${on ? 's2-primary-btn font-medium' : 's2-default-btn'}">${esc(mn)}</button>`;
+      return `<button type="button" data-ds-poolm="${esc(mn)}" class="px-2 py-0.5 rounded-md text-xs cursor-pointer ${on ? 's2-selected font-medium' : 's2-default-btn'}">${esc(mn)}</button>`;
     }).join('');
     poolChips.querySelectorAll('[data-ds-poolm]').forEach(b => b.onclick = () => {
       smDsDraft._poolModel = b.dataset.dsPoolm;
@@ -5040,7 +5051,6 @@
   $('smTreeBackdrop').onclick = () => toggleSmTreeDrawer(false);
   $('smDomainSearch').oninput = e => { smDomainQuery = e.target.value.trim(); renderSmDomainTree(); };
   $('btnSmAddDomain').onclick = () => showToast('点击弹出新建主题域表单');
-  $('btnSmTestCopilot').onclick = () => openCopilot(smDomainId);
   document.querySelectorAll('.sm-tab-link').forEach(a => a.onclick = () => { smTab = a.dataset.smTab; renderSemantic(); });
   $('smDsSearch').oninput = e => { smDsQuery = e.target.value.trim(); renderSmDatasets(); };
   document.querySelectorAll('.ds-status-btn').forEach(b => b.onclick = () => { smDsStatus = b.dataset.dsStatus; renderSmDatasets(); });
@@ -5375,7 +5385,7 @@
 
     $('insTabs').innerHTML = tabs.map(t => {
       const on = t.id === dbgInsTab;
-      return `<button type="button" data-ins-tab="${t.id}" class="px-2.5 py-1 rounded-md cursor-pointer transition ${on ? 's2-primary-btn font-medium' : 's2-default-btn'}">${t.label}</button>`;
+      return `<button type="button" data-ins-tab="${t.id}" class="px-2.5 py-1 rounded-md cursor-pointer transition ${on ? 's2-selected font-medium' : 's2-default-btn'}">${t.label}</button>`;
     }).join('');
     $('insTabs').querySelectorAll('[data-ins-tab]').forEach(b => b.onclick = () => { dbgInsTab = b.dataset.insTab; renderDebugInspector(trace); });
 
@@ -5734,8 +5744,8 @@
                 <div class="px-3.5 py-2 border-b s2-bd flex items-center justify-between" style="background: var(--s2-card);">
                   <span class="font-medium s2-muted">结果视图</span>
                   <div class="inline-flex items-center p-0.5 rounded-md s2-subtle border s2-bd">
-                    <button type="button" data-viz="${t.id}:chart" class="px-2 py-0.5 rounded cursor-pointer ${t.vizMode !== 'table' ? 's2-primary-btn font-medium' : 's2-muted'}">📊 图表</button>
-                    <button type="button" data-viz="${t.id}:table" class="px-2 py-0.5 rounded cursor-pointer ${t.vizMode === 'table' ? 's2-primary-btn font-medium' : 's2-muted'}">📋 表格</button>
+                    <button type="button" data-viz="${t.id}:chart" class="px-2 py-0.5 rounded cursor-pointer ${t.vizMode !== 'table' ? 's2-selected font-medium' : 's2-muted'}">📊 图表</button>
+                    <button type="button" data-viz="${t.id}:table" class="px-2 py-0.5 rounded cursor-pointer ${t.vizMode === 'table' ? 's2-selected font-medium' : 's2-muted'}">📋 表格</button>
                   </div>
                 </div>
                 ${t.vizMode === 'table' ? `
@@ -6014,7 +6024,7 @@
     $('plgDsPicker').innerHTML = dsIds.map(id => {
       const sel = d.dataSetList.includes(id);
       const label = id === -1 ? '默认（全部）' : ((SM_DOMAINS.find(x => x.id === id) || {}).name || '#' + id);
-      return `<button type="button" data-plg-ds="${id}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-primary-btn font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(label)}</button>`;
+      return `<button type="button" data-plg-ds="${id}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(label)}</button>`;
     }).join('');
     $('plgDsPicker').querySelectorAll('[data-plg-ds]').forEach(b => b.onclick = () => {
       const v = +b.dataset.plgDs;
