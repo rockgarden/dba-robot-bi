@@ -22,6 +22,7 @@ import com.tencent.supersonic.headless.api.pojo.SchemaMapInfo;
 import com.tencent.supersonic.headless.api.pojo.SubQuestion;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.api.pojo.response.MapResp;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import com.tencent.supersonic.common.langchain4j.provider.ModelProvider;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
@@ -323,6 +324,235 @@ class QueryPlannerTest {
 
         disjoint.setUncertain(true);
         assertFalse(QueryPlanner.shouldShortCircuitNecessity("同时查利润和歌手数", disjoint));
+    }
+
+    @Test
+    void retainsSpecificFailureReasonWhenSingleRequirementCoverageIsUncertain() {
+        IntentDecision.Requirement requirement = new IntentDecision.Requirement();
+        requirement.setId(1);
+        requirement.setDescription("查询利润");
+        requirement.setSource("利润是多少");
+
+        IntentDecision.RequirementCoverage coverage = QueryPlanner.judgeSingleRequirementCoverage(
+                requirement, Collections.emptyList(), true, false,
+                DataSetMatchFailureReason.INVALID_JSON);
+
+        assertEquals(IntentDecision.CoverageState.UNCERTAIN, coverage.getState());
+        assertTrue(coverage.getEvidence().contains("INVALID_JSON"));
+        assertTrue(coverage.getEvidence().contains("模型输出不是合法 JSON"));
+    }
+
+    @Test
+    void appendsUncertainRequirementsAsExplicitlyUnanswerableSubQuestions() {
+        IntentDecision.IntentAnalysisResult intent = new IntentDecision.IntentAnalysisResult();
+        intent.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement supported = new IntentDecision.Requirement();
+        supported.setId(1);
+        supported.setDescription("查询利润");
+        IntentDecision.Requirement unresolved = new IntentDecision.Requirement();
+        unresolved.setId(2);
+        unresolved.setDescription("查询访问次数");
+        intent.setRequirements(Arrays.asList(supported, unresolved));
+        IntentDecision.RequirementCoverage ok = new IntentDecision.RequirementCoverage();
+        ok.setRequirementId(1);
+        ok.setState(IntentDecision.CoverageState.SUPPORTED);
+        IntentDecision.RequirementCoverage failed = new IntentDecision.RequirementCoverage();
+        failed.setRequirementId(2);
+        failed.setState(IntentDecision.CoverageState.UNCERTAIN);
+        failed.setEvidence("数据集路由失败（INVALID_JSON：模型输出不是合法 JSON），无法确认覆盖");
+        intent.setCoverages(Arrays.asList(ok, failed));
+
+        SubQuestion supportedQuestion = new SubQuestion();
+        supportedQuestion.setId(1);
+        supportedQuestion.setDataSetId(2L);
+        supportedQuestion.setRewrittenQuestion("查询利润");
+        List<SubQuestion> subQuestions = new java.util.ArrayList<>();
+        subQuestions.add(supportedQuestion);
+
+        boolean appended = QueryPlanner.appendUncertainSubQuestions(
+                new NL2SQLParser(), subQuestions, intent);
+
+        assertTrue(appended);
+        assertEquals(2, subQuestions.size());
+        SubQuestion unresolvedQuestion = subQuestions.get(1);
+        assertEquals(2, unresolvedQuestion.getId());
+        assertEquals(2, unresolvedQuestion.getRequirementId());
+        assertNull(unresolvedQuestion.getDataSetId());
+        assertEquals("查询访问次数", unresolvedQuestion.getRewrittenQuestion());
+        assertTrue(unresolvedQuestion.getCannotAnswerReason().contains("INVALID_JSON"));
+    }
+
+    @Test
+    void bindsModelSubquestionsToExplicitlyDeclaredSupportedRequirements() {
+        IntentDecision.IntentAnalysisResult intent =
+                new IntentDecision.IntentAnalysisResult();
+        IntentDecision.RequirementCoverage first = new IntentDecision.RequirementCoverage();
+        first.setRequirementId(11);
+        first.setState(IntentDecision.CoverageState.SUPPORTED);
+        IntentDecision.RequirementCoverage skipped = new IntentDecision.RequirementCoverage();
+        skipped.setRequirementId(12);
+        skipped.setState(IntentDecision.CoverageState.UNSUPPORTED);
+        IntentDecision.RequirementCoverage second = new IntentDecision.RequirementCoverage();
+        second.setRequirementId(13);
+        second.setState(IntentDecision.CoverageState.SUPPORTED);
+        intent.setCoverages(Arrays.asList(first, skipped, second));
+        List<SubQuestion> subQuestions = new java.util.ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            SubQuestion subQuestion = new SubQuestion();
+            subQuestion.setId(i);
+            subQuestions.add(subQuestion);
+        }
+        subQuestions.get(0).setRequirementId(11);
+        subQuestions.get(1).setRequirementId(13);
+        subQuestions.get(2).setRequirementId(13);
+
+        assertTrue(new NL2SQLParser().assignRequirementIds(subQuestions, intent));
+
+        assertEquals(11, subQuestions.get(0).getRequirementId());
+        assertEquals(13, subQuestions.get(1).getRequirementId());
+        assertEquals(13, subQuestions.get(2).getRequirementId());
+    }
+
+    @Test
+    void rejectsPositionalBindingWhenModelRepeatsOneRequirementAndDropsAnother() {
+        IntentDecision.IntentAnalysisResult intent =
+                new IntentDecision.IntentAnalysisResult();
+        IntentDecision.RequirementCoverage first = new IntentDecision.RequirementCoverage();
+        first.setRequirementId(11);
+        first.setState(IntentDecision.CoverageState.SUPPORTED);
+        IntentDecision.RequirementCoverage second = new IntentDecision.RequirementCoverage();
+        second.setRequirementId(13);
+        second.setState(IntentDecision.CoverageState.SUPPORTED);
+        intent.setCoverages(Arrays.asList(first, second));
+        SubQuestion firstPart = new SubQuestion();
+        firstPart.setId(1);
+        firstPart.setRequirementId(11);
+        SubQuestion secondPart = new SubQuestion();
+        secondPart.setId(2);
+        secondPart.setRequirementId(11);
+
+        assertFalse(new NL2SQLParser().assignRequirementIds(
+                Arrays.asList(firstPart, secondPart), intent));
+        assertEquals(11, secondPart.getRequirementId());
+
+        SubQuestion missingBinding = new SubQuestion();
+        missingBinding.setId(1);
+        SubQuestion otherBinding = new SubQuestion();
+        otherBinding.setId(2);
+        otherBinding.setRequirementId(13);
+        assertFalse(new NL2SQLParser().assignRequirementIds(
+                Arrays.asList(missingBinding, otherBinding), intent));
+        assertNull(missingBinding.getRequirementId());
+    }
+
+    @Test
+    void multiRequirementCoverageKeepsSupportedDemandWhileOneRouteFails() {
+        Executor directExecutor = Runnable::run;
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class)) {
+            beans.when(() -> ContextUtils.getBean("plannerExecutor", Executor.class))
+                    .thenReturn(directExecutor);
+            ChatLayerService chatLayerService = mock(ChatLayerService.class);
+            when(chatLayerService.map(any(QueryNLReq.class))).thenAnswer(invocation -> {
+                QueryNLReq req = invocation.getArgument(0);
+                if (req.getQueryText().contains("访问")) {
+                    MapResp failed = new MapResp(req.getQueryText(), new SchemaMapInfo(),
+                            Collections.emptyList());
+                    failed.setDataSetRecallFailed(true);
+                    failed.setDataSetMatchFailureReason(DataSetMatchFailureReason.INVALID_JSON);
+                    return failed;
+                }
+                DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+                candidate.setDataSetId(2L);
+                candidate.setDataSetName("企业数据");
+                candidate.setScore(95.0);
+                DataSetSchema schema = new DataSetSchema();
+                schema.setDataSet(SchemaElement.builder().id(2L).dataSetId(2L)
+                        .name("企业数据").build());
+                candidate.setDataSetSchema(schema);
+                return new MapResp(req.getQueryText(), new SchemaMapInfo(),
+                        Collections.singletonList(candidate));
+            });
+
+            IntentDecision.IntentAnalysisResult intent = new IntentDecision.IntentAnalysisResult();
+            intent.setIntent(IntentDecision.IntentType.DATA_QUERY);
+            IntentDecision.Requirement r1 = new IntentDecision.Requirement();
+            r1.setId(1);
+            r1.setDescription("查询利润");
+            IntentDecision.Requirement r2 = new IntentDecision.Requirement();
+            r2.setId(2);
+            r2.setDescription("查询访问次数");
+            intent.setRequirements(Arrays.asList(r1, r2));
+
+            QueryNLReq queryNLReq = new QueryNLReq();
+            queryNLReq.setQueryText("利润和访问次数分别是多少？");
+            queryNLReq.setAgentEnabled(true);
+            queryNLReq.setDataSetIds(new HashSet<>(Arrays.asList(1L, 2L, 3L)));
+            ParseContext parseContext = new ParseContext(
+                    ChatParseReq.builder().queryText(queryNLReq.getQueryText()).build(),
+                    new ChatParseResp(1L));
+
+            QueryPlanner.evaluateMultiRequirementCoverage(new NL2SQLParser(), parseContext,
+                    queryNLReq, queryNLReq.getDataSetIds(), intent, chatLayerService);
+
+            assertTrue(intent.isUncertain());
+            assertEquals(IntentDecision.CoverageState.SUPPORTED,
+                    intent.getCoverages().get(0).getState());
+            assertEquals(IntentDecision.CoverageState.UNCERTAIN,
+                    intent.getCoverages().get(1).getState());
+            assertTrue(intent.getCoverages().get(1).getEvidence().contains("INVALID_JSON"));
+            assertEquals(Collections.singletonList(2L),
+                    intent.getCoverages().get(0).getSupportedDataSetIds());
+        }
+    }
+
+    @Test
+    void multiRequirementCoverageLabelsCandidatesRemovedByAuthorization() {
+        Executor directExecutor = Runnable::run;
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class)) {
+            beans.when(() -> ContextUtils.getBean("plannerExecutor", Executor.class))
+                    .thenReturn(directExecutor);
+            ChatLayerService chatLayerService = mock(ChatLayerService.class);
+            when(chatLayerService.map(any(QueryNLReq.class))).thenAnswer(invocation -> {
+                QueryNLReq req = invocation.getArgument(0);
+                DataSetCandidateInfo candidate =
+                        candidateWithSchema(1L, "访问数据", 95.0, "访问次数", "部门");
+                return new MapResp(req.getQueryText(), new SchemaMapInfo(),
+                        Collections.singletonList(candidate));
+            });
+
+            IntentDecision.IntentAnalysisResult intent = new IntentDecision.IntentAnalysisResult();
+            intent.setIntent(IntentDecision.IntentType.DATA_QUERY);
+            IntentDecision.Requirement r1 = new IntentDecision.Requirement();
+            r1.setId(1);
+            r1.setDescription("查询访问次数");
+            IntentDecision.Requirement r2 = new IntentDecision.Requirement();
+            r2.setId(2);
+            r2.setDescription("查询利润");
+            intent.setRequirements(Arrays.asList(r1, r2));
+
+            QueryNLReq queryNLReq = new QueryNLReq();
+            queryNLReq.setQueryText("访问次数和利润分别是多少？");
+            queryNLReq.setAgentEnabled(true);
+            Set<Long> allowed = Collections.singleton(3L);
+            queryNLReq.setDataSetIds(allowed);
+            ParseContext parseContext = new ParseContext(
+                    ChatParseReq.builder().queryText(queryNLReq.getQueryText()).build(),
+                    new ChatParseResp(1L));
+
+            QueryPlanner.evaluateMultiRequirementCoverage(new NL2SQLParser(), parseContext,
+                    queryNLReq, allowed, intent, chatLayerService);
+
+            assertTrue(intent.isUncertain());
+            for (IntentDecision.RequirementCoverage coverage : intent.getCoverages()) {
+                assertEquals(IntentDecision.CoverageState.UNCERTAIN, coverage.getState());
+                assertTrue(coverage.getEvidence().contains("AUTHORIZATION_FILTERED"));
+                assertFalse(coverage.getEvidence().contains("UNRESOLVED_CANDIDATES"));
+            }
+            MapResp merged = parseContext.getIntentMapResp();
+            assertTrue(merged.isDataSetRecallFailed());
+            assertEquals(DataSetMatchFailureReason.AUTHORIZATION_FILTERED,
+                    merged.getDataSetMatchFailureReason());
+        }
     }
 
     @Test
@@ -890,6 +1120,33 @@ class QueryPlannerTest {
         genuineDatasetConflict.setAmbiguityType("DATASET_CONFLICT");
         assertFalse(QueryPlanner.isFalseMultiRequirementDatasetConflict(
                 context, genuineDatasetConflict));
+    }
+
+    @Test
+    void authorizationFilteringKeepsItsOwnReasonInsteadOfUnresolvedCandidates() {
+        DataSetCandidateInfo c1 = candidateWithSchema(1L, "访问数据", 95.0, "访问次数", "部门");
+        DataSetCandidateInfo c2 = candidateWithSchema(2L, "企业数据", 94.0, "利润", "品牌");
+
+        assertTrue(QueryPlanner.isFilteredByAuthorization(Arrays.asList(c1, c2),
+                Collections.singleton(3L)));
+        assertFalse(QueryPlanner.isFilteredByAuthorization(Arrays.asList(c1, c2),
+                Collections.singleton(2L)));
+        assertFalse(QueryPlanner.isFilteredByAuthorization(Arrays.asList(c1, c2),
+                Collections.emptySet()));
+
+        IntentDecision.Requirement requirement = new IntentDecision.Requirement();
+        requirement.setId(1);
+        requirement.setSource("访问次数");
+        requirement.setDescription("查询访问次数");
+        IntentDecision.RequirementCoverage coverage = QueryPlanner.judgeCoverage(
+                Collections.singletonList(requirement), Arrays.asList(c1, c2), true,
+                Collections.singleton(3L),
+                com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason
+                        .AUTHORIZATION_FILTERED).get(0);
+
+        assertEquals(IntentDecision.CoverageState.UNCERTAIN, coverage.getState());
+        assertTrue(coverage.getEvidence().contains("AUTHORIZATION_FILTERED"));
+        assertFalse(coverage.getEvidence().contains("UNRESOLVED_CANDIDATES"));
     }
 
     private static DataSetCandidateInfo candidateWithSchema(

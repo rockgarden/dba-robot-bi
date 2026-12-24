@@ -45,22 +45,79 @@ const DecompositionResults: React.FC<Props> = ({
 }) => {
   const results = collectResults(data);
   const visibleGroups = groups?.length ? groups : groupsFromResults(results);
-  if (visibleGroups.length === 0) {
+  const outcomes = data?.requirementOutcomes || [];
+  if (visibleGroups.length === 0 && outcomes.length === 0) {
     return null;
   }
 
+  const answeredCount = outcomes.filter(outcome => outcome.state === 'ANSWERED').length;
+  const hasUnfinishedOutcome = outcomes.some(outcome => outcome.state !== 'ANSWERED');
   const isPartial =
     data?.decompositionStatus === 'PARTIAL' ||
-    visibleGroups.some(group => group.status === 'FAILED');
+    visibleGroups.some(group => group.status === 'FAILED') ||
+    data?.overallStatus === 'PARTIAL_SUCCESS' ||
+    hasUnfinishedOutcome;
+  const isFailed = data?.overallStatus === 'FAILED' || (outcomes.length > 0 && answeredCount === 0);
+  const noticeMessage = outcomes.length > 0
+    ? isFailed
+      ? `查询未完成：0/${outcomes.length} 项需求已返回结果`
+      : isPartial
+        ? `查询部分完成：已完成 ${answeredCount}/${outcomes.length} 项需求`
+        : '多数据集查询结果'
+    : isPartial
+      ? '多数据集查询部分完成'
+      : '多数据集查询结果';
+  const noticeDescription = hasUnfinishedOutcome
+    ? '未完成的需求、原因及对应子问题已在下方逐项标出。各数据集结果独立展示，不进行跨数据集汇总或对比，请勿将部分结果当作完整答案。'
+    : '以下子问题分别查询各自的数据集；结果独立展示，不进行跨数据集汇总或对比。请核对是否覆盖完整问题。';
   return (
     <div className="ss-chat-decomposition">
       <Alert
         className="ss-chat-decomposition-notice"
-        type={isPartial ? 'warning' : 'info'}
+        type={isFailed ? 'error' : isPartial ? 'warning' : 'info'}
         showIcon
-        message={isPartial ? '多数据集查询部分完成' : '多数据集查询结果'}
-        description="以下子问题分别查询各自的数据集；结果独立展示，不进行跨数据集汇总或对比。请核对是否覆盖完整问题。"
+        message={noticeMessage}
+        description={noticeDescription}
       />
+      {outcomes.length > 0 && (
+        <Card
+          className="ss-chat-decomposition-outcomes"
+          size="small"
+          title="需求完成情况"
+        >
+          {outcomes.map((outcome, index) => {
+            const outcomeLabel =
+              outcome.state === 'ANSWERED' ? '已查询' : outcome.state === 'FAILED' ? '查询失败' : '未查询';
+            const outcomeColor =
+              outcome.state === 'ANSWERED' ? 'success' : outcome.state === 'FAILED' ? 'error' : 'warning';
+            const description = outcome.source || outcome.description || `需求 ${outcome.requirementId || index + 1}`;
+            return (
+              <div
+                className="ss-chat-decomposition-outcome"
+                key={outcome.requirementId || index}
+                data-outcome-state={outcome.state}
+              >
+                <div className="ss-chat-decomposition-heading">
+                  <Tag color={outcomeColor}>{outcomeLabel}</Tag>
+                  <span className="ss-chat-decomposition-question">{description}</span>
+                </div>
+                {outcome.state !== 'ANSWERED' && (
+                  <div className="ss-chat-decomposition-outcome-message">
+                    {outcome.message || '该需求未完成，请重试。'}
+                  </div>
+                )}
+                {(outcome.subQuestionId != null || outcome.dataSetId != null) && (
+                  <div className="ss-chat-decomposition-meta">
+                    {outcome.subQuestionId != null && <span>对应子问题 {outcome.subQuestionId}</span>}
+                    {outcome.subQuestionId != null && outcome.dataSetId != null && <span> · </span>}
+                    {outcome.dataSetId != null && <span>数据集 #{outcome.dataSetId}</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </Card>
+      )}
       {executionError && (
         <Alert
           className="ss-chat-decomposition-error"

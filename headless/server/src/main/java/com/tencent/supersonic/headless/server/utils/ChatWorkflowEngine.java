@@ -26,6 +26,7 @@ import com.tencent.supersonic.headless.chat.mapper.AgentDataSetMapper;
 import com.tencent.supersonic.headless.chat.mapper.SchemaMapper;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.parser.SemanticParser;
+import com.tencent.supersonic.headless.chat.parser.llm.S2SqlSchemaValidator;
 import com.tencent.supersonic.headless.chat.query.QueryManager;
 import com.tencent.supersonic.headless.chat.query.SemanticQuery;
 import com.tencent.supersonic.headless.server.facade.service.SemanticLayerService;
@@ -456,6 +457,12 @@ public class ChatWorkflowEngine {
     private TranslationOutcome translateSingleParseInfo(ChatQueryContext queryCtx,
             SemanticParseInfo parseInfo) {
         try {
+            String validationError = validateFinalS2Sql(queryCtx, parseInfo);
+            if (validationError != null) {
+                PipelineTrace.attr("finalSqlValidationFailed", validationError);
+                log.warn("Final S2SQL validation failed before translation: {}", validationError);
+                return new TranslationOutcome(false, validationError);
+            }
             SemanticQuery semanticQuery = createSemanticQuery(parseInfo);
             if (Objects.isNull(semanticQuery)) {
                 return new TranslationOutcome(false,
@@ -488,6 +495,39 @@ public class ChatWorkflowEngine {
             return new TranslationOutcome(false,
                     String.format("S2SQL:%s %s", activeS2Sql, e.getMessage()));
         }
+    }
+
+    private String validateFinalS2Sql(ChatQueryContext queryCtx, SemanticParseInfo parseInfo) {
+        if (queryCtx == null || parseInfo == null || parseInfo.getSqlInfo() == null) {
+            return "缺少待翻译的语义 SQL";
+        }
+        String sql = StringUtils.defaultIfBlank(
+                parseInfo.getSqlInfo().getCorrectedS2SQL(),
+                parseInfo.getSqlInfo().getParsedS2SQL());
+        if (StringUtils.isBlank(sql)) {
+            return "缺少待翻译的语义 SQL";
+        }
+        Long dataSetId = parseInfo.getDataSetId();
+        DataSetSchema dataSetSchema = dataSetId == null || queryCtx.getSemanticSchema() == null
+                ? null : queryCtx.getDataSetSchema(dataSetId);
+        if (dataSetSchema == null) {
+            return "无法加载数据集 Schema，拒绝翻译未校验的 S2SQL";
+        }
+        boolean allowAbbreviationVariants = false;
+        try {
+            ParserConfig parserConfig = ContextUtils.getBean(ParserConfig.class);
+            allowAbbreviationVariants = parserConfig != null
+                    && Boolean.parseBoolean(parserConfig.getParameterValue(
+                            ParserConfig.PARSER_RULE_CORRECTOR_ENABLE));
+        } catch (Exception ignored) {
+            // 默认严格校验；配置不可用时不影响完整性门禁。
+        }
+        S2SqlSchemaValidator.ValidationResult result = S2SqlSchemaValidator.validate(
+                sql, dataSetSchema, allowAbbreviationVariants);
+        if (!result.isValid()) {
+            return "语义 SQL 完整性校验失败：" + result.getAllIssues();
+        }
+        return null;
     }
 
     private void performPhysicalSqlCorrecting(ChatQueryContext queryCtx) {

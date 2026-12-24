@@ -11,6 +11,7 @@ import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
+import com.tencent.supersonic.headless.api.pojo.SemanticSchema;
 import com.tencent.supersonic.headless.api.pojo.SqlInfo;
 import com.tencent.supersonic.headless.api.pojo.enums.ChatWorkflowState;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
@@ -27,6 +28,8 @@ import com.tencent.supersonic.headless.chat.query.SemanticQuery;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -319,6 +322,30 @@ class ChatWorkflowEngineTest {
     }
 
     @Test
+    void rejectsHallucinatedFinalSqlBeforeTranslation() {
+        List<String> translated = new CopyOnWriteArrayList<>();
+        SemanticQuery invalid = stubQuery("SQL_BAD");
+        ChatWorkflowEngine engine = newEngine(
+                ParserConfig.CANDIDATE_STRATEGY_LAZY_FALLBACK,
+                Collections.singletonList(recordingSemanticCorrector(
+                        new CopyOnWriteArrayList<>())),
+                Runnable::run,
+                sql -> {
+                    translated.add(sql);
+                    return SemanticTranslateResp.builder()
+                            .isOk(true).querySQL("SELECT 1 FROM physical_t1").build();
+                });
+
+        ChatQueryContext ctx = buildContext(Collections.singletonList(invalid));
+        engine.start(ChatWorkflowState.S2SQL_CORRECTING, ctx);
+
+        assertEquals(ParseResp.ParseState.FAILED, ctx.getParseResp().getState());
+        assertTrue(translated.isEmpty());
+        assertNotNull(ctx.getParseResp().getErrorMsg());
+        assertTrue(ctx.getParseResp().getErrorMsg().contains("完整性校验失败"));
+    }
+
+    @Test
     void testPerformMapping_refreshesCandidateElementMatchesAfterDownstreamMappersWriteValues() {
         SchemaMapper frontAgentMapper = queryCtx -> {
             DataSetCandidateInfo candidate = new DataSetCandidateInfo();
@@ -377,7 +404,7 @@ class ChatWorkflowEngineTest {
             @Override
             protected SemanticTranslateResp translateSemanticQuery(SemanticQueryReq req, User user) {
                 QuerySqlReq sqlReq = (QuerySqlReq) req;
-                return translator.apply(sqlReq.getSql());
+                return translator.apply(extractTestSqlMarker(sqlReq.getSql()));
             }
         };
     }
@@ -391,15 +418,39 @@ class ChatWorkflowEngineTest {
         ParseResp parseResp = new ParseResp("test question");
         parseResp.setState(ParseResp.ParseState.PENDING);
         ctx.setParseResp(parseResp);
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDataSet(SchemaElement.builder().id(1L).dataSetId(1L).name("测试数据集")
+                .bizName("test_dataset").type(SchemaElementType.DATASET).build());
+        schema.setMetrics(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().id(11L).dataSetId(1L).name("SQL_1_CORRECTED")
+                        .type(SchemaElementType.METRIC).build(),
+                SchemaElement.builder().id(12L).dataSetId(1L).name("SQL_2_CORRECTED")
+                        .type(SchemaElementType.METRIC).build(),
+                SchemaElement.builder().id(13L).dataSetId(1L).name("SQL_3_CORRECTED")
+                        .type(SchemaElementType.METRIC).build(),
+                SchemaElement.builder().id(14L).dataSetId(1L).name("SQL_MULTI_FACT_CORRECTED")
+                        .type(SchemaElementType.METRIC).build(),
+                SchemaElement.builder().id(15L).dataSetId(1L).name("SQL_REGULAR_CORRECTED")
+                        .type(SchemaElementType.METRIC).build())));
+        ctx.setSemanticSchema(new SemanticSchema(Collections.singletonList(schema)));
         return ctx;
     }
 
     private SemanticCorrector recordingSemanticCorrector(List<String> sink) {
         return (chatQueryContext, semanticParseInfo) -> {
             String parsed = semanticParseInfo.getSqlInfo().getParsedS2SQL();
-            sink.add(parsed);
-            semanticParseInfo.getSqlInfo().setCorrectedS2SQL(parsed + "_CORRECTED");
+            String marker = extractTestSqlMarker(parsed);
+            sink.add(marker);
+            semanticParseInfo.getSqlInfo().setCorrectedS2SQL(
+                    "SELECT " + marker + "_CORRECTED FROM test_dataset");
         };
+    }
+
+    private static String extractTestSqlMarker(String sql) {
+        if (sql.startsWith("SELECT ") && sql.endsWith(" FROM test_dataset")) {
+            return sql.substring("SELECT ".length(), sql.length() - " FROM test_dataset".length());
+        }
+        return sql;
     }
 
     private LLMPhysicalSqlCorrector recordingPhysicalCorrector(List<String> sink) {
@@ -417,8 +468,10 @@ class ChatWorkflowEngineTest {
     private SemanticQuery stubQuery(String parsedSql) {
         SemanticParseInfo parseInfo = new SemanticParseInfo();
         parseInfo.setQueryMode("LLM_S2SQL");
+        parseInfo.setDataSet(SchemaElement.builder().id(1L).dataSetId(1L).name("测试数据集")
+                .type(SchemaElementType.DATASET).build());
         SqlInfo sqlInfo = new SqlInfo();
-        sqlInfo.setParsedS2SQL(parsedSql);
+        sqlInfo.setParsedS2SQL("SELECT " + parsedSql + " FROM test_dataset");
         parseInfo.setSqlInfo(sqlInfo);
         return new SemanticQuery() {
             private SemanticParseInfo info = parseInfo;

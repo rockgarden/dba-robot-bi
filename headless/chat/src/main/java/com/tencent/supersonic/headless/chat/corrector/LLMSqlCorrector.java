@@ -1,14 +1,32 @@
 package com.tencent.supersonic.headless.chat.corrector;
 
+import static com.tencent.supersonic.headless.chat.parser.ParserConfig.CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE;
+import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_FORMAT_JSON_TYPE;
+import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_RULE_CORRECTOR_ENABLE;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
+
 import com.tencent.supersonic.common.jsqlparser.SqlSelectHelper;
 import com.tencent.supersonic.common.jsqlparser.SqlValidHelper;
 import com.tencent.supersonic.common.langchain4j.provider.ModelProvider;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
-import com.tencent.supersonic.common.pojo.Constants;
 import com.tencent.supersonic.common.pojo.Text2SQLExemplar;
 import com.tencent.supersonic.common.pojo.enums.AppModule;
-import com.tencent.supersonic.common.pojo.enums.DataFormatTypeEnum;
 import com.tencent.supersonic.common.prompt.PromptDefinition;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
 import com.tencent.supersonic.common.prompt.PromptScopeContext;
@@ -23,14 +41,11 @@ import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
-import com.tencent.supersonic.headless.api.pojo.SchemaElement;
-import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
-import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
-import com.tencent.supersonic.headless.api.pojo.SchemaItem;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
 import com.tencent.supersonic.headless.chat.parser.llm.S2SqlSchemaValidator;
+
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.input.Prompt;
 import dev.langchain4j.model.output.structured.Description;
@@ -38,46 +53,6 @@ import dev.langchain4j.service.AiServices;
 import lombok.Data;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
-import net.sf.jsqlparser.expression.AnalyticExpression;
-import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
-import net.sf.jsqlparser.expression.Function;
-import net.sf.jsqlparser.parser.CCJSqlParserUtil;
-import net.sf.jsqlparser.schema.Column;
-import net.sf.jsqlparser.schema.Table;
-import net.sf.jsqlparser.statement.Statement;
-import net.sf.jsqlparser.statement.select.FromItem;
-import net.sf.jsqlparser.statement.select.Join;
-import net.sf.jsqlparser.statement.select.OrderByElement;
-import net.sf.jsqlparser.statement.select.ParenthesedSelect;
-import net.sf.jsqlparser.statement.select.PlainSelect;
-import net.sf.jsqlparser.statement.select.Select;
-import net.sf.jsqlparser.statement.select.SelectItem;
-import net.sf.jsqlparser.statement.select.SetOperationList;
-import net.sf.jsqlparser.statement.select.WithItem;
-import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.BeanUtils;
-import org.springframework.util.CollectionUtils;
-
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import static com.tencent.supersonic.headless.chat.parser.ParserConfig.CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE;
-import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_FORMAT_JSON_TYPE;
-import static com.tencent.supersonic.headless.chat.parser.ParserConfig.PARSER_RULE_CORRECTOR_ENABLE;
 
 @Slf4j
 public class LLMSqlCorrector extends BaseSemanticCorrector {
@@ -287,14 +262,12 @@ public class LLMSqlCorrector extends BaseSemanticCorrector {
                 S2SqlSchemaValidator.ValidationResult originalValidation =
                         S2SqlSchemaValidator.validate(originalSql, dsSchema,
                                 allowAbbreviationVariants);
-                Set<String> originalUnmatched = new HashSet<>(
-                        originalValidation.getUnmatchedFields() == null
-                                ? java.util.Collections.emptyList()
-                                : originalValidation.getUnmatchedFields());
+                Set<String> originalIssues = new HashSet<>(
+                        originalValidation.getAllIssues());
                 List<String> newlyIntroduced = new ArrayList<>();
-                for (String field : candidateValidation.getUnmatchedFields()) {
-                    if (!originalUnmatched.contains(field)) {
-                        newlyIntroduced.add(field);
+                for (String issue : candidateValidation.getAllIssues()) {
+                    if (!originalIssues.contains(issue)) {
+                        newlyIntroduced.add(issue);
                     }
                 }
                 if (!newlyIntroduced.isEmpty()) {

@@ -2,6 +2,7 @@ package com.tencent.supersonic.headless.api.pojo.response;
 
 import com.tencent.supersonic.headless.api.pojo.SchemaMapInfo;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import lombok.Data;
 
 import java.util.ArrayList;
@@ -16,6 +17,9 @@ public class MapResp {
     /** 数据集召回是否发生失败（LLM 调用异常、输出空/非法、候选无法解析）。
      * 区分"真实无匹配（LLM 明确返回 []）"与"召回失败导致无候选"。 */
     private boolean dataSetRecallFailed;
+    /** 可诊断的路由失败分类；真实无匹配时保持 NONE。 */
+    private DataSetMatchFailureReason dataSetMatchFailureReason =
+            DataSetMatchFailureReason.NONE;
     /** Agent 路由确认真实无匹配数据集（LLM 明确返回 [] 或全部真实候选分数不高于无匹配阈值，且召回未失败）。 */
     private boolean noMatchingDataSet;
     /** 标记本次映射是否跳过了 EmbeddingMapper（如多需求覆盖评估轻量路由），避免单步回退时误复用不完整元素匹配。 */

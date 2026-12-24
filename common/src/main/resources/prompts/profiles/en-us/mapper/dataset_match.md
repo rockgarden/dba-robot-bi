@@ -39,6 +39,7 @@ Scores should reflect real differences; do not fabricate differences.
 
 # Output Format
 Output ONLY a JSON array with no Markdown fences or extra text. Each object must contain:
+The output must be strictly valid JSON. In string fields such as reason, prefer “smart quotes” for quoted terms; if an ASCII double quote is unavoidable, escape it as \" and never leave an unescaped double quote inside a string value.
 - dataSetId: numeric ID from the list
 - dataSetName: dataset name from the list
 - score: integer 0-100

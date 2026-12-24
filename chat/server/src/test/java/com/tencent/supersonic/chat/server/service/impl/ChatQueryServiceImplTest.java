@@ -11,6 +11,8 @@ import com.tencent.supersonic.chat.api.pojo.response.ChatPaseAndExecuteResp;
 import com.tencent.supersonic.chat.api.pojo.response.ChatParseResp;
 import com.tencent.supersonic.headless.api.pojo.response.ParseResp;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
+import com.tencent.supersonic.chat.api.pojo.response.QueryOverallStatus;
+import com.tencent.supersonic.chat.api.pojo.response.RequirementOutcome;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.persistence.dataobject.DictDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatQueryDO;
@@ -231,6 +233,71 @@ class ChatQueryServiceImplTest {
             assertEquals("parse-2", result.getRelatedResults().get(0).getTextResult());
             assertEquals(2, secondParse.getId());
             assertEquals("SUCCEEDED", result.getDecompositionStatus());
+            assertEquals(QueryOverallStatus.SUCCESS, result.getOverallStatus());
+            assertEquals(2, result.getRequirementOutcomes().size());
+            assertTrue(result.getRequirementOutcomes().stream().allMatch(
+                    outcome -> outcome.getState() == RequirementOutcome.State.ANSWERED));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void decomposedExecutionExposesWhichRequirementFailedAndWhy() {
+        ChatManageService manageService = mock(ChatManageService.class);
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ThreadPoolExecutor executor = executor();
+        try {
+            ReflectionTestUtils.setField(executingService, "chatManageService", manageService);
+            ReflectionTestUtils.setField(executingService, "chatExecutor", executor);
+            ChatParseReq request = request();
+            storedQuery(manageService, request);
+            SubQuestionGroup first = group(1, 10L, SubQuestionGroup.GroupStatus.SUCCEEDED);
+            first.setRequirementId(1);
+            first.setRequirementSource("利润最高品牌");
+            first.setRequirementCoverageState("SUPPORTED");
+            SubQuestionGroup invalidJson = group(2, 20L,
+                    SubQuestionGroup.GroupStatus.FAILED);
+            invalidJson.setRequirementId(2);
+            invalidJson.setRequirementSource("歌手数量");
+            invalidJson.setRequirementCoverageState("UNCERTAIN");
+            invalidJson.setRequirementEvidence(
+                    "数据集路由失败（INVALID_JSON：模型输出不是合法 JSON），无法确认覆盖");
+            SubQuestionGroup third = group(3, 30L, SubQuestionGroup.GroupStatus.SUCCEEDED);
+            third.setRequirementId(3);
+            third.setRequirementSource("访问部门");
+            third.setRequirementCoverageState("SUPPORTED");
+            SemanticParseInfo firstParse = parse(1, 1, 10L);
+            SemanticParseInfo secondParse = parse(2, 2, 20L);
+            SemanticParseInfo thirdParse = parse(3, 3, 30L);
+            firstParse.getProperties().put("subQuestionGroups",
+                    Arrays.asList(first, invalidJson, third));
+            when(manageService.getParseInfos(7L))
+                    .thenReturn(Arrays.asList(firstParse, secondParse, thirdParse));
+            doAnswer(invocation -> {
+                ChatExecuteReq executeReq = invocation.getArgument(0);
+                QueryResult result = new QueryResult();
+                result.setSubQuestionId(executeReq.getParseId());
+                result.setQueryState(QueryState.SUCCESS);
+                return result;
+            }).when(executingService).execute(any(ChatExecuteReq.class));
+
+            QueryResult result = executingService.executeDecomposed(request);
+
+            assertEquals(QueryOverallStatus.PARTIAL_SUCCESS, result.getOverallStatus());
+            assertEquals("PARTIAL", result.getDecompositionStatus());
+            assertEquals(3, result.getRequirementOutcomes().size());
+            assertEquals(RequirementOutcome.State.ANSWERED,
+                    result.getRequirementOutcomes().get(0).getState());
+            RequirementOutcome failed = result.getRequirementOutcomes().get(1);
+            assertEquals("歌手数量", failed.getSource());
+            assertEquals(RequirementOutcome.State.UNQUERIED, failed.getState());
+            assertEquals("INVALID_JSON", failed.getFailureCode());
+            assertTrue(failed.getMessage().contains("重试"));
+            assertEquals(RequirementOutcome.State.ANSWERED,
+                    result.getRequirementOutcomes().get(2).getState());
+            assertTrue(result.getDecompositionWarning().contains("已完成 2/3 项"));
+            assertTrue(result.getDecompositionWarning().contains("歌手数量"));
         } finally {
             executor.shutdownNow();
         }
@@ -401,6 +468,34 @@ class ChatQueryServiceImplTest {
         assertEquals(IntentDecision.BizStatus.NONE, result.getBizStatus());
         assertEquals("未找到与问题相关的数据集", result.getErrorMsg());
         verify(executingService, never()).execute(any(ChatExecuteReq.class));
+    }
+
+    @Test
+    void parseAndExecutePreservesOriginalParseErrorInRequirementOutcome() {
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setState(ParseResp.ParseState.FAILED);
+        String originalError = "无法在子问题中安全应用筛选条件";
+        parseResponse.setErrorMsg(originalError);
+        IntentDecision.RequirementCoverage coverage =
+                new IntentDecision.RequirementCoverage();
+        coverage.setRequirementId(1);
+        coverage.setSource("访问部门");
+        coverage.setState(IntentDecision.CoverageState.SUPPORTED);
+        parseResponse.setRequirementCoverages(Collections.singletonList(coverage));
+        doAnswer(invocation -> parseResponse).when(executingService).parse(any(ChatParseReq.class));
+
+        QueryResult result = executingService.parseAndExecute(request());
+
+        assertEquals(QueryOverallStatus.FAILED, result.getOverallStatus());
+        assertEquals(1, result.getRequirementOutcomes().size());
+        RequirementOutcome outcome = result.getRequirementOutcomes().get(0);
+        assertEquals(RequirementOutcome.State.UNQUERIED, outcome.getState());
+        assertEquals("PARSE_FAILED", outcome.getFailureCode());
+        assertTrue(outcome.getMessage().contains(originalError));
+        assertTrue(result.getErrorMsg().contains(originalError));
+        assertTrue(result.getErrorMsg().contains("访问部门"));
+        assertFalse(result.getErrorMsg().contains("尚未进入执行阶段"));
     }
 
     @Test
@@ -929,7 +1024,7 @@ class ChatQueryServiceImplTest {
     }
 
     @Test
-    void executeDecomposedReturnsPartialResultWithOutOfScopeGroupAndPreservesWarning() {
+    void executeDecomposedReturnsPartialResultWithOutOfScopeGroupAndExplainsIt() {
         ThreadPoolExecutor executor = executor();
         try {
             ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
@@ -970,8 +1065,14 @@ class ChatQueryServiceImplTest {
 
             assertEquals("PARTIAL", result.getDecompositionStatus());
             assertEquals(IntentDecision.BizStatus.PARTIAL, result.getBizStatus());
-            assertEquals("部分需求超出当前数据范围，已拆解并仅查询可覆盖部分，未覆盖需求见下方说明。",
-                    result.getDecompositionWarning());
+            assertTrue(result.getDecompositionWarning().contains("已完成 1/2 项"));
+            assertTrue(result.getDecompositionWarning().contains("用户留存率"));
+            assertTrue(result.getDecompositionWarning().contains("超出数据范围"));
+            assertEquals(QueryOverallStatus.PARTIAL_SUCCESS, result.getOverallStatus());
+            assertEquals(RequirementOutcome.State.ANSWERED,
+                    result.getRequirementOutcomes().get(0).getState());
+            assertEquals(RequirementOutcome.State.UNQUERIED,
+                    result.getRequirementOutcomes().get(1).getState());
             assertEquals(1, result.getSubQuestionId());
             assertEquals(QueryState.SUCCESS, result.getQueryState());
             assertEquals(1, result.getRelatedResults().size());
@@ -1075,6 +1176,95 @@ class ChatQueryServiceImplTest {
         assertNull(resp.getClarification());
         verify(manageService, never()).saveQueryResult(any(ChatExecuteReq.class),
                 any(QueryResult.class));
+    }
+
+    @Test
+    void ordinaryExecuteCanBuildOutcomesFromCoveragesPersistedWithTheParse() {
+        SemanticParseInfo parseInfo = parse(11, 1, 20L);
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setSelectedParses(Collections.singletonList(parseInfo));
+        parseResponse.setDecompositionUncertain(false);
+        parseResponse.setRequirementCoverages(Collections.singletonList(coverage(1, "访问次数",
+                IntentDecision.CoverageState.SUPPORTED, "候选数据集满足需求（score=95）")));
+
+        ReflectionTestUtils.invokeMethod(service, "attachRequirementCoverages", parseResponse);
+        QueryResult result = new QueryResult();
+        result.setQueryState(QueryState.SUCCESS);
+        ReflectionTestUtils.invokeMethod(service, "populateRequirementOutcomes", result,
+                parseInfo);
+
+        assertEquals(1, result.getRequirementOutcomes().size());
+        assertEquals(RequirementOutcome.State.ANSWERED,
+                result.getRequirementOutcomes().get(0).getState());
+        assertEquals("访问次数", result.getRequirementOutcomes().get(0).getSource());
+        assertEquals(QueryOverallStatus.SUCCESS, result.getOverallStatus());
+    }
+
+    @Test
+    void multipleRequirementsCoveredByOneSuccessfulQueryAreNotClaimedAsAnswered() {
+        SemanticParseInfo parseInfo = parse(11, 1, 20L);
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setSelectedParses(Collections.singletonList(parseInfo));
+        parseResponse.setDecompositionUncertain(false);
+        parseResponse.setRequirementCoverages(Arrays.asList(
+                coverage(1, "各部门访问次数", IntentDecision.CoverageState.SUPPORTED,
+                        "候选数据集满足需求（score=95）"),
+                coverage(2, "各部门利润", IntentDecision.CoverageState.SUPPORTED,
+                        "候选数据集满足需求（score=95）")));
+        ReflectionTestUtils.invokeMethod(service, "attachRequirementCoverages", parseResponse);
+        QueryResult result = new QueryResult();
+        result.setQueryState(QueryState.SUCCESS);
+        result.setDecompositionWarning("数据集拆解结果可能不完整");
+
+        ReflectionTestUtils.invokeMethod(service, "populateRequirementOutcomes", result,
+                parseInfo);
+
+        assertEquals(2, result.getRequirementOutcomes().size());
+        assertTrue(result.getRequirementOutcomes().stream().allMatch(outcome ->
+                outcome.getState() == RequirementOutcome.State.UNQUERIED
+                        && "UNVERIFIED_SINGLE_QUERY".equals(outcome.getFailureCode())));
+        assertEquals(QueryOverallStatus.FAILED, result.getOverallStatus());
+        assertTrue(result.getDecompositionWarning().startsWith("查询未完成："));
+        assertTrue(result.getDecompositionWarning().contains("无法逐项确认"));
+    }
+
+    @Test
+    void multipleRequirementsKeepExecutionFailureReasonFromSharedQuery() {
+        SemanticParseInfo parseInfo = parse(11, 1, 20L);
+        ChatParseResp parseResponse = new ChatParseResp(7L);
+        parseResponse.setSelectedParses(Collections.singletonList(parseInfo));
+        parseResponse.setDecompositionUncertain(false);
+        parseResponse.setRequirementCoverages(Arrays.asList(
+                coverage(1, "各部门访问次数", IntentDecision.CoverageState.SUPPORTED,
+                        "候选数据集满足需求（score=95）"),
+                coverage(2, "各部门利润", IntentDecision.CoverageState.SUPPORTED,
+                        "候选数据集满足需求（score=95）")));
+        ReflectionTestUtils.invokeMethod(service, "attachRequirementCoverages", parseResponse);
+        QueryResult result = new QueryResult();
+        result.setQueryState(QueryState.SEARCH_EXCEPTION);
+        result.setErrorMsg("执行引擎连接超时");
+
+        ReflectionTestUtils.invokeMethod(service, "populateRequirementOutcomes", result,
+                parseInfo);
+
+        assertEquals(2, result.getRequirementOutcomes().size());
+        assertTrue(result.getRequirementOutcomes().stream().allMatch(outcome ->
+                outcome.getState() == RequirementOutcome.State.FAILED
+                        && "EXECUTION_FAILED".equals(outcome.getFailureCode())
+                        && outcome.getMessage().contains("执行引擎连接超时")));
+        assertEquals(QueryOverallStatus.FAILED, result.getOverallStatus());
+    }
+
+    private IntentDecision.RequirementCoverage coverage(int id, String source,
+            IntentDecision.CoverageState state, String evidence) {
+        IntentDecision.RequirementCoverage coverage =
+                new IntentDecision.RequirementCoverage();
+        coverage.setRequirementId(id);
+        coverage.setSource(source);
+        coverage.setDescription(source);
+        coverage.setState(state);
+        coverage.setEvidence(evidence);
+        return coverage;
     }
 
     private SubQuestion dependentQuestion() {

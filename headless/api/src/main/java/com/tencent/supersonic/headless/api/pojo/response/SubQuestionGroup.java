@@ -10,6 +10,12 @@ import java.util.List;
 @Data
 public class SubQuestionGroup implements Serializable {
     private Integer subQuestionId;
+    /** Original atomic requirement and routing coverage captured before execution. */
+    private Integer requirementId;
+    private String requirementSource;
+    private String requirementDescription;
+    private String requirementCoverageState;
+    private String requirementEvidence;
     private String rewrittenQuestion;
     private Long dataSetId;
     private Integer dependsOn;

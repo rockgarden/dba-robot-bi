@@ -147,6 +147,153 @@ describe('DecompositionResults', () => {
     ).toBeInTheDocument();
   });
 
+  it('lists every requirement outcome and explains unfinished demands on a partial answer', () => {
+    const groups: SubQuestionGroupType[] = [
+      {
+        subQuestionId: 1,
+        rewrittenQuestion: '利润最高的品牌',
+        dataSetId: 2,
+        status: 'SUCCEEDED',
+        candidateParses: [{ dataSet: { name: '企业数据集' } } as any],
+      },
+    ];
+    const data = {
+      queryId: 401,
+      queryState: 'SUCCESS',
+      decompositionStatus: 'PARTIAL',
+      overallStatus: 'PARTIAL_SUCCESS',
+      subQuestionId: 1,
+      subQuestionText: '利润最高的品牌',
+      subQuestionDataSetId: 2,
+      requirementOutcomes: [
+        {
+          requirementId: 1,
+          source: '利润最高的品牌',
+          state: 'ANSWERED',
+          subQuestionId: 1,
+          dataSetId: 2,
+        },
+        {
+          requirementId: 2,
+          source: '歌手数量',
+          state: 'UNQUERIED',
+          failureCode: 'INVALID_JSON',
+          message: '数据集路由输出解析失败，系统已自动重试但仍未恢复。请稍后重试。',
+        },
+        {
+          requirementId: 3,
+          source: '访问部门',
+          state: 'FAILED',
+          failureCode: 'EXECUTION_FAILED',
+          message: '该需求查询执行失败，请稍后重试。',
+          subQuestionId: 3,
+          dataSetId: 1,
+        },
+      ],
+      relatedResults: [
+        { subQuestionId: 1, subQuestionText: '利润最高的品牌', queryState: 'SUCCESS' },
+      ],
+    } as unknown as MsgDataType;
+
+    render(<DecompositionResults groups={groups} data={data} />);
+
+    expect(screen.getByText('查询部分完成：已完成 1/3 项需求')).toBeInTheDocument();
+    expect(screen.getByText('需求完成情况')).toBeInTheDocument();
+    expect(screen.getByText('已查询')).toBeInTheDocument();
+    expect(screen.getByText('未查询')).toBeInTheDocument();
+    expect(screen.getByText('查询失败')).toBeInTheDocument();
+    expect(screen.getByText('歌手数量')).toBeInTheDocument();
+    expect(screen.getByText('访问部门')).toBeInTheDocument();
+    expect(screen.getByText(/系统已自动重试但仍未恢复/)).toBeInTheDocument();
+    expect(screen.getByText(/该需求查询执行失败/)).toBeInTheDocument();
+  });
+
+  it('does not present an all-unanswered result as partial success', () => {
+    const data = {
+      overallStatus: 'FAILED',
+      decompositionStatus: 'PARTIAL',
+      requirementOutcomes: [
+        {
+          requirementId: 1,
+          source: '用户留存率',
+          state: 'UNQUERIED',
+          failureCode: 'OUT_OF_SCOPE',
+          message: '当前已授权的数据集不包含该需求所需的数据，无法查询该部分。',
+        },
+      ],
+    } as MsgDataType;
+
+    render(<DecompositionResults data={data} />);
+
+    expect(screen.getByText('查询未完成：0/1 项需求已返回结果')).toBeInTheDocument();
+    expect(screen.queryByText(/查询部分完成/)).not.toBeInTheDocument();
+    expect(screen.getByText('未查询')).toBeInTheDocument();
+  });
+
+  it('shows per-requirement outcomes alongside an ordinary single-query result', async () => {
+    const data = {
+      queryId: 402,
+      queryState: 'SUCCESS',
+      queryMode: 'LLM_S2SQL',
+      queryColumns: [{ name: '访问次数', nameEn: 'visits' }],
+      queryResults: [{ visits: 42 }],
+      overallStatus: 'FAILED',
+      decompositionWarning: '查询未完成：0/2 项需求已返回结果。未完成：访问次数、利润',
+      requirementOutcomes: [
+        {
+          requirementId: 1,
+          source: '访问次数',
+          state: 'UNQUERIED',
+          failureCode: 'UNVERIFIED_SINGLE_QUERY',
+          message: '多个需求由同一条查询合并处理，当前无法逐项确认该需求是否被完整回答。',
+        },
+        {
+          requirementId: 2,
+          source: '利润',
+          state: 'UNQUERIED',
+          failureCode: 'UNVERIFIED_SINGLE_QUERY',
+          message: '多个需求由同一条查询合并处理，当前无法逐项确认该需求是否被完整回答。',
+        },
+      ],
+    } as MsgDataType;
+
+    render(<ChatItem msg="访问次数和利润" msgData={data} isSimpleMode />);
+
+    expect(await screen.findByText(/查询未完成：0\/2 项需求已返回结果/)).toBeInTheDocument();
+    expect(screen.getByText('需求完成情况')).toBeInTheDocument();
+    expect(screen.getByText('访问次数')).toBeInTheDocument();
+    expect(screen.getByText('利润')).toBeInTheDocument();
+    expect(screen.getAllByText('未查询')).toHaveLength(2);
+    expect(screen.getAllByText(/无法逐项确认该需求是否被完整回答/)).toHaveLength(2);
+  });
+
+  it('keeps failed ordinary query details so requirement outcomes remain visible', async () => {
+    const data = {
+      queryId: 403,
+      queryState: 'SEARCH_EXCEPTION',
+      queryMode: 'LLM_S2SQL',
+      errorMsg: '执行引擎连接超时',
+      overallStatus: 'FAILED',
+      decompositionWarning: '查询未完成：0/1 项需求已返回结果。未完成：访问次数',
+      requirementOutcomes: [
+        {
+          requirementId: 1,
+          source: '访问次数',
+          state: 'FAILED',
+          failureCode: 'EXECUTION_FAILED',
+          message: '该需求查询执行失败，请稍后重试。',
+        },
+      ],
+    } as MsgDataType;
+
+    render(<ChatItem msg="访问次数" msgData={data} isSimpleMode />);
+
+    expect(await screen.findByText(/查询未完成：0\/1 项需求已返回结果/)).toBeInTheDocument();
+    expect(screen.getByText('需求完成情况')).toBeInTheDocument();
+    expect(screen.getByText('查询失败')).toBeInTheDocument();
+    expect(screen.getByText('该需求查询执行失败，请稍后重试。')).toBeInTheDocument();
+  });
+
   it('renders interactive clarification card and sends option value when clicked', async () => {
     const onSendMsg = jest.fn();
     jest.spyOn(service, 'chatParse').mockResolvedValue({

@@ -10,12 +10,15 @@ import com.tencent.supersonic.chat.api.pojo.request.ChatPaseAndExecuteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatQueryDataReq;
 import com.tencent.supersonic.chat.api.pojo.response.ChatParseResp;
 import com.tencent.supersonic.chat.api.pojo.response.ChatPaseAndExecuteResp;
+import com.tencent.supersonic.chat.api.pojo.response.QueryOverallStatus;
 import com.tencent.supersonic.chat.api.pojo.response.QueryResult;
+import com.tencent.supersonic.chat.api.pojo.response.RequirementOutcome;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.executor.ChatQueryExecutor;
 import com.tencent.supersonic.chat.server.executor.cross.CrossDataSetFederationExecutor;
 import com.tencent.supersonic.chat.server.parser.ChatQueryParser;
 import com.tencent.supersonic.chat.server.parser.NL2SQLParser;
+import com.tencent.supersonic.chat.server.parser.RequirementOutcomeResolver;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatQueryDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.DictDO;
@@ -121,6 +124,8 @@ import org.slf4j.MDC;
 public class ChatQueryServiceImpl implements ChatQueryService {
     private static final int MAX_DEPENDENCY_DEPTH = 2;
     private static final int MAX_DEPENDENCY_SLOT_LENGTH = 512;
+    private static final String REQUIREMENT_COVERAGES_PROPERTY = "requirementCoverages";
+    private static final String DECOMPOSITION_UNCERTAIN_PROPERTY = "decompositionUncertain";
     private static final ObjectMapper UNIT_OBJECT_MAPPER = new ObjectMapper();
     private CrossDataSetFederationExecutor crossDataSetFederationExecutor =
             new CrossDataSetFederationExecutor();
@@ -245,6 +250,21 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                         () -> processor.accept(parseContext), () -> processor.process(parseContext));
             }
             ChatParseResp resp = parseContext.getResponse();
+            attachRequirementCoverages(resp);
+            if (resp != null && resp.getState() == ParseResp.ParseState.FAILED) {
+                String originalError = resp.getErrorMsg();
+                List<RequirementOutcome> parseOutcomes =
+                        RequirementOutcomeResolver.fromCoverages(
+                                resp.getRequirementCoverages(), originalError);
+                String failureWithOriginal = RequirementOutcomeResolver
+                        .failureMessagePreservingOriginal(parseOutcomes, originalError);
+                if (StringUtils.isNotBlank(failureWithOriginal)) {
+                    resp.setErrorMsg(failureWithOriginal);
+                    if (PipelineTrace.isActive()) {
+                        traceRequirementOutcomes(parseOutcomes);
+                    }
+                }
+            }
             if (PipelineTrace.isActive() && resp != null) {
                 PipelineTrace.attr("parseState", resp.getState());
                 PipelineTrace.attr("bizStatus", resp.getBizStatus());
@@ -375,6 +395,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                             () -> processor.accept(executeContext),
                             () -> processor.process(executeContext));
                 }
+                populateRequirementOutcomes(queryResult, executeContext.getParseInfo());
                 if (PipelineTrace.isActive()) {
                     PipelineTrace.attr("queryState", queryResult.getQueryState());
                     int rowCount = queryResult.getQueryResults() == null
@@ -413,6 +434,51 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             }
         }
         return queryResult;
+    }
+
+    private void attachRequirementCoverages(ChatParseResp parseResponse) {
+        if (parseResponse == null
+                || CollectionUtils.isEmpty(parseResponse.getRequirementCoverages())
+                || CollectionUtils.isEmpty(parseResponse.getSelectedParses())) {
+            return;
+        }
+        String serialized = JSON.toJSONString(parseResponse.getRequirementCoverages());
+        for (SemanticParseInfo parseInfo : parseResponse.getSelectedParses()) {
+            if (parseInfo == null) {
+                continue;
+            }
+            if (parseInfo.getProperties() == null) {
+                parseInfo.setProperties(new HashMap<>());
+            }
+            parseInfo.getProperties().put(REQUIREMENT_COVERAGES_PROPERTY, serialized);
+            parseInfo.getProperties().put(DECOMPOSITION_UNCERTAIN_PROPERTY,
+                    parseResponse.isDecompositionUncertain());
+        }
+    }
+
+    private void populateRequirementOutcomes(QueryResult queryResult,
+            SemanticParseInfo parseInfo) {
+        if (queryResult == null || parseInfo == null || parseInfo.getProperties() == null) {
+            return;
+        }
+        Object rawCoverages = parseInfo.getProperties().get(REQUIREMENT_COVERAGES_PROPERTY);
+        if (rawCoverages == null) {
+            return;
+        }
+        try {
+            List<IntentDecision.RequirementCoverage> coverages =
+                    JSON.parseArray(String.valueOf(rawCoverages),
+                            IntentDecision.RequirementCoverage.class);
+            if (CollectionUtils.isEmpty(coverages)) {
+                return;
+            }
+            boolean complete = !Boolean.TRUE.equals(
+                    parseInfo.getProperties().get(DECOMPOSITION_UNCERTAIN_PROPERTY));
+            applyRequirementOutcomes(queryResult, coverages, false, complete);
+        } catch (RuntimeException e) {
+            log.warn("Ignoring unreadable persisted requirement coverages for parseId={}",
+                    parseInfo.getId(), e);
+        }
     }
 
     private PromptScopeContext.Scope openPromptScope(Agent agent, Long targetDataSetId) {
@@ -684,6 +750,10 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                     PipelineTrace.summary("拆解执行无可用子问题结果");
                 } else {
                     PipelineTrace.attr("decompositionStatus", decomposed.getDecompositionStatus());
+                    if (decomposed.getOverallStatus() != null) {
+                        PipelineTrace.attr("overallStatus", decomposed.getOverallStatus().name());
+                    }
+                    traceRequirementOutcomes(decomposed.getRequirementOutcomes());
                     if (decomposed.getQueryState() != QueryState.SUCCESS
                             && !"SUCCEEDED".equals(decomposed.getDecompositionStatus())) {
                         PipelineTrace.status(TraceNode.TraceStatus.FAILED);
@@ -716,6 +786,33 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         return agent != null && agent.isDebugEnabled();
     }
 
+    /**
+     * Records requirement-level outcome classification in the pipeline trace. Technical routing
+     * reasons stay in failureCode while the user-facing message stays on the result/UI.
+     */
+    private void traceRequirementOutcomes(List<RequirementOutcome> outcomes) {
+        if (!PipelineTrace.isActive() || CollectionUtils.isEmpty(outcomes)) {
+            return;
+        }
+        long answered = outcomes.stream()
+                .filter(outcome -> outcome.getState() == RequirementOutcome.State.ANSWERED)
+                .count();
+        PipelineTrace.attr("requirementOutcomeCount", outcomes.size());
+        PipelineTrace.attr("answeredRequirementCount", answered);
+        PipelineTrace.attr("unansweredRequirementCount", outcomes.size() - answered);
+        PipelineTrace.attr("requirementOutcomeStates", outcomes.stream()
+                .map(outcome -> "#" + outcome.getRequirementId() + "=" + outcome.getState()
+                        + (StringUtils.isBlank(outcome.getFailureCode())
+                                ? "" : "(" + outcome.getFailureCode() + ")"))
+                .collect(Collectors.joining(", ")));
+        PipelineTrace.attr("unfinishedRequirementDetails", outcomes.stream()
+                .filter(outcome -> outcome.getState() != RequirementOutcome.State.ANSWERED)
+                .map(outcome -> "#" + outcome.getRequirementId() + " " + outcome.getState()
+                        + "[" + StringUtils.defaultString(outcome.getFailureCode()) + "] "
+                        + StringUtils.defaultString(outcome.getMessage()))
+                .collect(Collectors.joining("; ")));
+    }
+
     private void persistTracePhase(Long queryId, String phase, TraceNode root) {
         if (debugTraceService != null && queryId != null && root != null) {
             debugTraceService.savePhase(queryId, phase, root);
@@ -742,8 +839,15 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             emptyOrFailed.setDecompositionStatus(parseResp.getDecompositionStatus());
             emptyOrFailed.setBizStatus(parseResp.getBizStatus());
             emptyOrFailed.setDecompositionWarning(parseResp.getDecompositionWarning());
+            String originalError = parseResp.getErrorMsg();
+            List<RequirementOutcome> parseOutcomes =
+                    RequirementOutcomeResolver.fromCoverages(parseResp.getRequirementCoverages(),
+                            parseFailed ? originalError : null);
+            emptyOrFailed.setRequirementOutcomes(parseOutcomes);
+            emptyOrFailed.setOverallStatus(QueryOverallStatus.FAILED);
             emptyOrFailed.setErrorMsg(StringUtils.defaultIfBlank(
-                    parseResp.getErrorMsg(),
+                    RequirementOutcomeResolver.failureMessagePreservingOriginal(
+                            parseOutcomes, originalError),
                     parseFailed ? "语义解析失败，请稍后重试。" : "未找到匹配的查询候选。"));
             if (!parseFailed) {
                 log.info("chatId:{}, agentId:{}, queryText:{}, parse completed with no selectedParses (state={})",
@@ -766,9 +870,11 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         executeReq.setAgentVersion(chatParseReq.getAgentVersion());
         executeReq.setSaveAnswer(chatParseReq.isSaveAnswer());
         executeReq.setDecompositionChild(chatParseReq.isDecompositionChild());
+        boolean hasPendingDependencies =
+                !CollectionUtils.isEmpty(chatParseReq.getPendingSubQuestions());
         QueryResult result = execute(executeReq);
         if (result != null && QueryState.SUCCESS.equals(result.getQueryState())
-                && !CollectionUtils.isEmpty(chatParseReq.getPendingSubQuestions())) {
+                && hasPendingDependencies) {
             Agent agent = resolveAgent(chatParseReq.getAgentId(), chatParseReq.getAgentVersion());
             boolean openDependentTrace = !PipelineTrace.isActive()
                     && isAgentDebugEnabled(agent)
@@ -816,7 +922,52 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                         .allMatch(this::isResultComplete) ? "SUCCEEDED" : "PARTIAL");
             }
         }
+        if (result != null) {
+            boolean complete = !hasPendingDependencies
+                    || "SUCCEEDED".equals(result.getDecompositionStatus());
+            applyRequirementOutcomes(result, parseResp.getRequirementCoverages(),
+                    !complete, complete);
+        }
         return result;
+    }
+
+    private void applyRequirementOutcomes(QueryResult result,
+            List<IntentDecision.RequirementCoverage> coverages, boolean dependencyIncomplete,
+            boolean complete) {
+        List<RequirementOutcome> outcomes =
+                RequirementOutcomeResolver.fromCoverages(coverages);
+        if (outcomes.size() > 1 && result.getQueryState() == QueryState.SUCCESS) {
+            // One successful SQL result is not evidence that several atomic requirements were
+            // each covered. Keep the transport result but do not claim any per-requirement answer.
+            for (RequirementOutcome outcome : outcomes) {
+                if ("NOT_EXECUTED".equals(outcome.getFailureCode())) {
+                    outcome.setState(RequirementOutcome.State.UNQUERIED);
+                    outcome.setFailureCode("UNVERIFIED_SINGLE_QUERY");
+                    outcome.setMessage("多个需求由同一条查询合并处理，当前无法逐项确认该需求是否被完整回答。"
+                            + "请核对结果，或将问题拆开后分别查询。");
+                }
+            }
+        } else {
+            RequirementOutcomeResolver.applySingleResult(outcomes, result);
+        }
+        if (dependencyIncomplete) {
+            for (RequirementOutcome outcome : outcomes) {
+                if (outcome.getState() == RequirementOutcome.State.ANSWERED
+                        || "UNVERIFIED_SINGLE_QUERY".equals(outcome.getFailureCode())) {
+                    outcome.setState(RequirementOutcome.State.FAILED);
+                    outcome.setFailureCode("DEPENDENCY_FAILED");
+                    outcome.setMessage("该需求的依赖子查询未完成，当前结果不完整。请先解决依赖问题。");
+                }
+            }
+        }
+        result.setRequirementOutcomes(outcomes);
+        result.setOverallStatus(RequirementOutcomeResolver.overallStatus(
+                outcomes, result, complete));
+        if (result.getOverallStatus() != QueryOverallStatus.SUCCESS) {
+            result.setDecompositionWarning(StringUtils.firstNonBlank(
+                    RequirementOutcomeResolver.incompleteWarning(outcomes),
+                    result.getDecompositionWarning()));
+        }
     }
 
     private boolean isActiveClarification(ChatParseResp parseResp) {
@@ -834,6 +985,11 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         QueryResult blocked = new QueryResult();
         blocked.setQueryId(parseResp.getQueryId());
         blocked.setQueryState(QueryState.INVALID);
+        List<RequirementOutcome> outcomes =
+                RequirementOutcomeResolver.fromCoverages(parseResp.getRequirementCoverages());
+        blocked.setRequirementOutcomes(outcomes);
+        blocked.setOverallStatus(isActiveClarification(parseResp)
+                ? QueryOverallStatus.NEED_CLARIFICATION : QueryOverallStatus.FAILED);
         blocked.setBizStatus(parseResp.getBizStatus());
         blocked.setAgentIntro(parseResp.getAgentIntro());
         blocked.setDataScopeIntro(parseResp.getDataScopeIntro());
@@ -990,6 +1146,11 @@ public class ChatQueryServiceImpl implements ChatQueryService {
             QueryResult synthesized = trySynthesizeCrossDataSetResults(
                     chatParseReq, parseResp, synthesisSpec, branchResults);
             if (synthesized != null) {
+                List<RequirementOutcome> synthesisOutcomes =
+                        RequirementOutcomeResolver.fromGroups(groups, branchResults);
+                synthesized.setRequirementOutcomes(synthesisOutcomes);
+                synthesized.setOverallStatus(RequirementOutcomeResolver.overallStatus(
+                        synthesisOutcomes, synthesized, true));
                 ChatExecuteReq saveReq = new ChatExecuteReq();
                 saveReq.setQueryId(parseResp.getQueryId());
                 saveReq.setParseId(1);
@@ -1023,8 +1184,14 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         branchResults.stream().filter(result -> result != primary).forEach(relatedResults::add);
         primary.setRelatedResults(relatedResults);
         primary.setDecompositionStatus(complete ? "SUCCEEDED" : "PARTIAL");
+        List<RequirementOutcome> outcomes =
+                RequirementOutcomeResolver.fromGroups(groups, branchResults);
+        String outcomeWarning = RequirementOutcomeResolver.incompleteWarning(outcomes);
+        primary.setRequirementOutcomes(outcomes);
+        primary.setOverallStatus(RequirementOutcomeResolver.overallStatus(
+                outcomes, primary, complete));
         primary.setDecompositionWarning(StringUtils.firstNonBlank(
-                synthesisFallbackWarning, parseResp.getDecompositionWarning()));
+                synthesisFallbackWarning, outcomeWarning, parseResp.getDecompositionWarning()));
         if (parseResp.getBizStatus() != null) {
             primary.setBizStatus(parseResp.getBizStatus());
         }

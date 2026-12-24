@@ -30,6 +30,7 @@ outputContract:
 
 # 输出格式
 只输出 JSON 数组，不要输出 Markdown 或数组以外的解释。每个对象包含 dataSetId、dataSetName、score 和 reason。
+输出必须是严格合法的 JSON。reason 等字符串字段如需引用词语，优先使用中文引号「」；若必须使用 ASCII 双引号，必须写成转义形式 \"，禁止在字符串值中裸写双引号；不得为了转义而改动 dataSetName 或列表中的真实名称。
 以下仅为格式与覆盖示例，实际输出只能使用可用列表中的数据：
 示例列表：DataSet #21，Name: 销售数据，Metrics: 销售额；DataSet #22，Name: 访问数据，Metrics: 访问次数；DataSet #23，Name: 销售汇总，Metrics: 销售额（与销售数据口径相同）。
 示例查询：销售额是多少？访问次数是多少？歌曲播放量是多少？

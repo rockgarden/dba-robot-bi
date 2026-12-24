@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -180,6 +181,56 @@ class DebugTraceServiceTest {
         QueryDebugTraceResp retriedResp = debugTraceService.getDebugTrace(100L, owner);
         assertEquals("SUCCESS", retriedResp.getStatus());
         assertEquals(180L, retriedResp.getTotalCostMs());
+    }
+
+    @Test
+    void overallStatusDoesNotReportSuccessForPartialDecomposition() {
+        when(chatManageService.getChatQueryDO(100L)).thenReturn(queryDO);
+        TraceNode partialExecutePhase = TraceNode.builder()
+                .id("phase-execute-partial")
+                .stage("EXECUTE")
+                .name("查询执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .attrs(Map.of("decompositionStatus", "PARTIAL"))
+                .costMs(180L)
+                .build();
+        ChatDebugTraceDO row = new ChatDebugTraceDO();
+        row.setQuestionId(100L);
+        row.setPhase("EXECUTE");
+        row.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(partialExecutePhase));
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(row));
+
+        QueryDebugTraceResp resp = debugTraceService.getDebugTrace(100L,
+                new User(1L, "alice", "Alice", "", 0, null));
+
+        assertEquals("PARTIAL", resp.getStatus());
+    }
+
+    @Test
+    void overallStatusAttrMarksPartialSuccessEvenWithoutDecompositionStatus() {
+        when(chatManageService.getChatQueryDO(100L)).thenReturn(queryDO);
+        TraceNode partialExecutePhase = TraceNode.builder()
+                .id("phase-execute-overall-partial")
+                .stage("EXECUTE_DECOMPOSED")
+                .name("多数据集拆解执行")
+                .kind("PHASE")
+                .status(TraceNode.TraceStatus.SUCCESS)
+                .attrs(Map.of(
+                        "overallStatus", "PARTIAL_SUCCESS",
+                        "requirementOutcomeStates", "#1=ANSWERED, #2=UNQUERIED(INVALID_JSON)"))
+                .costMs(180L)
+                .build();
+        ChatDebugTraceDO row = new ChatDebugTraceDO();
+        row.setQuestionId(100L);
+        row.setPhase("EXECUTE_DECOMPOSED");
+        row.setTraceJson(com.tencent.supersonic.common.util.JsonUtil.toString(partialExecutePhase));
+        when(chatDebugTraceMapper.selectList(any())).thenReturn(List.of(row));
+
+        QueryDebugTraceResp resp = debugTraceService.getDebugTrace(100L,
+                new User(1L, "alice", "Alice", "", 0, null));
+
+        assertEquals("PARTIAL", resp.getStatus());
     }
 
     @Test

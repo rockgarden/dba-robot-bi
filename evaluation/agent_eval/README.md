@@ -34,6 +34,19 @@ python3 evaluation/agent_eval/run_eval.py \
   --questions evaluation/agent_eval/questions.multi_dataset.example.json
 ```
 
+```powershell
+$args = @(
+  "evaluation/agent_eval/run_eval.py",
+  "--base-url", "http://localhost:9080",
+  "--username", "admin",
+  "--password", "123456",
+  "--agent-name", "多数据集查询助手",
+  "--questions", "evaluation/agent_eval/questions.multi_dataset.example.json"
+)
+python @args
+```
+
+
 如需针对某个历史/候选配置版本（例如 `v2`）进行固定版本回归评估：
 
 ```bash

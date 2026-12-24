@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -146,6 +148,55 @@ class LLMSqlParserTest {
     }
 
     @Test
+    void retriesWithTableSpecificFeedbackWithoutChangingTheRetryPolicy() {
+        LLMRequestService requestService = mock(LLMRequestService.class);
+        LLMResponseService responseService = mock(LLMResponseService.class);
+        LLMParserConfig llmParserConfig = new LLMParserConfig();
+        llmParserConfig.setRecallMaxRetries(3);
+        ParserConfig parserConfig = mockParserConfig(true, false);
+
+        ChatQueryContext queryCtx = buildQueryContext();
+        LLMReq llmReq = buildLlmReq();
+        when(requestService.getDataSetId(queryCtx)).thenReturn(1L);
+        when(requestService.getLlmReq(queryCtx, 1L)).thenReturn(llmReq);
+
+        String unknownTableSql = "SELECT `访问次数` FROM `访问记录`";
+        List<String> capturedFeedbacks = new ArrayList<>();
+        AtomicInteger callCount = new AtomicInteger(0);
+        when(requestService.runText2SQL(any(LLMReq.class))).thenAnswer(invocation -> {
+            LLMReq req = invocation.getArgument(0);
+            capturedFeedbacks.add(req.getRetryFeedback());
+            LLMResp resp = new LLMResp();
+            resp.setSqlOutput(callCount.incrementAndGet() == 1 ? unknownTableSql : VALID_SQL);
+            return resp;
+        });
+        when(responseService.getDeduplicationSqlResp(anyInt(), any(LLMResp.class)))
+                .thenAnswer(invocation -> {
+                    LLMResp resp = invocation.getArgument(1);
+                    return Collections.singletonMap(resp.getSqlOutput(),
+                            new LLMSqlResp(1.0, Collections.emptyList()));
+                });
+
+        try (MockedStatic<ContextUtils> contextUtils = mockStatic(ContextUtils.class)) {
+            stubBeans(contextUtils, requestService, responseService, llmParserConfig, parserConfig);
+            new LLMSqlParser().parse(queryCtx);
+        }
+
+        verify(requestService, times(2)).runText2SQL(llmReq);
+        assertNull(capturedFeedbacks.get(0));
+        assertNotNull(capturedFeedbacks.get(1));
+        assertTrue(capturedFeedbacks.get(1).contains(
+                "referenced table(s) not found in Schema: [访问记录]"));
+        assertFalse(capturedFeedbacks.get(1).contains("invalid column"));
+        assertNull(llmReq.getRetryFeedback());
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(responseService, times(1)).addParseInfo(eq(queryCtx), any(ParseResult.class),
+                sqlCaptor.capture(), anyDouble());
+        assertEquals(VALID_SQL, sqlCaptor.getValue());
+    }
+
+    @Test
     void filtersInvalidCandidatesWithoutRetryingWhenAtLeastOneCandidateIsValid() {
         LLMRequestService requestService = mock(LLMRequestService.class);
         LLMResponseService responseService = mock(LLMResponseService.class);
@@ -178,7 +229,7 @@ class LLMSqlParserTest {
     }
 
     @Test
-    void fallsBackToLastCandidateWhenRetriesAreExhausted() {
+    void rejectsInvalidCandidateWhenRetriesAreExhausted() {
         LLMRequestService requestService = mock(LLMRequestService.class);
         LLMResponseService responseService = mock(LLMResponseService.class);
         LLMParserConfig llmParserConfig = new LLMParserConfig();
@@ -203,10 +254,8 @@ class LLMSqlParserTest {
         }
 
         verify(requestService, times(2)).runText2SQL(llmReq);
-        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(responseService, times(1)).addParseInfo(eq(queryCtx), any(ParseResult.class),
-                sqlCaptor.capture(), anyDouble());
-        assertEquals(HALLUCINATED_SQL, sqlCaptor.getValue());
+        verify(responseService, never()).addParseInfo(eq(queryCtx), any(ParseResult.class),
+                anyString(), anyDouble());
     }
 
     @Test

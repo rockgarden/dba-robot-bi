@@ -2657,8 +2657,10 @@ class NL2SQLParserTest {
                 + "{\"id\":3,\"source\":\"用户留存率\",\"description\":\"查询用户留存率\"}"
                 + "],\"reason\":\"三个独立查询\"}";
         String decomposeOutput = "["
-                + "{\"id\":1,\"dataSetId\":2,\"rewrittenQuestion\":\"查询利润同比增长\"},"
-                + "{\"id\":2,\"dataSetId\":3,\"rewrittenQuestion\":\"统计歌手数量\"}"
+                + "{\"id\":1,\"requirementId\":1,\"dataSetId\":2,"
+                + "\"rewrittenQuestion\":\"查询利润同比增长\"},"
+                + "{\"id\":2,\"requirementId\":2,\"dataSetId\":3,"
+                + "\"rewrittenQuestion\":\"统计歌手数量\"}"
                 + "]";
         ChatLanguageModel model = mock(ChatLanguageModel.class);
         when(model.generate(any(UserMessage.class)))
@@ -3646,5 +3648,41 @@ class NL2SQLParserTest {
             assertTrue(renderedPrompt.contains("相对时间严禁按历史年份推算"),
                     "Prompt must include relative-time grounding rule");
         }
+    }
+
+    @Test
+    void unresolvedOrIncompleteMultiRequirementCoverageCannotFallBackToOrdinaryParsing() {
+        ParseContext parseContext = new ParseContext(
+                ChatParseReq.builder().queryText("利润和访问次数分别是多少？").build(),
+                new ChatParseResp(1L));
+        IntentDecision.IntentAnalysisResult intent = new IntentDecision.IntentAnalysisResult();
+        intent.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement r1 = new IntentDecision.Requirement();
+        r1.setId(1);
+        r1.setDescription("查询利润");
+        IntentDecision.Requirement r2 = new IntentDecision.Requirement();
+        r2.setId(2);
+        r2.setDescription("查询访问次数");
+        intent.setRequirements(Arrays.asList(r1, r2));
+        IntentDecision.RequirementCoverage supported = new IntentDecision.RequirementCoverage();
+        supported.setRequirementId(1);
+        supported.setState(IntentDecision.CoverageState.SUPPORTED);
+        IntentDecision.RequirementCoverage uncertain = new IntentDecision.RequirementCoverage();
+        uncertain.setRequirementId(2);
+        uncertain.setState(IntentDecision.CoverageState.UNCERTAIN);
+        intent.setCoverages(Arrays.asList(supported, uncertain));
+        parseContext.setIntentResult(intent);
+
+        assertTrue(NL2SQLParser.hasUnresolvedRequirementCoverage(parseContext));
+
+        IntentDecision.RequirementCoverage secondSupported =
+                new IntentDecision.RequirementCoverage();
+        secondSupported.setRequirementId(2);
+        secondSupported.setState(IntentDecision.CoverageState.SUPPORTED);
+        intent.setCoverages(Arrays.asList(supported, secondSupported));
+        assertFalse(NL2SQLParser.hasUnresolvedRequirementCoverage(parseContext));
+
+        parseContext.setDecompositionWarning("多数据集拆解未完成，已使用原有解析；请确认结果是否覆盖完整问题。");
+        assertTrue(NL2SQLParser.hasUnresolvedRequirementCoverage(parseContext));
     }
 }

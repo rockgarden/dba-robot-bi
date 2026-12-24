@@ -18,6 +18,7 @@ import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.executor.PlainTextExecutor;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
@@ -145,10 +146,37 @@ class QueryPlanner {
         return filtered;
     }
 
+    static boolean isFilteredByAuthorization(List<DataSetCandidateInfo> candidates,
+            Set<Long> allowedDataSetIds) {
+        if (CollectionUtils.isEmpty(candidates) || CollectionUtils.isEmpty(allowedDataSetIds)) {
+            return false;
+        }
+        boolean sawCandidate = false;
+        for (DataSetCandidateInfo candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            sawCandidate = true;
+            if (candidate.getDataSetId() == null
+                    || allowedDataSetIds.contains(candidate.getDataSetId())) {
+                return false;
+            }
+        }
+        return sawCandidate;
+    }
+
     static List<IntentDecision.RequirementCoverage> judgeCoverage(
             List<IntentDecision.Requirement> requirements,
             List<DataSetCandidateInfo> candidates, boolean recallFailed,
             Set<Long> allowedDataSetIds) {
+        return judgeCoverage(requirements, candidates, recallFailed, allowedDataSetIds,
+                DataSetMatchFailureReason.NONE);
+    }
+
+    static List<IntentDecision.RequirementCoverage> judgeCoverage(
+            List<IntentDecision.Requirement> requirements,
+            List<DataSetCandidateInfo> candidates, boolean recallFailed,
+            Set<Long> allowedDataSetIds, DataSetMatchFailureReason failureReason) {
         List<IntentDecision.RequirementCoverage> coverages = new ArrayList<>();
         if (CollectionUtils.isEmpty(requirements)) {
             return coverages;
@@ -156,7 +184,7 @@ class QueryPlanner {
         boolean multiDataSetScope = candidates != null && candidates.size() > 1;
         for (IntentDecision.Requirement requirement : requirements) {
             coverages.add(judgeSingleRequirementCoverage(
-                    requirement, candidates, recallFailed, multiDataSetScope));
+                    requirement, candidates, recallFailed, multiDataSetScope, failureReason));
         }
         return coverages;
     }
@@ -211,14 +239,26 @@ class QueryPlanner {
             IntentDecision.Requirement requirement,
             List<DataSetCandidateInfo> candidates, boolean recallFailed,
             boolean multiDataSetScope) {
+        return judgeSingleRequirementCoverage(requirement, candidates, recallFailed,
+                multiDataSetScope, DataSetMatchFailureReason.NONE);
+    }
+
+    static IntentDecision.RequirementCoverage judgeSingleRequirementCoverage(
+            IntentDecision.Requirement requirement,
+            List<DataSetCandidateInfo> candidates, boolean recallFailed,
+            boolean multiDataSetScope, DataSetMatchFailureReason failureReason) {
         IntentDecision.RequirementCoverage coverage =
                 new IntentDecision.RequirementCoverage();
         coverage.setRequirementId(requirement.getId());
         coverage.setSource(requirement.getSource());
         coverage.setDescription(requirement.getDescription());
         if (recallFailed) {
+            if (failureReason == null || failureReason == DataSetMatchFailureReason.NONE) {
+                failureReason = DataSetMatchFailureReason.UNRESOLVED_CANDIDATES;
+            }
             coverage.setState(IntentDecision.CoverageState.UNCERTAIN);
-            coverage.setEvidence("数据集召回失败，无法确认覆盖");
+            coverage.setEvidence("数据集路由失败（" + describeMatchFailure(failureReason)
+                    + "），无法确认覆盖");
             return coverage;
         }
         if (CollectionUtils.isEmpty(candidates)) {
@@ -290,6 +330,28 @@ class QueryPlanner {
             coverage.setEvidence("候选分数低于阈值，无法确认覆盖");
         }
         return coverage;
+    }
+
+    private static String describeMatchFailure(DataSetMatchFailureReason failureReason) {
+        if (failureReason == null || failureReason == DataSetMatchFailureReason.NONE) {
+            return "UNKNOWN";
+        }
+        switch (failureReason) {
+            case MODEL_CALL_FAILED:
+                return "MODEL_CALL_FAILED：模型调用失败";
+            case EMPTY_RESPONSE:
+                return "EMPTY_RESPONSE：模型返回空响应";
+            case INVALID_JSON:
+                return "INVALID_JSON：模型输出不是合法 JSON";
+            case OUTPUT_SCHEMA_INVALID:
+                return "OUTPUT_SCHEMA_INVALID：模型输出结构不符合数据集路由格式";
+            case UNRESOLVED_CANDIDATES:
+                return "UNRESOLVED_CANDIDATES：候选数据集无法解析";
+            case AUTHORIZATION_FILTERED:
+                return "AUTHORIZATION_FILTERED：候选数据集均不在当前助手的数据授权范围内";
+            default:
+                return failureReason.name();
+        }
     }
 
     private static boolean hasCrossDataSetRequirement(String description) {
@@ -1271,6 +1333,7 @@ class QueryPlanner {
             IntentDecision.RequirementCoverage coverage = coverageById.get(requirement.getId());
             SubQuestion subQuestion = new SubQuestion();
             subQuestion.setId(nextId++);
+            subQuestion.setRequirementId(requirement.getId());
             subQuestion.setRewrittenQuestion(reqQuestion);
             subQuestion.setPendingSubQuestions(new ArrayList<>());
             subQuestion.setQueryFilters(queryNLReq.getQueryFilters());
@@ -1312,6 +1375,20 @@ class QueryPlanner {
     /** 将意图分析确认不支持（UNSUPPORTED）的需求追加为显式不可回答子问题。 */
     static boolean appendUnsupportedSubQuestions(NL2SQLParser parser, List<SubQuestion> subQuestions,
             IntentDecision.IntentAnalysisResult intentResult) {
+        return appendNonExecutableSubQuestions(parser, subQuestions, intentResult,
+                Collections.singleton(IntentDecision.CoverageState.UNSUPPORTED));
+    }
+
+    /** 将路由失败/无法确认覆盖的需求追加为显式不可回答子问题，避免静默丢失。 */
+    static boolean appendUncertainSubQuestions(NL2SQLParser parser, List<SubQuestion> subQuestions,
+            IntentDecision.IntentAnalysisResult intentResult) {
+        return appendNonExecutableSubQuestions(parser, subQuestions, intentResult,
+                Collections.singleton(IntentDecision.CoverageState.UNCERTAIN));
+    }
+
+    private static boolean appendNonExecutableSubQuestions(NL2SQLParser parser,
+            List<SubQuestion> subQuestions, IntentDecision.IntentAnalysisResult intentResult,
+            Set<IntentDecision.CoverageState> statesToAppend) {
         if (subQuestions == null || intentResult == null
                 || CollectionUtils.isEmpty(intentResult.getCoverages())) {
             return false;
@@ -1322,14 +1399,15 @@ class QueryPlanner {
         }
         boolean appended = false;
         int nextId = subQuestions.size() + 1;
-        long unsupportedCount = intentResult.getCoverages().stream()
-                .filter(coverage -> coverage.getState() == IntentDecision.CoverageState.UNSUPPORTED)
+        long appendedCount = intentResult.getCoverages().stream()
+                .filter(coverage -> statesToAppend.contains(coverage.getState()))
                 .count();
-        if (subQuestions.size() + unsupportedCount > NL2SQLParser.MAX_DECOMPOSE_SUBQUESTIONS) {
-            throw new IllegalStateException("Too many subquestions to preserve unsupported requirements");
+        if (subQuestions.size() + appendedCount > NL2SQLParser.MAX_DECOMPOSE_SUBQUESTIONS) {
+            throw new IllegalStateException(
+                    "Too many subquestions to preserve non-executable requirements");
         }
         for (IntentDecision.RequirementCoverage coverage : intentResult.getCoverages()) {
-            if (coverage.getState() != IntentDecision.CoverageState.UNSUPPORTED) {
+            if (!statesToAppend.contains(coverage.getState())) {
                 continue;
             }
             IntentDecision.Requirement req = reqById.get(coverage.getRequirementId());
@@ -1341,6 +1419,7 @@ class QueryPlanner {
             }
             SubQuestion unsupported = new SubQuestion();
             unsupported.setId(nextId++);
+            unsupported.setRequirementId(coverage.getRequirementId());
             unsupported.setDataSetId(null);
             unsupported.setRewrittenQuestion(reqQuestion);
             unsupported.setPendingSubQuestions(new ArrayList<>());
@@ -1357,6 +1436,8 @@ class QueryPlanner {
         List<IntentDecision.Requirement> requirements = result.getRequirements();
         List<List<DataSetCandidateInfo>> perReqCandidates = new ArrayList<>(requirements.size());
         List<Boolean> perReqRecallFailed = new ArrayList<>(requirements.size());
+        List<DataSetMatchFailureReason> perReqFailureReasons =
+                new ArrayList<>(requirements.size());
         Map<Long, DataSetCandidateInfo> mergedCandidatesById = new LinkedHashMap<>();
         SchemaMapInfo mergedMapInfo = new SchemaMapInfo();
         boolean anyRecallFailed = false;
@@ -1383,6 +1464,9 @@ class QueryPlanner {
                             ? Collections.emptyList()
                             : reqMapResp.getDataSetCandidates();
             boolean reqRecallFailed = reqMapResp == null || reqMapResp.isDataSetRecallFailed();
+            DataSetMatchFailureReason reqFailureReason = reqMapResp == null
+                    ? DataSetMatchFailureReason.MODEL_CALL_FAILED
+                    : reqMapResp.getDataSetMatchFailureReason();
             boolean reqNoMatch = !reqRecallFailed
                     && (reqMapResp.isNoMatchingDataSet() || rawCandidates.isEmpty());
             List<DataSetCandidateInfo> filtered = rawCandidates.stream()
@@ -1398,9 +1482,17 @@ class QueryPlanner {
                 // 召回结果全部位于授权范围外：不得据此判为 OUT_OF_SCOPE，按不确定处理
                 reqRecallFailed = true;
                 reqNoMatch = false;
+                if (reqFailureReason == null
+                        || reqFailureReason == DataSetMatchFailureReason.NONE) {
+                    reqFailureReason =
+                            isFilteredByAuthorization(rawCandidates, allowedDataSetIds)
+                                    ? DataSetMatchFailureReason.AUTHORIZATION_FILTERED
+                                    : DataSetMatchFailureReason.UNRESOLVED_CANDIDATES;
+                }
             }
             perReqCandidates.add(filtered);
             perReqRecallFailed.add(reqRecallFailed);
+            perReqFailureReasons.add(reqFailureReason);
             anyRecallFailed |= reqRecallFailed;
             allNoMatch &= reqNoMatch;
 
@@ -1423,6 +1515,13 @@ class QueryPlanner {
         MapResp mergedMapResp = new MapResp(
                 queryNLReq.getQueryText(), mergedMapInfo, mergedCandidates);
         mergedMapResp.setDataSetRecallFailed(mergedCandidates.isEmpty() && anyRecallFailed);
+        if (mergedMapResp.isDataSetRecallFailed()) {
+            DataSetMatchFailureReason mergedFailureReason = perReqFailureReasons.stream()
+                    .filter(reason -> reason != null
+                            && reason != DataSetMatchFailureReason.NONE)
+                    .findFirst().orElse(DataSetMatchFailureReason.UNRESOLVED_CANDIDATES);
+            mergedMapResp.setDataSetMatchFailureReason(mergedFailureReason);
+        }
         mergedMapResp.setNoMatchingDataSet(
                 mergedCandidates.isEmpty() && !anyRecallFailed && allNoMatch);
         mergedMapResp.setLightweightRouting(skipEmbedding);
@@ -1434,7 +1533,8 @@ class QueryPlanner {
         for (int i = 0; i < requirements.size(); i++) {
             coverages.add(judgeSingleRequirementCoverage(
                     requirements.get(i), perReqCandidates.get(i),
-                    perReqRecallFailed.get(i), multiDataSetScope));
+                    perReqRecallFailed.get(i), multiDataSetScope,
+                    perReqFailureReasons.get(i)));
         }
         result.setCoverages(coverages);
     }
@@ -1765,6 +1865,14 @@ class QueryPlanner {
         if (StringUtils.isNotBlank(question) && hasMultipleQuestions(question)) {
             return true;
         }
+        if (intentResult != null && CollectionUtils.size(intentResult.getRequirements()) > 1
+                && CollectionUtils.isNotEmpty(intentResult.getCoverages())
+                && intentResult.getCoverages().stream()
+                        .anyMatch(coverage -> coverage != null
+                                && coverage.getState()
+                                != IntentDecision.CoverageState.SUPPORTED)) {
+            return true;
+        }
         if (intentResult == null || intentResult.isUncertain()
                 || CollectionUtils.isEmpty(intentResult.getCoverages())) {
             return false;
@@ -1807,7 +1915,13 @@ class QueryPlanner {
             PipelineTrace.summary("跳过问题拆解: " + skipReason);
             return false;
         }
-        if (parseContext.isPlanUncertain() || parseContext.isNoMatchingDataSet()
+        boolean uncertainButRecoverable = parseContext.isPlanUncertain()
+                && parser.hasPartiallyResolvedIntent(parseContext)
+                && parseContext.getIntentMapResp() != null
+                && CollectionUtils.isNotEmpty(
+                        parseContext.getIntentMapResp().getDataSetCandidates());
+        if ((parseContext.isPlanUncertain() && !uncertainButRecoverable)
+                || parseContext.isNoMatchingDataSet()
                 || (parseContext.getIntentResult() != null
                 && parseContext.getIntentResult().isBlocked())) {
             PipelineTrace.status(TraceNode.TraceStatus.SKIPPED);
@@ -1894,7 +2008,7 @@ class QueryPlanner {
                     candidates.stream().map(DataSetCandidateInfo::getDataSetId)
                             .collect(Collectors.toList()),
                     allowedDataSetIds);
-            boolean partialUnsupportedIntent = parser.hasPartialUnsupportedIntent(parseContext);
+            boolean partialUnsupportedIntent = parser.hasPartiallyResolvedIntent(parseContext);
             boolean singleNeedsPlan = false;
             if (candidates.size() < 2) {
                 if (candidates.size() == 1 && !candidates.get(0).isFallback()
@@ -2029,6 +2143,11 @@ class QueryPlanner {
                 LOGGER.warn("QUERY_DECOMPOSE rejected model output: {}", validationError);
                 return false;
             }
+            if (!parser.assignRequirementIds(subQuestions, parseContext.getIntentResult())) {
+                LOGGER.warn("QUERY_DECOMPOSE rejected model output: requirementId binding is "
+                        + "missing, invalid, or does not cover every supported requirement");
+                return false;
+            }
             for (SubQuestion subQuestion : subQuestions) {
                 subQuestion.setPendingSubQuestions(new ArrayList<>());
                 subQuestion.setQueryFilters(queryNLReq.getQueryFilters());
@@ -2043,8 +2162,12 @@ class QueryPlanner {
             linkDependentSubQuestions(subQuestions);
             boolean appendedUnsupported = partialUnsupportedIntent
                     && parser.appendUnsupportedSubQuestions(subQuestions, parseContext.getIntentResult());
+            boolean appendedUncertain = partialUnsupportedIntent
+                    && parser.appendUncertainSubQuestions(subQuestions,
+                            parseContext.getIntentResult());
+            boolean appendedNonExecutable = appendedUnsupported || appendedUncertain;
 
-            if (!appendedUnsupported && candidates.size() == 1 && subQuestions.size() == 1
+            if (!appendedNonExecutable && candidates.size() == 1 && subQuestions.size() == 1
                     && subQuestions.get(0).getDependsOn() == null
                     && StringUtils.isBlank(subQuestions.get(0).getCannotAnswerReason())) {
                 LOGGER.info("QUERY_DECOMPOSE collapsed single-dataset single-subquestion back to "
@@ -2058,12 +2181,13 @@ class QueryPlanner {
             boolean parsed = parser.prepareOrParseSubQuestions(parseContext, queryNLReq,
                     subQuestions, chatLayerService);
             if (parsed) {
-                if (appendedUnsupported) {
+                if (appendedNonExecutable) {
                     boolean uncertain = parseContext.getIntentResult() != null
                             && parseContext.getIntentResult().isUncertain();
                     parseContext.getResponse().setDecompositionUncertain(uncertain);
-                    parseContext.setDecompositionWarning(
-                            "部分需求超出当前数据范围，已拆解并仅查询可覆盖部分，未覆盖需求见下方说明。");
+                    parseContext.setDecompositionWarning(appendedUncertain
+                            ? "部分需求未完成数据集路由或覆盖确认，已查询可确认部分，未完成需求见下方说明。"
+                            : "部分需求超出当前数据范围，已拆解并仅查询可覆盖部分，未覆盖需求见下方说明。");
                 } else {
                     boolean uncertain = subQuestions.size() == 1;
                     parseContext.getResponse().setDecompositionUncertain(uncertain);
@@ -2166,11 +2290,21 @@ class QueryPlanner {
                         }
                         parseContext.cacheIntentMap(mapResp, queryNLReq.getQueryText(),
                                 allowedDataSetIds);
+                        boolean routeRecallFailed = mapResp.isDataSetRecallFailed();
+                        DataSetMatchFailureReason routeFailureReason =
+                                mapResp.getDataSetMatchFailureReason();
+                        if (!routeRecallFailed
+                                && isFilteredByAuthorization(mapResp.getDataSetCandidates(),
+                                        allowedDataSetIds)) {
+                            routeRecallFailed = true;
+                            routeFailureReason =
+                                    DataSetMatchFailureReason.AUTHORIZATION_FILTERED;
+                        }
                         List<DataSetCandidateInfo> candidates =
                                 filterCoverageCandidates(mapResp.getDataSetCandidates(),
-                                        allowedDataSetIds, mapResp.isDataSetRecallFailed(), result);
-                        result.setCoverages(judgeCoverage(requirements,
-                                candidates, mapResp.isDataSetRecallFailed(), allowedDataSetIds));
+                                        allowedDataSetIds, routeRecallFailed, result);
+                        result.setCoverages(judgeCoverage(requirements, candidates,
+                                routeRecallFailed, allowedDataSetIds, routeFailureReason));
                     }
                     result.setUncertain(result.isUncertain()
                             || result.getCoverages().stream()

@@ -4,11 +4,11 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.tencent.supersonic.common.pojo.enums.Text2SQLType;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
-import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaMapInfo;
 import com.tencent.supersonic.headless.api.pojo.SemanticParseInfo;
 import com.tencent.supersonic.headless.api.pojo.SemanticSchema;
 import com.tencent.supersonic.headless.api.pojo.enums.ChatWorkflowState;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.api.pojo.response.ParseResp;
 import com.tencent.supersonic.headless.chat.query.SemanticQuery;
@@ -49,6 +49,10 @@ public class ChatQueryContext implements Serializable {
      */
     @JsonIgnore
     private boolean dataSetRecallFailed;
+    /** 路由失败的可诊断分类，避免把模型格式错误显示成"数据不存在"。 */
+    @JsonIgnore
+    private DataSetMatchFailureReason dataSetMatchFailureReason =
+            DataSetMatchFailureReason.NONE;
     /**
      * Agent 路由确认真实无匹配数据集（LLM 明确返回 [] 或全部真实候选分数不高于无匹配阈值，且召回未失败）。
      * 置为 true 时阻断同链路后续 Mapper 写入与下游全字段重试，交由上层分流至 OUT_OF_SCOPE 拒答。

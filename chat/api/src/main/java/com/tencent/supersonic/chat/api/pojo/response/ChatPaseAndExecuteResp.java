@@ -58,6 +58,10 @@ public class ChatPaseAndExecuteResp {
 
     private String decompositionWarning;
 
+    private QueryOverallStatus overallStatus;
+
+    private List<RequirementOutcome> requirementOutcomes;
+
     private Integer subQuestionId;
 
     private String subQuestionText;

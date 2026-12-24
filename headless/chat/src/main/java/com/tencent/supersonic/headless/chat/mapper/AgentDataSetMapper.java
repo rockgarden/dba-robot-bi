@@ -5,6 +5,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import com.tencent.supersonic.common.trace.PipelineTrace;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.prompt.PromptRegistry;
@@ -16,6 +17,7 @@ import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
 import com.tencent.supersonic.headless.api.pojo.SchemaMapInfo;
 import com.tencent.supersonic.headless.api.pojo.SemanticSchema;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.knowledge.MetaEmbeddingService;
@@ -34,6 +36,7 @@ import org.springframework.beans.BeanUtils;
 
 import java.util.*;
 import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 /**
@@ -99,6 +102,7 @@ public class AgentDataSetMapper extends BaseMapper {
     public void doMap(ChatQueryContext chatQueryContext) {
         chatQueryContext.setNoMatchingDataSet(false);
         chatQueryContext.setDataSetRecallFailed(false);
+        chatQueryContext.setDataSetMatchFailureReason(DataSetMatchFailureReason.NONE);
         String queryText = chatQueryContext.getRequest().getQueryText();
         if (StringUtils.isBlank(queryText)) {
             return;
@@ -352,89 +356,57 @@ public class AgentDataSetMapper extends BaseMapper {
             String promptId = context.getRequest().isPreserveDataSetCandidates()
                     ? PROMPT_DECOMPOSE_DATASET_MATCH : PROMPT_DATASET_MATCH;
             String response = callManagedPrompt(promptId, variable, context);
-            List<DataSetCandidate> candidates = new ArrayList<>();
-
-            // 区分"真实无匹配"与"召回失败"：
-            //  - LLM 明确返回 [] → 真实无匹配（recallFailed=false），覆盖判定应判为 UNSUPPORTED；
-            //  - LLM 空响应 / 输出非法 / 候选 ID 全部无法解析 → 召回失败（recallFailed=true），
-            //    覆盖判定应判为 UNCERTAIN（召回失败 ≠ 数据不存在）。
-            boolean recallFailed = false;
-            if (StringUtils.isBlank(response)) {
-                log.warn("Dataset matching returned empty LLM response for query: {}", queryText);
-                recallFailed = true;
-            } else {
-                String cleanJson = extractJsonArrayString(response);
-                JSONArray jsonArray = null;
-                try {
-                    jsonArray = JSON.parseArray(cleanJson);
-                } catch (Exception parseArrEx) {
-                    try {
-                        JSONObject obj = JSON.parseObject(cleanJson);
-                        for (String key : obj.keySet()) {
-                            if (obj.get(key) instanceof JSONArray) {
-                                jsonArray = obj.getJSONArray(key);
-                                break;
-                            }
-                        }
-                        if (jsonArray == null && (obj.containsKey("dataSetId")
-                                || obj.containsKey("datasetId") || obj.containsKey("id")
-                                || obj.containsKey("dataSetName") || obj.containsKey("name"))) {
-                            log.warn("Dataset matching returned an object instead of an array");
-                            jsonArray = new JSONArray();
-                            jsonArray.add(obj);
-                        }
-                    } catch (Exception parseObjEx) {
-                        log.warn("Failed to parse LLM response as JSON array or object: {}",
-                                response);
-                    }
-                }
-                if (jsonArray == null) {
-                    // LLM 输出既不是数组也不是可识别的对象 → 召回失败。
-                    recallFailed = true;
+            RouteParseResult routeParse = parseRouteResponse(response, allDataSets,
+                    semanticSchema, queryText);
+            RouteParseResult initialRouteParse = routeParse;
+            boolean retryAttempted = false;
+            boolean repaired = routeParse.repaired;
+            if (routeParse.recallFailed()) {
+                retryAttempted = true;
+                String retryResponse = retryMalformedRouteOutput(promptId, variable, context,
+                        response, routeParse.failureReason);
+                RouteParseResult retryParse = parseRouteResponse(retryResponse, allDataSets,
+                        semanticSchema, queryText);
+                boolean retryHasUsableCandidate = retryParse.candidates.stream()
+                        .anyMatch(candidate -> candidate.getScore() > NO_MATCH_SCORE_THRESHOLD);
+                if (!retryParse.recallFailed() && !retryHasUsableCandidate) {
+                    // A malformed first response followed by [] (or only low-score noise) is not
+                    // evidence that the user's request is out of scope. Keep the initial technical
+                    // failure so callers cannot turn it into a real no-match rejection.
+                    DataSetMatchFailureReason reason =
+                            initialRouteParse.failureReason == null
+                                    || initialRouteParse.failureReason
+                                            == DataSetMatchFailureReason.NONE
+                                            ? DataSetMatchFailureReason.UNRESOLVED_CANDIDATES
+                                            : initialRouteParse.failureReason;
+                    routeParse = RouteParseResult.failure(reason, retryParse.repaired,
+                            "Dataset routing retry returned no trustworthy candidate; original failure: "
+                                    + reason,
+                            null, null);
                 } else {
-                    // 记录数组初始是否为空：真实 []（初始即空）与"有项但全部无法解析"要区分开。
-                    boolean arrayInitiallyEmpty = jsonArray.isEmpty();
-                    for (int i = 0; i < jsonArray.size(); i++) {
-                        try {
-                            JSONObject obj = jsonArray.getJSONObject(i);
-                            if (obj == null) {
-                                continue;
-                            }
-                            Long dataSetId = resolveDataSetId(obj, allDataSets);
-                            if (dataSetId == null) {
-                                log.warn("Could not resolve dataSetId from LLM candidate: {}", obj);
-                                continue;
-                            }
-                            SchemaElement matchedDs = semanticSchema.getDataSet(dataSetId);
-                            if (matchedDs == null) {
-                                log.warn("Ignoring dataset candidate outside available datasets: {}",
-                                        dataSetId);
-                                continue;
-                            }
-                            DataSetCandidate candidate = new DataSetCandidate();
-                            candidate.setDataSetId(dataSetId);
-                            String dataSetName = obj.getString("dataSetName");
-                            if (StringUtils.isBlank(dataSetName)) {
-                                dataSetName = matchedDs.getName();
-                            }
-                            candidate.setDataSetName(dataSetName);
-                            candidate.setScore(obj.getDoubleValue("score"));
-                            candidate.setReason(obj.getString("reason"));
-                            candidates.add(candidate);
-                        } catch (Exception itemEx) {
-                            log.warn("Error parsing dataset candidate item", itemEx);
-                        }
-                    }
-                    // 真实 []（初始即空）→ 真实无匹配，recallFailed 保持 false；
-                    // 数组非空但全部候选无法解析 → 召回失败。
-                    if (!arrayInitiallyEmpty && CollectionUtils.isEmpty(candidates)) {
-                        log.warn("All LLM dataset candidates were unresolvable for query: {}",
-                                queryText);
-                        recallFailed = true;
-                    }
+                    routeParse = retryParse;
                 }
+                repaired = retryParse.repaired;
             }
+            boolean recallFailed = routeParse.recallFailed();
+            List<DataSetCandidate> candidates = new ArrayList<>(routeParse.candidates);
             context.setDataSetRecallFailed(recallFailed);
+            context.setDataSetMatchFailureReason(routeParse.failureReason);
+            PipelineTrace.attr("routeRetryAttempted", retryAttempted);
+            PipelineTrace.attr("routeJsonRepaired", repaired);
+            PipelineTrace.attr("dataSetMatchFailureReason", routeParse.failureReason);
+            if (initialRouteParse.recallFailed()) {
+                PipelineTrace.attr("routeInitialFailureReason",
+                        initialRouteParse.failureReason);
+            } else if (StringUtils.isNotBlank(initialRouteParse.parseError)) {
+                PipelineTrace.attr("routeInitialFailureReason",
+                        DataSetMatchFailureReason.INVALID_JSON);
+            }
+            recordRouteParseDiagnostics("routeInitialParseError",
+                    initialRouteParse.parseError, initialRouteParse.parseErrorOffset,
+                    initialRouteParse.parseErrorLocation);
+            recordRouteParseDiagnostics("routeParseError", routeParse.parseError,
+                    routeParse.parseErrorOffset, routeParse.parseErrorLocation);
 
             // 剔除"无明确相关依据"的低分凑数候选（score <= 20），避免混合问题中无关数据集混入下游
             // QUERY_DECOMPOSE 捏造子问题；若原本即为空或剔除后为空（且 !recallFailed），
@@ -492,7 +464,13 @@ public class AgentDataSetMapper extends BaseMapper {
         } catch (Exception e) {
             log.error("Error matching datasets with Agent", e);
             context.setDataSetRecallFailed(true);
+            context.setDataSetMatchFailureReason(DataSetMatchFailureReason.MODEL_CALL_FAILED);
             context.setNoMatchingDataSet(false);
+            PipelineTrace.attr("dataSetMatchFailureReason",
+                    DataSetMatchFailureReason.MODEL_CALL_FAILED);
+            PipelineTrace.attr("routeModelCallError", StringUtils.abbreviate(
+                    e.getClass().getSimpleName() + ": " + StringUtils.defaultString(e.getMessage()),
+                    500));
             if (CollectionUtils.isNotEmpty(allDataSets)
                     && !context.getRequest().isPreserveDataSetCandidates()
                     && (allDataSets.size() == 1 || isTop1FallbackEnabled())) {
@@ -617,6 +595,312 @@ public class AgentDataSetMapper extends BaseMapper {
             return clean.substring(start, end + 1);
         }
         return clean;
+    }
+
+    /**
+     * 解析路由响应时，避免将格式错误的自由文本字段误判为“未找到数据集/dataset not found”。
+     * 单次引号修复和一次模型重试是有意限制次数的；每个恢复出的候选仍会与可用数据集进行校验。
+     */
+    private RouteParseResult parseRouteResponse(String response, List<SchemaElement> allDataSets,
+            SemanticSchema semanticSchema, String queryText) {
+        if (StringUtils.isBlank(response)) {
+            log.warn("Dataset matching returned empty LLM response for query: {}", queryText);
+            return RouteParseResult.failure(DataSetMatchFailureReason.EMPTY_RESPONSE, false,
+                    "Dataset routing response was empty", null, null);
+        }
+        String cleanJson = extractJsonArrayString(response);
+        JSONArray jsonArray;
+        boolean repaired = false;
+        String parseError = null;
+        Integer parseErrorOffset = null;
+        String parseErrorLocation = null;
+        try {
+            jsonArray = parseJsonArrayOrObject(cleanJson);
+        } catch (RouteOutputSchemaException schemaError) {
+            log.warn("Dataset routing JSON has invalid structure for query: {} ({})",
+                    queryText, schemaError.getMessage());
+            return RouteParseResult.failure(DataSetMatchFailureReason.OUTPUT_SCHEMA_INVALID,
+                    false, schemaError.getMessage(), null, null);
+        } catch (Exception strictParseError) {
+            String repairedJson =
+                    RouteJsonOutputParser.escapeUnescapedQuotesInStrings(cleanJson);
+            repaired = !StringUtils.equals(cleanJson, repairedJson);
+            try {
+                jsonArray = parseJsonArrayOrObject(repairedJson);
+                parseError = describeRouteParseError(strictParseError);
+                parseErrorOffset = extractRouteParseErrorOffset(strictParseError);
+                parseErrorLocation = extractRouteParseErrorLocation(strictParseError);
+                log.warn("Recovered dataset routing JSON with unescaped quotes for query: {}",
+                        queryText);
+            } catch (RouteOutputSchemaException schemaError) {
+                log.warn("Dataset routing JSON remained structurally invalid after repair for "
+                        + "query: {} ({})", queryText, schemaError.getMessage());
+                return RouteParseResult.failure(DataSetMatchFailureReason.OUTPUT_SCHEMA_INVALID,
+                        repaired, schemaError.getMessage(), null, null);
+            } catch (Exception repairedParseError) {
+                log.warn("Failed to parse dataset routing output as JSON array or object. "
+                                + "strictError={}, repairError={}, response={}",
+                        strictParseError.getMessage(), repairedParseError.getMessage(), response);
+                return RouteParseResult.failure(DataSetMatchFailureReason.INVALID_JSON, false,
+                        describeRouteParseError(strictParseError),
+                        extractRouteParseErrorOffset(strictParseError),
+                        extractRouteParseErrorLocation(strictParseError));
+            }
+        }
+
+        boolean arrayInitiallyEmpty = jsonArray.isEmpty();
+        List<DataSetCandidate> candidates = new ArrayList<>();
+        int invalidItemCount = 0;
+        int structuredItemCount = 0;
+        int unresolvedItemCount = 0;
+        Integer firstInvalidItemIndex = null;
+        for (int i = 0; i < jsonArray.size(); i++) {
+            try {
+                Object rawItem = jsonArray.get(i);
+                if (!(rawItem instanceof JSONObject)) {
+                    invalidItemCount++;
+                    if (firstInvalidItemIndex == null) {
+                        firstInvalidItemIndex = i;
+                    }
+                    log.warn("Ignoring dataset routing item at index {} because it is not an object",
+                            i);
+                    continue;
+                }
+                JSONObject obj = (JSONObject) rawItem;
+                if (obj == null || !hasRoutingCandidateFields(obj)) {
+                    invalidItemCount++;
+                    if (firstInvalidItemIndex == null) {
+                        firstInvalidItemIndex = i;
+                    }
+                    log.warn("Ignoring dataset routing item at index {} because it has no candidate "
+                            + "fields: {}", i, obj);
+                    continue;
+                }
+                structuredItemCount++;
+                Long dataSetId = resolveDataSetId(obj, allDataSets);
+                if (dataSetId == null) {
+                    unresolvedItemCount++;
+                    log.warn("Could not resolve dataSetId from LLM candidate: {}", obj);
+                    continue;
+                }
+                SchemaElement matchedDs = semanticSchema.getDataSet(dataSetId);
+                if (matchedDs == null) {
+                    unresolvedItemCount++;
+                    log.warn("Ignoring dataset candidate outside available datasets: {}",
+                            dataSetId);
+                    continue;
+                }
+                DataSetCandidate candidate = new DataSetCandidate();
+                candidate.setDataSetId(dataSetId);
+                String dataSetName = obj.getString("dataSetName");
+                if (StringUtils.isBlank(dataSetName)) {
+                    dataSetName = matchedDs.getName();
+                }
+                candidate.setDataSetName(dataSetName);
+                candidate.setScore(obj.getDoubleValue("score"));
+                candidate.setReason(obj.getString("reason"));
+                candidates.add(candidate);
+            } catch (Exception itemEx) {
+                invalidItemCount++;
+                if (firstInvalidItemIndex == null) {
+                    firstInvalidItemIndex = i;
+                }
+                log.warn("Error parsing dataset candidate item", itemEx);
+            }
+        }
+        if (invalidItemCount > 0) {
+            return RouteParseResult.failure(DataSetMatchFailureReason.OUTPUT_SCHEMA_INVALID,
+                    repaired, "Dataset routing output contained " + invalidItemCount
+                            + " malformed candidate item(s), firstInvalidItemIndex="
+                            + firstInvalidItemIndex, null, null);
+        }
+        if (unresolvedItemCount > 0) {
+            return RouteParseResult.failure(DataSetMatchFailureReason.UNRESOLVED_CANDIDATES,
+                    repaired, "Dataset routing output contained " + unresolvedItemCount
+                            + " candidate item(s) that could not be resolved to an available "
+                            + "dataset", null, null);
+        }
+        if (!arrayInitiallyEmpty && CollectionUtils.isEmpty(candidates)) {
+            log.warn("All LLM dataset candidates were unresolvable for query: {}", queryText);
+            if (structuredItemCount == 0) {
+                return RouteParseResult.failure(
+                        DataSetMatchFailureReason.OUTPUT_SCHEMA_INVALID, repaired,
+                        "Expected a JSON array of objects containing dataset candidate fields "
+                                + "(dataSetId/datasetId/id/dataSetName/name); invalid items="
+                                + invalidItemCount + ", firstInvalidItemIndex="
+                                + firstInvalidItemIndex, null, null);
+            }
+            return RouteParseResult.failure(
+                    DataSetMatchFailureReason.UNRESOLVED_CANDIDATES, repaired,
+                    "JSON contained " + structuredItemCount
+                            + " candidate item(s), but none could be resolved to an available "
+                            + "dataset", null, null);
+        }
+        return RouteParseResult.success(candidates, repaired, parseError, parseErrorOffset,
+                parseErrorLocation);
+    }
+
+    private static boolean hasRoutingCandidateFields(JSONObject object) {
+        return object.containsKey("dataSetId") || object.containsKey("datasetId")
+                || object.containsKey("id") || object.containsKey("dataSetName")
+                || object.containsKey("datasetName") || object.containsKey("name");
+    }
+
+    private static void recordRouteParseDiagnostics(String prefix, String parseError,
+            Integer parseErrorOffset, String parseErrorLocation) {
+        if (StringUtils.isBlank(parseError)) {
+            return;
+        }
+        PipelineTrace.attr(prefix, parseError);
+        if (parseErrorOffset != null) {
+            PipelineTrace.attr(prefix + "Offset", parseErrorOffset);
+        }
+        if (StringUtils.isNotBlank(parseErrorLocation)) {
+            PipelineTrace.attr(prefix + "Location", parseErrorLocation);
+        }
+    }
+
+    private static String describeRouteParseError(Throwable error) {
+        String message = error == null ? null : error.getMessage();
+        if (StringUtils.isBlank(message)) {
+            return error == null ? "Unknown JSON parse error" : error.getClass().getSimpleName();
+        }
+        String normalized = message.replace('\r', ' ').replace('\n', ' ').trim();
+        return normalized.length() > 500 ? normalized.substring(0, 500) + "...(truncated)"
+                : normalized;
+    }
+
+    private static Integer extractRouteParseErrorOffset(Throwable error) {
+        String message = error == null ? null : error.getMessage();
+        if (StringUtils.isBlank(message)) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile(
+                "(?i)(?:\\bpos(?:ition)?|\\boffset)\\s*[:=]?\\s*(\\d+)").matcher(message);
+        if (!matcher.find()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(matcher.group(1));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static String extractRouteParseErrorLocation(Throwable error) {
+        String message = error == null ? null : error.getMessage();
+        if (StringUtils.isBlank(message)) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("(?i)\\bline\\s*(\\d+)\\s*,\\s*column\\s*(\\d+)")
+                .matcher(message);
+        return matcher.find() ? matcher.group().replaceAll("\\s+", " ") : null;
+    }
+
+    private static JSONArray parseJsonArrayOrObject(String json) {
+        Object parsed = JSON.parse(json);
+        if (parsed instanceof JSONArray parsedArray) {
+            return parsedArray;
+        }
+        if (!(parsed instanceof JSONObject object)) {
+            throw new RouteOutputSchemaException(
+                    "Routing output must be a JSON array or object, but was "
+                            + (parsed == null ? "null" : parsed.getClass().getSimpleName()));
+        }
+        if (hasRoutingCandidateFields(object)) {
+            JSONArray singleCandidate = new JSONArray();
+            singleCandidate.add(object);
+            return singleCandidate;
+        }
+        for (String key : Arrays.asList("candidates", "datasets", "dataSets", "results", "items",
+                "data")) {
+            Object value = object.get(key);
+            if (value instanceof JSONArray parsedArray) {
+                return parsedArray;
+            }
+        }
+        JSONArray onlyArray = null;
+        for (String key : object.keySet()) {
+            if (object.get(key) instanceof JSONArray parsedArray) {
+                if (onlyArray != null) {
+                    throw new RouteOutputSchemaException(
+                            "Routing object contains multiple ambiguous array fields");
+                }
+                onlyArray = parsedArray;
+            }
+        }
+        if (onlyArray != null) {
+            boolean containsCandidateObjects = !onlyArray.isEmpty()
+                    && onlyArray.stream().allMatch(item -> item instanceof JSONObject candidate
+                            && hasRoutingCandidateFields(candidate));
+            if (containsCandidateObjects) {
+                return onlyArray;
+            }
+            throw new RouteOutputSchemaException(
+                    "JSON object's array field is not a recognized routing candidate array");
+        }
+        throw new RouteOutputSchemaException(
+                "JSON object does not contain routing candidates or a candidate array");
+    }
+
+    private static final class RouteOutputSchemaException extends RuntimeException {
+        private RouteOutputSchemaException(String message) {
+            super(message);
+        }
+    }
+
+    private String retryMalformedRouteOutput(String promptId, Map<String, Object> variables,
+            ChatQueryContext context, String invalidResponse,
+            DataSetMatchFailureReason failureReason) {
+        String originalPrompt = PromptRegistry.getInstance().render(promptId, variables)
+                .toLangChainPrompt().toUserMessage().singleText();
+        String previous = StringUtils.defaultIfBlank(invalidResponse, "(empty)");
+        if (previous.length() > 1500) {
+            previous = previous.substring(0, 1500) + "...(truncated)";
+        }
+        String retryPrompt = originalPrompt
+                + "\n\n上一次输出无法解析为合法 JSON 数组（" + failureReason
+                + "）。请纠正格式后只重新输出合法 JSON 数组，不要输出 Markdown 代码围栏或额外解释；"
+                + "字符串值中的 ASCII 双引号必须转义为 \\\"。上一次输出：\n" + previous;
+        return invokeLLM(Prompt.from(retryPrompt), context);
+    }
+
+    private static final class RouteParseResult {
+        private final List<DataSetCandidate> candidates;
+        private final DataSetMatchFailureReason failureReason;
+        private final boolean repaired;
+        private final String parseError;
+        private final Integer parseErrorOffset;
+        private final String parseErrorLocation;
+
+        private RouteParseResult(List<DataSetCandidate> candidates,
+                DataSetMatchFailureReason failureReason, boolean repaired, String parseError,
+                Integer parseErrorOffset, String parseErrorLocation) {
+            this.candidates = candidates;
+            this.failureReason = failureReason;
+            this.repaired = repaired;
+            this.parseError = parseError;
+            this.parseErrorOffset = parseErrorOffset;
+            this.parseErrorLocation = parseErrorLocation;
+        }
+
+        private static RouteParseResult success(List<DataSetCandidate> candidates,
+                boolean repaired, String parseError, Integer parseErrorOffset,
+                String parseErrorLocation) {
+            return new RouteParseResult(candidates, DataSetMatchFailureReason.NONE, repaired,
+                    parseError, parseErrorOffset, parseErrorLocation);
+        }
+
+        private static RouteParseResult failure(DataSetMatchFailureReason reason,
+                boolean repaired, String parseError, Integer parseErrorOffset,
+                String parseErrorLocation) {
+            return new RouteParseResult(Collections.emptyList(), reason, repaired, parseError,
+                    parseErrorOffset, parseErrorLocation);
+        }
+
+        private boolean recallFailed() {
+            return failureReason != DataSetMatchFailureReason.NONE;
+        }
     }
 
    /* private StringBuilder buildDatasetInfo(List<SchemaElement> allDataSets,

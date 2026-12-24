@@ -30,6 +30,7 @@ You are a dataset routing analyst. Recall candidate datasets that may support ev
 
 # Output Format
 Output ONLY a JSON array with no Markdown fences or extra text. Each object contains `dataSetId`, `dataSetName`, `score`, and `reason`.
+The output must be strictly valid JSON. In string fields such as reason, prefer “smart quotes” for quoted terms; if an ASCII double quote is unavoidable, escape it as \" and never leave an unescaped double quote inside a string value. Never alter a real dataSetName to work around escaping.
 Format and coverage example only (actual output must only use datasets from the available list):
 Example List: DataSet #21, Name: Sales, Metrics: Revenue; DataSet #22, Name: Traffic, Metrics: Visits; DataSet #23, Name: Sales Summary, Metrics: Revenue (same definition as Sales).
 Example Query: What is total revenue? What are total visits? What are song plays?

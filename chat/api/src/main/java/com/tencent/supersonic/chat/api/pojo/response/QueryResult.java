@@ -42,6 +42,10 @@ public class QueryResult {
     private List<QueryResult> relatedResults;
     private String decompositionStatus;
     private String decompositionWarning;
+    /** 总体完成状态：仅全部必答需求均返回结果时才为 SUCCESS */
+    private QueryOverallStatus overallStatus;
+    /** 逐个原子需求的执行结果（已查询 / 未查询 / 查询失败及可执行原因） */
+    private List<RequirementOutcome> requirementOutcomes;
     private Integer subQuestionId;
     private String subQuestionText;
     private Long subQuestionDataSetId;

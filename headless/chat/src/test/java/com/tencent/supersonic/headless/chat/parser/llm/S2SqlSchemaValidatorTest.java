@@ -71,11 +71,81 @@ class S2SqlSchemaValidatorTest {
     }
 
     @Test
-    void failsOpenWhenSqlCannotBeParsedOrSchemaIsEmpty() {
-        assertTrue(S2SqlSchemaValidator.validate("NOT A VALID SQL ???", sampleSchema()).isValid());
-        assertTrue(S2SqlSchemaValidator.validate("SELECT data_date FROM t", null).isValid());
-        assertTrue(S2SqlSchemaValidator.validate("SELECT data_date FROM t", new DataSetSchema())
-                .isValid());
+    void rejectsUnparseableSqlAndChecksAllReferencedTablesAndColumns() {
+        S2SqlSchemaValidator.ValidationResult syntaxError =
+                S2SqlSchemaValidator.validate("NOT A VALID SQL ???", sampleSchema());
+        assertFalse(syntaxError.isValid());
+        assertEquals("SQL_SYNTAX_ERROR", syntaxError.getError());
+
+        S2SqlSchemaValidator.ValidationResult unknownTable =
+                S2SqlSchemaValidator.validate("SELECT 访问次数 FROM 访问记录", sampleSchema());
+        assertFalse(unknownTable.isValid());
+        assertEquals(Collections.singletonList("访问记录"), unknownTable.getUnmatchedTables());
+
+        S2SqlSchemaValidator.ValidationResult unknownWhereColumn = S2SqlSchemaValidator.validate(
+                "SELECT 访问次数 FROM 超音数数据集 WHERE 不存在的字段 = 1", sampleSchema());
+        assertFalse(unknownWhereColumn.isValid());
+        assertEquals(Collections.singletonList("不存在的字段"),
+                unknownWhereColumn.getUnmatchedFields());
+
+        assertEquals("SCHEMA_UNAVAILABLE",
+                S2SqlSchemaValidator.validate("SELECT data_date FROM t", null).getError());
+        assertEquals("SCHEMA_UNAVAILABLE",
+                S2SqlSchemaValidator.validate("SELECT data_date FROM t", new DataSetSchema())
+                        .getError());
+    }
+
+    @Test
+    void rejectsSelectAliasesInWhereAndJoinUsingColumns() {
+        S2SqlSchemaValidator.ValidationResult whereAlias = S2SqlSchemaValidator.validate(
+                "SELECT COUNT(1) AS invented FROM `超音数数据集` WHERE invented = 1",
+                sampleSchema());
+        assertFalse(whereAlias.isValid());
+        assertTrue(whereAlias.getUnmatchedFields().contains("invented"));
+
+        S2SqlSchemaValidator.ValidationResult joinUsing = S2SqlSchemaValidator.validate(
+                "SELECT a.`访问次数` FROM `超音数数据集` a JOIN `超音数数据集` b "
+                        + "USING (invented)",
+                sampleSchema());
+        assertFalse(joinUsing.isValid());
+        assertTrue(joinUsing.getUnmatchedFields().contains("invented"));
+    }
+
+    @Test
+    void rejectsAliasesLeakingOutOfNestedSelectScopes() {
+        S2SqlSchemaValidator.ValidationResult result = S2SqlSchemaValidator.validate(
+                "SELECT `访问次数` FROM `超音数数据集` WHERE EXISTS "
+                        + "(SELECT COUNT(1) AS leaked FROM `超音数数据集`) AND leaked > 1",
+                sampleSchema());
+
+        assertFalse(result.isValid());
+        assertTrue(result.getUnmatchedFields().contains("leaked"));
+    }
+
+    @Test
+    void acceptsExplicitCteColumnAliasesButNotInsideTheirOwnDefinition() {
+        S2SqlSchemaValidator.ValidationResult valid = S2SqlSchemaValidator.validate(
+                "WITH cte(total_visits) AS (SELECT SUM(`访问次数`) FROM `超音数数据集`) "
+                        + "SELECT total_visits FROM cte ORDER BY total_visits",
+                sampleSchema());
+        assertTrue(valid.isValid());
+        assertTrue(valid.getUnmatchedFields().isEmpty());
+
+        S2SqlSchemaValidator.ValidationResult invalid = S2SqlSchemaValidator.validate(
+                "WITH cte(total_visits) AS (SELECT SUM(`访问次数`) AS total_visits "
+                        + "FROM `超音数数据集` WHERE total_visits > 1) "
+                        + "SELECT total_visits FROM cte",
+                sampleSchema());
+        assertFalse(invalid.isValid());
+        assertTrue(invalid.getUnmatchedFields().contains("total_visits"));
+    }
+
+    @Test
+    void stillAllowsSameSelectAliasInOrderBy() {
+        S2SqlSchemaValidator.ValidationResult result = S2SqlSchemaValidator.validate(
+                "SELECT `访问次数` AS total FROM `超音数数据集` ORDER BY total",
+                sampleSchema());
+        assertTrue(result.isValid());
     }
 
     @Test
@@ -96,6 +166,40 @@ class S2SqlSchemaValidatorTest {
         assertTrue(feedback.contains("`访问次数`"));
         assertTrue(feedback.contains("`数据日期`"));
         assertTrue(feedback.contains("NEVER translate"));
+    }
+
+    @Test
+    void retryFeedbackDescribesTheActualValidationFailureType() {
+        LLMReq llmReq = new LLMReq();
+        String sql = "SELECT 不存在 FROM 超音数数据集";
+        String columnFeedback = S2SqlSchemaValidator.buildRetryFeedback(sql,
+                S2SqlSchemaValidator.validate(sql, sampleSchema()), llmReq);
+        assertTrue(columnFeedback.contains("invalid column(s) not found in Schema: [不存在]"));
+
+        String tableSql = "SELECT 访问次数 FROM 访问记录";
+        String tableFeedback = S2SqlSchemaValidator.buildRetryFeedback(tableSql,
+                S2SqlSchemaValidator.validate(tableSql, sampleSchema()), llmReq);
+        assertTrue(tableFeedback.contains(
+                "referenced table(s) not found in Schema: [访问记录]"));
+        assertFalse(tableFeedback.contains("invalid column"));
+
+        String syntaxSql = "SELECT FROM WHERE";
+        String syntaxFeedback = S2SqlSchemaValidator.buildRetryFeedback(syntaxSql,
+                S2SqlSchemaValidator.validate(syntaxSql, sampleSchema()), llmReq);
+        assertTrue(syntaxFeedback.contains("not valid SQL syntax"));
+        assertFalse(syntaxFeedback.contains("invalid column"));
+
+        String deleteSql = "DELETE FROM 超音数数据集";
+        String nonSelectFeedback = S2SqlSchemaValidator.buildRetryFeedback(deleteSql,
+                S2SqlSchemaValidator.validate(deleteSql, sampleSchema()), llmReq);
+        assertTrue(nonSelectFeedback.contains("is not a SELECT statement"));
+        assertFalse(nonSelectFeedback.contains("invalid column"));
+
+        String schemaSql = "SELECT 访问次数 FROM 超音数数据集";
+        String schemaFeedback = S2SqlSchemaValidator.buildRetryFeedback(schemaSql,
+                S2SqlSchemaValidator.validate(schemaSql, null), llmReq);
+        assertTrue(schemaFeedback.contains("Schema is unavailable or empty"));
+        assertFalse(schemaFeedback.contains("invalid column"));
     }
 
     private DataSetSchema sampleSchema() {

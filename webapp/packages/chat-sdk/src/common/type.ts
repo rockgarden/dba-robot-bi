@@ -193,6 +193,8 @@ export type MsgDataType = {
   relatedResults?: MsgDataType[];
   decompositionStatus?: string;
   decompositionWarning?: string;
+  overallStatus?: 'SUCCESS' | 'PARTIAL_SUCCESS' | 'NEED_CLARIFICATION' | 'FAILED' | string;
+  requirementOutcomes?: RequirementOutcomeType[];
   subQuestionId?: number;
   subQuestionText?: string;
   subQuestionDataSetId?: number;
@@ -241,6 +243,17 @@ export type RequirementCoverageType = {
   fallback?: boolean;
 };
 
+export type RequirementOutcomeType = {
+  requirementId?: number;
+  source?: string;
+  description?: string;
+  state: 'ANSWERED' | 'UNQUERIED' | 'FAILED';
+  failureCode?: string;
+  message?: string;
+  subQuestionId?: number;
+  dataSetId?: number;
+};
+
 export type ParseDataType = {
   chatId: number;
   queryId: number;
@@ -252,6 +265,8 @@ export type ParseDataType = {
   subQuestionGroups?: SubQuestionGroupType[];
   decompositionStatus?: string;
   decompositionWarning?: string;
+  overallStatus?: 'SUCCESS' | 'PARTIAL_SUCCESS' | 'NEED_CLARIFICATION' | 'FAILED' | string;
+  requirementOutcomes?: RequirementOutcomeType[];
   bizStatus?: string;
   agentIntro?: string;
   dataScopeIntro?: string;
@@ -261,6 +276,11 @@ export type ParseDataType = {
 
 export type SubQuestionGroupType = {
   subQuestionId: number;
+  requirementId?: number;
+  requirementSource?: string;
+  requirementDescription?: string;
+  requirementCoverageState?: string;
+  requirementEvidence?: string;
   rewrittenQuestion: string;
   dataSetId?: number | null;
   dependsOn?: number;

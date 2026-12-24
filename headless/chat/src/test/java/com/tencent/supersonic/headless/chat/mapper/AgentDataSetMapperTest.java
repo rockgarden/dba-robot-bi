@@ -5,12 +5,16 @@ import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
+import com.tencent.supersonic.common.trace.PipelineTrace;
+import com.tencent.supersonic.common.trace.PipelineTraceContext;
+import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.api.pojo.SchemaElement;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementMatch;
 import com.tencent.supersonic.headless.api.pojo.SchemaElementType;
 import com.tencent.supersonic.headless.api.pojo.SemanticSchema;
+import com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason;
 import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
 import com.tencent.supersonic.headless.chat.parser.ParserConfig;
@@ -568,6 +572,34 @@ class AgentDataSetMapperTest {
     }
 
     @Test
+    void datasetRoutingModelFailureRecordsReasonAndErrorInTrace() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenThrow(
+                new IllegalStateException("routing model unavailable"));
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            try (PipelineTraceContext.SessionScope trace =
+                    PipelineTrace.open("PARSE", "routing-model-failed", true)) {
+                new AgentDataSetMapper().doMap(context);
+                TraceNode root = trace.finish();
+                assertEquals("MODEL_CALL_FAILED",
+                        root.getAttrs().get("dataSetMatchFailureReason"));
+                assertEquals("IllegalStateException: routing model unavailable",
+                        root.getAttrs().get("routeModelCallError"));
+            }
+        }
+
+        assertTrue(context.isDataSetRecallFailed());
+        assertFalse(context.isNoMatchingDataSet());
+        assertEquals(DataSetMatchFailureReason.MODEL_CALL_FAILED,
+                context.getDataSetMatchFailureReason());
+    }
+
+    @Test
     void decompositionMappingDoesNotUseThePresetModelWhenConfigurationIsMissing() {
         QueryNLReq request = new QueryNLReq();
         request.setPreserveDataSetCandidates(true);
@@ -679,6 +711,257 @@ class AgentDataSetMapperTest {
         assertEquals(1, candidate.getElementMatches().size());
         assertEquals(SchemaElementType.VALUE, candidate.getElementMatches().get(0).getElement().getType());
         assertEquals("HR", candidate.getElementMatches().get(0).getWord());
+    }
+
+    @Test
+    void recoversAllCandidatesWhenReasonsContainUnescapedAsciiQuotes() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("["
+                + "{\"dataSetId\":1,\"dataSetName\":\"访问数据\",\"score\":90,\"reason\":\"包含\"访问次数\"指标\"},"
+                + "{\"dataSetId\":2,\"dataSetName\":\"企业数据\",\"score\":88,\"reason\":\"包含\"利润\"指标\"},"
+                + "{\"dataSetId\":3,\"dataSetName\":\"应用数据\",\"score\":86,\"reason\":\"包含\"应用数\"指标\"}"
+                + "]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            new AgentDataSetMapper().doMap(context);
+        }
+
+        assertFalse(context.isDataSetRecallFailed());
+        assertEquals(com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason.NONE,
+                context.getDataSetMatchFailureReason());
+        assertEquals(3, context.getDataSetCandidates().size());
+        assertEquals(Arrays.asList(1L, 2L, 3L), context.getDataSetCandidates().stream()
+                .map(DataSetCandidateInfo::getDataSetId).collect(Collectors.toList()));
+        assertEquals(new HashSet<>(Arrays.asList(1L, 2L, 3L)),
+                context.getAgentSelectedDataSetIds());
+        assertEquals("企业数据", context.getDataSetCandidates().get(1).getDataSetName());
+        org.mockito.Mockito.verify(model, times(1)).generate(anyString());
+    }
+
+    @Test
+    void retriesMalformedRoutingOutputOnceAndSelectsRecoveredDataset() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("not a json array",
+                "[{\"dataSetId\":2,\"dataSetName\":\"企业数据\",\"score\":92,\"reason\":\"利润指标匹配\"}]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            new AgentDataSetMapper().doMap(context);
+        }
+
+        assertFalse(context.isDataSetRecallFailed());
+        assertEquals(Collections.singleton(2L), context.getAgentSelectedDataSetIds());
+        assertEquals("企业数据", context.getDataSetCandidates().get(0).getDataSetName());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void emptyRetryAfterMalformedOutputStaysRecallFailedInsteadOfNoMatch() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("not a json array", "[]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            try (PipelineTraceContext.SessionScope trace =
+                    PipelineTrace.open("PARSE", "empty-after-retry", true)) {
+                new AgentDataSetMapper().doMap(context);
+                TraceNode root = trace.finish();
+                assertEquals("INVALID_JSON", root.getAttrs().get("dataSetMatchFailureReason"));
+                assertEquals("INVALID_JSON", root.getAttrs().get("routeInitialFailureReason"));
+                assertEquals(true, root.getAttrs().get("routeRetryAttempted"));
+                assertTrue(String.valueOf(root.getAttrs().get("routeParseError"))
+                        .contains("no trustworthy candidate"));
+            }
+        }
+        assertTrue(context.isDataSetRecallFailed());
+        assertEquals(com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason
+                .INVALID_JSON, context.getDataSetMatchFailureReason());
+        assertFalse(context.isNoMatchingDataSet());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void invalidJsonTraceRecordsReasonErrorAndPositionSeparately() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("invalid json", "invalid json");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            try (PipelineTraceContext.SessionScope trace =
+                    PipelineTrace.open("PARSE", "invalid-json", true)) {
+                new AgentDataSetMapper().doMap(context);
+                TraceNode root = trace.finish();
+                assertEquals("INVALID_JSON", root.getAttrs().get("dataSetMatchFailureReason"));
+                assertEquals("INVALID_JSON", root.getAttrs().get("routeInitialFailureReason"));
+                assertEquals(true, root.getAttrs().get("routeRetryAttempted"));
+                assertTrue(String.valueOf(root.getAttrs().get("routeParseError"))
+                        .contains("invalid json"));
+                assertEquals(1, root.getAttrs().get("routeParseErrorOffset"));
+                assertEquals("line 1, column 1", root.getAttrs().get("routeParseErrorLocation"));
+            }
+        }
+        assertEquals(com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason
+                .INVALID_JSON, context.getDataSetMatchFailureReason());
+    }
+
+    @Test
+    void validJsonWithWrongCandidateSchemaHasItsOwnFailureReason() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("[\"garbage\"]", "[\"garbage\"]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            try (PipelineTraceContext.SessionScope trace =
+                    PipelineTrace.open("PARSE", "schema-invalid", true)) {
+                new AgentDataSetMapper().doMap(context);
+                TraceNode root = trace.finish();
+                assertEquals("OUTPUT_SCHEMA_INVALID",
+                        root.getAttrs().get("dataSetMatchFailureReason"));
+                assertEquals("OUTPUT_SCHEMA_INVALID",
+                        root.getAttrs().get("routeInitialFailureReason"));
+                assertTrue(String.valueOf(root.getAttrs().get("routeParseError"))
+                        .contains("firstInvalidItemIndex=0"));
+            }
+        }
+        assertEquals(com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason
+                .OUTPUT_SCHEMA_INVALID, context.getDataSetMatchFailureReason());
+        assertTrue(context.isDataSetRecallFailed());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void validJsonObjectWithoutCandidateArrayIsSchemaFailureNotInvalidJson() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("{\"message\":\"no data\"}",
+                "{\"message\":\"no data\"}");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            new AgentDataSetMapper().doMap(context);
+        }
+
+        assertTrue(context.isDataSetRecallFailed());
+        assertEquals(com.tencent.supersonic.headless.api.pojo.enums.DataSetMatchFailureReason
+                .OUTPUT_SCHEMA_INVALID, context.getDataSetMatchFailureReason());
+        assertFalse(context.isNoMatchingDataSet());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void partiallyMalformedCandidateArrayTriggersRetryInsteadOfSilentDrop() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("["
+                + "{\"dataSetId\":1,\"dataSetName\":\"访问数据\",\"score\":92,\"reason\":\"匹配\"},"
+                + "\"garbage\"]",
+                "[{\"dataSetId\":1,\"dataSetName\":\"访问数据\",\"score\":92,\"reason\":\"匹配\"}]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            new AgentDataSetMapper().doMap(context);
+        }
+
+        assertFalse(context.isDataSetRecallFailed());
+        assertEquals(Collections.singleton(1L), context.getAgentSelectedDataSetIds());
+        assertEquals(1, context.getDataSetCandidates().size());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void partiallyUnresolvedCandidateArrayTriggersRetryInsteadOfSilentDrop() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("["
+                + "{\"dataSetId\":1,\"dataSetName\":\"访问数据\",\"score\":92,\"reason\":\"匹配\"},"
+                + "{\"dataSetId\":999,\"dataSetName\":\"不存在\",\"score\":90,\"reason\":\"猜测\"}]",
+                "[{\"dataSetId\":1,\"dataSetName\":\"访问数据\",\"score\":92,\"reason\":\"匹配\"}]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            new AgentDataSetMapper().doMap(context);
+        }
+
+        assertFalse(context.isDataSetRecallFailed());
+        assertEquals(Collections.singleton(1L), context.getAgentSelectedDataSetIds());
+        assertEquals(1, context.getDataSetCandidates().size());
+        org.mockito.Mockito.verify(model, times(2)).generate(anyString());
+    }
+
+    @Test
+    void repairedJsonTraceRetainsTheOriginalInvalidJsonClassification() {
+        ChatQueryContext context = multiDatasetRoutingContext();
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(anyString())).thenReturn("["
+                + "{\"dataSetId\":2,\"dataSetName\":\"企业数据\",\"score\":88,\"reason\":\"包含\"利润\"指标\"}"
+                + "]");
+        try (MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                MockedStatic<KeyPipelineLogUtils> pipeline =
+                        mockStatic(KeyPipelineLogUtils.class, CALLS_REAL_METHODS)) {
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+            try (PipelineTraceContext.SessionScope trace =
+                    PipelineTrace.open("PARSE", "repaired-json", true)) {
+                new AgentDataSetMapper().doMap(context);
+                TraceNode root = trace.finish();
+                assertEquals(true, root.getAttrs().get("routeJsonRepaired"));
+                assertEquals("INVALID_JSON", root.getAttrs().get("routeInitialFailureReason"));
+                assertTrue(String.valueOf(root.getAttrs().get("routeInitialParseError"))
+                        .contains("offset"));
+                assertTrue(root.getAttrs().get("routeInitialParseErrorOffset") != null);
+            }
+        }
+        assertFalse(context.isDataSetRecallFailed());
+        assertEquals(Collections.singleton(2L), context.getAgentSelectedDataSetIds());
+    }
+
+    private ChatQueryContext multiDatasetRoutingContext() {
+        DataSetSchema visits = datasetSchema(1L, "访问数据", "visits", "访问次数");
+        DataSetSchema company = datasetSchema(2L, "企业数据", "company", "利润");
+        DataSetSchema application = datasetSchema(3L, "应用数据", "app", "应用数");
+        ChatModelConfig config = ChatModelConfig.builder().provider("test")
+                .baseUrl("http://localhost").modelName("model").timeOut(10L).build();
+        QueryNLReq request = new QueryNLReq();
+        request.setPreserveDataSetCandidates(true);
+        request.setQueryText("访问次数、利润、应用数分别是多少？");
+        request.setChatAppConfig(Collections.singletonMap(QueryNLReq.APP_KEY_QUERY_DECOMPOSE,
+                ChatApp.builder().enable(true).chatModelId(1).chatModelConfig(config).build()));
+        ChatQueryContext context = new ChatQueryContext(request);
+        context.setSemanticSchema(new SemanticSchema(Arrays.asList(visits, company, application)));
+        return context;
+    }
+
+    private DataSetSchema datasetSchema(Long id, String name, String bizName, String metric) {
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDataSet(SchemaElement.builder().id(id).dataSetId(id).name(name)
+                .bizName(bizName).type(SchemaElementType.DATASET).build());
+        SchemaElement metricElement = SchemaElement.builder().id(id * 10).dataSetId(id)
+                .name(metric).bizName(metric.equals("访问次数") ? "pv" : metric.equals("利润")
+                        ? "profit" : "app_count").type(SchemaElementType.METRIC).build();
+        schema.setMetrics(new HashSet<>(Collections.singletonList(metricElement)));
+        return schema;
     }
 
     private SchemaElement element(long id, String name, String bizName, SchemaElementType type) {

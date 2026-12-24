@@ -11,6 +11,8 @@ import java.util.List;
 @Data
 public class SubQuestion implements Serializable {
     private Integer id;
+    /** Original atomic requirement this subquestion must answer (assigned by the backend). */
+    private Integer requirementId;
     private Long dataSetId;
     private String rewrittenQuestion;
     private Integer dependsOn;

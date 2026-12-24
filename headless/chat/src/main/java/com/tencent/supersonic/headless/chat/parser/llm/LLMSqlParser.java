@@ -3,7 +3,6 @@ package com.tencent.supersonic.headless.chat.parser.llm;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.trace.PipelineTrace;
-import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetSchema;
 import com.tencent.supersonic.headless.chat.ChatQueryContext;
@@ -68,6 +67,7 @@ public class LLMSqlParser implements SemanticParser {
                         ParserConfig.PARSER_RULE_CORRECTOR_ENABLE));
         DataSetSchema dataSetSchema = queryCtx.getSemanticSchema() != null
                 ? queryCtx.getDataSetSchema(dataSetId) : null;
+        boolean enforceSchemaValidation = schemaValidateRetryEnabled && dataSetSchema != null;
 
         LLMReq llmReq = requestService.getLlmReq(queryCtx, dataSetId);
 
@@ -99,7 +99,7 @@ public class LLMSqlParser implements SemanticParser {
                     if (MapUtils.isNotEmpty(candidateSqlRespMap)) {
                         ParseResult currentParseResult = ParseResult.builder()
                                 .dataSetId(dataSetId).llmReq(llmReq).llmResp(llmResp).build();
-                        if (!schemaValidateRetryEnabled || Objects.isNull(dataSetSchema)) {
+                        if (!enforceSchemaValidation) {
                             sqlRespMap = candidateSqlRespMap;
                             parseResult = currentParseResult;
                             break;
@@ -110,7 +110,8 @@ public class LLMSqlParser implements SemanticParser {
 
                         Map<String, LLMSqlResp> validSqlRespMap = new LinkedHashMap<>();
                         String firstFailedSql = null;
-                        List<String> firstUnmatchedFields = null;
+                        List<String> firstIssues = null;
+                        S2SqlSchemaValidator.ValidationResult firstValidationResult = null;
 
                         for (Entry<String, LLMSqlResp> entry : candidateSqlRespMap.entrySet()) {
                             S2SqlSchemaValidator.ValidationResult validationResult =
@@ -121,10 +122,11 @@ public class LLMSqlParser implements SemanticParser {
                             } else {
                                 if (firstFailedSql == null) {
                                     firstFailedSql = entry.getKey();
-                                    firstUnmatchedFields = validationResult.getUnmatchedFields();
+                                    firstIssues = validationResult.getAllIssues();
+                                    firstValidationResult = validationResult;
                                 }
-                                log.warn("currentRetryRound:{}, schema validation failed, unmatchedColumns:{}, sql:{}",
-                                        currentRetry, validationResult.getUnmatchedFields(),
+                                log.warn("currentRetryRound:{}, schema validation failed, issues:{}, sql:{}",
+                                        currentRetry, validationResult.getAllIssues(),
                                         StringUtils.normalizeSpace(entry.getKey()));
                             }
                         }
@@ -143,18 +145,18 @@ public class LLMSqlParser implements SemanticParser {
 
                         if (currentRetry < maxRetries) {
                             PipelineTrace.attr("schemaValidationFailedRound#" + round,
-                                    firstUnmatchedFields);
+                                    firstIssues);
                             llmReq.setRetryFeedback(S2SqlSchemaValidator.buildRetryFeedback(
-                                    firstFailedSql, firstUnmatchedFields, llmReq));
+                                    firstFailedSql, firstValidationResult, llmReq));
                             String normalizedFailedSql = StringUtils.normalizeSpace(firstFailedSql);
                             shouldBumpTemperature =
                                     Objects.equals(normalizedFailedSql, lastFailedSql);
                             lastFailedSql = normalizedFailedSql;
                         } else {
                             log.warn("S2SQL schema validation retries exhausted after {} rounds, "
-                                    + "falling back to last candidate", maxRetries);
-                            sqlRespMap = lastFallbackSqlRespMap;
-                            parseResult = lastFallbackParseResult;
+                                    + "rejecting all invalid candidates", maxRetries);
+                            sqlRespMap = new HashMap<>();
+                            parseResult = null;
                             llmReq.setRetryFeedback(null);
                             break;
                         }
@@ -175,7 +177,8 @@ public class LLMSqlParser implements SemanticParser {
             currentRetry++;
         }
 
-        if (MapUtils.isEmpty(sqlRespMap) && MapUtils.isNotEmpty(lastFallbackSqlRespMap)) {
+        if (!enforceSchemaValidation && MapUtils.isEmpty(sqlRespMap)
+                && MapUtils.isNotEmpty(lastFallbackSqlRespMap)) {
             log.warn("S2SQL retry loop finished without valid SQL, falling back to last candidate");
             sqlRespMap = lastFallbackSqlRespMap;
             parseResult = lastFallbackParseResult;

@@ -205,6 +205,14 @@ public class DebugTraceService {
         if (hasFailed) {
             return "FAILED";
         }
+        boolean hasPartialDecomposition = latestByStage.values().stream()
+                .anyMatch(phase -> phase.getAttrs() != null
+                        && ("PARTIAL".equals(phase.getAttrs().get("decompositionStatus"))
+                                || "PARTIAL_SUCCESS".equals(
+                                        phase.getAttrs().get("overallStatus"))));
+        if (hasPartialDecomposition) {
+            return "PARTIAL";
+        }
         boolean hasIntercepted = latestByStage.values().stream()
                 .anyMatch(phase -> phase.getStatus() == TraceNode.TraceStatus.INTERCEPTED);
         return hasIntercepted ? "INTERCEPTED" : "SUCCESS";

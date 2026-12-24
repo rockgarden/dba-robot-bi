@@ -41,6 +41,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { buildExportFileName, CSV_MAX_EXPORT_ROWS, downloadBlob, exportCsvFile } from '../../utils/utils';
 import { useMethodRegister } from '../../hooks';
 import DecompositionResults from './DecompositionResults';
+import RequirementOutcomeCard from './RequirementOutcomeCard';
 
 type Props = {
   msg: string;
@@ -171,15 +172,31 @@ const ChatItem: React.FC<Props> = ({
   const updateData = (res: Result<MsgDataType>) => {
     let tip: string = '';
     let data: MsgDataType | undefined = undefined;
-    const { queryColumns, queryResults, queryState, queryMode, response, chatContext, errorMsg } =
-      res.data || {};
+    const {
+      queryColumns,
+      queryResults,
+      queryState,
+      queryMode,
+      response,
+      chatContext,
+      errorMsg,
+      decompositionWarning: executeWarning,
+      requirementOutcomes,
+    } = res.data || {};
     setExecuteErrorMsg(errorMsg);
+    if (executeWarning !== undefined) {
+      setDecompositionWarning(executeWarning || '');
+    }
     if (res.code === 400 || res.code === 401 || res.code === 412) {
       tip = res.msg;
     } else if (res.code !== 200) {
       tip = SEARCH_EXCEPTION_TIP;
     } else if (queryState !== 'SUCCESS') {
       tip = response && typeof response === 'string' ? response : SEARCH_EXCEPTION_TIP;
+      if (requirementOutcomes?.length) {
+        // Keep failure details (without showing a result table) so requirement outcomes can render.
+        data = res.data;
+      }
     } else if (
       (queryColumns && queryColumns.length > 0 && queryResults) ||
       queryMode === 'WEB_PAGE' ||
@@ -194,8 +211,8 @@ const ChatItem: React.FC<Props> = ({
     }
     if (data) {
       setData(data);
-      setExecuteTip('');
-      return true;
+      setExecuteTip(tip);
+      return !tip;
     }
     setExecuteTip(tip || SEARCH_EXCEPTION_TIP);
     return false;
@@ -356,6 +373,9 @@ const ChatItem: React.FC<Props> = ({
         });
         if (executeResp.code === 200 && executeResp.data) {
           setData(executeResp.data);
+          setDecompositionWarning(
+            executeResp.data.decompositionWarning || parseWarning || '',
+          );
           setExecuteErrorMsg(executeResp.data.errorMsg || '');
           onMsgDataLoaded?.(
             {
@@ -852,7 +872,11 @@ const ChatItem: React.FC<Props> = ({
             )}
 
             {decompositionWarning && (
-              <Alert type="warning" showIcon message={decompositionWarning} />
+              <Alert
+                type={data?.overallStatus === 'FAILED' ? 'error' : 'warning'}
+                showIcon
+                message={decompositionWarning}
+              />
             )}
             {executeMode && (
               <Spin spinning={entitySwitchLoading}>
@@ -867,22 +891,25 @@ const ChatItem: React.FC<Props> = ({
                       triggerResize={triggerResize}
                     />
                   ) : (
-                    <ExecuteItem
-                      isSimpleMode={isSimpleMode}
-                      queryId={parseInfo?.queryId}
-                      question={actualQueryText}
-                      queryMode={parseInfo?.queryMode}
-                      executeLoading={executeLoading}
-                      executeTip={executeTip}
-                      executeErrorMsg={executeErrorMsg}
-                      chartIndex={0}
-                      data={data}
-                      triggerResize={triggerResize}
-                      executeItemNode={executeItemNode}
-                      isDeveloper={isDeveloper}
-                      isDebugMode={isDebugMode}
-                      renderCustomExecuteNode={renderCustomExecuteNode}
-                    />
+                    <>
+                      <ExecuteItem
+                        isSimpleMode={isSimpleMode}
+                        queryId={parseInfo?.queryId}
+                        question={actualQueryText}
+                        queryMode={parseInfo?.queryMode}
+                        executeLoading={executeLoading}
+                        executeTip={executeTip}
+                        executeErrorMsg={executeErrorMsg}
+                        chartIndex={0}
+                        data={data}
+                        triggerResize={triggerResize}
+                        executeItemNode={executeItemNode}
+                        isDeveloper={isDeveloper}
+                        isDebugMode={isDebugMode}
+                        renderCustomExecuteNode={renderCustomExecuteNode}
+                      />
+                      <RequirementOutcomeCard outcomes={data?.requirementOutcomes} />
+                    </>
                   )}
                 </div>
               </Spin>

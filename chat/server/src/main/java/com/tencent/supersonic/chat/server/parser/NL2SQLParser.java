@@ -338,6 +338,18 @@ public class NL2SQLParser implements ChatQueryParser {
           }
       }
       if (!parsed) {
+          if (hasUnresolvedRequirementCoverage(parseContext)) {
+              parseContext.setDecompositionWarning(
+                      "部分需求未完成数据集路由或覆盖确认，已停止解析，未执行不完整查询。");
+              parseContext.getResponse().setDecompositionWarning(
+                      parseContext.getDecompositionWarning());
+              parseContext.getResponse().setDecompositionUncertain(true);
+              parseContext.getResponse().setState(ParseResp.ParseState.FAILED);
+              parseContext.getResponse().setDecompositionStatus("FAILED");
+              parseContext.getResponse().setErrorMsg(
+                      "部分需求未完成数据集路由或覆盖确认，无法安全生成不完整查询；请重试或补充问题范围。");
+              return;
+          }
           if (parseContext.isAgentEnabled()) {
               parseAgent(parseContext);
           } else {
@@ -375,6 +387,22 @@ public class NL2SQLParser implements ChatQueryParser {
               }
           }
       }
+    }
+
+    static boolean hasUnresolvedRequirementCoverage(ParseContext parseContext) {
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        boolean hasNonSupportedCoverage = intentResult != null
+                && intentResult.getIntent() == IntentDecision.IntentType.DATA_QUERY
+                && CollectionUtils.isNotEmpty(intentResult.getRequirements())
+                && CollectionUtils.isNotEmpty(intentResult.getCoverages())
+                && intentResult.getCoverages().stream()
+                        .anyMatch(coverage -> coverage == null
+                                || coverage.getState() != IntentDecision.CoverageState.SUPPORTED);
+        boolean incompleteMultiRequirementDecomposition = intentResult != null
+                && intentResult.getIntent() == IntentDecision.IntentType.DATA_QUERY
+                && CollectionUtils.size(intentResult.getRequirements()) > 1
+                && StringUtils.isNotBlank(parseContext.getDecompositionWarning());
+        return hasNonSupportedCoverage || incompleteMultiRequirementDecomposition;
     }
 
     public void parseAgent(ParseContext parseContext) {
@@ -1040,6 +1068,20 @@ public class NL2SQLParser implements ChatQueryParser {
         return hasSupported && hasUnsupported;
     }
 
+    /** 多需求中既有可执行需求，又有未完成路由或明确不支持的需求。 */
+    boolean hasPartiallyResolvedIntent(ParseContext parseContext) {
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        if (intentResult == null || CollectionUtils.isEmpty(intentResult.getRequirements())
+                || CollectionUtils.isEmpty(intentResult.getCoverages())) {
+            return false;
+        }
+        boolean hasSupported = intentResult.getCoverages().stream()
+                .anyMatch(c -> c.getState() == IntentDecision.CoverageState.SUPPORTED);
+        boolean hasUnresolved = intentResult.getCoverages().stream()
+                .anyMatch(c -> c.getState() != IntentDecision.CoverageState.SUPPORTED);
+        return hasSupported && hasUnresolved;
+    }
+
     /**
      * 单数据集命中但意图分析存在明确超出范围需求时，将原问题按原子需求拆解为：
      * - 可支持需求：绑定该数据集独立解析；
@@ -1054,6 +1096,11 @@ public class NL2SQLParser implements ChatQueryParser {
     boolean appendUnsupportedSubQuestions(List<SubQuestion> subQuestions,
             IntentDecision.IntentAnalysisResult result) {
         return QueryPlanner.appendUnsupportedSubQuestions(this, subQuestions, result);
+    }
+
+    boolean appendUncertainSubQuestions(List<SubQuestion> subQuestions,
+            IntentDecision.IntentAnalysisResult result) {
+        return QueryPlanner.appendUncertainSubQuestions(this, subQuestions, result);
     }
 
     String resolveRequirementQueryText(IntentDecision.Requirement requirement) {
@@ -1333,6 +1380,59 @@ public class NL2SQLParser implements ChatQueryParser {
         return QueryPlanner.validateSubQuestions(subQuestions, candidates);
     }
 
+    /**
+     * Validates the explicit requirement binding returned by the model. Multiple subquestions may
+     * serve the same requirement, but every subquestion must name a supported requirement and
+     * every supported requirement must be covered. Positional binding is only safe when there is
+     * exactly one supported requirement, so it is never used to guess among multiple demands.
+     */
+    boolean assignRequirementIds(List<SubQuestion> subQuestions,
+            IntentDecision.IntentAnalysisResult intentResult) {
+        if (CollectionUtils.isEmpty(subQuestions) || intentResult == null
+                || CollectionUtils.isEmpty(intentResult.getCoverages())) {
+            return true;
+        }
+        Set<Integer> supportedRequirementIds = intentResult.getCoverages().stream()
+                .filter(coverage -> coverage != null
+                        && coverage.getState() == IntentDecision.CoverageState.SUPPORTED
+                        && coverage.getRequirementId() != null)
+                .map(IntentDecision.RequirementCoverage::getRequirementId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        boolean missingSupportedId = intentResult.getCoverages().stream()
+                .anyMatch(coverage -> coverage != null
+                        && coverage.getState() == IntentDecision.CoverageState.SUPPORTED
+                        && coverage.getRequirementId() == null);
+        if (missingSupportedId) {
+            return false;
+        }
+        if (supportedRequirementIds.isEmpty()) {
+            return true;
+        }
+        Set<Integer> coveredRequirementIds = new HashSet<>();
+        List<SubQuestion> unboundSubQuestions = new ArrayList<>();
+        for (SubQuestion subQuestion : subQuestions) {
+            Integer requirementId = subQuestion.getRequirementId();
+            if (requirementId == null) {
+                if (supportedRequirementIds.size() != 1) {
+                    return false;
+                }
+                unboundSubQuestions.add(subQuestion);
+                requirementId = supportedRequirementIds.iterator().next();
+            } else if (!supportedRequirementIds.contains(requirementId)) {
+                return false;
+            }
+            coveredRequirementIds.add(requirementId);
+        }
+        if (!coveredRequirementIds.containsAll(supportedRequirementIds)) {
+            return false;
+        }
+        int soleRequirementId = supportedRequirementIds.iterator().next();
+        for (SubQuestion subQuestion : unboundSubQuestions) {
+            subQuestion.setRequirementId(soleRequirementId);
+        }
+        return true;
+    }
+
     String validateChildFilters(QueryFilters filters, DataSetSchema schema) {
         return QueryPlanner.validateChildFilters(filters, schema);
     }
@@ -1364,6 +1464,35 @@ public class NL2SQLParser implements ChatQueryParser {
         }
     }
 
+    private void attachRequirementMetadata(SubQuestionGroup group, SubQuestion subQuestion,
+            ParseContext parseContext) {
+        Integer requirementId = subQuestion.getRequirementId();
+        group.setRequirementId(requirementId);
+        if (requirementId == null || parseContext.getIntentResult() == null) {
+            return;
+        }
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        if (intentResult.getRequirements() != null) {
+            for (IntentDecision.Requirement requirement : intentResult.getRequirements()) {
+                if (requirement != null && requirementId.equals(requirement.getId())) {
+                    group.setRequirementSource(requirement.getSource());
+                    group.setRequirementDescription(requirement.getDescription());
+                    break;
+                }
+            }
+        }
+        if (intentResult.getCoverages() != null) {
+            for (IntentDecision.RequirementCoverage coverage : intentResult.getCoverages()) {
+                if (coverage != null && requirementId.equals(coverage.getRequirementId())) {
+                    group.setRequirementCoverageState(coverage.getState() == null
+                            ? null : coverage.getState().name());
+                    group.setRequirementEvidence(coverage.getEvidence());
+                    break;
+                }
+            }
+        }
+    }
+
     private boolean parseSubQuestions(ParseContext parseContext, QueryNLReq originalRequest,
             List<SubQuestion> subQuestions, ChatLayerService chatLayerService) {
         List<SubQuestionGroup> groups = new ArrayList<>();
@@ -1374,6 +1503,7 @@ public class NL2SQLParser implements ChatQueryParser {
         for (SubQuestion subQuestion : subQuestions) {
             SubQuestionGroup group = new SubQuestionGroup();
             group.setSubQuestionId(subQuestion.getId());
+            attachRequirementMetadata(group, subQuestion, parseContext);
             group.setRewrittenQuestion(subQuestion.getRewrittenQuestion());
             group.setDataSetId(subQuestion.getDataSetId());
             group.setDependsOn(subQuestion.getDependsOn());
@@ -1588,6 +1718,11 @@ public class NL2SQLParser implements ChatQueryParser {
         List<SubQuestionGroup> groupSummaries = groups.stream().map(group -> {
             SubQuestionGroup summary = new SubQuestionGroup();
             summary.setSubQuestionId(group.getSubQuestionId());
+            summary.setRequirementId(group.getRequirementId());
+            summary.setRequirementSource(group.getRequirementSource());
+            summary.setRequirementDescription(group.getRequirementDescription());
+            summary.setRequirementCoverageState(group.getRequirementCoverageState());
+            summary.setRequirementEvidence(group.getRequirementEvidence());
             summary.setRewrittenQuestion(group.getRewrittenQuestion());
             summary.setDataSetId(group.getDataSetId());
             summary.setDependsOn(group.getDependsOn());
