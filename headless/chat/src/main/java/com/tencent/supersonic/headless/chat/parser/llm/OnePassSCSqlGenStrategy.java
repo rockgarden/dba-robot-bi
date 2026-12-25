@@ -212,14 +212,44 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
         }
         workers.parallelStream().forEach(Runnable::run);
 
-        // 4.format response.
+        // 4.calibrate relative-date literals deterministically when the narrow guard applies.
+        List<String> finalOutputs = outputs;
+        Map<String, List<Text2SQLExemplar>> finalExemplars = output2Exemplars;
+        if (isRelativeDateLiteralGuardEnabled()) {
+            finalOutputs = new ArrayList<>(outputs.size());
+            finalExemplars = new HashMap<>();
+            String partitionTimeName = resolvePartitionTimeName(llmReq);
+            int fixedCount = 0;
+            for (String sql : outputs) {
+                RelativeDateLiteralGuard.Result guardResult = RelativeDateLiteralGuard.normalize(
+                        sql, llmReq.getQueryText(), llmReq.getCurrentDate(), partitionTimeName);
+                String guardedSql = guardResult.getSql();
+                if (guardResult.isChanged()) {
+                    fixedCount++;
+                    PipelineTrace.sqlDiff("相对日期字面量修正（确定性）", sql, guardedSql);
+                }
+                finalOutputs.add(guardedSql);
+                List<Text2SQLExemplar> exemplars = output2Exemplars.get(sql);
+                if (exemplars != null) {
+                    finalExemplars.putIfAbsent(guardedSql, exemplars);
+                }
+            }
+            if (fixedCount > 0) {
+                PipelineTrace.attr("relativeDateLiteralGuard", "FIXED:" + fixedCount);
+                log.info("RelativeDateLiteralGuard normalized {} of {} generated S2SQL candidate(s)",
+                        fixedCount, outputs.size());
+            }
+        }
+
+        // 5.format response.
         if (outputs.isEmpty()) {
             if (fatalError.get() != null) {
                 throw fatalError.get();
             }
             throw new IllegalStateException("SQL generation returned no valid SQL");
         }
-        Pair<String, Map<String, Double>> sqlMapPair = ResponseHelper.selfConsistencyVote(outputs);
+        Pair<String, Map<String, Double>> sqlMapPair =
+                ResponseHelper.selfConsistencyVote(finalOutputs);
         PipelineTrace.attr("selfConsistencyRuns", promptTasks.size());
         PipelineTrace.attr("validRuns", outputs.size());
         PipelineTrace.attr("temperature", chatModelConfig.getTemperature());
@@ -232,10 +262,33 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
                 chatModelConfig.getTemperature(), normalizeSqlForLog(sqlMapPair.getLeft()),
                 formatWeightsForLog(sqlMapPair.getRight()));
         llmResp.setSqlOutput(sqlMapPair.getLeft());
-        List<Text2SQLExemplar> usedExemplars = output2Exemplars.get(sqlMapPair.getLeft());
+        List<Text2SQLExemplar> usedExemplars = finalExemplars.get(sqlMapPair.getLeft());
         llmResp.setSqlRespMap(ResponseHelper.buildSqlRespMap(usedExemplars, sqlMapPair.getRight()));
 
         return llmResp;
+    }
+
+    private boolean isRelativeDateLiteralGuardEnabled() {
+        if (parserConfig == null) {
+            return true;
+        }
+        try {
+            String value = parserConfig
+                    .getParameterValue(ParserConfig.PARSER_RELATIVE_DATE_LITERAL_GUARD_ENABLE);
+            return !"false".equalsIgnoreCase(StringUtils.trimToEmpty(value));
+        } catch (Exception e) {
+            log.warn("failed to read relative date literal guard switch, default enabled: {}",
+                    e.getMessage());
+            return true;
+        }
+    }
+
+    private String resolvePartitionTimeName(LLMReq llmReq) {
+        if (llmReq == null || llmReq.getSchema() == null
+                || llmReq.getSchema().getPartitionTime() == null) {
+            return null;
+        }
+        return llmReq.getSchema().getPartitionTime().getName();
     }
 
     private String normalizeSqlForLog(String sql) {

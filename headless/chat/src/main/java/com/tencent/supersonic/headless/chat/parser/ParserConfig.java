@@ -78,6 +78,13 @@ public class ParserConfig extends ParameterConfig {
             "在LLMSqlParser生成S2SQL后做轻量Schema列名校验，命中非法/译名幻觉列时携带报错反馈局部重试Text2SQL",
             "bool", "语义解析配置");
 
+    public static final Parameter PARSER_RELATIVE_DATE_LITERAL_GUARD_ENABLE = new Parameter(
+            "s2.parser.s2sql.relative-date-literal-guard.enable", "true",
+            "是否开启S2SQL相对日期字面量确定性兜底修正",
+            "仅当问题为单一“近N个月”且S2SQL对分区时间列只含一对>=/<=日期字面量时，按CurrentDate确定性校准错误字面量；"
+                    + "其它情形原样放过",
+            "bool", "语义解析配置");
+
     public static final Parameter AGENT_TOP1_FALLBACK_ENABLE = new Parameter(
             "s2.mapper.agent.top1-fallback.enable", "false", "是否启用Agent数据集路由代码级top-1兜底",
             "历史遗留功能，默认关闭，一般不建议启用；仅在紧急回滚时临时启用，以便多数据集召回失败时回退至首个可用数据集。",
@@ -154,6 +161,7 @@ public class ParserConfig extends ParameterConfig {
                 PARSER_FEW_SHOT_NUMBER, PARSER_SELF_CONSISTENCY_NUMBER, PARSER_SHOW_COUNT,
                 PARSER_FIELDS_COUNT_THRESHOLD, INTENT_ANALYSIS_INTERCEPT,
                 INTENT_ANALYSIS_TIMEOUT_SECONDS, PARSER_SCHEMA_VALIDATE_RETRY_ENABLE,
+                PARSER_RELATIVE_DATE_LITERAL_GUARD_ENABLE,
                 NO_MATCH_DATASET_REJECT_ENABLE, AGENT_TOP1_FALLBACK_ENABLE,
                 SUBQUESTION_MAX_CONCURRENCY, PARSER_CANDIDATE_STRATEGY,
                 PLANNER_FAST_GATE_ENABLE, CORRECTOR_PRESERVE_EXPLICIT_METRIC_ENABLE,

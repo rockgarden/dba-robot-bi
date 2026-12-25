@@ -403,6 +403,92 @@ class OnePassSCSqlGenStrategyTest {
                 resp400.getSqlOutput());
     }
 
+    @Test
+    void calibratesRelativeMonthDateLiteralsBeforeVoting() {
+        PromptHelper helper = mock(PromptHelper.class);
+        when(helper.getFewShotExemplars(any()))
+                .thenReturn(Collections.singletonList(Collections.emptyList()));
+        OnePassSCSqlGenStrategy strategy = strategy(helper);
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        OnePassSCSqlGenStrategy.SemanticSql sql = new OnePassSCSqlGenStrategy.SemanticSql();
+        String wrongSql = "SELECT COUNT(*) AS `部门数` FROM (SELECT `部门` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2025-11-25' AND `数据日期` <= '2026-12-25' "
+                + "GROUP BY `部门` HAVING SUM(`访问次数`) > 100) t";
+        String fixedSql = "SELECT COUNT(*) AS `部门数` FROM (SELECT `部门` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2026-11-25' AND `数据日期` <= '2026-12-25' "
+                + "GROUP BY `部门` HAVING SUM(`访问次数`) > 100) t";
+        sql.setSql(wrongSql);
+        when(extractor.generateSemanticSql(anyString())).thenReturn(sql);
+
+        LLMReq request = request();
+        request.setQueryText("近1个月总访问次数超过100次的部门有几个");
+        request.setCurrentDate("2026-12-25");
+        LLMReq.LLMSchema schema = new LLMReq.LLMSchema();
+        com.tencent.supersonic.headless.api.pojo.SchemaElement partitionTime =
+                new com.tencent.supersonic.headless.api.pojo.SchemaElement();
+        partitionTime.setName("数据日期");
+        schema.setPartitionTime(partitionTime);
+        request.setSchema(schema);
+
+        com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp resp;
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    any(ChatLanguageModel.class))).thenReturn(extractor);
+            resp = strategy.generate(request);
+        }
+
+        assertEquals(fixedSql, resp.getSqlOutput());
+        assertTrue(resp.getSqlRespMap().containsKey(fixedSql));
+        assertFalse(resp.getSqlRespMap().containsKey(wrongSql));
+    }
+
+    @Test
+    void leavesRelativeDateLiteralsUntouchedWhenGuardSwitchIsOff() {
+        PromptHelper helper = mock(PromptHelper.class);
+        when(helper.getFewShotExemplars(any()))
+                .thenReturn(Collections.singletonList(Collections.emptyList()));
+        OnePassSCSqlGenStrategy strategy = spy(new OnePassSCSqlGenStrategy());
+        ReflectionTestUtils.setField(strategy, "promptHelper", helper);
+        ParserConfig parserConfig = mock(ParserConfig.class);
+        when(parserConfig.getParameterValue(
+                ParserConfig.PARSER_RELATIVE_DATE_LITERAL_GUARD_ENABLE)).thenReturn("false");
+        ReflectionTestUtils.setField(strategy, "parserConfig", parserConfig);
+        doReturn(mock(ChatLanguageModel.class)).when(strategy).getChatLanguageModel(any());
+        when(helper.buildSchemaStr(any())).thenReturn("schema");
+        when(helper.buildSideInformation(any())).thenReturn("info");
+
+        OnePassSCSqlGenStrategy.SemanticSqlExtractor extractor =
+                mock(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class);
+        OnePassSCSqlGenStrategy.SemanticSql sql = new OnePassSCSqlGenStrategy.SemanticSql();
+        String wrongSql = "SELECT COUNT(*) AS `部门数` FROM (SELECT `部门` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2025-11-25' AND `数据日期` <= '2026-12-25' "
+                + "GROUP BY `部门` HAVING SUM(`访问次数`) > 100) t";
+        sql.setSql(wrongSql);
+        when(extractor.generateSemanticSql(anyString())).thenReturn(sql);
+
+        LLMReq request = request();
+        request.setQueryText("近1个月总访问次数超过100次的部门有几个");
+        request.setCurrentDate("2026-12-25");
+        LLMReq.LLMSchema schema = new LLMReq.LLMSchema();
+        com.tencent.supersonic.headless.api.pojo.SchemaElement partitionTime =
+                new com.tencent.supersonic.headless.api.pojo.SchemaElement();
+        partitionTime.setName("数据日期");
+        schema.setPartitionTime(partitionTime);
+        request.setSchema(schema);
+
+        com.tencent.supersonic.headless.chat.query.llm.s2sql.LLMResp resp;
+        try (MockedStatic<AiServices> services = mockStatic(AiServices.class)) {
+            services.when(() -> AiServices.create(
+                    eq(OnePassSCSqlGenStrategy.SemanticSqlExtractor.class),
+                    any(ChatLanguageModel.class))).thenReturn(extractor);
+            resp = strategy.generate(request);
+        }
+
+        assertEquals(wrongSql, resp.getSqlOutput());
+    }
+
     private String captureRenderedPrompt(String promptTemplate) {
         PromptHelper helper = mock(PromptHelper.class);
         when(helper.getFewShotExemplars(any()))
