@@ -112,6 +112,10 @@ public class IntentDecision {
         private boolean blocked;
         /** 判定不可靠（模型失败、输出非法、候选缺失等），放行原路径并带警告 */
         private boolean uncertain;
+        /** source 不是原文中唯一连续子串的需求 id，仅用于溯源修复与诊断，不代表语义覆盖不确定 */
+        private List<Integer> invalidSourceRequirementIds = new ArrayList<>();
+        /** 初始 uncertain 仅由 source 锚点校验不通过引起，可在覆盖判定前尝试一次定向修复 */
+        private boolean sourceAnchorOnlyUncertain;
     }
 
     private IntentDecision() {

@@ -339,6 +339,20 @@ public class NL2SQLParser implements ChatQueryParser {
       }
       if (!parsed) {
           if (hasUnresolvedRequirementCoverage(parseContext)) {
+              if (hasSourceAnchorOnlyFailure(parseContext)) {
+                  parseContext.setDecompositionWarning(
+                          "已识别到可查询的数据，但需求的原文定位校验未通过，已停止解析，未执行查询。");
+                  parseContext.getResponse().setDecompositionWarning(
+                          parseContext.getDecompositionWarning());
+                  parseContext.getResponse().setDecompositionUncertain(true);
+                  parseContext.getResponse().setState(ParseResp.ParseState.FAILED);
+                  parseContext.getResponse().setDecompositionStatus("FAILED");
+                  parseContext.getResponse().setErrorMsg(
+                          "已识别到可查询的数据，但需求的原文定位校验未通过，"
+                                  + "系统未执行查询以避免结果不完整。请重试或换一种更明确的问法。");
+                  parseContext.setSkipErrorRewrite(true);
+                  return;
+              }
               if (hasDecomposeOutputValidationFailure(parseContext)) {
                   parseContext.setDecompositionWarning(
                           "多步骤查询计划未通过一致性校验，已停止解析，未执行查询。");
@@ -415,6 +429,24 @@ public class NL2SQLParser implements ChatQueryParser {
         IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
         return intentResult != null
                 && intentResult.getIntent() == IntentDecision.IntentType.DATA_QUERY
+                && CollectionUtils.isNotEmpty(intentResult.getRequirements())
+                && CollectionUtils.isNotEmpty(intentResult.getCoverages())
+                && intentResult.getCoverages().stream().allMatch(coverage ->
+                        coverage != null
+                                && coverage.getState() == IntentDecision.CoverageState.SUPPORTED);
+    }
+
+    /**
+     * 覆盖状态全部为 SUPPORTED，且不确定仅来自 source 锚点校验（定向修复未成功）时，
+     * 使用准确的原文定位失败提示，避免误报为数据集路由/覆盖未完成。
+     */
+    private static boolean hasSourceAnchorOnlyFailure(ParseContext parseContext) {
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        return intentResult != null
+                && intentResult.getIntent() == IntentDecision.IntentType.DATA_QUERY
+                && intentResult.isUncertain()
+                && intentResult.isSourceAnchorOnlyUncertain()
+                && CollectionUtils.isNotEmpty(intentResult.getInvalidSourceRequirementIds())
                 && CollectionUtils.isNotEmpty(intentResult.getRequirements())
                 && CollectionUtils.isNotEmpty(intentResult.getCoverages())
                 && intentResult.getCoverages().stream().allMatch(coverage ->

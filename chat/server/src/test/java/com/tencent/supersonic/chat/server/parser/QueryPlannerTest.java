@@ -1782,4 +1782,119 @@ class QueryPlannerTest {
         assertTrue(prompt.contains("不得新增子问题"));
         assertTrue(prompt.contains("筛选条件"));
     }
+
+    @Test
+    void repairsOnlyInvalidSourceAnchorsAndClearsUncertainty() {
+        String question = "周杰伦和Taylor Swift的代表作、流派和播放量分别是多少？";
+        String output = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"周杰伦和Taylor Swift的代表作\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的代表作\"},"
+                + "{\"id\":2,\"source\":\"周杰伦和Taylor Swift的流派\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的音乐流派\"},"
+                + "{\"id\":3,\"source\":\"周杰伦和Taylor Swift的播放量\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的播放量\"}],"
+                + "\"reason\":\"三个独立需求\"}";
+        IntentDecision.IntentAnalysisResult result =
+                QueryPlanner.parseIntentOutput(question, output);
+
+        assertTrue(result.isUncertain());
+        assertTrue(result.isSourceAnchorOnlyUncertain());
+        assertEquals(Arrays.asList(2, 3), result.getInvalidSourceRequirementIds());
+
+        String prompt = QueryPlanner.buildSourceAnchorRepairPrompt(question, result);
+        assertTrue(prompt.contains(question));
+        assertTrue(prompt.contains("id=2"));
+        assertTrue(prompt.contains("id=3"));
+        assertFalse(prompt.contains("id=1"));
+        assertTrue(prompt.contains("周杰伦和Taylor Swift的音乐流派"));
+        assertTrue(prompt.contains("逐字连续复制"));
+
+        assertTrue(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "```json\n[{\"id\":2,\"source\":\"流派\"},"
+                        + "{\"id\":3,\"source\":\"播放量\"}]\n```"));
+        assertFalse(result.isUncertain());
+        assertFalse(result.isSourceAnchorOnlyUncertain());
+        assertTrue(result.getInvalidSourceRequirementIds().isEmpty());
+        assertEquals("周杰伦和Taylor Swift的代表作",
+                result.getRequirements().get(0).getSource());
+        assertEquals("流派", result.getRequirements().get(1).getSource());
+        assertEquals("播放量", result.getRequirements().get(2).getSource());
+        assertEquals("查询周杰伦和Taylor Swift的音乐流派",
+                result.getRequirements().get(1).getDescription());
+    }
+
+    @Test
+    void sourceAnchorRepairRejectsIncompleteOrHallucinatedRepairsAtomically() {
+        String question = "周杰伦和Taylor Swift的代表作、流派和播放量分别是多少？";
+        String output = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"周杰伦和Taylor Swift的代表作\","
+                + "\"description\":\"代表作\"},"
+                + "{\"id\":2,\"source\":\"周杰伦和Taylor Swift的流派\","
+                + "\"description\":\"流派\"},"
+                + "{\"id\":3,\"source\":\"周杰伦和Taylor Swift的播放量\","
+                + "\"description\":\"播放量\"}]}";
+        IntentDecision.IntentAnalysisResult result =
+                QueryPlanner.parseIntentOutput(question, output);
+
+        // 只修好一部分、遗漏 id、重复 id、越权返回非待修 id 都整体拒绝。
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "[{\"id\":2,\"source\":\"流派\"}]"));
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "[{\"id\":2,\"source\":\"流派\"},{\"id\":3,\"source\":\"播放量\"},"
+                        + "{\"id\":1,\"source\":\"代表作\"}]"));
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "[{\"id\":2,\"source\":\"流派\"},{\"id\":2,\"source\":\"流派\"},"
+                        + "{\"id\":3,\"source\":\"播放量\"}]"));
+        // 修复后的 source 必须仍通过同一条原文连续唯一子串校验。
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "[{\"id\":2,\"source\":\"流派\"},{\"id\":3,\"source\":\"音乐播放量\"}]"));
+        // 纯标点不能作为有效锚点。
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result,
+                "[{\"id\":2,\"source\":\"流派\"},{\"id\":3,\"source\":\"？\"}]"));
+        assertFalse(QueryPlanner.applySourceAnchorRepairs(question, result, "not json"));
+
+        assertTrue(result.isUncertain());
+        assertTrue(result.isSourceAnchorOnlyUncertain());
+        assertEquals(Arrays.asList(2, 3), result.getInvalidSourceRequirementIds());
+        assertEquals("周杰伦和Taylor Swift的流派",
+                result.getRequirements().get(1).getSource());
+        assertEquals("周杰伦和Taylor Swift的播放量",
+                result.getRequirements().get(2).getSource());
+    }
+
+    @Test
+    void sourceAnchorRepairCandidateRequiresAnchorToBeTheOnlyUncertainty() {
+        String question = "统计歌手数据集的歌手数量";
+        String output = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"统计歌手数量\",\"description\":\"统计歌手数量\"},"
+                + "{\"id\":2,\"source\":\"歌手数量\",\"description\":\"\"}]}";
+        IntentDecision.IntentAnalysisResult result =
+                QueryPlanner.parseIntentOutput(question, output);
+
+        assertTrue(result.isUncertain());
+        assertFalse(result.isSourceAnchorOnlyUncertain());
+        assertEquals(Collections.singletonList(1), result.getInvalidSourceRequirementIds());
+    }
+
+    @Test
+    void attemptSourceAnchorRepairKeepsOriginalUncertaintyOnModelFailure() {
+        String question = "周杰伦和Taylor Swift的代表作、流派和播放量分别是多少？";
+        String output = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"周杰伦和Taylor Swift的代表作\","
+                + "\"description\":\"代表作\"},"
+                + "{\"id\":2,\"source\":\"周杰伦和Taylor Swift的流派\","
+                + "\"description\":\"流派\"}]}";
+        IntentDecision.IntentAnalysisResult result =
+                QueryPlanner.parseIntentOutput(question, output);
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(UserMessage.class))).thenReturn(
+                Response.from(AiMessage.from("not-json")));
+
+        assertFalse(QueryPlanner.attemptSourceAnchorRepair(
+                model, question, result, "TEST_INTENT_SOURCE_REPAIR"));
+        verify(model).generate(any(UserMessage.class));
+        assertTrue(result.isUncertain());
+        assertTrue(result.isSourceAnchorOnlyUncertain());
+        assertEquals(Collections.singletonList(2), result.getInvalidSourceRequirementIds());
+    }
 }

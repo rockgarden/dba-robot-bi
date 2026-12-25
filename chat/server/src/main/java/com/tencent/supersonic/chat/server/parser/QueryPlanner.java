@@ -693,6 +693,165 @@ class QueryPlanner {
                 || (ch >= '0' && ch <= '9');
     }
 
+    /**
+     * 构造一次性的 source 原文锚点修复 Prompt。只给出未通过连续子串校验的需求，
+     * 要求模型仅回填可原文定位的 source，不允许改变需求语义、数量或 id。
+     */
+    static String buildSourceAnchorRepairPrompt(String question,
+            IntentDecision.IntentAnalysisResult result) {
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("# 任务：校对用户需求的原文溯源锚点（source）。\n")
+                .append("以下需求的 source 未通过校验：它必须是用户原问题中恰好出现一次的连续子串。\n")
+                .append("请只修正这些需求的 source，不要改变需求的含义、id 或 description。\n\n")
+                .append("# 规则：\n")
+                .append("1. source 必须从「用户原问题」中逐字连续复制，不得改写、拼接、换序、省略或补充内容。\n")
+                .append("2. source 必须在原问题中恰好出现一次；优先选择能唯一标识该需求且较短的原文片段。\n")
+                .append("3. 不得修改 description 或 id，不得新增或删除需求。\n")
+                .append("4. 若找不到满足条件的原文片段，不要为该 id 编造 source（可省略该 id 或输出 null）。\n")
+                .append("5. 只输出合法 JSON 数组，不要输出 Markdown 或任何解释，格式：")
+                .append("[{\"id\":2,\"source\":\"原文连续子串\"}]。\n\n")
+                .append("# 用户原问题\n")
+                .append(StringUtils.defaultString(question)).append("\n\n")
+                .append("# 待修复需求\n");
+        Set<Integer> invalidIds = new LinkedHashSet<>(
+                result.getInvalidSourceRequirementIds());
+        for (IntentDecision.Requirement requirement : result.getRequirements()) {
+            if (requirement == null || requirement.getId() == null
+                    || !invalidIds.contains(requirement.getId())) {
+                continue;
+            }
+            prompt.append("id=").append(requirement.getId()).append("\n")
+                    .append("description=")
+                    .append(StringUtils.defaultString(requirement.getDescription()))
+                    .append("\n")
+                    .append("invalid_source=")
+                    .append(StringUtils.defaultString(requirement.getSource()))
+                    .append("\n");
+        }
+        return prompt.toString();
+    }
+
+    /**
+     * 解析并原子应用 source 锚点修复结果。任何 id 覆盖不完整、重复、越权或新 source 仍然
+     * 无法通过原连续唯一子串校验的情况都整体拒绝，不产生部分修改。
+     */
+    static boolean applySourceAnchorRepairs(String question,
+            IntentDecision.IntentAnalysisResult result, String output) {
+        if (result == null
+                || CollectionUtils.isEmpty(result.getInvalidSourceRequirementIds())) {
+            return false;
+        }
+        JSONArray repairs;
+        try {
+            repairs = JSON.parseArray(unwrapJsonPayload(output));
+        } catch (Exception e) {
+            LOGGER.warn("INTENT_SOURCE_REPAIR output is not a valid JSON array: {}",
+                    e.getMessage());
+            return false;
+        }
+        if (repairs == null || repairs.isEmpty()) {
+            return false;
+        }
+        Set<Integer> expectedIds = new LinkedHashSet<>(
+                result.getInvalidSourceRequirementIds());
+        Map<Integer, String> repairedSources = new LinkedHashMap<>();
+        for (int i = 0; i < repairs.size(); i++) {
+            Object item = repairs.get(i);
+            if (!(item instanceof JSONObject)) {
+                return false;
+            }
+            JSONObject repair = (JSONObject) item;
+            Integer id = repair.getInteger("id");
+            String source = repair.getString("source");
+            if (id == null || StringUtils.isBlank(source) || !expectedIds.contains(id)
+                    || repairedSources.containsKey(id)) {
+                return false;
+            }
+            repairedSources.put(id, source);
+        }
+        if (!repairedSources.keySet().equals(expectedIds)) {
+            return false;
+        }
+        Map<Integer, IntentDecision.Requirement> requirementById = new HashMap<>();
+        for (IntentDecision.Requirement requirement : result.getRequirements()) {
+            if (requirement == null || requirement.getId() == null
+                    || !expectedIds.contains(requirement.getId())) {
+                continue;
+            }
+            if (requirementById.put(requirement.getId(), requirement) != null) {
+                return false;
+            }
+        }
+        if (!requirementById.keySet().equals(expectedIds)) {
+            return false;
+        }
+        Map<Integer, String> resolvedSources = new LinkedHashMap<>();
+        for (Map.Entry<Integer, String> entry : repairedSources.entrySet()) {
+            String resolved = resolveUniqueSourceSpan(question, entry.getValue());
+            if (StringUtils.isBlank(resolved)
+                    || resolved.codePoints().noneMatch(Character::isLetterOrDigit)) {
+                return false;
+            }
+            resolvedSources.put(entry.getKey(), resolved);
+        }
+        for (Map.Entry<Integer, String> entry : resolvedSources.entrySet()) {
+            requirementById.get(entry.getKey()).setSource(entry.getValue());
+        }
+        result.getInvalidSourceRequirementIds().clear();
+        result.setSourceAnchorOnlyUncertain(false);
+        result.setUncertain(false);
+        return true;
+    }
+
+    /**
+     * 对仅因 source 锚点校验失败而 uncertain 的意图做一次有界修复。调用失败、超时、
+     * 输出非法或仍无法通过原锚点校验时保持原结果不变，由原有保守链路处理。
+     */
+    static boolean attemptSourceAnchorRepair(ChatLanguageModel model, String question,
+            IntentDecision.IntentAnalysisResult result, String logTag) {
+        if (model == null || result == null
+                || CollectionUtils.isEmpty(result.getInvalidSourceRequirementIds())) {
+            return false;
+        }
+        List<Integer> invalidIds = new ArrayList<>(result.getInvalidSourceRequirementIds());
+        PipelineTrace.attr("invalidSourceRequirementIds", invalidIds);
+        String promptText = buildSourceAnchorRepairPrompt(question, result);
+        if (StringUtils.isBlank(promptText)
+                || promptText.length() > NL2SQLParser.MAX_INTENT_ANALYSIS_PROMPT_LENGTH) {
+            PipelineTrace.attr("intentSourceAnchorRepairSucceeded", false);
+            PipelineTrace.attr("intentSourceAnchorRepairSkipReason", "prompt_too_long");
+            LOGGER.warn("INTENT_SOURCE_REPAIR skipped: prompt is empty or exceeds length limit");
+            return false;
+        }
+        PipelineTrace.attr("intentSourceAnchorRepairAttempted", true);
+        long startTime = System.currentTimeMillis();
+        String output;
+        try {
+            Response<AiMessage> response =
+                    model.generate(Prompt.from(promptText).toUserMessage());
+            output = response == null || response.content() == null
+                    ? null : response.content().text();
+            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, logTag, question, promptText, output,
+                    startTime);
+        } catch (Exception e) {
+            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, logTag, question, promptText,
+                    "EXCEPTION: " + e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    startTime);
+            LOGGER.warn("INTENT_SOURCE_REPAIR failed; keeping the original uncertainty", e);
+            PipelineTrace.attr("intentSourceAnchorRepairSucceeded", false);
+            return false;
+        }
+        boolean repaired = applySourceAnchorRepairs(question, result, output);
+        PipelineTrace.attr("intentSourceAnchorRepairSucceeded", repaired);
+        if (repaired) {
+            LOGGER.info("INTENT_SOURCE_REPAIR fixed source anchors: ids={}", invalidIds);
+        } else {
+            LOGGER.warn("INTENT_SOURCE_REPAIR did not fix all invalid source anchors: ids={}",
+                    invalidIds);
+        }
+        return repaired;
+    }
+
     static Boolean parseNecessityDecision(String output) {
         if (StringUtils.isBlank(output)) {
             return null;
@@ -736,6 +895,8 @@ class QueryPlanner {
             if (json == null) {
                 throw new JSONException("not a JSON object");
             }
+            boolean otherUncertain = false;
+            boolean anchorInvalid = false;
             String intentValue = json.getString("intent");
             if (StringUtils.isBlank(intentValue)) {
                 result.setIntent(IntentDecision.IntentType.UNCERTAIN);
@@ -759,6 +920,7 @@ class QueryPlanner {
                     if (requirement == null || requirement.getId() == null
                             || StringUtils.isBlank(requirement.getDescription())) {
                         result.setUncertain(true);
+                        otherUncertain = true;
                         continue;
                     }
                     String source = StringUtils.defaultIfBlank(requirement.getSource(), "");
@@ -766,6 +928,11 @@ class QueryPlanner {
                     if (resolvedSource == null) {
                         // source 必须是原文中唯一出现的一次连续子串（仅容忍空白、大小写与全半角差异）
                         result.setUncertain(true);
+                        anchorInvalid = true;
+                        if (!result.getInvalidSourceRequirementIds()
+                                .contains(requirement.getId())) {
+                            result.getInvalidSourceRequirementIds().add(requirement.getId());
+                        }
                     } else {
                         requirement.setSource(resolvedSource);
                     }
@@ -781,7 +948,15 @@ class QueryPlanner {
             }
             if (CollectionUtils.isEmpty(result.getRequirements())) {
                 result.setUncertain(true);
+                otherUncertain = true;
                 result.setReason("DATA_QUERY but model returned no requirements");
+            }
+            if (intent == IntentDecision.IntentType.DATA_QUERY
+                    && CollectionUtils.isNotEmpty(result.getRequirements())
+                    && anchorInvalid && !otherUncertain) {
+                // 仅 source 溯源锚点校验失败时，保留一次定向修复机会；
+                // 其余任何结构性不确定都不进入修复，维持原有保守行为。
+                result.setSourceAnchorOnlyUncertain(true);
             }
             return result;
         } catch (Exception e) {
@@ -2439,7 +2614,15 @@ class QueryPlanner {
                 List<IntentDecision.Requirement> requirements = result.getRequirements();
                 if (requirements.size() > NL2SQLParser.MAX_DECOMPOSE_SUBQUESTIONS) {
                     result.setUncertain(true);
+                    result.setSourceAnchorOnlyUncertain(false);
                 } else {
+                    if (result.isSourceAnchorOnlyUncertain()) {
+                        String repairLogTag = isPlannerEnabled(parseContext.getAgent())
+                                ? "QUERY_PLANNER:INTENT_SOURCE_REPAIR"
+                                : "INTENT_SOURCE_REPAIR";
+                        attemptSourceAnchorRepair(model, question, result, repairLogTag);
+                        // 修复成功会清除 uncertain 与锚点诊断；失败则保留二者走原有保守链路。
+                    }
                     ChatLayerService chatLayerService = ContextUtils.getBean(ChatLayerService.class);
                     if (requirements.size() > 1) {
                         parser.evaluateMultiRequirementCoverage(parseContext, queryNLReq,
@@ -2473,6 +2656,13 @@ class QueryPlanner {
                             || result.getCoverages().stream()
                                     .anyMatch(coverage -> coverage.getState()
                                             == IntentDecision.CoverageState.UNCERTAIN));
+                    if (result.isSourceAnchorOnlyUncertain()
+                            && result.getCoverages().stream()
+                                    .anyMatch(coverage -> coverage.getState()
+                                            == IntentDecision.CoverageState.UNCERTAIN)) {
+                        // 覆盖本身也不确定时，不再属于“仅锚点问题”。
+                        result.setSourceAnchorOnlyUncertain(false);
+                    }
                 }
             }
             parseContext.setIntentResult(result);

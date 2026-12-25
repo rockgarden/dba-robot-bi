@@ -3850,6 +3850,99 @@ class NL2SQLParserTest {
     }
 
     @Test
+    void sourceAnchorOnlyFailureShowsAccurateReasonAndSkipsErrorRewrite() {
+        String question = "利润和访问次数分别是多少？";
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText(question).build(), new ChatParseResp(33L));
+        IntentDecision.IntentAnalysisResult intent = twoSupportedRequirementsIntent();
+        intent.setUncertain(true);
+        intent.setSourceAnchorOnlyUncertain(true);
+        intent.setInvalidSourceRequirementIds(Collections.singletonList(1));
+        context.setIntentResult(intent);
+        context.setDecompositionWarning("意图与需求分析提示：部分需求可能未被现有数据集覆盖，请核对结果是否完整。");
+
+        parser.parse(context);
+
+        assertEquals(ParseResp.ParseState.FAILED, context.getResponse().getState());
+        assertEquals("已识别到可查询的数据，但需求的原文定位校验未通过，已停止解析，未执行查询。",
+                context.getResponse().getDecompositionWarning());
+        assertEquals("已识别到可查询的数据，但需求的原文定位校验未通过，"
+                        + "系统未执行查询以避免结果不完整。请重试或换一种更明确的问法。",
+                context.getResponse().getErrorMsg());
+        assertEquals("FAILED", context.getResponse().getDecompositionStatus());
+        assertTrue(context.getResponse().isDecompositionUncertain());
+        assertTrue(context.isSkipErrorRewrite());
+        assertTrue(context.getResponse().getSelectedParses().isEmpty());
+    }
+
+    @Test
+    void intentSourceAnchorRepairRestoresSupportedMultiRequirementPlan() {
+        String question = "周杰伦和Taylor Swift的代表作、流派和播放量分别是多少？";
+        Agent agent = intentAgent(null);
+        Map<String, ChatApp> apps = new HashMap<>();
+        apps.put(NL2SQLParser.APP_KEY_QUERY_PLANNER, intentAppWithIntercept(true));
+        agent.setChatAppConfig(apps);
+        ParseContext context = new ParseContext(ChatParseReq.builder()
+                .queryText(question).queryId(34L).build(), new ChatParseResp(34L));
+        context.setAgent(agent);
+        context.setAgentEnabled(true);
+        context.setSkipRewriteMultiTurn(true);
+
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDataSet(SchemaElement.builder().id(10L).dataSetId(10L)
+                .name("歌手数据集").build());
+        DataSetCandidateInfo candidate = candidate(10L);
+        candidate.setDataSetName("歌手数据集");
+        candidate.setScore(90.0);
+        candidate.setDataSetSchema(schema);
+        ChatLayerService service = mock(ChatLayerService.class);
+        when(service.map(any(QueryNLReq.class))).thenAnswer(invocation -> {
+            QueryNLReq req = invocation.getArgument(0);
+            return new MapResp(req.getQueryText(), new SchemaMapInfo(),
+                    Collections.singletonList(candidate));
+        });
+
+        String intentOutput = "{\"intent\":\"DATA_QUERY\",\"requirements\":["
+                + "{\"id\":1,\"source\":\"周杰伦和Taylor Swift的代表作\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的代表作\"},"
+                + "{\"id\":2,\"source\":\"周杰伦和Taylor Swift的流派\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的音乐流派\"},"
+                + "{\"id\":3,\"source\":\"周杰伦和Taylor Swift的播放量\","
+                + "\"description\":\"查询周杰伦和Taylor Swift的播放量\"}]}";
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(UserMessage.class))).thenReturn(
+                Response.from(AiMessage.from(intentOutput)),
+                Response.from(AiMessage.from("[{\"id\":2,\"source\":\"流派\"},"
+                        + "{\"id\":3,\"source\":\"播放量\"}]")));
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class);
+                MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class)) {
+            beans.when(() -> ContextUtils.getBean(ChatLayerService.class)).thenReturn(service);
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+
+            assertFalse(parser.tryIntentAnalysis(context));
+            IntentDecision.IntentAnalysisResult intentResult = context.getIntentResult();
+            assertFalse(intentResult.isUncertain());
+            assertTrue(intentResult.getInvalidSourceRequirementIds().isEmpty());
+            assertEquals(3, intentResult.getRequirements().size());
+            assertEquals("流派", intentResult.getRequirements().get(1).getSource());
+            assertEquals("播放量", intentResult.getRequirements().get(2).getSource());
+            assertTrue(intentResult.getCoverages().stream().allMatch(coverage ->
+                    coverage.getState() == IntentDecision.CoverageState.SUPPORTED));
+            assertEquals(IntentDecision.BizStatus.NONE, context.getResponse().getBizStatus());
+            assertFalse(context.isPlanUncertain());
+            assertNull(context.getDecompositionWarning());
+
+            ArgumentCaptor<UserMessage> prompts = ArgumentCaptor.forClass(UserMessage.class);
+            verify(model, times(2)).generate(prompts.capture());
+            assertTrue(prompts.getAllValues().get(1).singleText().contains("invalid_source="));
+            assertTrue(prompts.getAllValues().get(1).singleText().contains(question));
+            verify(service, times(3)).map(any(QueryNLReq.class));
+        }
+    }
+
+    @Test
     void nonDependencyValidationFailureDoesNotTriggerRepair() {
         String question = "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？";
         ChatLayerService chatLayerService = mock(ChatLayerService.class);
