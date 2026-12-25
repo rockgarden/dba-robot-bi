@@ -47,6 +47,7 @@ public abstract class BaseMapper implements SchemaMapper {
         try {
             doMap(chatQueryContext);
             MapFilter.filter(chatQueryContext);
+            ValueBindingResolver.resolve(chatQueryContext);
         } catch (Exception e) {
             log.error("work error", e);
         }
