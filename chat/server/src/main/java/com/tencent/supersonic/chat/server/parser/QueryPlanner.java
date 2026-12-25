@@ -65,6 +65,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.commons.collections.CollectionUtils;
@@ -80,6 +81,15 @@ class QueryPlanner {
     private static final Logger PLANNER_LOG = LoggerFactory.getLogger("keyPipeline");
     private static final Pattern URL_PATTERN =
             Pattern.compile("(?i)\\bhttps?://[a-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]+");
+    private static final int MAX_DECOMPOSE_DEPENDENCY_REPAIR_ATTEMPTS = 1;
+    private static final String VALIDATION_ERROR_INVALID_DEPENDENCY_PLACEHOLDER =
+            "invalid dependency placeholder";
+    private static final String VALIDATION_ERROR_INVALID_DEPENDENCY_REFERENCE =
+            "invalid dependency or slot reference";
+    private static final String VALIDATION_ERROR_DEPENDENCY_SLOT_MISMATCH =
+            "dependency slot does not match the upstream and dependent fields";
+    private static final String VALIDATION_ERROR_SLOT_WITHOUT_DEPENDENCY =
+            "slot specified without a dependency";
     private static final double INTENT_LOW_SCORE_THRESHOLD = 60.0;
     private static final double INTENT_NO_MATCH_SCORE_THRESHOLD = 20.0;
     private static final double FAST_GATE_HIGH_SCORE_THRESHOLD = 75.0;
@@ -1056,6 +1066,50 @@ class QueryPlanner {
         }
     }
 
+    /**
+     * 只接受“完整等于已声明 dependencySlot”的命名占位符，例如 dependencySlot=用户名 时的 {{用户名}}。
+     * 这是拆解模型常见的格式偏差，不改变任何字段绑定含义；其他命名占位符仍由完整校验拒绝。
+     */
+    static int normalizeDeclaredDependencySlotPlaceholders(List<SubQuestion> subQuestions) {
+        if (CollectionUtils.isEmpty(subQuestions)) {
+            return 0;
+        }
+        int normalizedCount = 0;
+        for (SubQuestion subQuestion : subQuestions) {
+            if (subQuestion == null || subQuestion.getDependsOn() == null
+                    || StringUtils.isBlank(subQuestion.getDependencySlot())
+                    || StringUtils.isBlank(subQuestion.getRewrittenQuestion())) {
+                continue;
+            }
+            String slot = subQuestion.getDependencySlot().trim();
+            if (StringUtils.isBlank(slot) || slot.contains("{{") || slot.contains("}}")) {
+                continue;
+            }
+            Pattern declaredSlotToken = Pattern.compile(
+                    Pattern.quote("{{" + slot + "}}"),
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            Matcher matcher = declaredSlotToken.matcher(subQuestion.getRewrittenQuestion());
+            int replaced = 0;
+            while (matcher.find()) {
+                replaced++;
+            }
+            if (replaced == 0) {
+                continue;
+            }
+            subQuestion.setRewrittenQuestion(matcher.replaceAll(
+                    Matcher.quoteReplacement("{{slot}}")));
+            normalizedCount += replaced;
+        }
+        return normalizedCount;
+    }
+
+    private static boolean isDependencyContractValidationError(String validationError) {
+        return VALIDATION_ERROR_INVALID_DEPENDENCY_PLACEHOLDER.equals(validationError)
+                || VALIDATION_ERROR_INVALID_DEPENDENCY_REFERENCE.equals(validationError)
+                || VALIDATION_ERROR_DEPENDENCY_SLOT_MISMATCH.equals(validationError)
+                || VALIDATION_ERROR_SLOT_WITHOUT_DEPENDENCY.equals(validationError);
+    }
+
     private static String inferDependencySlot(SubQuestion upstream) {
         if (upstream == null || StringUtils.isBlank(upstream.getRewrittenQuestion())) {
             return null;
@@ -1103,14 +1157,14 @@ class QueryPlanner {
             }
             String questionWithoutSlot = subQuestion.getRewrittenQuestion().replace("{{slot}}", "");
             if (questionWithoutSlot.contains("{{") || questionWithoutSlot.contains("}}")) {
-                return "invalid dependency placeholder";
+                return VALIDATION_ERROR_INVALID_DEPENDENCY_PLACEHOLDER;
             }
             if (subQuestion.getDependsOn() != null) {
                 if (subQuestion.getDependsOn() < 1
                         || subQuestion.getDependsOn() >= subQuestion.getId()
                         || StringUtils.isBlank(subQuestion.getDependencySlot())
                         || !subQuestion.getRewrittenQuestion().contains("{{slot}}")) {
-                    return "invalid dependency or slot reference";
+                    return VALIDATION_ERROR_INVALID_DEPENDENCY_REFERENCE;
                 }
                 SubQuestion upstream = subQuestions.get(subQuestion.getDependsOn() - 1);
                 DataSetSchema upstreamSchema = candidates.stream()
@@ -1123,11 +1177,11 @@ class QueryPlanner {
                         .map(DataSetCandidateInfo::getDataSetSchema).findFirst().orElse(null);
                 if (!hasCompatibleDependency(upstream, upstreamSchema, subQuestion,
                         dependentSchema)) {
-                    return "dependency slot does not match the upstream and dependent fields";
+                    return VALIDATION_ERROR_DEPENDENCY_SLOT_MISMATCH;
                 }
             } else if (StringUtils.isNotBlank(subQuestion.getDependencySlot())
                     || subQuestion.getRewrittenQuestion().contains("{{slot}}")) {
-                return "slot specified without a dependency";
+                return VALIDATION_ERROR_SLOT_WITHOUT_DEPENDENCY;
             }
             if ("FETCH".equalsIgnoreCase(subQuestion.getRole())) {
                 if (subQuestion.getDependsOn() != null) {
@@ -2113,35 +2167,56 @@ class QueryPlanner {
             ChatLanguageModel model = ModelProvider.getChatModel(boundedModelConfig);
             String decomposeLogTag = isPlannerEnabled(parseContext.getAgent())
                     ? "QUERY_PLANNER:DECOMPOSE" : "QUERY_DECOMPOSE";
-            long startTime = System.currentTimeMillis();
-            Response<AiMessage> response;
-            try {
-                response = model.generate(prompt.toUserMessage());
-            } catch (Exception llmEx) {
-                PipelineTrace.recordLlmCall(decomposeLogTag, queryNLReq.getQueryText(), null,
-                        prompt.text(),
-                        "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
-                                + llmEx.getMessage(),
-                        System.currentTimeMillis() - startTime);
-                throw llmEx;
+            DecompositionAttempt attempt = runDecompositionAttempt(parser, model, prompt,
+                    queryNLReq.getQueryText(), decomposeLogTag, candidates);
+            int attemptCount = 1;
+            boolean repairAttempted = false;
+            int normalizedPlaceholderCount = attempt.normalizedPlaceholderCount;
+            while (attempt.outputAccepted
+                    && isDependencyContractValidationError(attempt.validationError)
+                    && attemptCount <= MAX_DECOMPOSE_DEPENDENCY_REPAIR_ATTEMPTS) {
+                String repairPromptText = buildDependencyRepairPrompt(
+                        prompt.text(), attempt.output, attempt.validationError,
+                        attempt.subQuestions);
+                if (repairPromptText.length() > NL2SQLParser.MAX_DECOMPOSE_PROMPT_LENGTH) {
+                    LOGGER.warn("QUERY_DECOMPOSE dependency repair skipped: prompt exceeds "
+                            + "the input limit");
+                    break;
+                }
+                repairAttempted = true;
+                PipelineTrace.attr("decompositionRepairAttempted", true);
+                LOGGER.warn("QUERY_DECOMPOSE rejected model output: {}; requesting one "
+                        + "dependency-format repair", attempt.validationError);
+                attempt = runDecompositionAttempt(parser, model, Prompt.from(repairPromptText),
+                        queryNLReq.getQueryText(), decomposeLogTag + ":REPAIR", candidates);
+                attemptCount++;
+                normalizedPlaceholderCount += attempt.normalizedPlaceholderCount;
             }
-            String output = response == null || response.content() == null
-                    ? null : response.content().text();
-            KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, decomposeLogTag,
-                    queryNLReq.getQueryText(), prompt.text(), output, startTime);
-            if (output == null || output.length() > NL2SQLParser.MAX_DECOMPOSE_PROMPT_LENGTH) {
-                LOGGER.warn("QUERY_DECOMPOSE rejected model output because it is empty or oversized");
+            if (!attempt.outputAccepted) {
                 return false;
             }
-            List<SubQuestion> subQuestions =
-                    JSON.parseArray(unwrapJsonPayload(output), SubQuestion.class);
-            parser.normalizeSubQuestions(subQuestions);
-            LOGGER.info("QUERY_DECOMPOSE model result count={}",
-                    subQuestions == null ? 0 : subQuestions.size());
-            String validationError = parser.validateSubQuestions(subQuestions, candidates);
+            if (normalizedPlaceholderCount > 0) {
+                PipelineTrace.attr("normalizedDependencyPlaceholders", normalizedPlaceholderCount);
+            }
+            PipelineTrace.attr("decompositionAttemptCount", attemptCount);
+            List<SubQuestion> subQuestions = attempt.subQuestions;
+            String validationError = attempt.validationError;
             if (validationError != null) {
-                LOGGER.warn("QUERY_DECOMPOSE rejected model output: {}", validationError);
+                parseContext.setDecompositionFailureType(
+                        ParseContext.DecompositionFailureType.DECOMPOSE_OUTPUT_VALIDATION_FAILED);
+                parseContext.setDecompositionFailureDetail(validationError);
+                PipelineTrace.status(TraceNode.TraceStatus.FALLBACK);
+                PipelineTrace.attr("decompositionValidationError", validationError);
+                if (repairAttempted) {
+                    PipelineTrace.attr("decompositionRepairSucceeded", false);
+                }
+                PipelineTrace.summary("问题拆解结果校验失败，已停止解析: " + validationError);
+                LOGGER.warn("QUERY_DECOMPOSE rejected model output after {} attempt(s): {}",
+                        attemptCount, validationError);
                 return false;
+            }
+            if (repairAttempted) {
+                PipelineTrace.attr("decompositionRepairSucceeded", true);
             }
             if (!parser.assignRequirementIds(subQuestions, parseContext.getIntentResult())) {
                 LOGGER.warn("QUERY_DECOMPOSE rejected model output: requirementId binding is "
@@ -2203,6 +2278,94 @@ class QueryPlanner {
             LOGGER.warn("QUERY_DECOMPOSE failed; falling back to the existing parser path", e);
             return false;
         }
+    }
+
+    private static final class DecompositionAttempt {
+        private final List<SubQuestion> subQuestions;
+        private final String output;
+        private final String validationError;
+        private final int normalizedPlaceholderCount;
+        private final boolean outputAccepted;
+
+        private DecompositionAttempt(List<SubQuestion> subQuestions, String output,
+                String validationError, int normalizedPlaceholderCount, boolean outputAccepted) {
+            this.subQuestions = subQuestions;
+            this.output = output;
+            this.validationError = validationError;
+            this.normalizedPlaceholderCount = normalizedPlaceholderCount;
+            this.outputAccepted = outputAccepted;
+        }
+    }
+
+    private static DecompositionAttempt runDecompositionAttempt(NL2SQLParser parser,
+            ChatLanguageModel model, Prompt prompt, String queryText, String logTag,
+            List<DataSetCandidateInfo> candidates) {
+        long startTime = System.currentTimeMillis();
+        Response<AiMessage> response;
+        try {
+            response = model.generate(prompt.toUserMessage());
+        } catch (Exception llmEx) {
+            PipelineTrace.recordLlmCall(logTag, queryText, null, prompt.text(),
+                    "EXCEPTION: " + llmEx.getClass().getSimpleName() + ": "
+                            + llmEx.getMessage(),
+                    System.currentTimeMillis() - startTime);
+            throw llmEx;
+        }
+        String output = response == null || response.content() == null
+                ? null : response.content().text();
+        KeyPipelineLogUtils.logTimedCall(PLANNER_LOG, logTag, queryText,
+                prompt.text(), output, startTime);
+        if (output == null || output.length() > NL2SQLParser.MAX_DECOMPOSE_PROMPT_LENGTH) {
+            LOGGER.warn("QUERY_DECOMPOSE rejected model output because it is empty or oversized");
+            return new DecompositionAttempt(null, output, null, 0, false);
+        }
+        List<SubQuestion> subQuestions =
+                JSON.parseArray(unwrapJsonPayload(output), SubQuestion.class);
+        parser.normalizeSubQuestions(subQuestions);
+        int normalizedCount = normalizeDeclaredDependencySlotPlaceholders(subQuestions);
+        LOGGER.info("QUERY_DECOMPOSE model result count={}, normalizedDependencyPlaceholders={}",
+                subQuestions == null ? 0 : subQuestions.size(), normalizedCount);
+        String validationError = parser.validateSubQuestions(subQuestions, candidates);
+        return new DecompositionAttempt(subQuestions, output, validationError,
+                normalizedCount, true);
+    }
+
+    /**
+     * 仅用于修正拆解输出的依赖格式问题。保留原拆解提示和全部业务约束，不做跨业务泛化。
+     */
+    static String buildDependencyRepairPrompt(String originalPrompt, String previousOutput,
+            String validationError, List<SubQuestion> subQuestions) {
+        StringBuilder repairPrompt = new StringBuilder(originalPrompt);
+        repairPrompt.append("\n\n【上一次输出未通过依赖格式校验，请定向修复后重新输出】\n")
+                .append("上一次输出：\n").append(previousOutput).append("\n\n")
+                .append("校验错误：").append(validationError).append("\n");
+        StringBuilder dependencyHints = new StringBuilder();
+        if (subQuestions != null) {
+            for (SubQuestion subQuestion : subQuestions) {
+                if (subQuestion == null || subQuestion.getDependsOn() == null
+                        || StringUtils.isBlank(subQuestion.getDependencySlot())) {
+                    continue;
+                }
+                dependencyHints.append("- 子问题#").append(subQuestion.getId())
+                        .append(" 依赖上游子问题#").append(subQuestion.getDependsOn())
+                        .append(" 的字段「").append(subQuestion.getDependencySlot().trim())
+                        .append("」：上游子问题的 rewrittenQuestion 必须明确写出该字段的标准名，")
+                        .append("本子问题的 rewrittenQuestion 只能使用 {{slot}} 引用。\n");
+            }
+        }
+        if (dependencyHints.length() > 0) {
+            repairPrompt.append("需要保持一致的依赖字段：\n").append(dependencyHints);
+        }
+        repairPrompt.append("修复规则：\n")
+                .append("1. 有 dependsOn 的子问题只能使用 {{slot}} 作为依赖占位符，"
+                        + "禁止把字段名写进花括号，例如 用户名{{用户名}} 应改为 用户名{{slot}}。\n")
+                .append("2. 上游子问题的 rewrittenQuestion 必须明确提及 dependencySlot 对应的"
+                        + "真实标准字段名，不能仅用更宽泛的自然语言称呼代替；"
+                        + "dependencySlot 保持为候选 Schema 中的真实字段名。\n")
+                .append("3. 不得改动或删除子问题，不得新增子问题；保持 id、requirementId、dataSetId、"
+                        + "dependsOn、dependencySlot 以及原问题的指标、时间、筛选条件、粒度不变。\n")
+                .append("只输出修复后的完整 JSON 数组，不要输出解释、Markdown 或数组以外的内容。");
+        return repairPrompt.toString();
     }
 
     static boolean executeIntentAnalysis(NL2SQLParser parser, ParseContext parseContext) {

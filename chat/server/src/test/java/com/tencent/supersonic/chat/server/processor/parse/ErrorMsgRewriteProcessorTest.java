@@ -51,4 +51,17 @@ class ErrorMsgRewriteProcessorTest {
                 .map(ChatApp::getPrompt).orElse("");
         assertTrue(prompt.contains("NEVER invent dataset"));
     }
+
+    @Test
+    void skipsRewritingOnlyWhenDeterministicFailureMessageWasPreserved() {
+        ErrorMsgRewriteProcessor processor = new ErrorMsgRewriteProcessor();
+        ParseContext normalFailure = buildContext(IntentDecision.BizStatus.NONE,
+                "SQL parse failed", true);
+        assertTrue(processor.accept(normalFailure));
+
+        ParseContext validationFailure = buildContext(IntentDecision.BizStatus.NONE,
+                "已识别到可查询的数据，但多步骤查询计划未通过一致性校验。", true);
+        validationFailure.setSkipErrorRewrite(true);
+        assertFalse(processor.accept(validationFailure));
+    }
 }

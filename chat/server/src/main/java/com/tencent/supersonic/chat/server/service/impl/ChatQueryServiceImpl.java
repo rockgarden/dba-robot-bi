@@ -1632,14 +1632,26 @@ public class ChatQueryServiceImpl implements ChatQueryService {
                 related.setErrorMsg("Dependency returned multiple rows; a single value is required");
                 return related;
             }
-            String slotValue = extractDependencySlot(upstreamResult,
+            DependencySlotMatch slotMatch = resolveDependencySlot(upstreamResult,
                     subQuestion.getDependencySlot());
+            String slotValue = slotMatch.value;
             PipelineTrace.attr("dependencySlot#" + subQuestion.getId(), slotValue);
+            if (slotMatch.failureMessage != null) {
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                related.setErrorMsg(slotMatch.failureMessage);
+                return related;
+            }
             if (StringUtils.isBlank(slotValue)
                     || slotValue.length() > MAX_DEPENDENCY_SLOT_LENGTH) {
-                related.setQueryState(QueryState.EMPTY);
-                related.setDecompositionStatus("SKIPPED");
-                related.setErrorMsg("Dependency slot value is empty or oversized");
+                related.setQueryState(QueryState.INVALID);
+                related.setDecompositionStatus("FAILED");
+                String slotLabel = StringUtils.defaultIfBlank(
+                        StringUtils.trim(subQuestion.getDependencySlot()), "未命名字段");
+                related.setErrorMsg(StringUtils.isBlank(slotValue)
+                        ? "依赖字段「" + slotLabel + "」的上游结果值为空，未执行后续查询。"
+                        : "依赖字段「" + slotLabel
+                                + "」的上游结果值超过安全长度限制，未执行后续查询。");
                 return related;
             }
             String expandedQuestion =
@@ -1742,40 +1754,142 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     }
 
     String extractDependencySlot(QueryResult result, String dependencySlot) {
+        return resolveDependencySlot(result, dependencySlot).value;
+    }
+
+    /**
+     * Resolves a dependency value from the single upstream result row. A dependency slot may use
+     * either the result row key (the physical/semantic column label) or the display name exposed by
+     * the upstream {@link QueryColumn} metadata. The display name is only used to locate its
+     * corresponding row key, never as a reason to read an unrelated column.
+     */
+    private DependencySlotMatch resolveDependencySlot(QueryResult result, String dependencySlot) {
         if (CollectionUtils.isEmpty(result.getQueryResults())) {
-            return null;
+            return DependencySlotMatch.failure(
+                    "上游查询未返回可用于依赖字段取值的查询结果，未执行后续查询。");
         }
         if (result.getQueryResults().size() > 1) {
-            return null;
+            return DependencySlotMatch.failure(
+                    "Dependency returned multiple rows; a single value is required");
         }
         Map<String, Object> firstRow = result.getQueryResults().get(0);
+        String requestedSlot = StringUtils.trim(dependencySlot);
         if (firstRow == null || firstRow.isEmpty()) {
-            return null;
+            return DependencySlotMatch.failure(StringUtils.isBlank(requestedSlot)
+                    ? "上游查询结果中没有可用于依赖取值的字段，未执行后续查询。"
+                    : "上游查询结果中未找到依赖字段「" + requestedSlot + "」，未执行后续查询。");
         }
-        if (StringUtils.isNotBlank(dependencySlot)) {
-            for (Map.Entry<String, Object> entry : firstRow.entrySet()) {
-                if (dependencySlot.equalsIgnoreCase(entry.getKey())) {
-                    return entry.getValue() == null ? null : String.valueOf(entry.getValue());
-                }
+        if (StringUtils.isBlank(requestedSlot)) {
+            Object firstValue = firstRow.values().iterator().next();
+            return firstValue == null
+                    ? DependencySlotMatch.failure("上游查询返回的依赖值为空，未执行后续查询。")
+                    : DependencySlotMatch.success(String.valueOf(firstValue));
+        }
+        for (Map.Entry<String, Object> entry : firstRow.entrySet()) {
+            if (requestedSlot.equalsIgnoreCase(entry.getKey())) {
+                return slotValueMatch(entry.getValue(), requestedSlot);
             }
-            String normalizedSlot = normalizeDependencyColumn(dependencySlot);
+        }
+        String normalizedSlot = normalizeDependencyColumn(requestedSlot);
+        if (StringUtils.isNotBlank(normalizedSlot)) {
             for (Map.Entry<String, Object> entry : firstRow.entrySet()) {
                 if (normalizedSlot.equals(normalizeDependencyColumn(entry.getKey()))) {
-                    return entry.getValue() == null ? null : String.valueOf(entry.getValue());
+                    return slotValueMatch(entry.getValue(), requestedSlot);
                 }
             }
-            if ("page".equals(normalizedSlot) || "页面".equals(normalizedSlot)) {
-                for (Map.Entry<String, Object> entry : firstRow.entrySet()) {
-                    String normalizedKey = normalizeDependencyColumn(entry.getKey());
-                    if (normalizedKey.contains("页面") || normalizedKey.contains("page")) {
-                        return entry.getValue() == null ? null : String.valueOf(entry.getValue());
-                    }
-                }
-            }
-            return null;
         }
-        Object firstValue = firstRow.values().iterator().next();
-        return firstValue == null ? null : String.valueOf(firstValue);
+        List<String> metadataRowKeys = findDependencyRowKeysByColumnMetadata(
+                firstRow, result.getQueryColumns(), requestedSlot, normalizedSlot);
+        if (metadataRowKeys.size() > 1) {
+            return DependencySlotMatch.failure("依赖字段「" + requestedSlot
+                    + "」匹配到多个上游结果列，无法确定取值，未执行后续查询。");
+        }
+        if (metadataRowKeys.size() == 1) {
+            return slotValueMatch(firstRow.get(metadataRowKeys.get(0)), requestedSlot);
+        }
+        if ("page".equals(normalizedSlot) || "页面".equals(normalizedSlot)) {
+            for (Map.Entry<String, Object> entry : firstRow.entrySet()) {
+                String normalizedKey = normalizeDependencyColumn(entry.getKey());
+                if (normalizedKey.contains("页面") || normalizedKey.contains("page")) {
+                    return slotValueMatch(entry.getValue(), requestedSlot);
+                }
+            }
+        }
+        return DependencySlotMatch.failure(
+                "上游查询结果中未找到依赖字段「" + requestedSlot + "」，未执行后续查询。");
+    }
+
+    private List<String> findDependencyRowKeysByColumnMetadata(Map<String, Object> firstRow,
+            List<QueryColumn> queryColumns, String requestedSlot, String normalizedSlot) {
+        if (CollectionUtils.isEmpty(queryColumns)) {
+            return Collections.emptyList();
+        }
+        Set<String> rowKeys = new LinkedHashSet<>();
+        for (QueryColumn column : queryColumns) {
+            if (column == null || StringUtils.isBlank(column.getBizName())
+                    || !matchesDependencyColumn(requestedSlot, normalizedSlot, column)) {
+                continue;
+            }
+            String rowKey = findRowKey(firstRow, column.getBizName());
+            if (rowKey != null) {
+                rowKeys.add(rowKey);
+            }
+        }
+        return new ArrayList<>(rowKeys);
+    }
+
+    private boolean matchesDependencyColumn(String requestedSlot, String normalizedSlot,
+            QueryColumn column) {
+        if (StringUtils.equalsIgnoreCase(requestedSlot, StringUtils.trim(column.getName()))
+                || StringUtils.equalsIgnoreCase(requestedSlot,
+                        StringUtils.trim(column.getBizName()))
+                || StringUtils.equalsIgnoreCase(requestedSlot,
+                        StringUtils.trim(column.getNameEn()))) {
+            return true;
+        }
+        if (StringUtils.isBlank(normalizedSlot)) {
+            return false;
+        }
+        return normalizedSlot.equals(normalizeDependencyColumn(column.getName()))
+                || normalizedSlot.equals(normalizeDependencyColumn(column.getBizName()))
+                || normalizedSlot.equals(normalizeDependencyColumn(column.getNameEn()));
+    }
+
+    private String findRowKey(Map<String, Object> firstRow, String columnBizName) {
+        if (firstRow.containsKey(columnBizName)) {
+            return columnBizName;
+        }
+        for (String rowKey : firstRow.keySet()) {
+            if (StringUtils.equalsIgnoreCase(columnBizName, rowKey)) {
+                return rowKey;
+            }
+        }
+        return null;
+    }
+
+    private DependencySlotMatch slotValueMatch(Object value, String dependencySlot) {
+        return value == null
+                ? DependencySlotMatch.failure("依赖字段「" + dependencySlot
+                        + "」的上游结果值为空，未执行后续查询。")
+                : DependencySlotMatch.success(String.valueOf(value));
+    }
+
+    private static final class DependencySlotMatch {
+        private final String value;
+        private final String failureMessage;
+
+        private DependencySlotMatch(String value, String failureMessage) {
+            this.value = value;
+            this.failureMessage = failureMessage;
+        }
+
+        private static DependencySlotMatch success(String value) {
+            return new DependencySlotMatch(value, null);
+        }
+
+        private static DependencySlotMatch failure(String failureMessage) {
+            return new DependencySlotMatch(null, failureMessage);
+        }
     }
 
     private boolean isSubQuestionCompleted(List<QueryResult> results, Integer subQuestionId) {

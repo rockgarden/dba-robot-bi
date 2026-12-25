@@ -339,6 +339,20 @@ public class NL2SQLParser implements ChatQueryParser {
       }
       if (!parsed) {
           if (hasUnresolvedRequirementCoverage(parseContext)) {
+              if (hasDecomposeOutputValidationFailure(parseContext)) {
+                  parseContext.setDecompositionWarning(
+                          "多步骤查询计划未通过一致性校验，已停止解析，未执行查询。");
+                  parseContext.getResponse().setDecompositionWarning(
+                          parseContext.getDecompositionWarning());
+                  parseContext.getResponse().setDecompositionUncertain(true);
+                  parseContext.getResponse().setState(ParseResp.ParseState.FAILED);
+                  parseContext.getResponse().setDecompositionStatus("FAILED");
+                  parseContext.getResponse().setErrorMsg(
+                          "已识别到可查询的数据，但多步骤查询计划未通过一致性校验，"
+                                  + "系统未执行查询以避免结果不完整。请重试或简化问题。");
+                  parseContext.setSkipErrorRewrite(true);
+                  return;
+              }
               parseContext.setDecompositionWarning(
                       "部分需求未完成数据集路由或覆盖确认，已停止解析，未执行不完整查询。");
               parseContext.getResponse().setDecompositionWarning(
@@ -387,6 +401,25 @@ public class NL2SQLParser implements ChatQueryParser {
               }
           }
       }
+    }
+
+    /**
+     * 仅在真实覆盖状态全部为 SUPPORTED，且失败来自拆解输出校验时，使用准确的计划校验失败提示。
+     * 存在真实覆盖缺口时仍沿用原有覆盖失败分类，避免掩盖路由问题。
+     */
+    private static boolean hasDecomposeOutputValidationFailure(ParseContext parseContext) {
+        if (parseContext.getDecompositionFailureType()
+                != ParseContext.DecompositionFailureType.DECOMPOSE_OUTPUT_VALIDATION_FAILED) {
+            return false;
+        }
+        IntentDecision.IntentAnalysisResult intentResult = parseContext.getIntentResult();
+        return intentResult != null
+                && intentResult.getIntent() == IntentDecision.IntentType.DATA_QUERY
+                && CollectionUtils.isNotEmpty(intentResult.getRequirements())
+                && CollectionUtils.isNotEmpty(intentResult.getCoverages())
+                && intentResult.getCoverages().stream().allMatch(coverage ->
+                        coverage != null
+                                && coverage.getState() == IntentDecision.CoverageState.SUPPORTED);
     }
 
     static boolean hasUnresolvedRequirementCoverage(ParseContext parseContext) {

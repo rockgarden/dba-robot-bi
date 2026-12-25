@@ -53,6 +53,11 @@ public class ErrorMsgRewriteProcessor implements ParseResultProcessor {
         if (parseContext.getResponse().isShortCircuit()) {
             return false;
         }
+        // 拆解输出校验失败已有确定性、准确的原因文案，交由模型改写可能误报为“无匹配数据集”。
+        // 只跳过当前请求的改写，不影响其他失败的原有改写路径。
+        if (parseContext.isSkipErrorRewrite()) {
+            return false;
+        }
         ChatApp chatApp = parseContext.getAgent().getChatAppConfig().get(APP_KEY);
         return StringUtils.isNotBlank(parseContext.getResponse().getErrorMsg())
                 && Objects.nonNull(chatApp) && chatApp.isEnable();

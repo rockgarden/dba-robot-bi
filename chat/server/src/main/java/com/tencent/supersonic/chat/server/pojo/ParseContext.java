@@ -23,6 +23,17 @@ public class ParseContext {
     private Agent agent;
     private boolean isAgentEnabled;
     private String decompositionWarning;
+    /** 拆解输出校验失败时的内部类型，仅用于区分失败原因与用户文案，不进入对外协议。 */
+    private DecompositionFailureType decompositionFailureType;
+    /** 拆解输出校验失败的内部诊断，仅用于日志与 Trace，不直接展示给用户。 */
+    private String decompositionFailureDetail;
+    /** 已生成确定性失败文案时禁止模型改写，避免异常提示偏离真实原因。 */
+    private boolean skipErrorRewrite;
+
+    public enum DecompositionFailureType {
+        DECOMPOSE_OUTPUT_VALIDATION_FAILED
+    }
+
     /** INTENT_ANALYSIS 意图分析结果（旁路或拦截依据） */
     private IntentDecision.IntentAnalysisResult intentResult;
     /** 意图节点产出的候选映射快照（供后续 tryDecompose 复用，避免重复调用数据集召回） */

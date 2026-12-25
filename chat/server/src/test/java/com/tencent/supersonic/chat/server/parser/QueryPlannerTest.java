@@ -1721,4 +1721,65 @@ class QueryPlannerTest {
         String wrapped = "<think>先拆解两个独立问题</think>\n```json\n[{\"id\":1}]\n```";
         assertEquals("[{\"id\":1}]", QueryPlanner.unwrapJsonPayload(wrapped));
     }
+
+    @Test
+    void normalizesOnlyExactDeclaredDependencySlotPlaceholders() {
+        SubQuestion upstream = new SubQuestion();
+        upstream.setId(1);
+        upstream.setRewrittenQuestion("近30天访问次数最多的用户是谁？");
+        SubQuestion dependent = new SubQuestion();
+        dependent.setId(2);
+        dependent.setDependsOn(1);
+        dependent.setDependencySlot("用户名");
+        dependent.setRewrittenQuestion("用户{{用户名}}在近30天访问次数最多的页面是哪个？");
+
+        assertEquals(1, QueryPlanner.normalizeDeclaredDependencySlotPlaceholders(
+                Arrays.asList(upstream, dependent)));
+        assertEquals("用户{{slot}}在近30天访问次数最多的页面是哪个？",
+                dependent.getRewrittenQuestion());
+        assertEquals("用户名", dependent.getDependencySlot());
+
+        SubQuestion mismatched = new SubQuestion();
+        mismatched.setId(2);
+        mismatched.setDependsOn(1);
+        mismatched.setDependencySlot("页面");
+        mismatched.setRewrittenQuestion("统计页面{{用户名}}对应的访问次数");
+        assertEquals(0, QueryPlanner.normalizeDeclaredDependencySlotPlaceholders(
+                Arrays.asList(upstream, mismatched)));
+        assertEquals("统计页面{{用户名}}对应的访问次数", mismatched.getRewrittenQuestion());
+
+        SubQuestion orphan = new SubQuestion();
+        orphan.setId(2);
+        orphan.setDependencySlot("用户名");
+        orphan.setRewrittenQuestion("用户{{用户名}}的访问次数");
+        assertEquals(0, QueryPlanner.normalizeDeclaredDependencySlotPlaceholders(
+                Arrays.asList(upstream, orphan)));
+        assertEquals("用户{{用户名}}的访问次数", orphan.getRewrittenQuestion());
+    }
+
+    @Test
+    void dependencyRepairPromptCarriesRealSlotAndPreservesBusinessConstraints() {
+        SubQuestion upstream = new SubQuestion();
+        upstream.setId(1);
+        upstream.setRewrittenQuestion("近30天访问次数最多的用户是谁？");
+        SubQuestion dependent = new SubQuestion();
+        dependent.setId(2);
+        dependent.setDependsOn(1);
+        dependent.setDependencySlot("用户名");
+        dependent.setRewrittenQuestion("用户{{slot}}在近30天访问次数最多的页面是哪个？");
+        String prompt = QueryPlanner.buildDependencyRepairPrompt(
+                "original-prompt", "[{\"id\":1},{\"id\":2}]",
+                "dependency slot does not match the upstream and dependent fields",
+                Arrays.asList(upstream, dependent));
+
+        assertTrue(prompt.startsWith("original-prompt"));
+        assertTrue(prompt.contains("上一次输出"));
+        assertTrue(prompt.contains("dependency slot does not match"));
+        assertTrue(prompt.contains("子问题#2"));
+        assertTrue(prompt.contains("上游子问题#1"));
+        assertTrue(prompt.contains("「用户名」"));
+        assertTrue(prompt.contains("{{slot}}"));
+        assertTrue(prompt.contains("不得新增子问题"));
+        assertTrue(prompt.contains("筛选条件"));
+    }
 }

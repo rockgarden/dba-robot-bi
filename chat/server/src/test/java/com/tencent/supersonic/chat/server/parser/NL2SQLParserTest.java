@@ -16,6 +16,9 @@ import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.enums.FilterOperatorEnum;
 import com.tencent.supersonic.common.service.impl.ExemplarServiceImpl;
+import com.tencent.supersonic.common.trace.PipelineTrace;
+import com.tencent.supersonic.common.trace.PipelineTraceContext;
+import com.tencent.supersonic.common.trace.TraceNode;
 import com.tencent.supersonic.common.util.ContextUtils;
 import com.tencent.supersonic.common.util.KeyPipelineLogUtils;
 import com.tencent.supersonic.headless.api.pojo.DataSetCandidateInfo;
@@ -52,6 +55,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -3684,5 +3688,267 @@ class NL2SQLParserTest {
 
         parseContext.setDecompositionWarning("多数据集拆解未完成，已使用原有解析；请确认结果是否覆盖完整问题。");
         assertTrue(NL2SQLParser.hasUnresolvedRequirementCoverage(parseContext));
+    }
+
+    @Test
+    void dependencyRepairNormalizesExactSlotThenRepairsUpstreamFieldNameOnce() {
+        String question = "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？";
+        ChatLayerService chatLayerService = mock(ChatLayerService.class);
+        ParseContext context = dependencyRepairContext(question, chatLayerService);
+
+        String invalid = "[{\"id\":1,\"requirementId\":1,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"近30天访问次数最多的用户是谁？\","
+                + "\"dependsOn\":null,\"dependencySlot\":null},"
+                + "{\"id\":2,\"requirementId\":2,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"用户{{用户名}}在近30天访问次数最多的页面是哪个？\","
+                + "\"dependsOn\":1,\"dependencySlot\":\"用户名\"}]";
+        String repaired = "[{\"id\":1,\"requirementId\":1,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"近30天访问次数最多的用户名是谁？\","
+                + "\"dependsOn\":null,\"dependencySlot\":null},"
+                + "{\"id\":2,\"requirementId\":2,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"用户{{slot}}在近30天访问次数最多的页面是哪个？\","
+                + "\"dependsOn\":1,\"dependencySlot\":\"用户名\"}]";
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(UserMessage.class))).thenReturn(
+                Response.from(AiMessage.from("{\"needs_decompose\":true,"
+                        + "\"reason\":\"先查用户，再查该用户的页面\"}")),
+                Response.from(AiMessage.from(invalid)),
+                Response.from(AiMessage.from(repaired)));
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class);
+                MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                PipelineTraceContext.SessionScope trace = PipelineTrace.open(
+                        "PLANNING", "拆解依赖修复成功", true)) {
+            beans.when(() -> ContextUtils.getBean(ChatLayerService.class))
+                    .thenReturn(chatLayerService);
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+
+            assertTrue(QueryPlanner.executeDecomposition(parser, context));
+
+            ArgumentCaptor<UserMessage> prompts = ArgumentCaptor.forClass(UserMessage.class);
+            verify(model, times(3)).generate(prompts.capture());
+            String repairPrompt = prompts.getAllValues().get(2).singleText();
+            assertTrue(repairPrompt.contains("上一次输出未通过依赖格式校验"));
+            assertTrue(repairPrompt.contains("dependency slot does not match the upstream "
+                    + "and dependent fields"));
+            assertTrue(repairPrompt.contains("「用户名」"));
+            assertTrue(repairPrompt.contains("只输出修复后的完整 JSON 数组"));
+
+            List<SubQuestion> planned = context.getPlannedSubQuestions();
+            assertNotNull(planned);
+            assertEquals(2, planned.size());
+            assertTrue(planned.get(0).getRewrittenQuestion().contains("用户名"));
+            assertEquals("用户{{slot}}在近30天访问次数最多的页面是哪个？",
+                    planned.get(1).getRewrittenQuestion());
+            assertEquals(Integer.valueOf(1), planned.get(1).getDependsOn());
+            assertEquals("用户名", planned.get(1).getDependencySlot());
+            assertTrue(planned.get(0).getPendingSubQuestions().contains(planned.get(1)));
+            assertNull(context.getDecompositionWarning());
+            assertNull(context.getDecompositionFailureType());
+
+            TraceNode traceNode = trace.finish();
+            assertEquals(TraceNode.TraceStatus.SUCCESS, traceNode.getStatus());
+            assertEquals(2, traceNode.getAttrs().get("decompositionAttemptCount"));
+            assertEquals(1, traceNode.getAttrs().get("normalizedDependencyPlaceholders"));
+            assertEquals(Boolean.TRUE, traceNode.getAttrs().get("decompositionRepairAttempted"));
+            assertEquals(Boolean.TRUE, traceNode.getAttrs().get("decompositionRepairSucceeded"));
+        }
+    }
+
+    @Test
+    void dependencyRepairIsBoundedToOneRetryAndLeavesContextFailClosed() {
+        String question = "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？";
+        ChatLayerService chatLayerService = mock(ChatLayerService.class);
+        ParseContext context = dependencyRepairContext(question, chatLayerService);
+
+        String placeholderOnlyFixed = "[{\"id\":1,\"requirementId\":1,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"近30天访问次数最多的用户是谁？\","
+                + "\"dependsOn\":null,\"dependencySlot\":null},"
+                + "{\"id\":2,\"requirementId\":2,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"用户{{slot}}在近30天访问次数最多的页面是哪个？\","
+                + "\"dependsOn\":1,\"dependencySlot\":\"用户名\"}]";
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(UserMessage.class))).thenReturn(
+                Response.from(AiMessage.from("{\"needs_decompose\":true}")),
+                Response.from(AiMessage.from(placeholderOnlyFixed)),
+                Response.from(AiMessage.from(placeholderOnlyFixed)));
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class);
+                MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class);
+                PipelineTraceContext.SessionScope trace = PipelineTrace.open(
+                        "PLANNING", "拆解依赖修复失败", true)) {
+            beans.when(() -> ContextUtils.getBean(ChatLayerService.class))
+                    .thenReturn(chatLayerService);
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+
+            assertFalse(QueryPlanner.executeDecomposition(parser, context));
+
+            verify(model, times(3)).generate(any(UserMessage.class));
+            assertEquals(ParseContext.DecompositionFailureType
+                            .DECOMPOSE_OUTPUT_VALIDATION_FAILED,
+                    context.getDecompositionFailureType());
+            assertEquals("dependency slot does not match the upstream and dependent fields",
+                    context.getDecompositionFailureDetail());
+            assertNotNull(context.getDecompositionWarning());
+            assertNull(context.getPlannedSubQuestions());
+
+            TraceNode traceNode = trace.finish();
+            assertEquals(TraceNode.TraceStatus.FALLBACK, traceNode.getStatus());
+            assertEquals(2, traceNode.getAttrs().get("decompositionAttemptCount"));
+            assertEquals(Boolean.TRUE, traceNode.getAttrs().get("decompositionRepairAttempted"));
+            assertEquals(Boolean.FALSE, traceNode.getAttrs().get("decompositionRepairSucceeded"));
+            assertEquals("dependency slot does not match the upstream and dependent fields",
+                    traceNode.getAttrs().get("decompositionValidationError"));
+        }
+    }
+
+    @Test
+    void decomposeOutputValidationFailureShowsAccurateReasonInsteadOfCoverageOrNoMatch() {
+        String question = "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？";
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText(question).build(), new ChatParseResp(31L));
+        context.setIntentResult(twoSupportedRequirementsIntent());
+        context.setDecompositionWarning("多数据集拆解未完成，已使用原有解析；请确认结果是否覆盖完整问题。");
+        context.setDecompositionFailureType(
+                ParseContext.DecompositionFailureType.DECOMPOSE_OUTPUT_VALIDATION_FAILED);
+        context.setDecompositionFailureDetail(
+                "dependency slot does not match the upstream and dependent fields");
+
+        parser.parse(context);
+
+        assertEquals(ParseResp.ParseState.FAILED, context.getResponse().getState());
+        assertEquals("多步骤查询计划未通过一致性校验，已停止解析，未执行查询。",
+                context.getResponse().getDecompositionWarning());
+        assertEquals("已识别到可查询的数据，但多步骤查询计划未通过一致性校验，"
+                        + "系统未执行查询以避免结果不完整。请重试或简化问题。",
+                context.getResponse().getErrorMsg());
+        assertEquals("FAILED", context.getResponse().getDecompositionStatus());
+        assertTrue(context.getResponse().isDecompositionUncertain());
+        assertTrue(context.isSkipErrorRewrite());
+        assertTrue(context.getResponse().getSelectedParses().isEmpty());
+    }
+
+    @Test
+    void decomposeValidationFailureDoesNotOverrideRealCoverageFailures() {
+        String question = "利润和访问次数分别是多少？";
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText(question).build(), new ChatParseResp(32L));
+        IntentDecision.IntentAnalysisResult intent = twoSupportedRequirementsIntent();
+        intent.getCoverages().get(1).setState(IntentDecision.CoverageState.UNCERTAIN);
+        context.setIntentResult(intent);
+        context.setDecompositionWarning("多数据集拆解未完成，已使用原有解析；请确认结果是否覆盖完整问题。");
+        context.setDecompositionFailureType(
+                ParseContext.DecompositionFailureType.DECOMPOSE_OUTPUT_VALIDATION_FAILED);
+
+        parser.parse(context);
+
+        assertEquals("部分需求未完成数据集路由或覆盖确认，无法安全生成不完整查询；请重试或补充问题范围。",
+                context.getResponse().getErrorMsg());
+        assertFalse(context.isSkipErrorRewrite());
+    }
+
+    @Test
+    void nonDependencyValidationFailureDoesNotTriggerRepair() {
+        String question = "近30天访问次数最多的用户是谁？他访问最多的是哪个页面？";
+        ChatLayerService chatLayerService = mock(ChatLayerService.class);
+        ParseContext context = dependencyRepairContext(question, chatLayerService);
+        String duplicate = "[{\"id\":1,\"requirementId\":1,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"近30天访问次数最多的用户是谁？\"},"
+                + "{\"id\":2,\"requirementId\":2,\"dataSetId\":1,"
+                + "\"rewrittenQuestion\":\"近30天访问次数最多的用户是谁？\"}]";
+        ChatLanguageModel model = mock(ChatLanguageModel.class);
+        when(model.generate(any(UserMessage.class))).thenReturn(
+                Response.from(AiMessage.from("{\"needs_decompose\":true}")),
+                Response.from(AiMessage.from(duplicate)));
+
+        try (MockedStatic<ContextUtils> beans = mockStatic(ContextUtils.class);
+                MockedStatic<ModelProvider> provider = mockStatic(ModelProvider.class)) {
+            beans.when(() -> ContextUtils.getBean(ChatLayerService.class))
+                    .thenReturn(chatLayerService);
+            provider.when(() -> ModelProvider.getChatModel(any(ChatModelConfig.class)))
+                    .thenReturn(model);
+
+            assertFalse(QueryPlanner.executeDecomposition(parser, context));
+
+            verify(model, times(2)).generate(any(UserMessage.class));
+            assertEquals("duplicate subquestion", context.getDecompositionFailureDetail());
+            assertEquals(ParseContext.DecompositionFailureType
+                            .DECOMPOSE_OUTPUT_VALIDATION_FAILED,
+                    context.getDecompositionFailureType());
+        }
+    }
+
+    private ParseContext dependencyRepairContext(String question,
+            ChatLayerService chatLayerService) {
+        ChatModelConfig config = ChatModelConfig.builder().provider("OPEN_AI")
+                .baseUrl("http://localhost").modelName("gpt-test").timeOut(15L).build();
+        ChatApp plannerApp = ChatApp.builder().enable(true).chatModelId(1)
+                .chatModelConfig(config).build();
+        ChatApp decomposeApp = ChatApp.builder().enable(true).chatModelId(1)
+                .chatModelConfig(config).build();
+        Map<String, ChatApp> apps = new HashMap<>();
+        apps.put(NL2SQLParser.APP_KEY_QUERY_PLANNER, plannerApp);
+        apps.put(NL2SQLParser.APP_KEY_QUERY_DECOMPOSE, decomposeApp);
+        Agent agent = new Agent();
+        agent.setId(4);
+        agent.setToolConfig("{\"tools\":[{\"type\":\"DATASET\",\"dataSetIds\":[1]}]}");
+        agent.setChatAppConfig(apps);
+
+        ParseContext context = new ParseContext(
+                ChatParseReq.builder().queryText(question).chatId(31).queryId(31L).build(),
+                new ChatParseResp(31L));
+        context.setAgent(agent);
+        context.setAgentEnabled(true);
+        context.setCollectSubQuestions(true);
+        context.setSkipRewriteMultiTurn(true);
+        context.setIntentResult(twoSupportedRequirementsIntent());
+
+        DataSetSchema schema = new DataSetSchema();
+        schema.setDataSet(SchemaElement.builder().id(1L).dataSetId(1L)
+                .name("超音数数据集").build());
+        schema.setMetrics(new HashSet<>(Collections.singletonList(
+                SchemaElement.builder().name("访问次数").bizName("pv").build())));
+        schema.setDimensions(new HashSet<>(Arrays.asList(
+                SchemaElement.builder().name("用户名").bizName("user_name").build(),
+                SchemaElement.builder().name("页面").bizName("page").build(),
+                SchemaElement.builder().name("数据日期").bizName("imp_date").build())));
+        DataSetCandidateInfo candidate = new DataSetCandidateInfo();
+        candidate.setDataSetId(1L);
+        candidate.setDataSetName("超音数数据集");
+        candidate.setScore(95.0);
+        candidate.setDataSetSchema(schema);
+        MapResp mapResp = new MapResp(question, new SchemaMapInfo(),
+                Collections.singletonList(candidate));
+        context.cacheIntentMap(mapResp, question, Collections.singleton(1L));
+        when(chatLayerService.map(any(QueryNLReq.class))).thenReturn(mapResp);
+        return context;
+    }
+
+    private IntentDecision.IntentAnalysisResult twoSupportedRequirementsIntent() {
+        IntentDecision.IntentAnalysisResult intent = new IntentDecision.IntentAnalysisResult();
+        intent.setIntent(IntentDecision.IntentType.DATA_QUERY);
+        IntentDecision.Requirement first = new IntentDecision.Requirement();
+        first.setId(1);
+        first.setSource("近30天访问次数最多的用户是谁");
+        first.setDescription("查询近30天内访问次数最多的用户");
+        IntentDecision.Requirement second = new IntentDecision.Requirement();
+        second.setId(2);
+        second.setSource("他访问最多的是哪个页面");
+        second.setDescription("查询该用户访问次数最多的页面");
+        intent.setRequirements(Arrays.asList(first, second));
+        IntentDecision.RequirementCoverage firstCoverage =
+                new IntentDecision.RequirementCoverage();
+        firstCoverage.setRequirementId(1);
+        firstCoverage.setState(IntentDecision.CoverageState.SUPPORTED);
+        firstCoverage.setSupportedDataSetIds(Collections.singletonList(1L));
+        IntentDecision.RequirementCoverage secondCoverage =
+                new IntentDecision.RequirementCoverage();
+        secondCoverage.setRequirementId(2);
+        secondCoverage.setState(IntentDecision.CoverageState.SUPPORTED);
+        secondCoverage.setSupportedDataSetIds(Collections.singletonList(1L));
+        intent.setCoverages(Arrays.asList(firstCoverage, secondCoverage));
+        return intent;
     }
 }

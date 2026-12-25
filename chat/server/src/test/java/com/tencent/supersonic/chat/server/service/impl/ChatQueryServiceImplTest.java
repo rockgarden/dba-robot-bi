@@ -21,10 +21,12 @@ import com.tencent.supersonic.chat.server.persistence.repository.impl.ChatQueryR
 import com.tencent.supersonic.chat.server.pojo.ChatContext;
 import com.tencent.supersonic.chat.server.pojo.ParseContext;
 import com.tencent.supersonic.chat.server.parser.ChatQueryParser;
+import com.tencent.supersonic.chat.server.parser.RequirementOutcomeResolver;
 import com.tencent.supersonic.chat.server.processor.parse.QueryRecommendProcessor;
 import com.tencent.supersonic.chat.server.service.AgentService;
 import com.tencent.supersonic.chat.server.service.ChatContextService;
 import com.tencent.supersonic.chat.server.service.ChatManageService;
+import com.tencent.supersonic.common.pojo.QueryColumn;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.DateConf;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
@@ -192,6 +194,36 @@ class ChatQueryServiceImplTest {
 
         assertEquals("搜索页", service.extractDependencySlot(result, "页面"));
         assertEquals("搜索页", service.extractDependencySlot(result, "page"));
+    }
+
+    @Test
+    void extractsDependencySlotByDisplayNameFromQueryColumns() {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("user_name", "john");
+        row.put("访问次数", 101);
+        QueryColumn userColumn = new QueryColumn("user_name", "VARCHAR");
+        userColumn.setName("用户名");
+        QueryResult result = result(row);
+        result.setQueryColumns(Collections.singletonList(userColumn));
+
+        assertEquals("john", service.extractDependencySlot(result, "用户名"));
+        assertEquals("john", service.extractDependencySlot(result, "user_name"));
+        assertNull(service.extractDependencySlot(result, "部门"));
+    }
+
+    @Test
+    void rejectsAmbiguousDisplayNamesInsteadOfChoosingAnUnrelatedValue() {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("user_name", "john");
+        row.put("username", "alice");
+        QueryColumn firstColumn = new QueryColumn("user_name", "VARCHAR");
+        firstColumn.setName("用户名");
+        QueryColumn secondColumn = new QueryColumn("username", "VARCHAR");
+        secondColumn.setName("用户名");
+        QueryResult result = result(row);
+        result.setQueryColumns(Arrays.asList(firstColumn, secondColumn));
+
+        assertNull(service.extractDependencySlot(result, "用户名"));
     }
 
     @Test
@@ -876,6 +908,36 @@ class ChatQueryServiceImplTest {
     }
 
     @Test
+    void missingDependencyColumnFailsWithSpecificReasonInsteadOfWaiting() {
+        SemanticParseInfo parse = parse(1, 1, 10L);
+        SubQuestion dependent = dependentQuestion();
+        dependent.setDependencySlot("用户名");
+        dependent.setRewrittenQuestion("用户{{slot}}访问最多的页面是哪个？");
+        parse.getProperties().put("pendingSubQuestions", Collections.singletonList(dependent));
+        QueryColumn otherColumn = new QueryColumn("other", "VARCHAR");
+        otherColumn.setName("其他");
+        QueryResult upstream = result(Collections.singletonMap("user_name", "john"));
+        upstream.setQueryColumns(Collections.singletonList(otherColumn));
+        upstream.setChatContext(parse);
+
+        List<QueryResult> results = ReflectionTestUtils.invokeMethod(service,
+                "executePendingSubQuestions", request(), upstream, 0);
+
+        assertNotNull(results);
+        QueryResult failed = results.get(0);
+        assertEquals(QueryState.INVALID, failed.getQueryState());
+        assertEquals("FAILED", failed.getDecompositionStatus());
+        assertTrue(failed.getErrorMsg().contains("未找到依赖字段「用户名」"));
+        List<RequirementOutcome> outcomes = RequirementOutcomeResolver.fromGroups(
+                Collections.singletonList(group(2, 20L,
+                        SubQuestionGroup.GroupStatus.PENDING)),
+                results);
+        assertEquals(RequirementOutcome.State.FAILED, outcomes.get(0).getState());
+        assertEquals("EXECUTION_FAILED", outcomes.get(0).getFailureCode());
+        assertTrue(outcomes.get(0).getMessage().contains("未找到依赖字段「用户名」"));
+    }
+
+    @Test
     void reportsDependencyDepthLimitInsteadOfSilentlyDroppingTheBranch() {
         SemanticParseInfo parse = parse(1, 1, 10L);
         parse.getProperties().put("pendingSubQuestions",
@@ -939,6 +1001,71 @@ class ChatQueryServiceImplTest {
             assertTrue(childRequest.get().isDecompositionChild());
             assertEquals("SUCCEEDED", result.getDecompositionStatus());
             assertEquals(2, result.getRelatedResults().get(0).getSubQuestionId());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void dependentQueryExpandsSlotResolvedFromDisplayColumnName() {
+        ChatManageService manageService = mock(ChatManageService.class);
+        ChatQueryServiceImpl executingService = spy(new ChatQueryServiceImpl());
+        ThreadPoolExecutor executor = executor();
+        try {
+            ReflectionTestUtils.setField(executingService, "chatManageService", manageService);
+            ReflectionTestUtils.setField(executingService, "chatExecutor", executor);
+            ChatParseReq request = request();
+            storedQuery(manageService, request);
+            SemanticParseInfo parse = parse(1, 1, 10L);
+            SubQuestion dependent = dependentQuestion();
+            dependent.setDependencySlot("用户名");
+            dependent.setRewrittenQuestion("用户{{slot}}访问最多的页面是哪个？");
+            parse.getProperties().put("pendingSubQuestions", Collections.singletonList(dependent));
+            parse.getProperties().put("subQuestionGroups", Arrays.asList(
+                    group(1, 10L, SubQuestionGroup.GroupStatus.SUCCEEDED),
+                    group(2, 20L, SubQuestionGroup.GroupStatus.PENDING)));
+            when(manageService.getParseInfos(7L)).thenReturn(Collections.singletonList(parse));
+            AtomicReference<ChatParseReq> childRequest = new AtomicReference<>();
+            doAnswer(invocation -> {
+                ChatParseReq child = invocation.getArgument(0);
+                childRequest.set(child);
+                ChatParseResp response = new ChatParseResp(8L);
+                response.getSelectedParses().add(parse(1, 2, 20L));
+                return response;
+            }).when(executingService).parse(any(ChatParseReq.class));
+            doAnswer(invocation -> {
+                ChatExecuteReq execute = invocation.getArgument(0);
+                QueryResult result = new QueryResult();
+                result.setQueryState(QueryState.SUCCESS);
+                if (execute.getQueryId().equals(7L)) {
+                    QueryColumn userColumn = new QueryColumn("user_name", "VARCHAR");
+                    userColumn.setName("用户名");
+                    QueryColumn visitColumn = new QueryColumn("访问次数", "BIGINT");
+                    visitColumn.setName("访问次数");
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("user_name", "john");
+                    row.put("访问次数", 101);
+                    result.setChatContext(parse);
+                    result.setQueryColumns(Arrays.asList(userColumn, visitColumn));
+                    result.setQueryResults(Collections.singletonList(row));
+                } else {
+                    assertTrue(execute.isDecompositionChild());
+                    QueryColumn pageColumn = new QueryColumn("page", "VARCHAR");
+                    pageColumn.setName("页面");
+                    result.setQueryColumns(Collections.singletonList(pageColumn));
+                    result.setQueryResults(Collections.singletonList(
+                            Collections.singletonMap("page", "首页")));
+                }
+                return result;
+            }).when(executingService).execute(any(ChatExecuteReq.class));
+
+            QueryResult result = executingService.executeDecomposed(request);
+
+            assertEquals("用户john访问最多的页面是哪个？", childRequest.get().getQueryText());
+            assertEquals("SUCCEEDED", result.getDecompositionStatus());
+            assertEquals(QueryOverallStatus.SUCCESS, result.getOverallStatus());
+            assertTrue(result.getRequirementOutcomes().stream()
+                    .allMatch(outcome -> outcome.getState() == RequirementOutcome.State.ANSWERED));
         } finally {
             executor.shutdownNow();
         }
