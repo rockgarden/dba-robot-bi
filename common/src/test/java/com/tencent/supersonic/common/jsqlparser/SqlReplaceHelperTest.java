@@ -564,6 +564,108 @@ class SqlReplaceHelperTest {
                 SqlReplaceHelper.replaceSqlByExpression("t_2", cteSql, replace));
     }
 
+    @Test
+    void testReplaceSqlByExpressionIncludingDerivedTablesExpandsHavingMetric() {
+        Map<String, String> replace = new HashMap<>();
+        replace.put("pv", "count(1)");
+        String sql = "SELECT COUNT(*) AS dept_count FROM (SELECT department FROM t_2 "
+                + "WHERE imp_date >= '2026-11-24' GROUP BY department "
+                + "HAVING SUM(pv) > 100) d";
+
+        String rewritten = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables("t_2",
+                sql, replace);
+
+        Assert.assertTrue("Derived-table metric should be expanded, but got: " + rewritten,
+                rewritten.toLowerCase().contains("having count(1) > 100"));
+        Assert.assertFalse(
+                "Expanded SQL must not reference the synthetic metric name pv: " + rewritten,
+                rewritten.toLowerCase().contains("sum(pv)"));
+        // Existing callers keep the original top-level behavior.
+        Assert.assertTrue("The legacy method must keep its original traversal behavior",
+                SqlReplaceHelper.replaceSqlByExpression("t_2", sql, replace)
+                        .toLowerCase().contains("sum(pv)"));
+    }
+
+    @Test
+    void testReplaceSqlByExpressionIncludingDerivedTablesVisitsJoinAndNestedDerivedTables() {
+        Map<String, String> replace = new HashMap<>();
+        replace.put("pv", "count(1)");
+        String sql = "SELECT COUNT(*) FROM (SELECT a.department FROM (SELECT department "
+                + "FROM t_2 GROUP BY department HAVING SUM(pv) > 100) a JOIN "
+                + "(SELECT department FROM t_2 GROUP BY department HAVING SUM(pv) > 200) b "
+                + "ON a.department = b.department) d";
+
+        String rewritten = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables("t_2",
+                sql, replace);
+
+        String lower = rewritten.toLowerCase();
+        Assert.assertFalse("Both JOIN branches and nested derived tables should be expanded: "
+                + rewritten, lower.contains("sum(pv)"));
+        Assert.assertEquals("Each derived-table HAVING should be expanded once: " + rewritten, 2,
+                lower.split("having count\\(1\\) >", -1).length - 1);
+    }
+
+    @Test
+    void testReplaceSqlByExpressionIncludingDerivedTablesVisitsCteUnionAndScalarSubquery() {
+        Map<String, String> replace = new HashMap<>();
+        replace.put("pv", "count(1)");
+        String sql = "WITH dept_visits AS (SELECT department FROM t_2 "
+                + "GROUP BY department HAVING SUM(pv) > 100) "
+                + "SELECT department FROM dept_visits UNION ALL "
+                + "SELECT department FROM t_2 WHERE department IN "
+                + "(SELECT department FROM t_2 GROUP BY department HAVING SUM(pv) > 200)";
+
+        String rewritten = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables("t_2",
+                sql, replace);
+
+        String lower = rewritten.toLowerCase();
+        Assert.assertFalse("CTE, UNION and expression subqueries should all be expanded: "
+                + rewritten, lower.contains("sum(pv)"));
+        Assert.assertEquals("Each metric occurrence should be expanded once: " + rewritten, 2,
+                lower.split("having count\\(1\\) >", -1).length - 1);
+    }
+
+    @Test
+    void testDerivedTableTraversalDoesNotExpandOuterDerivedAlias() {
+        Map<String, String> replace = new HashMap<>();
+        replace.put("pv", "count(1)");
+        String sql = "SELECT COUNT(*) FROM (SELECT department, SUM(revenue) AS pv FROM t_2 "
+                + "GROUP BY department) d WHERE pv > 100";
+
+        String rewritten = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables("t_2",
+                sql, replace);
+
+        Assert.assertFalse("An outer column read from a derived table must not be treated as a "
+                + "base metric: " + rewritten, rewritten.contains("count(1)"));
+        Assert.assertTrue("Derived output alias should stay: " + rewritten,
+                rewritten.contains("AS pv"));
+        Assert.assertTrue("Outer scope predicate should stay unchanged: " + rewritten,
+                rewritten.contains("WHERE pv > 100"));
+    }
+
+    @Test
+    void testMoveAggregatedMetricFromDerivedTableWhereThenExpandHaving() {
+        Map<String, String> replace = new HashMap<>();
+        replace.put("pv", "count(1)");
+        String sql = "SELECT COUNT(*) FROM (SELECT department FROM t_2 "
+                + "WHERE pv > 100 GROUP BY department) d";
+
+        String normalized = SqlReplaceHelper
+                .moveAggregatedMetricsFromWhereToHavingIncludingDerivedTables("t_2", sql, replace);
+
+        Assert.assertFalse("Nested aggregated metric filter should be lifted out of WHERE: "
+                + normalized, normalized.contains("WHERE pv"));
+        Assert.assertTrue("Nested aggregated metric filter should become HAVING: " + normalized,
+                normalized.contains("HAVING pv > 100"));
+
+        String expanded = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables("t_2",
+                normalized, replace);
+        Assert.assertTrue("Lifted nested metric should then be expanded: " + expanded,
+                expanded.toLowerCase().contains("having count(1) > 100"));
+        Assert.assertFalse("No synthetic metric name should remain after expansion: " + expanded,
+                expanded.toLowerCase().contains("pv"));
+    }
+
     protected Map<String, String> initParams() {
         Map<String, String> fieldToBizName = new HashMap<>();
         fieldToBizName.put("部门", "department");

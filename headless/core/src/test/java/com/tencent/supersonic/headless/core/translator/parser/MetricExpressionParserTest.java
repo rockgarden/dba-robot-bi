@@ -112,6 +112,46 @@ class MetricExpressionParserTest {
                         + mixedOr.getSqlQuery().getPreMetricExprSql());
     }
 
+    @Test
+    void expandsAggregatedMetricInDerivedTableHaving() throws Exception {
+        MetricExpressionParser parser = new MetricExpressionParser();
+        QueryStatement statement = buildSingerStatement(
+                "SELECT COUNT(*) AS cnt FROM (SELECT genre FROM t_3 WHERE genre = 'pop' "
+                        + "GROUP BY genre HAVING SUM(singer_count) > 100) d",
+                true);
+
+        parser.parse(statement);
+
+        String translated = statement.getSqlQuery().getSql();
+        assertTrue(translated.toLowerCase().contains("having count(distinct singer_name) > 100"),
+                "Derived-table HAVING metric should be expanded: " + translated);
+        assertFalse(translated.contains("singer_count"),
+                "No synthetic metric name should remain: " + translated);
+        assertFalse(translated.toLowerCase().contains("sum(count("),
+                "Aggregated metric expression must replace SUM(...), not nest inside it: "
+                        + translated);
+    }
+
+    @Test
+    void liftsMetricFilterInsideDerivedTableWhereAndExpandsIt() throws Exception {
+        MetricExpressionParser parser = new MetricExpressionParser();
+        QueryStatement statement = buildSingerStatement(
+                "SELECT COUNT(*) AS cnt FROM (SELECT genre FROM t_3 "
+                        + "WHERE singer_count > 100 GROUP BY genre) d",
+                true);
+
+        parser.parse(statement);
+
+        String preSql = statement.getSqlQuery().getPreMetricExprSql();
+        String translated = statement.getSqlQuery().getSql();
+        assertFalse(preSql.contains("WHERE singer_count"),
+                "Nested aggregated metric filter should be lifted out of WHERE: " + preSql);
+        assertTrue(preSql.contains("HAVING singer_count > 100"),
+                "Nested aggregated metric filter should become HAVING: " + preSql);
+        assertTrue(translated.toLowerCase().contains("having count(distinct singer_name) > 100"),
+                "Lifted nested metric should then be expanded: " + translated);
+    }
+
     private QueryStatement buildSingerStatement(String sql, boolean includeModelMeasures) {
         ModelDetail modelDetail = new ModelDetail();
         modelDetail.setMeasures(includeModelMeasures

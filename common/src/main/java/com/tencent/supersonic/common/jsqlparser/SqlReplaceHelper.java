@@ -918,19 +918,83 @@ public class SqlReplaceHelper {
 
         List<PlainSelect> plainSelects = SqlSelectHelper.getPlainSelects(plainSelectList);
         for (PlainSelect plainSelect : plainSelects) {
-            if (Objects.nonNull(plainSelect.getFromItem())) {
-                Table table = SqlSelectHelper.getTable(plainSelect.getFromItem());
-                if (table != null && tableName.equals(table.getName())) {
-                    moveAggregatedMetricsFromWhereToHaving(plainSelect, replace);
-                    replacePlainSelectByExpr(plainSelect, replace);
-                    removeAggregatedMetricsFromGroupBy(plainSelect, replace);
-                    if (SqlSelectHelper.hasAggregateFunction(plainSelect)) {
-                        SqlSelectHelper.addMissingGroupby(plainSelect);
-                    }
-                }
-            }
+            rewritePlainSelectByExpressions(plainSelect, tableName, replace);
         }
         return selectStatement.toString();
+    }
+
+    /**
+     * Same as {@link #replaceSqlByExpression(String, String, Map)}, but also rewrites
+     * {@code PlainSelect}s inside FROM/JOIN derived tables whose own FROM is directly
+     * {@code tableName}. Only the metric-expression stage opts into this deeper traversal;
+     * existing callers keep the original top-level behavior.
+     */
+    public static String replaceSqlByExpressionIncludingDerivedTables(String tableName,
+            String sql, Map<String, String> replace) {
+        Select selectStatement = SqlSelectHelper.getSelect(sql);
+        if (!(selectStatement instanceof PlainSelect)
+                && !(selectStatement instanceof SetOperationList)) {
+            return sql;
+        }
+        for (PlainSelect plainSelect : collectPlainSelectsRecursively(selectStatement)) {
+            rewriteDirectPlainSelectByExpressions(plainSelect, tableName, replace);
+        }
+        return selectStatement.toString();
+    }
+
+    private static void rewritePlainSelectByExpressions(PlainSelect plainSelect, String tableName,
+            Map<String, String> replace) {
+        if (!isTargetTable(plainSelect, tableName)) {
+            return;
+        }
+        rewritePlainSelectContents(plainSelect, replace);
+    }
+
+    private static void rewriteDirectPlainSelectByExpressions(PlainSelect plainSelect,
+            String tableName, Map<String, String> replace) {
+        if (!isDirectTable(plainSelect, tableName)) {
+            return;
+        }
+        rewritePlainSelectContents(plainSelect, replace);
+    }
+
+    private static void rewritePlainSelectContents(PlainSelect plainSelect,
+            Map<String, String> replace) {
+        moveAggregatedMetricsFromWhereToHaving(plainSelect, replace);
+        replacePlainSelectByExpr(plainSelect, replace);
+        removeAggregatedMetricsFromGroupBy(plainSelect, replace);
+        if (SqlSelectHelper.hasAggregateFunction(plainSelect)) {
+            SqlSelectHelper.addMissingGroupby(plainSelect);
+        }
+    }
+
+    /**
+     * Legacy resolution unwraps a derived-table wrapper. Keep this for existing callers only;
+     * the deep path must not use it because an outer query reading a derived alias is outside
+     * the base-table metric namespace.
+     */
+    private static boolean isTargetTable(PlainSelect plainSelect, String tableName) {
+        if (Objects.isNull(plainSelect) || Objects.isNull(plainSelect.getFromItem())) {
+            return false;
+        }
+        Table table = SqlSelectHelper.getTable(plainSelect.getFromItem());
+        return table != null && tableName.equals(table.getName());
+    }
+
+    /**
+     * Do not replace this with {@link SqlSelectHelper#getTable(FromItem)}: it unwraps
+     * {@code ParenthesedSelect}, which would make the outer query look like a direct base-table
+     * query and rewrite derived-table output aliases.
+     */
+    private static boolean isDirectTable(PlainSelect plainSelect, String tableName) {
+        if (Objects.isNull(plainSelect) || Objects.isNull(plainSelect.getFromItem())) {
+            return false;
+        }
+        if (!(plainSelect.getFromItem() instanceof Table)) {
+            return false;
+        }
+        Table table = (Table) plainSelect.getFromItem();
+        return tableName.equals(table.getName());
     }
 
     /**
@@ -962,6 +1026,134 @@ public class SqlReplaceHelper {
             }
         }
         return modified ? selectStatement.toString() : sql;
+    }
+
+    /**
+     * Same as {@link #moveAggregatedMetricsFromWhereToHaving(String, String, Map)}, but also
+     * processes {@code PlainSelect}s inside FROM/JOIN derived tables.
+     */
+    public static String moveAggregatedMetricsFromWhereToHavingIncludingDerivedTables(
+            String tableName, String sql, Map<String, String> replace) {
+        if (StringUtils.isBlank(sql) || CollectionUtils.isEmpty(replace)) {
+            return sql;
+        }
+        Select selectStatement = SqlSelectHelper.getSelect(sql);
+        if (Objects.isNull(selectStatement)) {
+            return sql;
+        }
+        boolean modified = false;
+        for (PlainSelect plainSelect : collectPlainSelectsRecursively(selectStatement)) {
+            if (isDirectTable(plainSelect, tableName)
+                    && moveAggregatedMetricsFromWhereToHaving(plainSelect, replace)) {
+                modified = true;
+            }
+        }
+        return modified ? selectStatement.toString() : sql;
+    }
+
+    private static List<PlainSelect> collectPlainSelectsRecursively(Select selectStatement) {
+        List<PlainSelect> plainSelects = new ArrayList<>();
+        collectPlainSelectsRecursively(selectStatement, plainSelects,
+                Collections.newSetFromMap(new IdentityHashMap<>()));
+        return plainSelects;
+    }
+
+    private static void collectPlainSelectsRecursively(Select selectStatement,
+            List<PlainSelect> plainSelects, Set<PlainSelect> visited) {
+        if (selectStatement == null) {
+            return;
+        }
+        if (selectStatement instanceof ParenthesedSelect) {
+            collectPlainSelectsRecursively(((ParenthesedSelect) selectStatement).getSelect(),
+                    plainSelects, visited);
+            return;
+        }
+        if (selectStatement instanceof PlainSelect) {
+            PlainSelect plainSelect = (PlainSelect) selectStatement;
+            if (!visited.add(plainSelect)) {
+                return;
+            }
+            plainSelects.add(plainSelect);
+            collectWithItems(plainSelect.getWithItemsList(), plainSelects, visited);
+            collectFromItem(plainSelect.getFromItem(), plainSelects, visited);
+            collectJoinSelects(plainSelect.getJoins(), plainSelects, visited);
+            collectExpressionSubqueries(plainSelect, plainSelects, visited);
+            return;
+        }
+        if (selectStatement instanceof SetOperationList) {
+            SetOperationList setOperationList = (SetOperationList) selectStatement;
+            collectWithItems(setOperationList.getWithItemsList(), plainSelects, visited);
+            for (Select branch : setOperationList.getSelects()) {
+                collectPlainSelectsRecursively(branch, plainSelects, visited);
+            }
+        }
+    }
+
+    private static void collectWithItems(List<WithItem> withItems,
+            List<PlainSelect> plainSelects, Set<PlainSelect> visited) {
+        if (CollectionUtils.isEmpty(withItems)) {
+            return;
+        }
+        for (WithItem withItem : withItems) {
+            if (withItem != null && withItem.getSelect() != null) {
+                collectPlainSelectsRecursively(withItem.getSelect(), plainSelects, visited);
+            }
+        }
+    }
+
+    private static void collectFromItem(FromItem fromItem, List<PlainSelect> plainSelects,
+            Set<PlainSelect> visited) {
+        if (fromItem instanceof ParenthesedSelect) {
+            collectPlainSelectsRecursively((ParenthesedSelect) fromItem, plainSelects, visited);
+        }
+    }
+
+    private static void collectJoinSelects(List<Join> joins, List<PlainSelect> plainSelects,
+            Set<PlainSelect> visited) {
+        if (CollectionUtils.isEmpty(joins)) {
+            return;
+        }
+        for (Join join : joins) {
+            if (join == null) {
+                continue;
+            }
+            collectFromItem(join.getRightItem(), plainSelects, visited);
+            if (!CollectionUtils.isEmpty(join.getOnExpressions())) {
+                for (Expression onExpression : join.getOnExpressions()) {
+                    collectExpressionSubqueries(onExpression, plainSelects, visited);
+                }
+            }
+        }
+    }
+
+    private static void collectExpressionSubqueries(PlainSelect plainSelect,
+            List<PlainSelect> plainSelects, Set<PlainSelect> visited) {
+        collectExpressionSubqueries(plainSelect.getWhere(), plainSelects, visited);
+        collectExpressionSubqueries(plainSelect.getHaving(), plainSelects, visited);
+        if (!CollectionUtils.isEmpty(plainSelect.getSelectItems())) {
+            for (SelectItem<?> selectItem : plainSelect.getSelectItems()) {
+                collectExpressionSubqueries(selectItem.getExpression(), plainSelects, visited);
+            }
+        }
+        if (!CollectionUtils.isEmpty(plainSelect.getOrderByElements())) {
+            for (OrderByElement orderByElement : plainSelect.getOrderByElements()) {
+                collectExpressionSubqueries(orderByElement.getExpression(), plainSelects,
+                        visited);
+            }
+        }
+    }
+
+    private static void collectExpressionSubqueries(Expression expression,
+            List<PlainSelect> plainSelects, Set<PlainSelect> visited) {
+        if (expression == null) {
+            return;
+        }
+        expression.accept(new ExpressionVisitorAdapter() {
+            @Override
+            public void visit(Select subSelect) {
+                collectPlainSelectsRecursively(subSelect, plainSelects, visited);
+            }
+        });
     }
 
     private static List<PlainSelect> extractTopLevelPlainSelects(Select selectStatement) {

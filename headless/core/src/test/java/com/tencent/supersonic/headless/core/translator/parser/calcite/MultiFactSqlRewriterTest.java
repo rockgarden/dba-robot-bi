@@ -2,6 +2,7 @@ package com.tencent.supersonic.headless.core.translator.parser.calcite;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import com.tencent.supersonic.common.jsqlparser.SqlReplaceHelper;
 import com.tencent.supersonic.common.pojo.Aggregator;
 import com.tencent.supersonic.common.pojo.enums.AggOperatorEnum;
 import com.tencent.supersonic.common.pojo.enums.EngineType;
@@ -86,6 +87,54 @@ class MultiFactSqlRewriterTest {
 
         assertTrue(stmt.isMultiFactRewritten());
         assertNotNull(stmt.getOntologyQuery().getSql());
+    }
+
+    @Test
+    void testNestedCountWithFieldMetricHavingTranslatesAndExecutesWithoutPv() throws Exception {
+        Ontology ontology = buildVisitsOntology();
+        MetricSchemaResp pv = findMetric(ontology, "s2_pv_uv_statis", "pv");
+        // Mirrors the demo FIELD metric "访问次数" = count(1): it has no physical pv column.
+        pv.setFields(Sets.newHashSet());
+
+        OntologyQuery oq = new OntologyQuery();
+        oq.getModelMap().put("s2_pv_uv_statis",
+                ontology.getModelMap().get("s2_pv_uv_statis"));
+        oq.getModelMap().put("user_department",
+                ontology.getModelMap().get("user_department"));
+        oq.getMetricMap().put("s2_pv_uv_statis", Sets.newHashSet(pv));
+        oq.getDimensionMap().put("s2_pv_uv_statis",
+                Sets.newHashSet(findDim(ontology, "s2_pv_uv_statis", "imp_date")));
+        oq.getDimensionMap().put("user_department",
+                Sets.newHashSet(findDim(ontology, "user_department", "department")));
+
+        String preMetricSql = "SELECT COUNT(*) AS `部门数` FROM (SELECT department FROM t_1 "
+                + "WHERE imp_date >= '2026-11-22' AND imp_date <= '2026-12-06' "
+                + "GROUP BY department HAVING SUM(pv) > 2) d";
+        Map<String, String> metricExprs = Collections.singletonMap("pv", "count(1)");
+        String expandedSql = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables(
+                "t_1", preMetricSql, metricExprs);
+        QueryStatement stmt = buildStatement(ontology, oq, expandedSql, metricExprs);
+
+        new OntologyQueryParser().parse(stmt);
+
+        String innerSql = stmt.getOntologyQuery().getSql();
+        String physicalSql = "WITH " + stmt.getSqlQuery().getTable() + " AS (" + innerSql + ")\n"
+                + stmt.getSqlQuery().getSql();
+        String lower = physicalSql.toLowerCase();
+        assertFalse(lower.contains("sum(pv)"), "Expanded metric must not leak pv: " + physicalSql);
+        assertTrue(lower.contains("having count(1) > 2"),
+                "Nested metric should be expanded before CTE translation: " + physicalSql);
+
+        try (Connection conn = DriverManager.getConnection("jdbc:duckdb:");
+                Statement st = conn.createStatement()) {
+            seedVisitsData(st);
+            try (ResultSet rs = st.executeQuery(physicalSql.replace('`', '"'))) {
+                assertTrue(rs.next());
+                // In-range visits: sales=4 (>2), HR=2 (not >2).
+                assertEquals(1, rs.getInt(1));
+                assertFalse(rs.next());
+            }
+        }
     }
 
     @Test

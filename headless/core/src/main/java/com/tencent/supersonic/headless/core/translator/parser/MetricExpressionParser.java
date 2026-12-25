@@ -41,12 +41,12 @@ public class MetricExpressionParser implements QueryParser {
         sqlQuery.setMetricExprMap(bizName2Expr);
         String normalizedSql = CollectionUtils.isEmpty(bizName2Expr)
                 ? sqlQuery.getSql()
-                : SqlReplaceHelper.moveAggregatedMetricsFromWhereToHaving(
+                : SqlReplaceHelper.moveAggregatedMetricsFromWhereToHavingIncludingDerivedTables(
                         sqlQuery.getTable(), sqlQuery.getSql(), bizName2Expr);
         sqlQuery.setPreMetricExprSql(normalizedSql);
         if (!CollectionUtils.isEmpty(bizName2Expr)) {
-            String sql = SqlReplaceHelper.replaceSqlByExpression(sqlQuery.getTable(),
-                    normalizedSql, bizName2Expr);
+            String sql = SqlReplaceHelper.replaceSqlByExpressionIncludingDerivedTables(
+                    sqlQuery.getTable(), normalizedSql, bizName2Expr);
             sqlQuery.setSql(sql);
         }
     }
