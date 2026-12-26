@@ -189,8 +189,18 @@ jobs:
           fi
 
       - name: Fetch api-docs and compare with committed contract
+        # springdoc 输出的 schema 属性顺序跨 JVM 启动不稳定（2026-12-27 本地同代码两次
+        # boot 实测：222 路径一致、属性顺序漂移），比对前必须键排序归一化，裸 diff 会误报
         run: |
           curl -s http://127.0.0.1:9080/v3/api-docs -o /tmp/openapi-fetched.json
-          node -e "const fs=require('fs');const p='/tmp/openapi-fetched.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));delete d.servers;fs.writeFileSync('webapp/apps/console/openapi/openapi.json',JSON.stringify(d,null,2)+'\n')"
-          git diff --exit-code webapp/apps/console/openapi/openapi.json \
-            || { echo "::error::OpenAPI 契约与后端实现漂移：重跑 springdoc-pipeline.md §3 步骤并提交新产物"; exit 1; }
+          node -e "
+            const fs=require('fs');
+            const norm=(v)=>Array.isArray(v)?v.map(norm):(v&&typeof v==='object')?Object.fromEntries(Object.keys(v).sort().map((k)=>[k,norm(v[k])])):v;
+            const fetched=JSON.parse(fs.readFileSync('/tmp/openapi-fetched.json','utf8'));
+            delete fetched.servers;
+            const committed=JSON.parse(fs.readFileSync('webapp/apps/console/openapi/openapi.json','utf8'));
+            if(JSON.stringify(norm(committed))!==JSON.stringify(norm(fetched))){
+              console.error('::error::OpenAPI 契约与后端实现漂移：重跑 springdoc-pipeline.md §3 步骤并提交新产物');
+              process.exit(1);
+            }
+          "
