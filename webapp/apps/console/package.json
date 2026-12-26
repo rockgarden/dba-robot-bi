@@ -17,14 +17,57 @@
     "size": "size-limit"
   },
   "size-limit": [
-    { "name": "首屏 JS 合计（entry + 4 vendor）", "path": ["dist/assets/index-*.js", "dist/assets/vendor-*.js"], "gzip": true, "limit": "270 KB" },
-    { "name": "entry 业务壳", "path": "dist/assets/index-*.js", "gzip": true, "limit": "6 KB" },
-    { "name": "vendor-react", "path": "dist/assets/vendor-react-*.js", "gzip": true, "limit": "75 KB" },
-    { "name": "vendor-antd", "path": "dist/assets/vendor-antd-*.js", "gzip": true, "limit": "155 KB" },
-    { "name": "vendor-router", "path": "dist/assets/vendor-router-*.js", "gzip": true, "limit": "35 KB" },
-    { "name": "vendor-query", "path": "dist/assets/vendor-query-*.js", "gzip": true, "limit": "10 KB" },
-    { "name": "画布 chunk（懒加载）", "path": "dist/assets/graph-spike-*.js", "gzip": true, "limit": "460 KB" },
-    { "name": "编辑器 chunk（懒加载）", "path": "dist/assets/codemirror-sql-editor-*.js", "gzip": true, "limit": "150 KB" }
+    {
+      "name": "首屏 JS 合计（entry + 4 vendor）",
+      "path": [
+        "dist/assets/index-*.js",
+        "dist/assets/vendor-*.js"
+      ],
+      "gzip": true,
+      "limit": "270 KB"
+    },
+    {
+      "name": "entry 业务壳",
+      "path": "dist/assets/index-*.js",
+      "gzip": true,
+      "limit": "6 KB"
+    },
+    {
+      "name": "vendor-react",
+      "path": "dist/assets/vendor-react-*.js",
+      "gzip": true,
+      "limit": "75 KB"
+    },
+    {
+      "name": "vendor-antd",
+      "path": "dist/assets/vendor-antd-*.js",
+      "gzip": true,
+      "limit": "155 KB"
+    },
+    {
+      "name": "vendor-router",
+      "path": "dist/assets/vendor-router-*.js",
+      "gzip": true,
+      "limit": "35 KB"
+    },
+    {
+      "name": "vendor-query",
+      "path": "dist/assets/vendor-query-*.js",
+      "gzip": true,
+      "limit": "10 KB"
+    },
+    {
+      "name": "画布 chunk（懒加载）",
+      "path": "dist/assets/graph-spike-*.js",
+      "gzip": true,
+      "limit": "460 KB"
+    },
+    {
+      "name": "编辑器 chunk（懒加载）",
+      "path": "dist/assets/codemirror-sql-editor-*.js",
+      "gzip": true,
+      "limit": "150 KB"
+    }
   ],
   "dependencies": {
     "@antv/g6": "^4.8.24",
@@ -37,7 +80,8 @@
     "dayjs": "^1.11.13",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router": "^7.6.0"
+    "react-router": "^7.6.0",
+    "web-vitals": "^6.2.3"
   },
   "devDependencies": {
     "@size-limit/file": "11.2.0",

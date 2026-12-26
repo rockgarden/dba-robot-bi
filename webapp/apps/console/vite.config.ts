@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+
+// 遥测事件带 release 字段（telemetry-plan.md §2），取 package.json 版本
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {
+  version: string;
+};
 
 // 计划 §5.1：构建产物挂在 /webapp-next/，生产环境路由 basename 为 /webapp
 //（由 Spring ConsoleRouteFilter 把 /webapp/<已迁移路径> forward 到 /webapp-next/index.html）。
@@ -7,6 +13,9 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/webapp-next/' : '/',
   plugins: [react()],
+  define: {
+    __APP_RELEASE__: JSON.stringify(pkg.version),
+  },
   build: {
     sourcemap: true,
     // 分层拆包（P1-3，基线报告 §2）：framework 层与业务层分离，

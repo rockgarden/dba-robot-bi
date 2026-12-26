@@ -2,6 +2,8 @@ package com.tencent.supersonic.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tencent.supersonic.telemetry.TelemetryController;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -72,38 +74,96 @@ public class ConsoleRouteService {
 
     /** @return 命中且允许时返回新控制台 index 路径；否则返回 null（留在旧控制台）。 */
     public String resolveNextIndex(HttpServletRequest request, HttpServletResponse response) {
+        Decision decision = decide(request, response);
+        emitRoutingDecision(request, decision);
+        return decision.index;
+    }
+
+    private Decision decide(HttpServletRequest request, HttpServletResponse response) {
+        String path = webappPathOf(request);
         if (!nextIndexExists || properties.isLegacy()) {
-            return null;
+            return properties.isLegacy() ? Decision.legacy(path) : Decision.none(path);
         }
-        if (!matchesManifest(webappPathOf(request))) {
-            return null;
+        if (!matchesManifest(path)) {
+            return Decision.none(path);
         }
 
         // 自有环境应急/试用开关：cookie s2_console=legacy|next 强制覆盖（计划 §5.1 第 4 条）
         String cookieOverride = getCookieValue(request, CONSOLE_COOKIE);
         if ("legacy".equalsIgnoreCase(cookieOverride)) {
-            return null;
+            return Decision.cookieOverride(path, false);
         }
         if ("next".equalsIgnoreCase(cookieOverride)) {
-            return NEXT_INDEX_PATH;
+            return Decision.cookieOverride(path, true);
         }
 
         int percent = Math.max(0, Math.min(100, properties.getRolloutPercent()));
         if (percent >= 100) {
-            return NEXT_INDEX_PATH;
+            return Decision.of(path, NEXT_INDEX_PATH, "new", -1);
         }
         if (percent <= 0) {
-            return null;
+            return Decision.of(path, null, "legacy", -1);
         }
         // 灰度分桶（2026-12-26 定稿：浏览器 cookie sticky）。
         // 评审整改：首刷先分配桶并下发 cookie，再按桶值比较——否则 -1 < percent 恒真，
         // 所有新访客首刷必进新版，percent 实际语义变成「老访客留旧版比例」。
         int bucketValue = bucket(request);
+        boolean assigned = false;
         if (bucketValue < 0) {
             bucketValue = newBucket();
+            assigned = true;
             issueBucketCookie(response, bucketValue);
         }
-        return bucketValue < percent ? NEXT_INDEX_PATH : null;
+        boolean goesNext = bucketValue < percent;
+        return new Decision(path, goesNext ? NEXT_INDEX_PATH : null, "bucket", bucketValue, assigned);
+    }
+
+    /**
+     * 分流打点（telemetry-plan.md §2 分流打点行：服务端直采，与前端版本无关）。
+     * 决策字段 decision ∈ new|legacy|cookie-override|bucket；bucket 仅在 decision=bucket 时有意义，
+     * assigned 表示本次是否新分配桶（「legacy 回退次数」= s2_console=legacy 的 cookie-override 行数）。
+     */
+    private void emitRoutingDecision(HttpServletRequest request, Decision decision) {
+        if ("none".equals(decision.label)) {
+            // 非清单路径没有做出分流决策，不打点
+            return;
+        }
+        try {
+            ObjectNode event = objectMapper.createObjectNode();
+            event.put("type", "routing");
+            event.put("ts", System.currentTimeMillis());
+            event.put("path", decision.path);
+            event.put("decision", decision.label);
+            event.put("rolloutPercent", properties.getRolloutPercent());
+            if (decision.bucket >= 0) {
+                event.put("bucket", decision.bucket);
+                event.put("bucketAssigned", decision.bucketAssigned);
+            }
+            event.put("method", request.getMethod());
+            TelemetryController.TELEMETRY.info(event.toString());
+        } catch (Exception e) {
+            // 打点失败不影响分流
+        }
+    }
+
+    /** 单次分流决策：index=新控制台入口或 null；label ∈ none|new|legacy|cookie-override|bucket。 */
+    private record Decision(String path, String index, String label, int bucket, boolean bucketAssigned) {
+
+        static Decision none(String path) {
+            return new Decision(path, null, "none", -1, false);
+        }
+
+        static Decision legacy(String path) {
+            return new Decision(path, null, "legacy", -1, false);
+        }
+
+        static Decision cookieOverride(String path, boolean goesNext) {
+            return new Decision(path, goesNext ? NEXT_INDEX_PATH : null, "cookie-override", -1, false);
+        }
+
+        static Decision of(String path, String index, String label, int bucket) {
+            return new Decision(path, index, label, bucket, false);
+        }
     }
 
     private void issueBucketCookie(HttpServletResponse response, int value) {

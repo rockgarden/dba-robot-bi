@@ -38,3 +38,15 @@
 | P0（本文档） | 事件契约、脱敏红线、通道决策 |
 | P1 | 上报端点 + `features/telemetry`（web-vitals 懒加载）+ 分流服务端打点 + e2e 验证 |
 | P2+ | 各切片按任务包埋 `action`；周报脚本（jq 汇总 p75/成功率/回退次数） |
+
+## 6. P1 实施记录（2026-12-26）
+
+按本方案实现并验收通过；验收标准见 §4，e2e 实测 logs/telemetry.jsonl 出现 routing + vitals(ttfb) + error + action 共 4 类记录（另有 1 条 curl 端点探针）。
+
+**后端**：`TelemetryController`（launchers/common，通道不做解释：envelope `{serverTs, ipHash, event}`，批量 ≤20 条/请求，单条 ≤4096 字符，每 IP 每分钟 120 条固定窗口限流，ipHash=SHA-256 截断 4 字节）；`ConsoleRouteService` 重构出 `Decision` record 并在每次决策后打点；logback `telemetryAppender` 直写 `logs/telemetry.jsonl`（日滚 .jsonl.gz，保留 30 天）；分流打点单测 6 个（ListAppender），launchers/common 共 33 测全绿。
+
+**前端**：`features/telemetry/`（redact.ts 黑名单整条丢弃 + telemetry.ts 去重 5 分钟/keepalive 上报/`window.__telemetry` e2e 钩子 + vitals.ts dynamic import——web-vitals 6.2.3 独立 chunk 3.63KB gzip 不进首屏）；`AppErrorBoundary` 兜底渲染错误（纯 HTML fallback，不依赖可能正是崩溃源的 antd，实测该选择把 vendor-antd 从 159.2KB 拉回 147.5KB）；size 门禁全绿（首屏合计 261.67/270KB）。
+
+**实施中发现的两个环境陷阱（运维与发布必读）**：
+1. **匿名清单的真实生效点在 `s2-config.yaml`**：该文件经 `spring.config.import` 引入，优先级高于 `application.yaml`，同名 `s2.authentication.exclude.path` 会整体覆盖后者；`/api/telemetry` 已加入其 exclude 列表，application.yaml 中的同键配置已删除避免双源。以后调整匿名路径清单只改 s2-config.yaml。
+2. **assembly 会把 `target/classes/webapp-next` 的历史残留打进 jar**：本次验证时 jar 内是上一轮的旧 bundle（浏览器又因 Spring 静态资源无 Cache-Control 而启发式缓存了旧 index.html，双重叠加）。发布顺序必须是「先部署新 dist 到 `launchers/standalone/target/classes/webapp-next/`，再 `mvn package`」；index.html 的缓存策略问题记入 P1-6 运维文档。

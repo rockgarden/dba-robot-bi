@@ -12,6 +12,8 @@ export const zhCN = {
   'home.manifest.label': '已迁移路由清单',
   'home.legacy.link': '返回旧版界面',
   'common.loading': '加载中…',
+  'app.errorFallback.title': '页面出错了，请刷新重试',
+  'app.errorFallback.retry': '刷新重试',
   'graph-spike.heading': 'G6 4.8 封装 spike（只读概览画布）',
   'graph-spike.description':
     '验证 G6 4.8 在新栈（Vite 6 / React 19 / 严格 TS）下可封装、可懒加载为独立 chunk；自定义节点与 dagre 布局可用。结论见 ADR-0002。',

@@ -112,6 +112,22 @@
         <appender-ref ref="keyPipelineAppender"/>
     </logger>
 
+    <!-- 遥测通道（telemetry-plan.md §1）：JSON 行一事件一行，运维按天归档，grep/jq 出周报 -->
+    <appender name="telemetryAppender" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <File>${LOG_PATH}/telemetry.jsonl</File>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/telemetry.%d{yyyy-MM-dd}.jsonl.gz</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+    <logger name="TELEMETRY" level="info" additivity="false">
+        <appender-ref ref="telemetryAppender"/>
+    </logger>
+
     <root level="INFO">
         <appender-ref ref="fileInfoLog"/>
         <appender-ref ref="fileErrorLog"/>

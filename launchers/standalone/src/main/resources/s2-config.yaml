@@ -26,7 +26,10 @@ s2:
   authentication:
     enable: true
     exclude:
-      path: /api/auth/user/register,/api/auth/user/login
+      # /api/telemetry：遥测通道匿名可写（telemetry-plan.md，登录页报错也要上报）；
+      # 注意本文件经 spring.config.import 引入，优先级高于 application.yaml，
+      # 匿名清单必须维护在这里（application.yaml 里的同名键会被本文件覆盖）
+      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry
     token:
       appSecret: "supersonic:${SUPERSONIC_JWT_SECRET}"
       http:

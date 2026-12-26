@@ -44,6 +44,11 @@ springdoc:
   packages-to-scan: com.tencent.supersonic
   # 契约管线（重构计划 §7.1）：/api/** 全量入契约（含 /api/auth 登录）；/openapi/**（对外开放接口镜像）不入
   paths-to-match: /api/**
+  # 遥测通道是通用 JSON 行管道（JsonNode），入契约无字段价值，排除以保持契约稳定
+  paths-to-exclude: /api/telemetry/**
+
+# 遥测端点匿名可写在 s2-config.yaml 的 s2.authentication.exclude.path（spring.config.import
+# 引入的文件优先级更高，此处配置同名键会被覆盖，勿在此维护匿名清单）
 
 knife4j:
   enable: true
