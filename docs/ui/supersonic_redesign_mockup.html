@@ -93,7 +93,7 @@
     .stage-card { background: var(--s2-card); border: 1px solid var(--s2-border); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
     .stage-card.has-active { border-color: var(--s2-primary-border); box-shadow: inset 3px 0 0 var(--s2-primary), 0 0 0 3px var(--s2-primary-soft); }
     .stage-arrow { display: flex; align-items: center; justify-content: center; color: var(--s2-line); flex-shrink: 0; }
-    .scene-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: background-color .15s, border-color .15s; }
+    .scene-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: background-color .15s, border-color .15s; flex-wrap: wrap; }
     .scene-chip:hover { background: var(--s2-subtle); }
     .scene-chip.active { background: var(--s2-primary-soft); border-color: var(--s2-primary-border); }
     .branch-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 10px; border-radius: 9999px; border: 1px dashed var(--s2-border); background: var(--s2-card); cursor: pointer; transition: all .15s; }
@@ -514,6 +514,45 @@
 
   <div id="panelQA" class="max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
 
+    <!-- ============ 2.5 QA Version Bar（对齐新版问答配置：跨节点自由编辑 → 一次性整包保存为不可变版本） ============ -->
+    <section class="annotatable relative s2-card rounded-xl p-4 space-y-3">
+      <span class="callout-tag absolute -top-2.5 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">
+        Ⓥ 版本化整包保存：配置与发布解耦，先做实验、再对比择优、最后上线
+      </span>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold">问答配置版本</span>
+            <span id="qaLiveBadge" class="badge-success px-2 py-0.5 rounded-full text-xs">v1 生效中</span>
+          </div>
+          <p class="text-xs s2-muted mt-0.5" style="white-space: normal;">问答处理流水线支持跨多个节点自由编辑，确认后一次性整包保存为不可变版本，供自动化评测对比与择优上线。</p>
+        </div>
+        <div class="annotatable relative flex flex-wrap items-center gap-2">
+          <span class="callout-tag absolute -top-6 right-0 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap" style="background: var(--s2-card);">Ⓥ₂ 实验备注随版本存档，便于评测对比</span>
+          <input id="qaRemark" type="text" maxlength="200" placeholder="实验备注（可选，如 模型B+SC3）" class="w-60 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+          <button type="button" id="btnQaSaveCandidate" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1.5">存为候选版本</button>
+          <button type="button" id="btnQaPublishLive" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1.5">保存并生效</button>
+          <button type="button" id="btnQaVersionMgr" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer inline-flex items-center gap-1.5">版本管理：<span id="qaVerMgrLabel">v1</span></button>
+        </div>
+      </div>
+      <div id="qaVerNotice" class="rounded-lg px-3 py-2 text-xs badge-muted flex flex-wrap items-center justify-between gap-2" style="white-space: normal;">
+        <span id="qaVerNoticeText">当前编辑器已载入版本 v1 的配置。配置与当前线上生效版本一致。</span>
+        <button type="button" id="btnQaRevert" class="text-xs font-medium hover:underline cursor-pointer flex-shrink-0">撤销修改</button>
+      </div>
+      <div class="annotatable relative flex flex-wrap items-center gap-2 pt-1 border-t s2-bd">
+        <span class="callout-tag absolute -top-5 right-0 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap" style="background: var(--s2-card);">Ⓤ 批量设置模型：一键覆盖多节点应用模型</span>
+        <span class="text-xs font-medium flex-shrink-0">批量设置模型</span>
+        <select id="qaBatchModel" class="w-56 px-2.5 py-1.5 rounded-lg s2-input text-xs">
+          <option value="">选择目标应用模型</option>
+          <option value="OpenAI模型DEMO">OpenAI模型DEMO (gpt-4o)</option>
+          <option value="DeepSeek-V3 生产">DeepSeek-V3 生产</option>
+          <option value="Qwen-2.5-72B">Qwen-2.5-72B (内网)</option>
+        </select>
+        <button type="button" id="btnQaBatchEnabled" class="px-2.5 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer flex-shrink-0">应用到已启用场景</button>
+        <button type="button" id="btnQaBatchAll" class="px-2.5 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer flex-shrink-0">应用到全部场景</button>
+      </div>
+    </section>
+
     <!-- ============ 3. Horizontal Pipeline Stepper ============ -->
     <section class="annotatable relative space-y-3 rounded-xl">
       <span class="callout-tag absolute -top-2.5 right-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">
@@ -587,8 +626,12 @@
             </select>
           </div>
           <div id="tempFieldWrap" class="space-y-1">
-            <label class="block text-xs s2-muted">Temperature</label>
+            <label class="block text-xs s2-muted">Temperature <span class="opacity-75">（可选覆盖）</span></label>
             <input id="tempInput" type="number" min="0" max="1" step="0.1" placeholder="继承默认" class="w-28 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+          </div>
+          <div id="scFieldWrap" class="hidden space-y-1">
+            <label class="block text-xs s2-muted">self-consistency 执行个数 <span class="opacity-75">（可选覆盖）</span></label>
+            <input id="scInput" type="number" min="1" max="5" step="1" placeholder="继承默认" class="w-28 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
           </div>
           <div id="interceptFieldWrap" class="hidden space-y-1">
             <label class="block text-xs s2-muted">拦截非数据查询</label>
@@ -1257,6 +1300,205 @@
     </div>
   </div>
 
+  <!-- ============ 2.7b Metric Explore View (指标探索 · /metric/detail/:id) ============ -->
+  <div id="viewMetricExplore" class="hidden max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
+
+    <section class="annotatable relative s2-card rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <span class="callout-tag absolute -top-2.5 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">⓫ 指标探索页（对应真实站 /metric/detail/:id）：定义信息一眼可读 + 日期区间 / 维度下钻 / 维度筛选 后即时出图</span>
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="metExBack" class="s2-muted hover:underline cursor-pointer text-xs inline-flex items-center gap-1">← 返回列表页</button>
+          <h1 id="metExTitle" class="text-base font-semibold tracking-tight">—</h1>
+          <span id="metExBadges" class="flex items-center gap-1.5"></span>
+        </div>
+        <p id="metExDesc" class="text-xs s2-muted">—</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="metExQuery" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">查 询</button>
+        <button type="button" id="metExDownload" class="px-3.5 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">下 载</button>
+      </div>
+    </section>
+
+    <section class="annotatable relative s2-card rounded-xl overflow-hidden">
+      <div class="px-5 py-3 border-b s2-bd flex items-center gap-2">
+        <span class="text-sm font-semibold">定义信息</span>
+        <span id="metExId" class="font-mono text-xs s2-muted"></span>
+      </div>
+      <div class="p-5 grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-3 text-xs">
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">中文名</label><div id="metExName" class="font-medium"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">英文名</label><div id="metExBiz" class="font-mono"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">别名</label><div id="metExAlias"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">分类</label><div id="metExCategory"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">所属模型</label><div id="metExModel"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">定义类型</label><div id="metExType"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">数据格式化</label><div id="metExFormat"></div></div>
+        <div class="space-y-0.5"><label class="block text-[11px] s2-muted">创建人 / 更新时间</label><div id="metExMeta" class="s2-muted"></div></div>
+        <div class="space-y-0.5 col-span-2 md:col-span-1"><label class="block text-[11px] s2-muted">表达式</label><div id="metExExpr" class="font-mono"></div></div>
+        <div class="space-y-0.5 col-span-2 md:col-span-3"><label class="block text-[11px] s2-muted">度量列表</label><div id="metExMeasures"></div></div>
+      </div>
+    </section>
+
+    <section class="annotatable relative s2-card rounded-xl p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium s2-muted">日期区间</span>
+          <select id="metExRange" class="px-2.5 py-1.5 rounded-lg s2-input text-xs">
+            <option value="7">近 7 天</option>
+            <option value="30">近 30 天</option>
+            <option value="90">近 90 天</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xs font-medium s2-muted flex-shrink-0">维度下钻</span>
+          <div id="metExDrill" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xs font-medium s2-muted flex-shrink-0">维度筛选</span>
+          <select id="metExFilterDim" class="px-2.5 py-1.5 rounded-lg s2-input text-xs"></select>
+          <select id="metExFilterOp" class="px-2 py-1.5 rounded-lg s2-input text-xs">
+            <option value="IN">IN</option>
+            <option value="=">=</option>
+            <option value=">=">&gt;=</option>
+          </select>
+          <input id="metExFilterVal" type="text" placeholder="值，多个用逗号分隔" class="w-44 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+        </div>
+      </div>
+      <div class="rounded-lg px-3 py-2 text-xs badge-muted flex items-start gap-1.5" style="white-space: normal;">ℹ️<span>查询条件仅改写演示数据：切换日期区间改变点数，维度下钻拆分序列并在结果表分组，维度筛选按值过滤后重算总量。</span></div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
+      <section class="annotatable relative s2-card rounded-xl p-5 min-w-0">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="text-sm font-semibold">趋势图</div>
+          <div id="metExLegend" class="flex flex-wrap gap-2.5 text-[11px] s2-muted"></div>
+        </div>
+        <div id="metExChart" class="w-full overflow-hidden"></div>
+      </section>
+      <aside class="xl:sticky xl:top-[68px] min-w-0">
+        <section class="annotatable relative s2-card rounded-xl overflow-hidden">
+          <div class="px-5 py-3.5 border-b s2-bd text-sm font-semibold">查询结果</div>
+          <div class="max-h-[420px] overflow-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr id="metExResultHead" class="border-b s2-bd s2-subtle text-xs s2-muted"></tr>
+              </thead>
+              <tbody id="metExResultBody" class="divide-y s2-bd text-xs"></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ============ 2.7c Metric Edit View (指标编辑 · /model/metric/:domainId/:modelId/:metricId) ============ -->
+  <div id="viewMetricEdit" class="hidden max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
+
+    <section class="annotatable relative s2-card rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <span class="callout-tag absolute -top-2.5 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">⓬ 指标编辑页（对应真实站 /model/metric/…）：左 sider 基本信息 / 表达式，保存后回写市场列表与探索页</span>
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="btnMetEdBack" class="s2-muted hover:underline cursor-pointer text-xs inline-flex items-center gap-1">← 返回列表页</button>
+          <h1 id="metEdPageTitle" class="text-base font-semibold tracking-tight">—</h1>
+          <span id="metEdBadges" class="flex items-center gap-1.5"></span>
+        </div>
+        <p class="text-xs s2-muted">指标定义的完整编辑页：基本信息维护口径与展示格式，表达式维护度量定义</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnMetEdCancel" class="px-3.5 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+        <button type="button" id="btnMetEdSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保 存</button>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-5 items-start">
+      <aside class="lg:sticky lg:top-[68px] space-y-3">
+        <section class="s2-card rounded-xl p-2 space-y-1">
+          <button type="button" data-mted-tab="basic" class="w-full text-left px-3 py-2 rounded-lg text-xs cursor-pointer s2-selected font-medium">基本信息</button>
+          <button type="button" data-mted-tab="expr" class="w-full text-left px-3 py-2 rounded-lg text-xs cursor-pointer s2-default-btn">表达式</button>
+        </section>
+        <section class="s2-card rounded-xl p-4 text-xs s2-muted space-y-1.5">
+          <div class="font-medium s2-fg">编辑约定</div>
+          <div style="white-space: normal;">ℹ️ 指标名称 / 英文名来自模型字段，编辑时不可修改；敏感度、别名、分类与表达式保存后同步至指标市场与指标探索。</div>
+        </section>
+      </aside>
+
+      <section class="annotatable relative s2-card rounded-xl overflow-hidden min-w-0">
+        <div id="metEdPanelBasic" class="p-5 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-3.5">
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">ID</label>
+              <input id="metEdIdInput" type="text" readonly class="w-full px-3 py-2 rounded-lg s2-subtle border s2-bd font-mono text-sm s2-muted" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">定义类型</label>
+              <input id="metEdTypeText" type="text" readonly class="w-full px-3 py-2 rounded-lg s2-subtle border s2-bd text-sm s2-muted" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 指标名称 <span class="s2-muted font-normal">（编辑时不可改）</span></label>
+              <input id="metEdName" type="text" readonly class="w-full px-3 py-2 rounded-lg s2-subtle border s2-bd text-sm s2-muted" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">英文名称 (bizName)</label>
+              <input id="metEdBiz" type="text" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-sm" placeholder="如：visit_count" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">敏感度</label>
+              <select id="metEdSens" class="w-full px-3 py-2 rounded-lg s2-input text-sm">
+                <option value="0">普通</option>
+                <option value="1">重要</option>
+                <option value="2">核心</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">分类</label>
+              <input id="metEdCategory" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：流量" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">别名 <span class="s2-muted font-normal">（同义词，逗号分隔）</span></label>
+              <input id="metEdAlias" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：PV, 页面访问量" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">数据格式化</label>
+              <select id="metEdFormat" class="w-full px-3 py-2 rounded-lg s2-input text-sm">
+                <option>数值（千分位）</option>
+                <option>百分比</option>
+                <option>金额（亿元）</option>
+                <option>时长（秒）</option>
+                <option>原始数值</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-medium">业务口径（描述）</label>
+            <textarea id="metEdDesc" rows="3" class="w-full px-3 py-2 rounded-lg s2-input text-sm resize-y" placeholder="指标的业务口径说明，供问答引用"></textarea>
+          </div>
+          <div class="rounded-lg px-3 py-2 text-xs badge-muted flex items-start gap-1.5" style="white-space: normal;">ℹ️<span>所属模型：<span id="metEdModelName" class="font-medium">—</span>；如需调整归属模型，请在语义建模的模型详情中操作。</span></div>
+        </div>
+
+        <div id="metEdPanelExpr" class="hidden p-5 space-y-4">
+          <div class="space-y-1 max-w-[320px]">
+            <label class="block text-xs font-medium">定义类型</label>
+            <select id="metEdType" class="w-full px-3 py-2 rounded-lg s2-input text-sm">
+              <option value="ATOMIC">原子指标（由度量列表聚合定义）</option>
+              <option value="DERIVED">衍生指标（基于已有度量的四则运算）</option>
+            </select>
+          </div>
+          <div id="metEdMeasuresWrap" class="space-y-1.5">
+            <label class="block text-xs font-medium">度量列表 <span class="s2-muted font-normal">（原子指标的度量定义）</span></label>
+            <div class="grid grid-cols-[1fr_1fr_110px_28px] gap-1.5 px-1 text-[11px] s2-muted">
+              <span>度量名称</span><span>限定条件</span><span>聚合函数</span><span></span>
+            </div>
+            <div id="metEdMeasures" class="space-y-1.5"></div>
+            <button type="button" id="btnMetEdAddMeasure" class="px-2.5 py-1 rounded-md s2-default-btn text-xs cursor-pointer">＋ 添加度量</button>
+          </div>
+          <div id="metEdExprWrap" class="hidden space-y-1">
+            <label class="block text-xs font-medium">表达式 <span class="s2-muted font-normal">（衍生指标）</span></label>
+            <textarea id="metEdExpr" rows="3" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-xs resize-y" placeholder="如：总停留时长 / 访问用户数"></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <!-- ============ 2.8 Database Connections View (数源配置 · /database) ============ -->
   <div id="viewDatabase" class="hidden max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
 
@@ -1827,6 +2069,18 @@
   <!-- ============ 3.2. Semantic Modeling View (语义建模 · /model/domain/1/overview) ============ -->
   <div id="viewSemanticModel" class="hidden max-w-[1480px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-4">
 
+    <!-- P2-12: 面包屑（对齐现有工程 URL 路由层级） -->
+    <nav class="annotatable relative flex items-center gap-1.5 text-xs s2-muted px-1" aria-label="面包屑">
+      <span class="callout-tag absolute -top-3 left-16 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">面包屑与现有工程 /model/domain/:id/:menuKey 路由层级一致，可点击回跳</span>
+      <button type="button" id="smCrumbHome" class="hover:underline cursor-pointer s2-pri">首页</button>
+      <span>/</span>
+      <button type="button" id="smCrumbSemantic" class="hover:underline cursor-pointer s2-pri">语义建模</button>
+      <span>/</span>
+      <span id="smCrumbDomain" class="font-medium" style="color:var(--s2-fg);"></span>
+      <span>/</span>
+      <span id="smCrumbTab" class="font-medium" style="color:var(--s2-fg);"></span>
+    </nav>
+
     <!-- Main 2-Column Body: Domain Tree (Level 1) + Active Domain Workspace (Level 2) -->
     <div class="relative">
       <!-- Mobile backdrop for Domain Tree drawer -->
@@ -1966,7 +2220,7 @@
                       <input id="dsEdOwner" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="输入责任人用户名" />
                     </div>
                     <div class="space-y-1">
-                      <label class="block text-sm font-medium">查询设置 · 默认时间跨度与模式</label>
+                      <label class="block text-sm font-medium">查询设置 · 默认时间范围与模式</label>
                       <div class="grid grid-cols-2 gap-3">
                         <select id="dsEdRange" class="px-3 py-2 rounded-lg s2-input text-sm">
                           <option value="近 7 天">默认近 7 天</option>
@@ -1979,7 +2233,16 @@
                           <option value="仅聚合模式">仅聚合模式</option>
                           <option value="仅明细模式">仅明细模式</option>
                         </select>
+                        <div class="space-y-1">
+                          <label class="block text-xs s2-muted">查询 Limit（返回行数上限）</label>
+                          <input id="dsEdLimit" type="number" min="1" step="100" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：2000" />
+                        </div>
                       </div>
+                    </div>
+                    <div class="space-y-1.5" id="dsEdDetailWrap">
+                      <label class="block text-sm font-medium">明细查询结果展示字段</label>
+                      <div id="dsEdDetailFields" class="flex flex-wrap gap-1.5 p-2.5 rounded-lg s2-subtle border s2-bd min-h-[42px]"></div>
+                      <p class="text-xs s2-muted">从已选维度中勾选明细模式默认展示的字段，不选则展示全部已选维度</p>
                     </div>
                   </div>
 
@@ -2087,7 +2350,7 @@
 
             <!-- Interactive SVG Semantic Canvas View -->
             <div id="smModelCanvasWrap" class="hidden annotatable relative s2-card rounded-xl overflow-hidden">
-              <span class="callout-tag absolute top-2 right-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">⑤ 语义模型关系画布：点击节点高亮关联，右侧查看主键/维度/指标</span>
+              <span class="callout-tag absolute top-2 right-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">⑤ 语义模型关系画布（自动分层布局 · 只读概览）：点击节点查看详情；关系与字段编辑走现有 XFlow 建模画布</span>
               <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px]">
                 <div class="p-4 overflow-x-auto" style="background: var(--s2-editor-bg);">
                   <svg id="smCanvasSvg" viewBox="0 0 760 360" class="w-full min-w-[540px] h-[340px]"></svg>
@@ -2135,8 +2398,8 @@
                     <select id="mmdMetricSensitivity" class="px-2.5 py-1.5 rounded-lg s2-input text-xs w-32">
                       <option value="all">全部敏感度</option>
                       <option value="普通">普通</option>
-                      <option value="敏感">敏感</option>
-                      <option value="机密">机密</option>
+                      <option value="重要">重要</option>
+                      <option value="核心">核心</option>
                     </select>
                   </div>
                   <div class="text-xs s2-muted">指标口径与敏感度从属于当前模型，创建后可被主题域内数据集引用</div>
@@ -2197,30 +2460,44 @@
                 </section>
               </div>
 
-              <!-- Sub-tab 3: 权限管理 -->
+              <!-- Sub-tab 3: 权限管理（资源授权现状 + 行级权限规划） -->
               <div id="mmdPanelPermission" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <section class="s2-card rounded-xl overflow-hidden">
+                <section class="annotatable relative s2-card rounded-xl">
+                  <span class="callout-tag absolute -top-3 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">资源授权与现有工程一致：按组织 / 按个人授予模型使用与维护权限</span>
                   <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
                     <div class="flex items-center gap-2">
                       <span class="w-1 h-4 rounded-full" style="background: var(--s2-primary);"></span>
-                      <h3 class="text-sm font-semibold">模型管理权限</h3>
+                      <h3 class="text-sm font-semibold">资源授权（现状）</h3>
                     </div>
-                    <span class="badge-muted px-2 py-0.5 rounded-full text-xs">编辑与授权</span>
+                    <span class="badge-muted px-2 py-0.5 rounded-full text-xs">按组织 / 按个人</span>
                   </div>
-                  <div class="p-5 space-y-3 text-xs">
-                    <p class="s2-muted">管理员可编辑当前模型的字段、指标口径，并授权其他用户维护。</p>
-                    <div id="mmdPermAdmins" class="flex flex-wrap gap-1.5"></div>
-                    <div class="flex items-center gap-2 pt-1">
-                      <input id="mmdPermAdminInput" type="text" placeholder="输入用户名授权管理…" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
-                      <button type="button" id="btnMmdPermAddAdmin" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer flex-shrink-0">＋ 授权</button>
+                  <div class="p-5 space-y-3.5 text-xs">
+                    <p class="s2-muted">管理员可编辑当前模型的字段、指标口径，并按组织 / 个人授予使用与维护权限。</p>
+                    <div class="space-y-1.5">
+                      <label class="block font-medium">管理维护（按个人）</label>
+                      <div id="mmdPermAdmins" class="flex flex-wrap gap-1.5"></div>
+                      <div class="flex items-center gap-2 pt-1">
+                        <input id="mmdPermAdminInput" type="text" placeholder="输入用户名授权管理…" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+                        <button type="button" id="btnMmdPermAddAdmin" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer flex-shrink-0">＋ 授权</button>
+                      </div>
+                    </div>
+                    <div class="space-y-1.5">
+                      <label class="block font-medium">使用授权 · 按组织</label>
+                      <div id="mmdPermAclOrgs" class="flex flex-wrap gap-1.5 p-2.5 rounded-lg s2-subtle border s2-bd"></div>
+                    </div>
+                    <div class="space-y-1.5">
+                      <label class="block font-medium">使用授权 · 按个人</label>
+                      <div id="mmdPermAclUsers" class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg s2-input min-h-[42px]"></div>
                     </div>
                   </div>
                 </section>
-                <section class="s2-card rounded-xl overflow-hidden">
+                <section class="annotatable relative s2-card rounded-xl">
+                  <span class="callout-tag absolute -top-3 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">行级权限为规划中能力：现有后端仅支持资源级 ACL，行级数据过滤需新增后端支持</span>
                   <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
                     <div class="flex items-center gap-2">
                       <span class="w-1 h-4 rounded-full" style="background: var(--s2-success);"></span>
                       <h3 class="text-sm font-semibold">行级权限（部门过滤）</h3>
+                      <span class="badge-warning px-2 py-0.5 rounded-full text-xs">规划中 · 需后端支持</span>
                     </div>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs">
                       <span class="s2-muted">启用</span>
@@ -2228,7 +2505,8 @@
                     </label>
                   </div>
                   <div class="p-5 space-y-3 text-xs">
-                    <div id="mmdPermRowDesc" class="rounded-lg px-3.5 py-2.5 badge-warning">🔒 未启用行级权限，所有可访问用户可见模型全量数据。</div>
+                    <div class="rounded-lg px-3.5 py-2.5 badge-warning" style="white-space: normal;">当前版本仅支持资源级权限（按组织 / 按个人授予访问权），暂不具备行级数据过滤能力；以下配置为规划态演示，实际生效需后端行级权限上线。</div>
+                    <div id="mmdPermRowDesc" class="rounded-lg px-3.5 py-2.5 badge-warning" style="white-space: normal;">未启用行级权限，所有可访问用户可见模型全量数据。</div>
                     <div class="space-y-1">
                       <label class="block font-medium">过滤维度</label>
                       <select id="mmdPermRowDim" class="w-full px-3 py-2 rounded-lg s2-input text-sm"></select>
@@ -2245,12 +2523,20 @@
 
           <!-- ===== SM Tab 3: 术语管理 (termManage) ===== -->
           <div id="smPanelTerm" class="hidden space-y-4">
-            <section class="s2-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+            <section class="annotatable relative s2-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+              <span class="callout-tag absolute -top-3 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">术语能力对齐现有工程：业务口径说明、批量删除、创建人/更新时间留痕</span>
               <div class="text-xs s2-muted">维护主题域内业务术语与同义别名，提升大模型语义映射与口径理解准确率</div>
               <div class="flex flex-wrap items-center gap-2">
-                <input id="smTermNameInput" type="text" placeholder="术语名称（如：GMV）" class="w-36 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
-                <input id="smTermAliasInput" type="text" placeholder="别名，逗号分隔" class="w-40 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+                <input id="smTermNameInput" type="text" placeholder="术语名称（如：GMV）" class="w-32 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+                <input id="smTermAliasInput" type="text" placeholder="别名，逗号分隔" class="w-36 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+                <input id="smTermDescInput" type="text" placeholder="业务口径说明（选填）" class="w-44 px-2.5 py-1.5 rounded-lg s2-input text-xs" />
                 <button type="button" id="btnSmQuickAddTerm" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">＋ 添加术语</button>
+              </div>
+              <div id="smTermBatchBar" class="hidden basis-full flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs" style="background: var(--s2-primary-soft); border: 1px solid var(--s2-primary-border);">
+                <span id="smTermBatchCount" class="font-medium" style="color: var(--s2-primary);"></span>
+                <span class="flex-1"></span>
+                <button type="button" id="btnSmTermBatchClear" class="px-2 py-0.5 rounded-md s2-default-btn cursor-pointer">取消选择</button>
+                <button type="button" id="btnSmTermBatchDel" class="px-2.5 py-0.5 rounded-md text-xs font-medium cursor-pointer" style="background: var(--s2-error); color: #fff;">批量删除</button>
               </div>
             </section>
             <section class="s2-card rounded-xl overflow-hidden">
@@ -2258,9 +2544,12 @@
                 <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="border-b s2-bd s2-subtle text-xs s2-muted">
-                      <th class="py-2.5 pl-4 pr-3 font-medium">术语名称</th>
+                      <th class="py-2.5 pl-4 pr-1 font-medium w-10"><input id="smTermChkAll" type="checkbox" class="cursor-pointer" title="全选" /></th>
+                      <th class="py-2.5 pr-3 font-medium">术语名称</th>
                       <th class="py-2.5 px-3 font-medium">近义别名</th>
                       <th class="py-2.5 px-3 font-medium">业务口径说明</th>
+                      <th class="py-2.5 px-3 font-medium whitespace-nowrap">创建人</th>
+                      <th class="py-2.5 px-3 font-medium whitespace-nowrap">更新时间</th>
                       <th class="py-2.5 pl-3 pr-4 font-medium text-right w-24">操作</th>
                     </tr>
                   </thead>
@@ -2285,11 +2574,13 @@
                 <div id="smPermAdmins" class="flex flex-wrap gap-1.5"></div>
               </div>
             </section>
-            <section class="s2-card rounded-xl overflow-hidden">
+            <section class="annotatable relative s2-card rounded-xl">
+              <span class="callout-tag absolute -top-3 left-3 z-20 badge-primary px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">关闭公开后可按组织 / 按个人授权访问，与现有工程资源权限模型一致</span>
               <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <span class="w-1 h-4 rounded-full" style="background: var(--s2-success);"></span>
                   <h3 class="text-sm font-semibold">主题域访问权限</h3>
+                  <span id="smPermScopeBadge" class="badge-success px-2 py-0.5 rounded-full text-xs">全员公开</span>
                 </div>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs">
                   <span class="s2-muted">设为公开</span>
@@ -2297,12 +2588,203 @@
                 </label>
               </div>
               <div class="p-5 space-y-3 text-xs">
-                <div id="smPermAccessDesc" class="rounded-lg px-3.5 py-2.5 badge-success">🌐 当前主题域已对全员公开，可在问答与指标市场中检索使用。</div>
+                <div id="smPermAccessDesc" class="rounded-lg px-3.5 py-2.5 badge-success" style="white-space: normal;">当前主题域已对全员公开，可在问答与指标市场中检索使用。</div>
+                <div id="smPermRestrictedWrap" class="hidden space-y-3">
+                  <div class="space-y-1.5">
+                    <label class="block font-medium">可见组织</label>
+                    <div id="smPermViewOrgs" class="flex flex-wrap gap-1.5 p-2.5 rounded-lg s2-subtle border s2-bd"></div>
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block font-medium">可见个人</label>
+                    <div id="smPermViewersBox" class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg s2-input min-h-[42px]"></div>
+                  </div>
+                </div>
               </div>
             </section>
           </div>
 
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SM Modal: 模型创建向导（3 步：数据源表 → 字段角色映射 → 基本信息） ============ -->
+  <div id="modelWizardOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div class="annotatable relative w-full max-w-[860px] max-h-[90vh] flex flex-col rounded-2xl s2-card" style="box-shadow: var(--s2-shadow-lg);">
+      <span class="callout-tag absolute -top-3 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">模型创建向导：物理表选择 → 字段角色映射 → 基本信息，对齐现有工程的建模型流程</span>
+      <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between gap-3 flex-shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">新建模型</span>
+          <h3 class="text-sm font-semibold">物理 / 语义模型创建向导</h3>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="smWizSteps" class="flex items-center gap-1.5 text-xs"></div>
+          <button type="button" id="btnSmWizClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+        </div>
+      </div>
+      <div id="smWizBody" class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4"></div>
+      <div class="px-5 py-3 border-t s2-bd s2-subtle flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div id="smWizHint" class="text-xs s2-muted"></div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnSmWizBack" class="hidden px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">上一步</button>
+          <button type="button" id="btnSmWizNext" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">下一步</button>
+          <button type="button" id="btnSmWizFinish" class="hidden px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">完成创建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SM Modal: 指标 / 维度编辑（创建 / 编辑共用，枚举对齐现有工程） ============ -->
+  <div id="fieldEditOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div class="annotatable relative w-full max-w-[560px] max-h-[88vh] overflow-y-auto rounded-2xl s2-card" style="box-shadow: var(--s2-shadow-lg);">
+      <span class="callout-tag absolute -top-3 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">指标 / 维度编辑：枚举与现有工程一致（原子/衍生 · 普通/重要/核心），表达式区对齐真实站「表达式」页签</span>
+      <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="feKindBadge" class="badge-warning px-2 py-0.5 rounded-md text-xs font-medium">指标</span>
+          <h3 id="feTitle" class="text-sm font-semibold">创建指标</h3>
+        </div>
+        <button type="button" id="btnFeClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div class="space-y-1">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 名称 <span class="s2-muted font-normal">（编辑时不可改：字段名来自物理列）</span></label>
+          <input id="feName" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：访问次数" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">英文名 (bizName)</label>
+          <input id="feBiz" type="text" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-sm" placeholder="如：pv_count" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="block text-xs font-medium">类型</label>
+            <select id="feType" class="w-full px-3 py-2 rounded-lg s2-input text-sm"></select>
+          </div>
+          <div class="space-y-1" id="feSensWrap">
+            <label class="block text-xs font-medium">敏感度</label>
+            <select id="feSens" class="w-full px-3 py-2 rounded-lg s2-input text-sm">
+              <option value="普通">普通</option>
+              <option value="重要">重要</option>
+              <option value="核心">核心</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">描述</label>
+          <textarea id="feDesc" rows="3" class="w-full px-3 py-2 rounded-lg s2-input text-sm resize-y" placeholder="业务口径说明，供问答引用"></textarea>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">别名 <span class="s2-muted font-normal">（同义词，逗号分隔，供问答匹配）</span></label>
+          <input id="feAlias" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：PV, 访问量" />
+        </div>
+        <div id="feMetricExt" class="space-y-3.5 rounded-xl border s2-bd p-3.5" style="background: var(--s2-subtle);">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">分类</label>
+              <input id="feCategory" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：流量" />
+            </div>
+            <div class="space-y-1">
+              <label class="block text-xs font-medium">数据格式化</label>
+              <select id="feFormat" class="w-full px-3 py-2 rounded-lg s2-input text-sm">
+                <option>数值（千分位）</option>
+                <option>百分比</option>
+                <option>金额（亿元）</option>
+                <option>时长（秒）</option>
+                <option>原始数值</option>
+              </select>
+            </div>
+          </div>
+          <div id="feMeasuresWrap" class="space-y-1.5">
+            <label class="block text-xs font-medium">度量列表 <span class="s2-muted font-normal">（原子指标的度量定义）</span></label>
+            <div id="feMeasures" class="space-y-1.5"></div>
+            <button type="button" id="btnFeAddMeasure" class="px-2.5 py-1 rounded-md s2-default-btn text-xs cursor-pointer">＋ 添加度量</button>
+          </div>
+          <div id="feExprWrap" class="space-y-1">
+            <label class="block text-xs font-medium">表达式 <span class="s2-muted font-normal">（衍生指标：基于已有度量的四则运算）</span></label>
+            <textarea id="feExpr" rows="2" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-xs resize-y" placeholder="如：总停留时长 / 访问用户数"></textarea>
+          </div>
+        </div>
+        <div id="feDimExt" class="space-y-3.5 rounded-xl border s2-bd p-3.5" style="background: var(--s2-subtle);">
+          <div class="space-y-1">
+            <label class="block text-xs font-medium">表达式 <span class="s2-muted font-normal">（物理字段或 CASE 逻辑）</span></label>
+            <input id="feDimExpr" type="text" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-sm" placeholder="如：CASE WHEN department = 't01' THEN '数据部' END" />
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium">设为标签</div>
+              <div class="text-[11px] s2-muted mt-0.5" style="white-space: normal;">勾选后维度取值将作为一种「标签」，可用于对实体的圈选</div>
+            </div>
+            <button type="button" id="feIsTag" role="switch" aria-checked="false" class="toggle-track cursor-pointer flex-shrink-0"><span class="toggle-thumb"></span></button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t s2-bd s2-subtle flex items-center justify-end gap-2">
+        <button type="button" id="btnFeCancel" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+        <button type="button" id="btnFeSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SM Modal: 术语编辑（名称 / 同义别名 / 业务口径说明） ============ -->
+  <div id="termEditOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div class="annotatable relative w-full max-w-[520px] rounded-2xl s2-card" style="box-shadow: var(--s2-shadow-lg);">
+      <span class="callout-tag absolute -top-3 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">术语编辑：名称 / 同义别名 / 业务口径说明，补充大模型语义映射所需口径</span>
+      <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">术语</span>
+          <h3 id="teTitle" class="text-sm font-semibold">新增术语</h3>
+        </div>
+        <button type="button" id="btnTeClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div class="space-y-1">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 术语名称</label>
+          <input id="teName" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：GMV" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">同义别名（逗号分隔）</label>
+          <input id="teAlias" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：成交金额, 总成交" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">业务口径说明</label>
+          <textarea id="teDesc" rows="3" class="w-full px-3 py-2 rounded-lg s2-input text-sm resize-y" placeholder="术语的准确业务含义，供大模型理解口径"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t s2-bd s2-subtle flex items-center justify-end gap-2">
+        <button type="button" id="btnTeCancel" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+        <button type="button" id="btnTeSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SM Modal: 新建主题域（名称 / 描述 / 图标） ============ -->
+  <div id="domainCreateOverlay" class="hidden fixed inset-0 z-[50] items-center justify-center p-4 sm:p-6" style="background: var(--s2-overlay); backdrop-filter: blur(3px);">
+    <div class="annotatable relative w-full max-w-[480px] rounded-2xl s2-card" style="box-shadow: var(--s2-shadow-lg);">
+      <span class="callout-tag absolute -top-3 right-3 z-30 badge-primary px-2.5 py-0.5 rounded-full text-xs font-medium" style="background: var(--s2-card);">新建主题域：保存后加入左侧目录并选中，未选图标时用首字母头像</span>
+      <div class="px-5 py-3.5 border-b s2-bd flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="badge-primary px-2 py-0.5 rounded-md text-xs font-medium">主题域</span>
+          <h3 class="text-sm font-semibold">新建主题域</h3>
+        </div>
+        <button type="button" id="btnDcClose" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div class="space-y-1">
+          <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 主题域名称</label>
+          <input id="dcName" type="text" class="w-full px-3 py-2 rounded-lg s2-input text-sm" placeholder="如：供应链分析" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">描述</label>
+          <textarea id="dcDesc" rows="3" class="w-full px-3 py-2 rounded-lg s2-input text-sm resize-y" placeholder="主题域业务范围说明"></textarea>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">图标</label>
+          <div id="dcIcons" class="flex flex-wrap gap-1.5"></div>
+          <p class="text-xs s2-muted">未选择时自动使用名称首字母作为头像</p>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t s2-bd s2-subtle flex items-center justify-end gap-2">
+        <button type="button" id="btnDcCancel" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">取消</button>
+        <button type="button" id="btnDcSave" class="px-3.5 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">创建主题域</button>
       </div>
     </div>
   </div>
@@ -2361,6 +2843,10 @@
           </div>
         </div>
         <div id="vdDiffBox" class="hidden rounded-xl border s2-bd overflow-hidden" style="background: var(--s2-card);"></div>
+        <div id="vdCandidateBox" class="hidden space-y-2.5">
+          <div class="font-semibold text-sm">候选版本</div>
+          <div id="vdCandidateList" class="space-y-2"></div>
+        </div>
         <div class="space-y-2.5">
           <div class="font-semibold text-sm">历史版本</div>
           <div id="vdHistoryList" class="space-y-2"></div>
@@ -2659,10 +3145,10 @@
       sysDefault: '#Task: Decide whether the user question requires multi-dataset decomposition.\n#Question: {{question}}\n#Datasets: {{schema}}\n#Answer (YES/NO):', vars: [['{{question}}', '用户提问'], ['{{schema}}', '可用数据集列表']] },
     QUERY_DECOMPOSE: { stage: '02', adv: true, label: '多数据集问题拆解', desc: '将复杂跨主题域问题拆分为可独立执行的子问题序列', trigger: '必要性判定为 YES 时执行', enabled: false, model: '', hasPrompt: true, prompt: '',
       sysDefault: '#Task: Decompose the complex question into atomic sub-questions.\n#Question: {{question}}\n#Schema: {{schema}}\n#SubQuestions:', vars: [['{{question}}', '原始问题'], ['{{schema}}', '数据集定义']] },
-    S2SQL_PARSER: { stage: '03', label: '语义SQL解析', desc: '通过大模型做语义解析生成 S2SQL', trigger: '每轮必经（数据查询）', enabled: true, model: 'OpenAI模型DEMO', hasTemp: true, temperature: '', hasPrompt: true, prompt: '',
+    S2SQL_PARSER: { stage: '03', label: '语义SQL解析', desc: '通过大模型做语义解析生成 S2SQL', trigger: '每轮必经（数据查询）', enabled: true, model: 'OpenAI模型DEMO', hasTemp: true, temperature: '', hasSc: true, sc: '', hasPrompt: true, prompt: '',
       sysDefault: '#Role: You are a data analyst experienced in SQL languages.\n#Task: You will be provided with a natural language question asked by users, please convert it to a SQL query so that relevant data could be returned by executing the SQL query against underlying database.\n#Rules:\n1. SQL columns and values must be mentioned in the `Schema`, DO NOT hallucinate.\n2. ALWAYS specify time range using `>`, `<`, `>=`, `<=` operator.\n3. DO NOT include time range in the where clause if not explicitly expressed in the `Question`.\n4. ALWAYS use exact standard table and column names declared in `Schema`.\n#Exemplars: {{exemplar}}\n#Query: Question:{{question}}, Schema:{{schema}}, SideInfo:{{information}}',
       vars: [['{{question}}', '改写后的用户问题'], ['{{schema}}', '映射后的表/指标/维度 Schema'], ['{{exemplar}}', 'Few-shot 检索样例'], ['{{information}}', '补充上下文与业务规则']] },
-    S2SQL_CORRECTOR: { stage: '03', label: '语义SQL修正', desc: '通过大模型对解析生成的 S2SQL 做二次校对与修正', trigger: '开启后在 S2SQL 生成后执行', enabled: false, model: 'OpenAI模型DEMO', hasPrompt: true,
+    S2SQL_CORRECTOR: { stage: '03', label: '语义SQL修正', desc: '通过大模型对解析生成的 S2SQL 做二次校对与修正', trigger: '开启后在 S2SQL 生成后执行', enabled: false, model: 'OpenAI模型DEMO', hasSc: true, sc: '', hasPrompt: true,
       prompt: '#Role: You are a senior data engineer experienced in writing SQL.\n#Task: Review the S2SQL and enforce strict metric aggregation rules for our finance datasets.\n#Question: {{question}} #Schema: {{schema}} #InputSQL: {{sql}}\n#Response:',
       sysDefault: '#Role: You are a senior data engineer experienced in writing SQL.\n#Task: Review the SQL written by a junior engineer and correct it if necessary.\n#Question: {{question}} #Schema: {{schema}} #InputSQL: {{sql}}\n#Response:',
       vars: [['{{question}}', '用户问题'], ['{{schema}}', '语义 Schema'], ['{{sql}}', '待修正的 S2SQL']] },
@@ -2764,7 +3250,7 @@
   // 所有 Tab 的修改统一进草稿；顶部保存条聚合全部脏状态并列出变更项
   const DRAFT_SECTIONS = {
     basic: { label: '基本信息', items: ['名称/描述/语言套件', '功能开关', '示例问题'] },
-    qa: { label: '问答配置', items: ['场景启停', '提示词/模型/温度'] },
+    qa: { label: '问答配置', items: ['场景启停', '提示词/模型/温度/SC 个数', '批量设置模型'] },
     tools: { label: '工具配置', items: ['工具绑定与参数'] },
     memory: { label: '记忆管理', items: ['记忆条目'] },
     perm: { label: '权限管理', items: ['成员与可见范围', '组织权限'] }
@@ -2785,6 +3271,7 @@
     dirtySections.add(sec);
     markUnsaved();
     renderSaveBar();
+    renderQaVerBar();
   }
   function renderSaveBar() {
     const bar = $('draftSaveBar');
@@ -2793,7 +3280,24 @@
     bar.classList.toggle('hidden', n === 0);
     if (n) $('draftSaveBarText').textContent = `${n} 个分区有未保存更改：${[...dirtySections].map(s => DRAFT_SECTIONS[s].label).join('、')}`;
   }
-  function clearDirty() { dirtySections.clear(); draftChanges = []; Object.keys(promptBaseline).forEach(k => delete promptBaseline[k]); renderSaveBar(); }
+  // 问答配置载入基线：进入编辑器/每次保存干净状态时快照，「撤销修改」恢复到此状态
+  let qaLoadedSnap = '';
+  function qaSceneKeys() { return [...STAGES.flatMap(st => [...st.keys, ...(st.adv || [])]), ...BRANCH_KEYS]; }
+  function qaSnapshot() {
+    const keys = qaSceneKeys();
+    return JSON.stringify({ keys, vals: keys.map(k => { const s = SCENES[k]; return [s.enabled, s.model, s.temperature || '', s.sc || '', s.prompt, Boolean(s.intercept)]; }) });
+  }
+  function qaRestoreFromSnap() {
+    if (!qaLoadedSnap) return false;
+    const snap = JSON.parse(qaLoadedSnap);
+    snap.keys.forEach((k, i) => {
+      const s = SCENES[k]; if (!s) return;
+      const [en, mo, tp, sc, pr, itc] = snap.vals[i];
+      s.enabled = en; s.model = mo; s.temperature = tp; s.sc = sc; s.prompt = pr; s.intercept = itc;
+    });
+    return true;
+  }
+  function clearDirty() { dirtySections.clear(); draftChanges = []; Object.keys(promptBaseline).forEach(k => delete promptBaseline[k]); renderSaveBar(); qaLoadedSnap = qaSnapshot(); }
 
   // ---- Version history & publish drawer ----
   const VERSION_HISTORY = {
@@ -2843,6 +3347,36 @@
       clearDirty();
       showToast(`已回滚到 ${b.dataset.vdRollback}（演示）`);
       renderVersionDrawer();
+      renderQaVerBar();
+    });
+    // 候选版本（问答配置实验）：存为候选 → 评测对比 → 择优设为生效
+    const cands = QA_CANDIDATES[activeAgentId] || [];
+    $('vdCandidateBox').classList.toggle('hidden', !cands.length);
+    $('vdCandidateList').innerHTML = cands.map(c => `
+      <div class="rounded-xl border s2-bd p-3.5 flex items-start justify-between gap-3" style="background: var(--s2-card);">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold">${c.v}</span>
+            <span class="badge-warning px-1.5 py-0 rounded">候选</span>
+          </div>
+          <div class="s2-muted">${c.remark ? `实验备注：${s2EscAttr(c.remark)}` : '未填写实验备注'} · ${c.sections} 个分区 / ${c.changes} 项变更</div>
+          <div class="s2-muted">${c.by} · ${c.at}</div>
+        </div>
+        <button type="button" data-vd-apply="${c.v}" class="px-2.5 py-1 rounded-lg s2-primary-btn font-medium cursor-pointer flex-shrink-0">设为生效</button>
+      </div>`).join('');
+    $('vdCandidateList').querySelectorAll('[data-vd-apply]').forEach(b => b.onclick = async () => {
+      const ok = await showConfirm({ title: '设为生效版本', message: `确定将候选版本 ${b.dataset.vdApply} 择优上线为线上生效版本吗？生成的新版本不可变，当前未发布草稿将被丢弃。`, okText: '设为生效' });
+      if (!ok) return;
+      const ag = AGENTS.find(x => x.id === activeAgentId);
+      const hist = VERSION_HISTORY[activeAgentId] || (VERSION_HISTORY[activeAgentId] = []);
+      const nextNum = hist.length ? parseInt(hist[0].v.slice(1), 10) + 1 : 1;
+      hist.unshift({ v: 'v' + nextNum, at: '刚刚', by: 'admin', note: `候选版本 ${b.dataset.vdApply} 择优上线` });
+      if (ag) { ag.version = 'v' + nextNum; ag.updatedAt = '刚刚'; $('detailVersionBadge').textContent = `${ag.version} 生效中`; renderAgentList(); }
+      QA_CANDIDATES[activeAgentId] = (QA_CANDIDATES[activeAgentId] || []).filter(c => c.v !== b.dataset.vdApply);
+      clearDirty();
+      renderVersionDrawer();
+      renderQaVerBar();
+      showToast(`候选版本 ${b.dataset.vdApply} 已上线为 v${nextNum}（演示）`);
     });
   }
   // 行级 LCS diff：返回 [{type:'same'|'del'|'add', text}]，差异过大时返回 null（整段替换）
@@ -2943,6 +3477,76 @@
     showToast('新版本已发布并生效（演示）');
   }
 
+  // ================= 新版问答配置：版本化整包保存 =================
+  // 跨节点自由编辑后一次性整包保存为不可变版本：实验备注 → 存为候选版本（评测对比）→ 择优设为生效
+  const QA_CANDIDATES = {}; // agentId -> [{ v, remark, sections, changes, at, by }]
+  function qaLiveVer() {
+    const ag = AGENTS.find(x => x.id === activeAgentId);
+    if (ag && ag.version) return ag.version;
+    const hist = VERSION_HISTORY[activeAgentId];
+    return hist && hist.length ? hist[0].v : null;
+  }
+  function qaNextVer() {
+    const hist = VERSION_HISTORY[activeAgentId] || [];
+    const cands = QA_CANDIDATES[activeAgentId] || [];
+    const used = [...hist, ...cands].map(x => parseInt(String(x.v).slice(1), 10) || 0);
+    return 'v' + (used.length ? Math.max(...used) + 1 : 1);
+  }
+  function renderQaVerBar() {
+    const live = qaLiveVer();
+    const dirty = dirtySections.size > 0;
+    $('qaLiveBadge').textContent = live ? `${live} 生效中` : '未发布';
+    $('qaLiveBadge').className = `${live ? 'badge-success' : 'badge-muted'} px-2 py-0.5 rounded-full text-xs`;
+    $('qaVerMgrLabel').textContent = live || '未发布';
+    $('qaVerNoticeText').textContent = !live
+      ? '当前编辑器基于系统初始配置，尚未发布过版本；编辑流水线后「保存并生效」即生成 v1。'
+      : dirty
+        ? `当前编辑器有未保存修改，与线上生效版本 ${live} 不一致；可存为候选版本做评测对比，或直接保存并生效。`
+        : `当前编辑器已载入版本 ${live} 的配置。配置与当前线上生效版本一致。`;
+    $('qaVerNotice').className = `rounded-lg px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${dirty ? 'badge-warning' : 'badge-muted'}`;
+  }
+  $('btnQaVersionMgr').onclick = openVersionDrawer;
+  $('btnQaRevert').onclick = async () => {
+    if (!dirtySections.size) { showToast('当前没有可撤销的修改'); return; }
+    const n = draftChanges.filter(c => c.sec === 'qa').length;
+    const ok = await showConfirm({ title: '撤销修改', message: `将放弃问答配置的 ${n} 项未保存修改，编辑器恢复到载入版本（${qaLiveVer() || '初始配置'}）的状态。`, okText: '撤销修改' });
+    if (!ok) return;
+    const restored = qaRestoreFromSnap();
+    dirtySections.delete('qa');
+    draftChanges = draftChanges.filter(c => c.sec !== 'qa');
+    Object.keys(promptBaseline).forEach(k => delete promptBaseline[k]);
+    if (!dirtySections.size) { const b = $('unsavedIndicator'); b.classList.add('hidden'); b.classList.remove('inline-flex'); }
+    renderSaveBar();
+    renderAll(); renderBasic();
+    showToast(restored ? '已撤销修改，恢复到载入版本状态' : '已撤销修改');
+  };
+  $('btnQaSaveCandidate').onclick = () => {
+    if (!dirtySections.size) { showToast('当前没有待保存的修改，无需存为候选版本'); return; }
+    const remark = $('qaRemark').value.trim();
+    const cand = { v: qaNextVer(), remark, sections: dirtySections.size, changes: draftChanges.length, at: '刚刚', by: 'admin' };
+    (QA_CANDIDATES[activeAgentId] = QA_CANDIDATES[activeAgentId] || []).unshift(cand);
+    renderQaVerBar();
+    showToast(`已存为候选版本 ${cand.v}${remark ? `（${remark}）` : ''}，可在「版本管理」中对比择优`);
+  };
+  $('btnQaPublishLive').onclick = async () => {
+    if (!dirtySections.size) { showToast('当前没有待生效的修改'); return; }
+    await publishDraft();
+    renderQaVerBar();
+  };
+  function qaBatchApply(all) {
+    const mv = $('qaBatchModel').value;
+    if (!mv) { showToast('请先选择目标应用模型'); return; }
+    const keys = qaSceneKeys().filter(k => all || SCENES[k].enabled);
+    if (!keys.length) { showToast(all ? '暂无场景' : '没有已启用的场景'); return; }
+    const fromSet = [...new Set(keys.map(k => SCENES[k].model || '（空）'))].join('、');
+    keys.forEach(k => { SCENES[k].model = mv; });
+    recordChange('qa', '批量应用模型', fromSet, `${mv}（${keys.length} 个场景）`, null);
+    renderAll();
+    showToast(`已将${all ? '全部' : '已启用的'} ${keys.length} 个场景的应用模型设为「${mv}」`);
+  }
+  $('btnQaBatchEnabled').onclick = () => qaBatchApply(false);
+  $('btnQaBatchAll').onclick = () => qaBatchApply(true);
+
   // 通用二次确认弹窗：showConfirm({ title, message, okText }) 返回 Promise<boolean>
   function showConfirm({ title = '确认操作', message = '', okText = '确认' } = {}) {
     return new Promise(resolve => {
@@ -2974,10 +3578,21 @@
     });
   }
 
+  // 新版规划节点保留的 4 个旧版子场景：点击直达对应编辑器（主开关关闭时按此配置回退执行）
+  const PLANNER_SUBS = [
+    ['INTENT_ANALYSIS', '意图与需求分析配置'],
+    ['QUERY_CLARIFICATION', '歧义澄清追问配置'],
+    ['QUERY_DECOMPOSE_NECESSITY', '拆解必要性判定配置'],
+    ['QUERY_DECOMPOSE', '多数据集问题拆解配置']
+  ];
   function chipHtml(k, sub = false) {
     const s = SCENES[k];
     const custom = s.hasPrompt && !following(s);
     const miss = s.enabled && !s.model;
+    const plannerSubs = k === 'QUERY_PLANNER' ? `
+        <div class="w-full flex flex-wrap gap-1 pl-1 pt-0.5">
+          ${PLANNER_SUBS.map(([sk, sl]) => `<button type="button" data-scene-jump="${sk}" title="${s2EscAttr(sl)}（旧版子场景）" class="px-1.5 py-0.5 rounded text-xs s2-muted hover:underline cursor-pointer" style="background: var(--s2-subtle);">${sl.replace(/配置$/, '')}${SCENES[sk].enabled ? ' <span class="s2-pri">·</span>' : ''}</button>`).join('')}
+        </div>` : '';
     return `
       <div data-scene="${k}" class="scene-chip ${activeKey === k ? 'active' : ''} ${sub ? 'ml-2' : ''}">
         <div class="flex items-center gap-1.5 min-w-0 text-xs">
@@ -2988,6 +3603,7 @@
           ${miss ? '<span class="badge-warning px-1 rounded text-xs flex-shrink-0">缺模型</span>' : ''}
         </div>
         ${toggleHtml(k, s.enabled)}
+        ${plannerSubs}
       </div>`;
   }
 
@@ -3096,6 +3712,12 @@
       activeKey = el.getAttribute('data-scene');
       renderAll();
     });
+    document.querySelectorAll('[data-scene-jump]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      activeKey = b.getAttribute('data-scene-jump');
+      renderAll();
+      $('editorStageNum').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     document.querySelectorAll('[data-toggle-scene]').forEach(btn => btn.onclick = e => {
       e.stopPropagation();
       const k = btn.getAttribute('data-toggle-scene');
@@ -3170,6 +3792,8 @@
     $('modelSelect').value = s.model || '';
     $('tempFieldWrap').classList.toggle('hidden', !s.hasTemp);
     $('tempInput').value = s.temperature || '';
+    $('scFieldWrap').classList.toggle('hidden', !s.hasSc);
+    $('scInput').value = s.sc || '';
     const showIntercept = s.key === 'QUERY_PLANNER' || s.key === 'INTENT_ANALYSIS';
     $('interceptFieldWrap').classList.toggle('hidden', !showIntercept);
     $('interceptToggle').classList.toggle('on', Boolean(s.intercept)); $('interceptToggle').setAttribute('aria-checked', String(Boolean(s.intercept)));
@@ -3223,7 +3847,7 @@
     $('sideTrigger').innerHTML = `<span class="badge-muted px-1.5 py-0.5 rounded">触发时机</span> <span class="s2-muted ml-1">${s.trigger}</span>`;
   }
 
-  function renderAll() { renderStepper(); renderEditor(); }
+  function renderAll() { renderStepper(); renderEditor(); renderQaVerBar(); }
 
   function applyTheme(t) {
     $('appRoot').classList.toggle('theme-light', t === 'light');
@@ -3237,6 +3861,7 @@
   $('interceptToggle').onclick = () => { const s = SCENES[activeKey]; s.intercept = !s.intercept; recordChange('qa', '解析失败拦截', s.intercept ? '关闭' : '开启', s.intercept ? '开启' : '关闭', activeKey); renderEditor(); };
   $('modelSelect').onchange = e => { const s = SCENES[activeKey]; recordChange('qa', '应用模型', s.model || '（空）', e.target.value || '（空）', activeKey); s.model = e.target.value; renderAll(); };
   $('tempInput').oninput = e => { const s = SCENES[activeKey]; recordChange('qa', '温度', s.temperature || '（默认）', e.target.value || '（默认）', activeKey); s.temperature = e.target.value; };
+  $('scInput').oninput = e => { const s = SCENES[activeKey]; recordChange('qa', 'SC 执行个数', s.sc || '（默认）', e.target.value || '（默认）', activeKey); s.sc = e.target.value; };
   $('promptTextarea').oninput = e => {
     const s = SCENES[activeKey];
     if (!(activeKey in promptBaseline)) promptBaseline[activeKey] = s.prompt;
@@ -3339,6 +3964,7 @@
       b.style.color = on ? 'var(--s2-primary)' : 'var(--s2-muted)';
       b.style.boxShadow = on ? 'var(--s2-shadow)' : 'none';
     });
+    qaLoadedSnap = qaSnapshot();
     renderAll();
   }
   document.querySelectorAll('.scale-btn').forEach(b => b.onclick = () => setScale(b.dataset.scale));
@@ -4045,6 +4671,7 @@
     $('panelMemory').classList.toggle('hidden', t !== 'memory');
     $('panelPerm').classList.toggle('hidden', t !== 'perm');
     if (t === 'basic') renderBasic();
+    if (t === 'qa') renderAll();
     if (t === 'tools') renderTools();
     if (t === 'memory') renderMemory();
     if (t === 'perm') renderPerm();
@@ -4235,7 +4862,7 @@
     });
   }
 
-  const ALL_VIEWS = ['viewAgentList', 'viewAgentDetail', 'viewSystem', 'viewSemanticModel', 'viewPlugin', 'viewMetric', 'viewDatabase', 'viewLlm'];
+  const ALL_VIEWS = ['viewAgentList', 'viewAgentDetail', 'viewSystem', 'viewSemanticModel', 'viewPlugin', 'viewMetric', 'viewMetricExplore', 'viewMetricEdit', 'viewDatabase', 'viewLlm'];
   function hideAllViews() {
     ALL_VIEWS.forEach(v => { const el = $(v); if (el) el.classList.add('hidden'); });
     const sky = $('sqlEditorOverlay'); if (sky) { sky.classList.add('hidden'); sky.classList.remove('flex'); }
@@ -4293,7 +4920,7 @@
     setTab(defaultTab);
   }
 
-  $('navAgentMgmt').onclick = async () => { if (await confirmLeaveDraft()) showListView(); };
+  $('navAgentMgmt').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showListView(); };
   $('btnBackToList').onclick = showListView;
   $('btnCreateAgent').onclick = () => openAgentDetail(null, 'basic');
   $('agentSearch').oninput = e => { agentListFilter.q = e.target.value.trim(); $('agentSearchClear').classList.toggle('hidden', !e.target.value); $('agentSearchClear').classList.toggle('inline-flex', Boolean(e.target.value)); renderAgentList(); };
@@ -4662,7 +5289,7 @@
     renderSystem();
     window.scrollTo({ top: 0 });
   }
-  $('navSystem').onclick = async () => { if (await confirmLeaveDraft()) showSystemView(); };
+  $('navSystem').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showSystemView(); };
 
   // ================= Semantic Modeling View (语义建模 · /model/domain/1/overview) =================
   const SM_DOMAINS = [
@@ -4674,19 +5301,20 @@
         { id: 2, name: '超音数核心留存集', bizName: 'supersonic_retention', status: 1, createdBy: 'jack', owner: 'jack', updatedAt: '2026-12-04 18:10', desc: '聚焦日/周留存率与活跃部门覆盖率', models: ['用户访问模型', '用户部门维表'], metrics: 6, dims: 7, range: '近 30 天', mode: '仅聚合模式', _selFields: ['用户访问模型|访问次数|指标', '用户访问模型|数据日期|维度', '用户访问模型|部门|维度', '用户部门维表|一级部门|维度', '用户部门维表|二级部门|维度'] }
       ],
       models: [
-        { id: 11, name: '用户访问模型', bizName: 's2_pv_uv_statis', db: 'H2_DEMO', pk: 'user_name', dims: 8, metrics: 6, status: 1, x: 40, y: 40, desc: '记录按天/部门/页面的 PV 与 UV 统计', fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '访问来源', t: '维度' }, { n: '设备类型', t: '维度' }, { n: '浏览器', t: '维度' }, { n: '操作系统', t: '维度' }, { n: '访问次数', t: '指标' }, { n: '访问用户数', t: '指标' }, { n: '人均访问次数', t: '指标' }, { n: '页面浏览量PV', t: '指标' }, { n: '独立访客数UV', t: '指标' }, { n: '跳出率', t: '指标' }] },
-        { id: 12, name: '停留时长模型', bizName: 's2_stay_time_statis', db: 'H2_DEMO', pk: 'user_name', dims: 6, metrics: 4, status: 1, x: 40, y: 210, desc: '记录用户在各页面的平均与总停留时长', fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '会话ID', t: '维度' }, { n: '入口页面', t: '维度' }, { n: '停留时长', t: '指标' }, { n: '平均停留时长', t: '指标' }, { n: '总停留时长', t: '指标' }, { n: '会话数', t: '指标' }] },
-        { id: 13, name: '用户部门维表', bizName: 's2_user_department', db: 'H2_DEMO', pk: 'user_name', dims: 7, metrics: 0, status: 1, x: 440, y: 125, desc: '员工与一级/二级部门归属维表', fields: [{ n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '一级部门', t: '维度' }, { n: '二级部门', t: '维度' }, { n: '员工编号', t: '维度' }, { n: '入职日期', t: '维度' }, { n: '职级', t: '维度' }] }
+        { id: 11, name: '用户访问模型', bizName: 's2_pv_uv_statis', db: 'H2_DEMO', pk: 'user_name', dims: 8, metrics: 6, status: 1, desc: '记录按天/部门/页面的 PV 与 UV 统计', _metricMeta: { '访问次数': { alias: 'PV, 页面访问量', category: '流量', format: '数值（千分位）', measures: [{ name: 'pv_cnt', cond: '页面类型 = 详情页', agg: 'SUM' }] }, '跳出率': { type: '衍生指标', alias: 'Bounce Rate', category: '流量', format: '百分比', expr: '仅单页会话数 / 总会话数' } }, _dimMeta: { '部门': { isTag: true, dimExpr: '部门编码 → 部门名称映射表关联' } }, fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '访问来源', t: '维度' }, { n: '设备类型', t: '维度' }, { n: '浏览器', t: '维度' }, { n: '操作系统', t: '维度' }, { n: '访问次数', t: '指标' }, { n: '访问用户数', t: '指标' }, { n: '人均访问次数', t: '指标' }, { n: '页面浏览量PV', t: '指标' }, { n: '独立访客数UV', t: '指标' }, { n: '跳出率', t: '指标' }] },
+        { id: 12, name: '停留时长模型', bizName: 's2_stay_time_statis', db: 'H2_DEMO', pk: 'user_name', dims: 6, metrics: 4, status: 1, desc: '记录用户在各页面的平均与总停留时长', fields: [{ n: '数据日期', t: '维度' }, { n: '页面', t: '维度' }, { n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '会话ID', t: '维度' }, { n: '入口页面', t: '维度' }, { n: '停留时长', t: '指标' }, { n: '平均停留时长', t: '指标' }, { n: '总停留时长', t: '指标' }, { n: '会话数', t: '指标' }] },
+        { id: 13, name: '用户部门维表', bizName: 's2_user_department', db: 'H2_DEMO', pk: 'user_name', dims: 7, metrics: 0, status: 1, desc: '员工与一级/二级部门归属维表', fields: [{ n: '用户名', t: '维度' }, { n: '部门', t: '维度' }, { n: '一级部门', t: '维度' }, { n: '二级部门', t: '维度' }, { n: '员工编号', t: '维度' }, { n: '入职日期', t: '维度' }, { n: '职级', t: '维度' }] },
+        { id: 14, name: '页面转化模型', bizName: 's2_page_funnel', db: 'H2_DEMO', pk: 'page', dims: 4, metrics: 3, status: 0, desc: '页面漏斗转化统计（开发中，未上线）', fields: [{ n: '页面', t: '维度' }, { n: '数据日期', t: '维度' }, { n: '用户名', t: '维度' }, { n: '渠道', t: '维度' }, { n: '到达次数', t: '指标' }, { n: '转化次数', t: '指标' }, { n: '转化率', t: '指标' }] }
       ],
       edges: [
         { from: 11, to: 13, label: 'user_name = user_name' },
         { from: 12, to: 13, label: 'user_name = user_name' }
       ],
       terms: [
-        { id: 'tm1', name: '访问次数', aliases: ['PV', '浏览量', '点击次数'], desc: '用户在超音数平台内产生的页面访问总次数' },
-        { id: 'tm2', name: '访问用户数', aliases: ['UV', '活跃人数', 'DAU'], desc: '去重后的活跃访问用户数' },
-        { id: 'tm3', name: '核心部门', aliases: ['重点部门', '活跃部门'], desc: '周活跃用户数超过 10 人的业务部门' },
-        { id: 'tm4', name: '停留时长', aliases: ['在线时长', '使用时长'], desc: '单次会话或日累计页面有效停留秒数' }
+        { id: 'tm1', name: '访问次数', aliases: ['PV', '浏览量', '点击次数'], desc: '用户在超音数平台内产生的页面访问总次数', createdBy: 'admin', updatedAt: '2026-12-05 10:24' },
+        { id: 'tm2', name: '访问用户数', aliases: ['UV', '活跃人数', 'DAU'], desc: '去重后的活跃访问用户数', createdBy: 'jack', updatedAt: '2026-12-04 15:40' },
+        { id: 'tm3', name: '核心部门', aliases: ['重点部门', '活跃部门'], desc: '周活跃用户数超过 10 人的业务部门', createdBy: 'admin', updatedAt: '2026-12-02 09:12' },
+        { id: 'tm4', name: '停留时长', aliases: ['在线时长', '使用时长'], desc: '单次会话或日累计页面有效停留秒数', createdBy: 'jack', updatedAt: '2026-12-03 17:05' }
       ]
     },
     {
@@ -4696,13 +5324,13 @@
         { id: 3, name: '企业数据集', bizName: 'company_finance', status: 1, createdBy: 'admin', owner: 'admin', updatedAt: '2026-12-06 12:48', desc: '覆盖公司年度营收、净利润、品牌排行与员工数', models: ['企业营收利润模型', '品牌维表'], metrics: 8, dims: 9, range: '近 1 年', mode: '聚合 + 明细', _selFields: ['企业营收利润模型|年度|维度', '企业营收利润模型|公司名|维度', '企业营收利润模型|营收|指标', '企业营收利润模型|净利润|指标', '品牌维表|品牌名|维度', '品牌维表|行业|维度'] }
       ],
       models: [
-        { id: 21, name: '企业营收利润模型', bizName: 'company_metric', db: 'H2_DEMO', pk: 'company_id', dims: 5, metrics: 8, status: 1, x: 60, y: 120, desc: '按年度统计公司营收、利润、员工规模', fields: [{ n: '年度', t: '维度' }, { n: '公司名', t: '维度' }, { n: '行业', t: '维度' }, { n: '国家', t: '维度' }, { n: '币种', t: '维度' }, { n: '营收', t: '指标' }, { n: '净利润', t: '指标' }, { n: '毛利率', t: '指标' }, { n: '员工数', t: '指标' }, { n: '研发投入', t: '指标' }, { n: '资产总额', t: '指标' }, { n: '资产负债率', t: '指标' }, { n: '净利率', t: '指标' }] },
-        { id: 22, name: '品牌维表', bizName: 'brand_dim', db: 'H2_DEMO', pk: 'brand_id', dims: 4, metrics: 0, status: 1, x: 440, y: 120, desc: '品牌归属公司与所属行业信息', fields: [{ n: '品牌名', t: '维度' }, { n: '所属公司', t: '维度' }, { n: '行业', t: '维度' }, { n: '品牌等级', t: '维度' }] }
+        { id: 21, name: '企业营收利润模型', bizName: 'company_metric', db: 'H2_DEMO', pk: 'company_id', dims: 5, metrics: 8, status: 1, desc: '按年度统计公司营收、利润、员工规模', fields: [{ n: '年度', t: '维度' }, { n: '公司名', t: '维度' }, { n: '行业', t: '维度' }, { n: '国家', t: '维度' }, { n: '币种', t: '维度' }, { n: '营收', t: '指标' }, { n: '净利润', t: '指标' }, { n: '毛利率', t: '指标' }, { n: '员工数', t: '指标' }, { n: '研发投入', t: '指标' }, { n: '资产总额', t: '指标' }, { n: '资产负债率', t: '指标' }, { n: '净利率', t: '指标' }] },
+        { id: 22, name: '品牌维表', bizName: 'brand_dim', db: 'H2_DEMO', pk: 'brand_id', dims: 4, metrics: 0, status: 1, desc: '品牌归属公司与所属行业信息', fields: [{ n: '品牌名', t: '维度' }, { n: '所属公司', t: '维度' }, { n: '行业', t: '维度' }, { n: '品牌等级', t: '维度' }] }
       ],
       edges: [{ from: 21, to: 22, label: 'company_id = company_id' }],
       terms: [
-        { id: 'tm5', name: '营收', aliases: ['营业收入', '收入', 'GMV'], desc: '年度主营业务总收入（单位：亿元）' },
-        { id: 'tm6', name: '净利润', aliases: ['利润', '纯利'], desc: '扣除成本与税费后的年度净利润' }
+        { id: 'tm5', name: '营收', aliases: ['营业收入', '收入', 'GMV'], desc: '年度主营业务总收入（单位：亿元）', createdBy: 'admin', updatedAt: '2026-12-01 11:30' },
+        { id: 'tm6', name: '净利润', aliases: ['利润', '纯利'], desc: '扣除成本与税费后的年度净利润', createdBy: 'admin', updatedAt: '2026-11-28 14:20' }
       ]
     },
     {
@@ -4712,11 +5340,11 @@
         { id: 4, name: '艺人数据集', bizName: 'singer_analytics', status: 1, createdBy: 'admin', owner: 'admin', updatedAt: '2026-12-06 12:48', desc: '支持按流派、国家/地区统计歌手数量与播放热度', models: ['艺人信息模型'], metrics: 5, dims: 6, range: '不限制', mode: '聚合 + 明细', _selFields: ['艺人信息模型|艺人名|维度', '艺人信息模型|流派|维度', '艺人信息模型|国家/地区|维度', '艺人信息模型|播放量|指标', '艺人信息模型|热度指数|指标'] }
       ],
       models: [
-        { id: 31, name: '艺人信息模型', bizName: 'singer_base', db: 'H2_DEMO', pk: 'singer_id', dims: 6, metrics: 5, status: 1, x: 240, y: 120, desc: '艺人基础档案、流派与播放量指标', fields: [{ n: '艺人名', t: '维度' }, { n: '流派', t: '维度' }, { n: '国家/地区', t: '维度' }, { n: '出生年份', t: '维度' }, { n: '活跃年代', t: '维度' }, { n: '性别', t: '维度' }, { n: '歌曲数量', t: '指标' }, { n: '播放量', t: '指标' }, { n: '收藏量', t: '指标' }, { n: '热度指数', t: '指标' }, { n: '粉丝数', t: '指标' }] }
+        { id: 31, name: '艺人信息模型', bizName: 'singer_base', db: 'H2_DEMO', pk: 'singer_id', dims: 6, metrics: 5, status: 1, desc: '艺人基础档案、流派与播放量指标', fields: [{ n: '艺人名', t: '维度' }, { n: '流派', t: '维度' }, { n: '国家/地区', t: '维度' }, { n: '出生年份', t: '维度' }, { n: '活跃年代', t: '维度' }, { n: '性别', t: '维度' }, { n: '歌曲数量', t: '指标' }, { n: '播放量', t: '指标' }, { n: '收藏量', t: '指标' }, { n: '热度指数', t: '指标' }, { n: '粉丝数', t: '指标' }] }
       ],
       edges: [],
       terms: [
-        { id: 'tm7', name: '歌手数量', aliases: ['艺人数', '音乐人数'], desc: '去重后的有效入库歌手总数' }
+        { id: 'tm7', name: '歌手数量', aliases: ['艺人数', '音乐人数'], desc: '去重后的有效入库歌手总数', createdBy: 'admin', updatedAt: '2026-11-25 16:45' }
       ]
     }
   ];
@@ -4744,19 +5372,38 @@
   // Per-model detail mock data: metric/dimension management rows derived from model fields
   const METRIC_EN = { '访问次数': 'pv_count', '访问用户数': 'uv_count', '人均访问次数': 'pv_per_user', '页面浏览量PV': 'page_pv', '独立访客数UV': 'unique_visitor', '跳出率': 'bounce_rate', '停留时长': 'stay_seconds', '平均停留时长': 'avg_stay_seconds', '总停留时长': 'total_stay_seconds', '会话数': 'session_count', '营收': 'revenue', '净利润': 'net_profit', '毛利率': 'gross_margin', '员工数': 'employee_count', '研发投入': 'rd_expense', '资产总额': 'total_assets', '资产负债率': 'debt_ratio', '净利率': 'net_margin', '歌曲数量': 'song_count', '播放量': 'play_count', '收藏量': 'favorite_count', '热度指数': 'heat_index', '粉丝数': 'fan_count' };
   const DIM_EN = { '数据日期': 'imp_date', '页面': 'page', '用户名': 'user_name', '部门': 'department', '访问来源': 'access_source', '设备类型': 'device_type', '浏览器': 'browser', '操作系统': 'os', '会话ID': 'session_id', '入口页面': 'entry_page', '一级部门': 'dept_l1', '二级部门': 'dept_l2', '员工编号': 'employee_id', '入职日期': 'hire_date', '职级': 'job_level', '年度': 'year', '公司名': 'company_name', '行业': 'industry', '国家': 'country', '币种': 'currency', '品牌名': 'brand_name', '所属公司': 'company', '品牌等级': 'brand_level', '艺人名': 'singer_name', '流派': 'genre', '国家/地区': 'country_region', '出生年份': 'birth_year', '活跃年代': 'active_era', '性别': 'gender' };
-  const SENSITIVITY_POOL = ['普通', '普通', '普通', '敏感'];
+  const SENSITIVITY_POOL = ['普通', '普通', '重要', '核心'];
   const DIM_TYPE_POOL = { '数据日期': '时间', '入职日期': '时间', '年度': '时间', '出生年份': '时间' };
+  // 枚举对齐现有工程：指标类型 = 原子/衍生（enum.ts），敏感度 = 普通/重要/核心（constant.ts）
+  const METRIC_TYPE_OPTS = ['原子指标', '衍生指标'];
+  const DIM_TYPE_OPTS = ['时间', '分类', '主键', '外键'];
+  const SENSITIVITY_OPTS = ['普通', '重要', '核心'];
+  // P2-11：演示未发布字段（可通过行内 发布/下架 翻转）
+  const METRIC_UNPUB_DEMO = new Set(['跳出率', '研发投入', '资产负债率', '粉丝数', '转化率']);
+  const DIM_UNPUB_DEMO = new Set(['操作系统', '品牌等级', '性别', '渠道']);
 
   function modelDetailRows(m) {
-    const metrics = m.fields.filter(f => f.t === '指标').map((f, i) => ({
-      id: m.id * 100 + i + 1, name: f.n, bizName: METRIC_EN[f.n] || f.n + '_metric',
-      type: i % 3 === 0 ? '原子指标' : (i % 3 === 1 ? '派生指标' : '复合指标'),
-      sensitivity: SENSITIVITY_POOL[i % SENSITIVITY_POOL.length], published: true, status: 1, desc: `${f.n}（${m.name}口径）`
-    }));
-    const dims = m.fields.filter(f => f.t === '维度').map((f, i) => ({
-      id: m.id * 100 + i + 1, name: f.n, bizName: DIM_EN[f.n] || f.n + '_dim',
-      type: DIM_TYPE_POOL[f.n] || (f.n === m.pk ? '主键' : '分类'), published: true, status: 1, desc: `${f.n}（${m.name}维度）`
-    }));
+    // _metricMeta/_dimMeta：编辑模态保存的语义属性覆盖（按字段名索引）
+    const mm = m._metricMeta || {}, dm = m._dimMeta || {};
+    const metrics = m.fields.filter(f => f.t === '指标').map((f, i) => {
+      const o = mm[f.n] || {};
+      return {
+        id: m.id * 100 + i + 1, name: f.n, bizName: o.bizName || METRIC_EN[f.n] || f.n + '_metric',
+        type: o.type || (i % 2 === 0 ? '原子指标' : '衍生指标'),
+        sensitivity: o.sensitivity || SENSITIVITY_POOL[i % SENSITIVITY_POOL.length],
+        published: o.published !== undefined ? o.published : !METRIC_UNPUB_DEMO.has(f.n), status: 1,
+        desc: o.desc || `${f.n}（${m.name}口径）`, alias: o.alias || ''
+      };
+    });
+    const dims = m.fields.filter(f => f.t === '维度').map((f, i) => {
+      const o = dm[f.n] || {};
+      return {
+        id: m.id * 100 + i + 1, name: f.n, bizName: o.bizName || DIM_EN[f.n] || f.n + '_dim',
+        type: o.type || DIM_TYPE_POOL[f.n] || (f.n === m.pk ? '主键' : '分类'),
+        published: o.published !== undefined ? o.published : !DIM_UNPUB_DEMO.has(f.n), status: 1,
+        desc: o.desc || `${f.n}（${m.name}维度）`, isTag: !!o.isTag
+      };
+    });
     return { metrics, dims };
   }
 
@@ -4774,6 +5421,12 @@
     bg.classList.toggle('hidden', !open);
   }
 
+  // P2-13: 主题域图标渲染 —— emoji 或首字母头像（新建域可选「自动」）
+  function smDomainIconHtml(d) {
+    if (d.icon && d.icon !== 'auto') return esc(d.icon);
+    return `<span class="w-4 h-4 rounded-md s2-primary-btn inline-flex items-center justify-center flex-shrink-0" style="font-size:10px;font-weight:700;">${esc((d.name[0] || '?').toUpperCase())}</span>`;
+  }
+
   function renderSmDomainTree() {
     const q = smDomainQuery.toLowerCase();
     const list = SM_DOMAINS.filter(d => !q || d.name.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q));
@@ -4782,17 +5435,19 @@
       return `
         <div data-sm-dom="${d.id}" class="px-2.5 py-2 rounded-lg border cursor-pointer transition flex items-center justify-between gap-2 text-xs ${on ? 's2-row-active font-medium' : 'border-transparent s2-row-hover'}">
           <div class="flex items-center gap-2 min-w-0">
-            <span>${d.icon}</span>
+            ${smDomainIconHtml(d)}
             <span class="truncate ${on ? 's2-pri font-semibold' : ''}">${esc(d.name)}</span>
           </div>
           <span class="badge-muted px-1.5 py-0 rounded text-xs flex-shrink-0">${d.datasets.length}集/${d.models.length}模</span>
         </div>`;
     }).join('') || '<div class="text-xs s2-muted text-center py-6">无匹配主题域</div>';
-    $('smDomainList').querySelectorAll('[data-sm-dom]').forEach(el => el.onclick = () => {
+    $('smDomainList').querySelectorAll('[data-sm-dom]').forEach(el => el.onclick = async () => {
+      if (+el.dataset.smDom !== smDomainId && !await confirmLeaveDsEditor()) return;
       smDomainId = +el.dataset.smDom;
       smDsDraft = null;
       smCanvasNodeId = null;
       smModelDetailId = null;
+      smTermSelected = new Set();
       toggleSmTreeDrawer(false);
       renderSemantic();
     });
@@ -4802,10 +5457,15 @@
     const d = curSmDomain();
     const totalMetrics = d.models.reduce((s, m) => s + m.metrics, 0);
     const totalDims = d.models.reduce((s, m) => s + m.dims, 0);
-    $('smDomainIcon').textContent = d.icon;
+    $('smDomainIcon').innerHTML = smDomainIconHtml(d);
     $('smDomainTitle').textContent = d.name;
     $('smDomainDesc').textContent = d.desc;
     $('smPrimaryLabel').textContent = SM_TAB_META[smTab].primary;
+    // P2-12: 面包屑同步（编辑态附加标注）
+    if ($('smCrumbDomain')) {
+      $('smCrumbDomain').textContent = d.name;
+      $('smCrumbTab').textContent = SM_TAB_META[smTab].label + (smTab === 'overview' && smDsDraft ? ' · 编辑' : '');
+    }
     $('smDomainStats').textContent = `${d.datasets.length} 数据集 · ${d.models.length} 模型 · ${totalMetrics} 指标 · ${totalDims} 维度`;
     $('smBadgeOverview').textContent = d.datasets.length;
     $('smBadgeModel').textContent = d.models.length;
@@ -4821,6 +5481,24 @@
     $('smPanelModel').classList.toggle('hidden', smTab !== 'modelManage');
     $('smPanelTerm').classList.toggle('hidden', smTab !== 'termManage');
     $('smPanelPerm').classList.toggle('hidden', smTab !== 'permissonSetting');
+  }
+
+  // P1-8: 数据集编辑器 dirty guard —— 与打开时的已保存快照对比（忽略字段池的临时勾选状态）
+  let smDsSavedSnap = null;
+  function smDsNormalize(o) {
+    const c = JSON.parse(JSON.stringify(o));
+    delete c._poolSel;
+    delete c._poolModel;
+    return JSON.stringify(c);
+  }
+  function smDsDirty() {
+    return !!smDsDraft && smDsNormalize(smDsDraft) !== smDsSavedSnap;
+  }
+  async function confirmLeaveDsEditor() {
+    if (!smDsDirty()) return true;
+    const ok = await showConfirm({ title: '放弃未保存的修改？', message: '数据集编辑器中存在未保存的修改，离开后将丢失这些修改。', okText: '放弃修改' });
+    if (ok) { smDsDraft = null; smDsSavedSnap = null; }
+    return ok;
   }
 
   function renderSmDatasets() {
@@ -4868,9 +5546,8 @@
                 </div>
                 <div class="font-mono text-xs s2-muted mt-0.5 truncate">${esc(ds.bizName)}</div>
               </div>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0" data-stop>
-                <span class="text-xs ${ds.status === 1 ? 's2-pri font-medium' : 's2-muted'}">${ds.status === 1 ? '已启用' : '已停用'}</span>
-                <button type="button" data-ds-toggle="${ds.id}" class="toggle-track ${ds.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
+              <label class="inline-flex items-center cursor-pointer flex-shrink-0" data-stop>
+                <button type="button" data-ds-toggle="${ds.id}" title="${ds.name} ${ds.status === 1 ? '已启用，点击停用' : '已停用，点击启用'}" aria-label="${ds.name} ${ds.status === 1 ? '已启用' : '已停用'}" class="toggle-track ${ds.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
               </label>
             </div>
             <p class="text-xs s2-muted leading-relaxed min-h-[34px]">${esc(ds.desc)}</p>
@@ -4878,6 +5555,7 @@
               ${ds.models.map(m => `<span class="badge-primary px-2 py-0.5 rounded-md text-xs">📦 ${esc(m)}</span>`).join('')}
               <span class="badge-muted px-2 py-0.5 rounded-md text-xs">${ds.metrics} 指标 · ${ds.dims} 维度</span>
               <span class="badge-success px-2 py-0.5 rounded-md text-xs">${esc(ds.range)}</span>
+              <span class="badge-muted px-2 py-0.5 rounded-md text-xs" title="查询返回行数上限">Limit ${ds._limit || 2000}</span>
             </div>
           </div>
           <div class="pt-2.5 border-t s2-bd flex items-center justify-between text-xs">
@@ -4898,7 +5576,7 @@
           <div class="font-mono s2-muted mt-0.5">${esc(ds.bizName)}</div>
         </td>
         <td class="py-3 px-3">
-          <div class="flex flex-wrap gap-1">${ds.models.map(m => `<span class="badge-primary px-1.5 py-0 rounded">${esc(m)}</span>`).join('')}<span class="badge-muted px-1.5 py-0 rounded">${ds.metrics}指/${ds.dims}维</span></div>
+          <div class="flex flex-wrap gap-1">${ds.models.map(m => `<span class="badge-primary px-1.5 py-0 rounded">${esc(m)}</span>`).join('')}<span class="badge-muted px-1.5 py-0 rounded">${ds.metrics}指/${ds.dims}维</span><span class="badge-muted px-1.5 py-0 rounded" title="查询返回行数上限">Limit ${ds._limit || 2000}</span></div>
         </td>
         <td class="py-3 px-3 whitespace-nowrap" data-stop>
           <button type="button" data-ds-toggle="${ds.id}" class="toggle-track ${ds.status === 1 ? 'on' : ''} cursor-pointer"><span class="toggle-thumb"></span></button>
@@ -4916,7 +5594,7 @@
       if (e.target.closest('[data-stop]') && !el.dataset.dsEdit) return;
       const id = +(el.dataset.dsEdit || el.dataset.dsOpen);
       const found = d.datasets.find(x => x.id === id);
-      if (found) { smDsDraft = JSON.parse(JSON.stringify(found)); renderSmDatasets(); renderSmDsEditor(); }
+      if (found) { smDsDraft = JSON.parse(JSON.stringify(found)); smDsSavedSnap = smDsNormalize(smDsDraft); renderSmDatasets(); renderSmDsEditor(); }
     });
     document.querySelectorAll('[data-ds-toggle]').forEach(b => b.onclick = () => {
       const ds = d.datasets.find(x => x.id === +b.dataset.dsToggle);
@@ -4930,9 +5608,31 @@
       const ok = await showConfirm({ title: '删除数据集', message: `确定要删除数据集「${n}」吗？删除后不可恢复。` });
       if (!ok) return;
       const i = d.datasets.findIndex(x => x.id === id);
-      if (i >= 0) { d.datasets.splice(i, 1); if (smDsDraft?.id === id) smDsDraft = null; renderSemantic(); showToast(`已删除数据集「${n}」`); }
+      if (i >= 0) { d.datasets.splice(i, 1); if (smDsDraft?.id === id) { smDsDraft = null; smDsSavedSnap = null; } renderSemantic(); showToast(`已删除数据集「${n}」`); }
     });
     if (hasEd) renderSmDsEditor();
+    syncSmHash();
+  }
+
+  // 明细查询结果展示字段：从已选维度中多选（对齐现有工程 DefaultSettingForm）
+  function renderDsEdDetailFields() {
+    const box = $('dsEdDetailFields');
+    if (!box) return;
+    const dims = (smDsDraft._selFields || []).filter(k => k.endsWith('|维度'));
+    if (smDsDraft._detailFields) smDsDraft._detailFields = smDsDraft._detailFields.filter(k => dims.includes(k));
+    if (!dims.length) { box.innerHTML = '<span class="text-xs s2-muted">请先在下方加入维度字段</span>'; return; }
+    box.innerHTML = dims.map(k => {
+      const name = k.split('|')[1];
+      const sel = (smDsDraft._detailFields || []).includes(k);
+      return `<button type="button" data-ds-detail="${esc(k)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(name)}</button>`;
+    }).join('');
+    box.querySelectorAll('[data-ds-detail]').forEach(b => b.onclick = () => {
+      const k = b.dataset.dsDetail;
+      smDsDraft._detailFields = (smDsDraft._detailFields || []).includes(k)
+        ? (smDsDraft._detailFields || []).filter(x => x !== k)
+        : [...(smDsDraft._detailFields || []), k];
+      renderDsEdDetailFields();
+    });
   }
 
   function renderSmDsEditor() {
@@ -4946,6 +5646,16 @@
     $('dsEdDesc').value = smDsDraft.desc;
     $('dsEdRange').value = smDsDraft.range || '近 7 天';
     $('dsEdMode').value = smDsDraft.mode || '聚合 + 明细';
+    $('dsEdLimit').value = smDsDraft._limit || 2000;
+    renderDsEdDetailFields();
+    // 输入实时同步到草稿，供 dirty guard 比较（赋值 .value 不触发 input，无回环）
+    $('dsEdName').oninput = e => { smDsDraft.name = e.target.value; };
+    $('dsEdBizName').oninput = e => { smDsDraft.bizName = e.target.value; };
+    $('dsEdOwner').oninput = e => { smDsDraft.owner = e.target.value; };
+    $('dsEdDesc').oninput = e => { smDsDraft.desc = e.target.value; };
+    $('dsEdRange').onchange = e => { smDsDraft.range = e.target.value; };
+    $('dsEdMode').onchange = e => { smDsDraft.mode = e.target.value; };
+    $('dsEdLimit').oninput = e => { smDsDraft._limit = Math.max(1, parseInt(e.target.value, 10) || 0); };
     const allM = d.models.map(m => m.name);
     $('dsEdModels').innerHTML = allM.map(mn => {
       const sel = smDsDraft.models.includes(mn);
@@ -5090,6 +5800,41 @@
     `;
   }
 
+  // P1-6: 语义画布自动布局 —— 按 edges 入度分层（无入度在第一层），同层节点均匀纵向分布
+  function smCanvasLayout(d) {
+    const ids = d.models.map(m => m.id);
+    const indeg = {};
+    ids.forEach(i => { indeg[i] = 0; });
+    (d.edges || []).forEach(e => { if (indeg[e.to] !== undefined) indeg[e.to]++; });
+    const layers = [];
+    const placed = new Set();
+    let cur = ids.filter(i => !indeg[i]);
+    if (!cur.length && ids.length) cur = [ids[0]];
+    while (cur.length && placed.size < ids.length) {
+      layers.push(cur);
+      cur.forEach(i => placed.add(i));
+      const next = [];
+      (d.edges || []).forEach(e => {
+        if (placed.has(e.from) && !placed.has(e.to) && !next.includes(e.to)) next.push(e.to);
+      });
+      cur = next;
+    }
+    const rest = ids.filter(i => !placed.has(i));
+    if (rest.length) layers.push(rest); // 环 / 孤立兜底
+    const W = 760, H = 360, nodeH = 104, gapY = 24, colW = 400;
+    layers.forEach((layer, li) => {
+      const totalH = layer.length * nodeH + (layer.length - 1) * gapY;
+      const startY = Math.max(0, (H - totalH) / 2);
+      layer.forEach((id, i) => {
+        const m = d.models.find(x => x.id === id);
+        if (!m) return;
+        m.x = Math.min(40 + li * colW, W - 240 - 20);
+        m.y = startY + i * (nodeH + gapY);
+      });
+    });
+    return layers;
+  }
+
   function renderSmModels() {
     const d = curSmDomain();
     document.querySelectorAll('.sm-mview-btn').forEach(b => {
@@ -5113,7 +5858,7 @@
         </td>
         <td class="py-3 px-3 font-mono s2-muted">${esc(m.db)}</td>
         <td class="py-3 px-3 whitespace-nowrap"><span class="badge-primary px-2 py-0.5 rounded-full">${m.dims} 维度</span> <span class="badge-success px-2 py-0.5 rounded-full">${m.metrics} 指标</span></td>
-        <td class="py-3 px-3"><span class="badge-success px-2 py-0.5 rounded-full">● 已上线</span></td>
+        <td class="py-3 px-3">${m.status === 1 ? '<span class="badge-success px-2 py-0.5 rounded-full">● 已上线</span>' : '<span class="badge-muted px-2 py-0.5 rounded-full">● 已下线</span>'}</td>
         <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-2">
             <button type="button" data-sm-mdetail="${m.id}" class="s2-pri hover:underline cursor-pointer">管理</button>
@@ -5134,6 +5879,7 @@
       if (!smCanvasNodeId || !d.models.some(m => m.id === smCanvasNodeId)) smCanvasNodeId = d.models[0]?.id;
       const svg = $('smCanvasSvg');
       const nodeW = 240, nodeH = 104;
+      smCanvasLayout(d); // 节点坐标由布局函数生成，边/节点渲染均读取 m.x / m.y
       const edgesSvg = (d.edges || []).map(e => {
         const a = d.models.find(m => m.id === e.from), b = d.models.find(m => m.id === e.to);
         if (!a || !b) return '';
@@ -5146,13 +5892,14 @@
       }).join('');
       const nodesSvg = d.models.map(m => {
         const sel = m.id === smCanvasNodeId;
+        const off = m.status !== 1;
         return `
-          <g data-canvas-node="${m.id}" style="cursor:pointer;">
-            <rect x="${m.x}" y="${m.y}" width="${nodeW}" height="${nodeH}" rx="12" fill="var(--s2-card)" stroke="${sel ? 'var(--s2-primary)' : 'var(--s2-border)'}" stroke-width="${sel ? '2.5' : '1.2'}" />
-            <text x="${m.x + 14}" y="${m.y + 26}" font-size="13" font-weight="600" fill="${sel ? 'var(--s2-primary)' : 'var(--s2-fg)'}">${esc(m.name)}</text>
+          <g data-canvas-node="${m.id}" style="cursor:pointer;${off ? 'opacity:0.72;' : ''}">
+            <rect x="${m.x}" y="${m.y}" width="${nodeW}" height="${nodeH}" rx="12" fill="${off ? 'var(--s2-subtle)' : 'var(--s2-card)'}" stroke="${sel ? 'var(--s2-primary)' : 'var(--s2-border)'}" stroke-width="${sel ? '2.5' : '1.2'}"${off ? ' stroke-dasharray="6 4"' : ''} />
+            <text x="${m.x + 14}" y="${m.y + 26}" font-size="13" font-weight="600" fill="${off ? 'var(--s2-muted)' : (sel ? 'var(--s2-primary)' : 'var(--s2-fg)')}">${esc(m.name)}</text>
             <text x="${m.x + 14}" y="${m.y + 46}" font-size="11" fill="var(--s2-muted)" font-family="monospace">${esc(m.bizName)}</text>
             <text x="${m.x + 14}" y="${m.y + 70}" font-size="11" fill="var(--s2-muted)">PK: ${esc(m.pk)} · ${esc(m.db)}</text>
-            <text x="${m.x + 14}" y="${m.y + 90}" font-size="11" font-weight="600" fill="var(--s2-primary)">${m.dims} 维度  ·  ${m.metrics} 指标</text>
+            <text x="${m.x + 14}" y="${m.y + 90}" font-size="11" font-weight="600" fill="${off ? 'var(--s2-muted)' : 'var(--s2-primary)'}">${off ? '已下线 · ' : ''}${m.dims} 维度  ·  ${m.metrics} 指标</text>
           </g>`;
       }).join('');
       svg.innerHTML = edgesSvg + nodesSvg;
@@ -5184,6 +5931,7 @@
     $('smModelListWrap').classList.toggle('hidden', smModelDetailId !== null || smModelView !== 'list');
     $('smModelCanvasWrap').classList.toggle('hidden', smModelDetailId !== null || smModelView !== 'canvas');
     if (smModelDetailId !== null) renderSmModelDetail();
+    syncSmHash();
   }
 
   function openSmModelDetail(modelId) {
@@ -5207,6 +5955,8 @@
     $('smModelDetailTitle').textContent = m.name;
     $('smModelDetailBiz').textContent = m.bizName;
     $('smModelDetailDesc').textContent = m.desc;
+    $('smModelDetailStatus').textContent = m.status === 1 ? '● 已上线' : '● 已下线';
+    $('smModelDetailStatus').className = `px-2 py-0.5 rounded-full text-xs ${m.status === 1 ? 'badge-success' : 'badge-muted'}`;
     $('smModelDetailStats').textContent = `${m.dims} 维度 · ${m.metrics} 指标`;
     $('btnModelDetailPrimary').textContent = smModelDetailTab === 'metric' ? '＋ 创建指标' : (smModelDetailTab === 'dimension' ? '＋ 创建维度' : '保存权限');
 
@@ -5233,17 +5983,17 @@
       <tr class="s2-row-hover">
         <td class="py-3 pl-4 pr-2 font-mono s2-muted">${x.id}</td>
         <td class="py-3 px-3">
-          <div class="font-semibold s2-pri">${esc(x.name)}</div>
+          <div class="font-semibold s2-pri">${esc(x.name)}${x.alias ? ` <span class="s2-muted font-normal text-xs">别名：${esc(x.alias)}</span>` : ''}</div>
           <div class="font-mono s2-muted mt-0.5">${esc(x.bizName)}</div>
         </td>
         <td class="py-3 px-3 whitespace-nowrap"><span class="badge-muted px-2 py-0.5 rounded-full">${esc(x.type)}</span></td>
-        <td class="py-3 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs ${x.sensitivity === '敏感' ? 'badge-warning' : 'badge-muted'}">${esc(x.sensitivity)}</span></td>
-        <td class="py-3 px-3 whitespace-nowrap" style="color: var(--s2-primary);">是</td>
+        <td class="py-3 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs ${x.sensitivity === '重要' ? 'badge-warning' : (x.sensitivity === '核心' ? 'badge-error' : 'badge-muted')}">${esc(x.sensitivity)}</span></td>
+        <td class="py-3 px-3 whitespace-nowrap"><button type="button" data-fe-pub="metric" data-fe-name="${esc(x.name)}" title="点击${x.published ? '下架' : '发布'}" class="cursor-pointer font-medium ${x.published ? 's2-pri hover:underline' : 's2-muted hover:underline'}">${x.published ? '是' : '否'}</button></td>
         <td class="py-3 px-3 whitespace-nowrap"><span class="badge-success px-2 py-0.5 rounded-full">已启用</span></td>
         <td class="py-3 px-3 s2-muted">${esc(x.desc)}</td>
         <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-2">
-            <button type="button" class="s2-pri hover:underline cursor-pointer" onclick="showToast('编辑指标「${esc(x.name)}」（原型演示）')">编辑</button>
+            <button type="button" data-fe-edit="metric" data-fe-name="${esc(x.name)}" class="s2-pri hover:underline cursor-pointer">编辑</button>
             <button type="button" class="hover:underline cursor-pointer" style="color:var(--s2-error);" onclick="showToast('已停用指标「${esc(x.name)}」（原型演示）')">停用</button>
           </div>
         </td>
@@ -5260,24 +6010,44 @@
       <tr class="s2-row-hover">
         <td class="py-3 pl-4 pr-2 font-mono s2-muted">${x.id}</td>
         <td class="py-3 px-3">
-          <div class="font-semibold s2-pri">${esc(x.name)}</div>
+          <div class="font-semibold s2-pri">${esc(x.name)}${x.isTag ? ' <span class="badge-primary px-1.5 py-0.5 rounded text-[10px] align-middle">标签</span>' : ''}</div>
           <div class="font-mono s2-muted mt-0.5">${esc(x.bizName)}</div>
         </td>
         <td class="py-3 px-3 whitespace-nowrap"><span class="badge-primary px-2 py-0.5 rounded-full">${esc(x.type)}</span></td>
-        <td class="py-3 px-3 whitespace-nowrap" style="color: var(--s2-primary);">是</td>
+        <td class="py-3 px-3 whitespace-nowrap"><button type="button" data-fe-pub="dimension" data-fe-name="${esc(x.name)}" title="点击${x.published ? '下架' : '发布'}" class="cursor-pointer font-medium ${x.published ? 's2-pri hover:underline' : 's2-muted hover:underline'}">${x.published ? '是' : '否'}</button></td>
         <td class="py-3 px-3 whitespace-nowrap"><span class="badge-success px-2 py-0.5 rounded-full">已启用</span></td>
         <td class="py-3 px-3 s2-muted">${esc(x.desc)}</td>
         <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-2">
-            <button type="button" class="s2-pri hover:underline cursor-pointer" onclick="showToast('编辑维度「${esc(x.name)}」（原型演示）')">编辑</button>
+            <button type="button" data-fe-edit="dimension" data-fe-name="${esc(x.name)}" class="s2-pri hover:underline cursor-pointer">编辑</button>
             <button type="button" class="hover:underline cursor-pointer" style="color:var(--s2-error);" onclick="showToast('已停用维度「${esc(x.name)}」（原型演示）')">停用</button>
           </div>
         </td>
       </tr>`).join('') || '<tr><td colspan="7" class="py-10 text-center s2-muted">暂无匹配维度</td></tr>';
 
-    // Permission management
+    // 指标/维度编辑模态（创建 + 编辑共用）
+    $('mmdMetricTableBody').querySelectorAll('[data-fe-edit]').forEach(b => b.onclick = () => openFieldEdit(b.dataset.feEdit, b.dataset.feName));
+    $('mmdDimTableBody').querySelectorAll('[data-fe-edit]').forEach(b => b.onclick = () => openFieldEdit(b.dataset.feEdit, b.dataset.feName));
+    // P2-11：是否发布 行内翻转（发布/下架）
+    [$('mmdMetricTableBody'), $('mmdDimTableBody')].forEach(tb => tb.querySelectorAll('[data-fe-pub]').forEach(b => b.onclick = () => {
+      const m = d.models.find(x => x.id === smModelDetailId);
+      if (!m) return;
+      const isMetric = b.dataset.fePub === 'metric';
+      const metaKey = isMetric ? '_metricMeta' : '_dimMeta';
+      m[metaKey] = m[metaKey] || {};
+      const rows = modelDetailRows(m)[isMetric ? 'metrics' : 'dims'];
+      const cur = rows.find(x => x.name === b.dataset.feName);
+      if (!cur) return;
+      m[metaKey][b.dataset.feName] = { ...(m[metaKey][b.dataset.feName] || {}), published: !cur.published };
+      renderSmModelDetail();
+      showToast(`${isMetric ? '指标' : '维度'}「${b.dataset.feName}」已${!cur.published ? '发布' : '下架'}`);
+    }));
+
+    // Permission management: 资源授权（现状，按组织/按个人）+ 行级权限（规划中）
     const admins = ['admin', ...(m._permAdmins || [])];
     $('mmdPermAdmins').innerHTML = admins.map(u => `<span class="badge-primary px-2.5 py-1 rounded-full">👤 ${esc(u)}</span>`).join('');
+    renderMmdAclOrgs(m);
+    renderMmdAclUsers(m);
     const rowOn = !!m._rowPermOn;
     $('mmdPermRowToggle').classList.toggle('on', rowOn);
     $('mmdPermRowToggle').setAttribute('aria-checked', String(rowOn));
@@ -5287,34 +6057,119 @@
       : '🔒 未启用行级权限，所有可访问用户可见模型全量数据。';
     const dimOpts = rows.dims.map(x => `<option value="${esc(x.name)}" ${x.name === '部门' ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
     if ($('mmdPermRowDim').options.length !== rows.dims.length) $('mmdPermRowDim').innerHTML = dimOpts;
+    syncSmHash();
   }
+
+  let smTermSelected = new Set();
 
   function renderSmTerms() {
     const d = curSmDomain();
+    // 清理越界选择（删除/切换域后）
+    smTermSelected = new Set([...smTermSelected].filter(i => i < d.terms.length));
     $('smTermTableBody').innerHTML = d.terms.map((t, i) => `
       <tr class="s2-row-hover">
-        <td class="py-3 pl-4 pr-3 font-semibold">${esc(t.name)}</td>
+        <td class="py-3 pl-4 pr-1"><input type="checkbox" class="cursor-pointer" data-term-chk="${i}" ${smTermSelected.has(i) ? 'checked' : ''} /></td>
+        <td class="py-3 pr-3 font-semibold">${esc(t.name)}</td>
         <td class="py-3 px-3"><div class="flex flex-wrap gap-1">${t.aliases.map(a => `<span class="badge-primary px-2 py-0.5 rounded-full">${esc(a)}</span>`).join('')}</div></td>
         <td class="py-3 px-3 s2-muted">${esc(t.desc)}</td>
-        <td class="py-3 pl-3 pr-4 text-right"><button type="button" data-sm-tdel="${i}" class="hover:underline cursor-pointer" style="color:var(--s2-error);">删除</button></td>
-      </tr>`).join('') || '<tr><td colspan="4" class="py-10 text-center s2-muted">暂无业务术语</td></tr>';
+        <td class="py-3 px-3 whitespace-nowrap">${esc(t.createdBy || 'admin')}</td>
+        <td class="py-3 px-3 whitespace-nowrap s2-muted">${esc(t.updatedAt || '-')}</td>
+        <td class="py-3 pl-3 pr-4 text-right whitespace-nowrap"><div class="inline-flex items-center gap-2">
+          <button type="button" data-sm-tedit="${i}" class="s2-pri hover:underline cursor-pointer">编辑</button>
+          <button type="button" data-sm-tdel="${i}" class="hover:underline cursor-pointer" style="color:var(--s2-error);">删除</button>
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="7" class="py-10 text-center s2-muted">暂无业务术语</td></tr>';
+    const syncBatchBar = () => {
+      const n = smTermSelected.size;
+      $('smTermBatchBar').classList.toggle('hidden', !n);
+      $('smTermBatchCount').textContent = `已选 ${n} 项`;
+      $('smTermChkAll').checked = n > 0 && n === d.terms.length;
+    };
+    $('smTermTableBody').querySelectorAll('[data-term-chk]').forEach(cb => cb.onchange = () => {
+      const i = +cb.dataset.termChk;
+      if (cb.checked) smTermSelected.add(i); else smTermSelected.delete(i);
+      syncBatchBar();
+    });
+    $('smTermChkAll').onchange = e => {
+      smTermSelected = e.target.checked ? new Set(d.terms.map((_, i) => i)) : new Set();
+      renderSmTerms();
+    };
+    $('btnSmTermBatchClear').onclick = () => { smTermSelected = new Set(); renderSmTerms(); };
+    $('btnSmTermBatchDel').onclick = async () => {
+      if (!smTermSelected.size) return;
+      const names = [...smTermSelected].map(i => d.terms[i]?.name).filter(Boolean);
+      const ok = await showConfirm({ title: '批量删除术语', message: `确定要删除选中的 ${names.length} 个术语吗？${names.slice(0, 3).map(n => `「${n}」`).join('')}${names.length > 3 ? ' 等' : ''}删除后不可恢复。`, okText: '批量删除' });
+      if (!ok) return;
+      d.terms = d.terms.filter((_, i) => !smTermSelected.has(i));
+      smTermSelected = new Set();
+      renderSemantic();
+      showToast(`已批量删除 ${names.length} 个术语`);
+    };
+    syncBatchBar();
+    $('smTermTableBody').querySelectorAll('[data-sm-tedit]').forEach(b => b.onclick = () => openTermEdit(+b.dataset.smTedit));
     $('smTermTableBody').querySelectorAll('[data-sm-tdel]').forEach(b => b.onclick = async () => {
       const i = +b.dataset.smTdel;
       const n = d.terms[i]?.name;
       const ok = await showConfirm({ title: '删除术语', message: `确定要删除术语「${n}」吗？删除后不可恢复。` });
       if (!ok) return;
+      smTermSelected.delete(i);
       d.terms.splice(i, 1); renderSemantic(); showToast('已删除术语');
     });
+  }
+
+  // ===== 主题域访问权限：关闭公开后按组织 / 按个人授权（对齐助理权限页交互） =====
+  function renderSmPermViewOrgs(d) {
+    const box = $('smPermViewOrgs');
+    box.innerHTML = ALL_ORGS.map(org => {
+      const sel = (d._viewOrgs || []).includes(org);
+      return `<button type="button" data-smperm-org="${esc(org)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(org)}</button>`;
+    }).join('');
+    box.querySelectorAll('[data-smperm-org]').forEach(b => b.onclick = () => {
+      const org = b.dataset.smpermOrg;
+      d._viewOrgs = (d._viewOrgs || []).includes(org) ? (d._viewOrgs || []).filter(x => x !== org) : [...(d._viewOrgs || []), org];
+      renderSmPermViewOrgs(d);
+    });
+  }
+  function renderSmPermViewers(d) {
+    const box = $('smPermViewersBox');
+    box.innerHTML = (d._viewers || []).map((u, i) => `
+      <span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full badge-primary text-xs">
+        <span class="w-5 h-5 rounded-full s2-primary-btn flex items-center justify-center" style="font-size:10px;">${esc((u[0] || '?').toUpperCase())}</span>${esc(u)}
+        <button type="button" data-smperm-uclr="${i}" class="cursor-pointer opacity-70 hover:opacity-100">✕</button>
+      </span>`).join('') +
+      `<input data-smperm-uadd type="text" placeholder="输入成员账号后回车添加" class="flex-1 min-w-[130px] bg-transparent text-xs s2-fg focus:outline-none px-1 py-1" />`;
+    box.querySelectorAll('[data-smperm-uclr]').forEach(b => b.onclick = () => {
+      (d._viewers || []).splice(+b.dataset.smpermUclr, 1);
+      renderSmPermViewers(d);
+    });
+    box.querySelector('[data-smperm-uadd]').onkeydown = e => {
+      const v = e.target.value.trim();
+      if (e.key === 'Enter' && v) {
+        d._viewers = d._viewers || [];
+        if (!d._viewers.includes(v)) d._viewers.push(v);
+        renderSmPermViewers(d);
+        setTimeout(() => $('smPermViewersBox').querySelector('[data-smperm-uadd]')?.focus(), 0);
+      }
+      if (e.key === 'Backspace' && !e.target.value && (d._viewers || []).length) {
+        d._viewers.pop();
+        renderSmPermViewers(d);
+      }
+    };
   }
 
   function renderSmPerm() {
     const d = curSmDomain();
     $('smPermAdmins').innerHTML = d.admins.map(u => `<span class="badge-primary px-2.5 py-1 rounded-full">👤 ${esc(u)}</span>`).join('');
     $('smPermOpenToggle').classList.toggle('on', d.isOpen);
+    $('smPermOpenToggle').setAttribute('aria-checked', String(d.isOpen));
+    $('smPermScopeBadge').textContent = d.isOpen ? '全员公开' : '指定范围可见';
+    $('smPermScopeBadge').className = `${d.isOpen ? 'badge-success' : 'badge-warning'} px-2 py-0.5 rounded-full text-xs`;
     $('smPermAccessDesc').className = `rounded-lg px-3.5 py-2.5 ${d.isOpen ? 'badge-success' : 'badge-warning'}`;
     $('smPermAccessDesc').textContent = d.isOpen
-      ? '🌐 当前主题域已对全员公开，可在问答与指标市场中检索使用。'
-      : '🔒 当前主题域仅限指定部门与个人访问，关闭公开后可按需授权。';
+      ? '当前主题域已对全员公开，可在问答与指标市场中检索使用。'
+      : '当前主题域仅限下方所选组织与个人访问，保存后生效。';
+    $('smPermRestrictedWrap').classList.toggle('hidden', d.isOpen);
+    if (!d.isOpen) { renderSmPermViewOrgs(d); renderSmPermViewers(d); }
   }
 
   function renderSemantic() {
@@ -5324,28 +6179,123 @@
     if (smTab === 'modelManage') renderSmModels();
     if (smTab === 'termManage') renderSmTerms();
     if (smTab === 'permissonSetting') renderSmPerm();
+    syncSmHash();
   }
+
+  // ===== P1-5: hash 路由（#/semantic/<域>/<页签>，数据集编辑与模型详情可深链） =====
+  const SM_HASH_RE = /^#\/semantic\/(\d+)\/(overview|modelManage|termManage|permissonSetting)(?:\/dataset\/(\d+)\/edit)?(?:\/model\/(\d+)\/(metric|dimension|permission))?$/;
+  function smEncodeHash() {
+    let h = `#/semantic/${smDomainId}/${smTab}`;
+    if (smTab === 'overview' && smDsDraft && smDsDraft.id) h += `/dataset/${smDsDraft.id}/edit`;
+    if (smTab === 'modelManage' && smModelDetailId !== null) h += `/model/${smModelDetailId}/${smModelDetailTab}`;
+    return h;
+  }
+  function syncSmHash() {
+    const h = smEncodeHash();
+    if (location.hash !== h) location.hash = h;
+  }
+  function applySmHash() {
+    const m = (location.hash || '').match(SM_HASH_RE);
+    if (!m) return false;
+    const [, domId, tab, dsId, modelId, subtab] = m;
+    if (!SM_DOMAINS.some(d => d.id === +domId)) return false;
+    smDomainId = +domId;
+    smTab = tab;
+    smDsDraft = null;
+    smModelDetailId = null;
+    if (dsId) {
+      const ds = curSmDomain().datasets.find(x => x.id === +dsId);
+      if (ds) { smDsDraft = JSON.parse(JSON.stringify(ds)); smDsSavedSnap = smDsNormalize(smDsDraft); }
+    }
+    if (modelId) {
+      const mm = curSmDomain().models.find(x => x.id === +modelId);
+      if (mm) { smModelDetailId = mm.id; smModelDetailTab = subtab || 'metric'; }
+    }
+    return true;
+  }
+  window.addEventListener('hashchange', async () => {
+    const mh = (location.hash || '').match(/^#\/metric\/(\d+)\/(explore|edit)$/);
+    if (!mh && location.hash === smEncodeHash()) {
+      // 自身写入引起的变化；但若当前停留在指标探索/指标编辑视图，则视为返回语义建模
+      if (!$('viewMetricExplore').classList.contains('hidden') || !$('viewMetricEdit').classList.contains('hidden')) showSemanticView();
+      return;
+    }
+    // 指标编辑页 dirty：浏览器后退/外链离开时先确认，取消则原位恢复编辑 hash（自身写入的 hash 不触发）
+    if (metEditDraft && location.hash !== metEditHash() && !await confirmLeaveMetEdit()) { history.replaceState(null, '', metEditHash()); return; }
+    // 数据集编辑器 dirty：浏览器后退/外链进入时先确认，取消则原位恢复编辑态 hash（含前往指标探索/编辑的情形）
+    if (smDsDraft && !await confirmLeaveDsEditor()) { history.replaceState(null, '', smEncodeHash()); return; }
+    // 指标探索 / 指标编辑 hash（#/metric/<id>/explore|edit）：浏览器后退/外链直达
+    if (mh) { applyMetricHash(); return; }
+    if (applySmHash()) renderSemantic();
+    else syncSmHash(); // 非法/未知 hash：回写当前状态
+  });
 
   function showSemanticView() {
     hideAllViews();
     $('viewSemanticModel').classList.remove('hidden');
     setTopNav('semantic');
+    if (!applySmHash()) syncSmHash();
     renderSemantic();
     window.scrollTo({ top: 0 });
   }
 
-  $('navSemantic').onclick = async () => { if (await confirmLeaveDraft()) showSemanticView(); };
+  $('navSemantic').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showSemanticView(); };
+  // P2-12: 面包屑回跳
+  $('smCrumbHome').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showListView(); };
+  $('smCrumbSemantic').onclick = async () => { if (await confirmLeaveDsEditor()) showSemanticView(); };
   $('btnSmToggleTree').onclick = () => toggleSmTreeDrawer(true);
   $('btnSmCloseTree').onclick = () => toggleSmTreeDrawer(false);
   $('smTreeBackdrop').onclick = () => toggleSmTreeDrawer(false);
   $('smDomainSearch').oninput = e => { smDomainQuery = e.target.value.trim(); renderSmDomainTree(); };
-  $('btnSmAddDomain').onclick = () => showToast('点击弹出新建主题域表单');
-  document.querySelectorAll('.sm-tab-link').forEach(a => a.onclick = () => { smTab = a.dataset.smTab; renderSemantic(); });
+  // P2-13: 新建主题域表单
+  let dcIcon = 'auto';
+  function renderDcIcons() {
+    const opts = ['auto', '📊', '🏢', '🎵', '📦'];
+    $('dcIcons').innerHTML = opts.map(o => {
+      const sel = dcIcon === o;
+      const label = o === 'auto' ? '自动' : o;
+      return `<button type="button" data-dc-icon="${o}" title="${o === 'auto' ? '首字母头像' : o}" class="w-9 h-9 rounded-lg text-base cursor-pointer inline-flex items-center justify-center ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${label}</button>`;
+    }).join('');
+    $('dcIcons').querySelectorAll('[data-dc-icon]').forEach(b => b.onclick = () => { dcIcon = b.dataset.dcIcon; renderDcIcons(); });
+  }
+  function openDomainCreate() {
+    $('dcName').value = '';
+    $('dcDesc').value = '';
+    dcIcon = 'auto';
+    renderDcIcons();
+    smOvShow('domainCreateOverlay');
+    setTimeout(() => $('dcName').focus(), 0);
+  }
+  $('btnSmAddDomain').onclick = openDomainCreate;
+  $('btnDcClose').onclick = () => smOvHide('domainCreateOverlay');
+  $('btnDcCancel').onclick = () => smOvHide('domainCreateOverlay');
+  $('btnDcSave').onclick = () => {
+    const name = $('dcName').value.trim();
+    if (!name) { showToast('请填写主题域名称'); return; }
+    if (SM_DOMAINS.some(d => d.name === name)) { showToast('已存在同名主题域'); return; }
+    const id = Math.max(0, ...SM_DOMAINS.map(d => d.id)) + 1;
+    SM_DOMAINS.push({ id, name, icon: dcIcon, desc: $('dcDesc').value.trim() || '待补充主题域说明', isOpen: true, admins: ['admin'], datasets: [], models: [], edges: [], terms: [] });
+    smOvHide('domainCreateOverlay');
+    smDomainId = id;
+    smTab = 'overview';
+    smDsDraft = null;
+    smModelDetailId = null;
+    smCanvasNodeId = null;
+    smTermSelected = new Set();
+    renderSemantic();
+    showToast(`已创建主题域「${name}」`);
+  };
+  $('domainCreateOverlay').onclick = e => { if (e.target.id === 'domainCreateOverlay') smOvHide('domainCreateOverlay'); };
+  document.querySelectorAll('.sm-tab-link').forEach(a => a.onclick = async () => {
+    if (a.dataset.smTab !== smTab && !await confirmLeaveDsEditor()) return;
+    smTab = a.dataset.smTab;
+    renderSemantic();
+  });
   $('smDsSearch').oninput = e => { smDsQuery = e.target.value.trim(); renderSmDatasets(); };
   document.querySelectorAll('.ds-status-btn').forEach(b => b.onclick = () => { smDsStatus = b.dataset.dsStatus; renderSmDatasets(); });
   document.querySelectorAll('.ds-view-btn').forEach(b => b.onclick = () => { smDsView = b.dataset.dsView; renderSmDatasets(); });
-  $('btnBackToDsList').onclick = () => { smDsDraft = null; renderSmDatasets(); };
-  $('btnCancelDsEd').onclick = () => { smDsDraft = null; renderSmDatasets(); };
+  $('btnBackToDsList').onclick = async () => { if (await confirmLeaveDsEditor()) { smDsDraft = null; smDsSavedSnap = null; renderSmDatasets(); } };
+  $('btnCancelDsEd').onclick = async () => { if (await confirmLeaveDsEditor()) { smDsDraft = null; smDsSavedSnap = null; renderSmDatasets(); } };
   $('btnSaveDsEd').onclick = () => {
     const d = curSmDomain();
     smDsDraft.name = $('dsEdName').value.trim() || '新建数据集';
@@ -5354,6 +6304,7 @@
     smDsDraft.desc = $('dsEdDesc').value.trim();
     smDsDraft.range = $('dsEdRange').value;
     smDsDraft.mode = $('dsEdMode').value;
+    smDsDraft._limit = Math.max(1, parseInt($('dsEdLimit').value, 10) || 2000);
     smDsDraft.updatedAt = '刚刚';
     // Update dims/metrics count based on selected
     smDsDraft.dims = (smDsDraft._selFields || []).filter(x => x.endsWith('|维度')).length;
@@ -5374,13 +6325,14 @@
     const d = curSmDomain();
     if (smTab === 'overview') {
       smDsDraft = { id: null, name: '', bizName: '', status: 1, createdBy: 'admin', owner: '', updatedAt: '刚刚', desc: '', models: d.models.slice(0, 1).map(m => m.name), metrics: 0, dims: 0, range: '近 7 天', mode: '聚合 + 明细', _poolModel: '全部', _poolSel: [], _selFields: [] };
+      smDsSavedSnap = smDsNormalize(smDsDraft);
       renderSmDatasets();
     } else if (smTab === 'modelManage') {
-      if (smModelDetailId !== null) { showToast('点击弹出新建物理/语义模型向导'); }
-      else { showToast('点击进入新建物理/语义模型向导'); }
+      openModelWizard();
     } else if (smTab === 'termManage') {
       $('smTermNameInput').focus();
     } else {
+      renderSmPerm();
       showToast('主题域权限已保存');
     }
   };
@@ -5389,8 +6341,9 @@
   document.querySelectorAll('.mmd-tab-link').forEach(a => a.onclick = () => { smModelDetailTab = a.dataset.mmdTab; renderSmModelDetail(); });
   $('btnBackToModelList').onclick = closeSmModelDetail;
   $('btnModelDetailPrimary').onclick = () => {
-    const label = smModelDetailTab === 'metric' ? '创建指标' : (smModelDetailTab === 'dimension' ? '创建维度' : '保存权限');
-    showToast(`点击弹出「${label}」表单（原型演示）`);
+    if (smModelDetailTab === 'metric') openFieldEdit('metric', null);
+    else if (smModelDetailTab === 'dimension') openFieldEdit('dimension', null);
+    else showToast('模型权限已保存');
   };
   $('mmdMetricSearch').oninput = () => renderSmModelDetail();
   $('mmdMetricSensitivity').onchange = () => renderSmModelDetail();
@@ -5402,7 +6355,7 @@
     if (!m) return;
     m._rowPermOn = !m._rowPermOn;
     renderSmModelDetail();
-    showToast(m._rowPermOn ? '已启用行级权限（原型演示）' : '已关闭行级权限');
+    showToast(m._rowPermOn ? '行级权限为规划中能力，实际生效需后端支持' : '已关闭行级权限（演示）');
   };
   $('btnMmdPermAddAdmin').onclick = () => {
     const m = curSmDomain().models.find(x => x.id === smModelDetailId);
@@ -5419,8 +6372,9 @@
     const name = $('smTermNameInput').value.trim();
     if (!name) { showToast('请输入术语名称'); return; }
     const aliases = $('smTermAliasInput').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
-    curSmDomain().terms.unshift({ id: 'tm-' + Date.now(), name, aliases: aliases.length ? aliases : [name], desc: '新增业务术语（原型演示）' });
-    $('smTermNameInput').value = ''; $('smTermAliasInput').value = '';
+    const desc = $('smTermDescInput').value.trim() || '待补充业务口径说明';
+    curSmDomain().terms.unshift({ id: 'tm-' + Date.now(), name, aliases: aliases.length ? aliases : [name], desc, createdBy: 'admin', updatedAt: '刚刚' });
+    $('smTermNameInput').value = ''; $('smTermAliasInput').value = ''; $('smTermDescInput').value = '';
     renderSemantic();
     showToast(`已添加术语「${name}」`);
   };
@@ -5430,6 +6384,373 @@
     renderSmPerm();
     showToast(d.isOpen ? '主题域已设为公开' : '主题域已设为指定范围可见');
   };
+
+  // ===== 模型资源授权：按组织 / 按个人（交互对齐助理权限页） =====
+  function renderMmdAclOrgs(m) {
+    const box = $('mmdPermAclOrgs');
+    box.innerHTML = ALL_ORGS.map(org => {
+      const sel = (m._aclOrgs || []).includes(org);
+      return `<button type="button" data-mmd-org="${esc(org)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition ${sel ? 's2-selected font-medium' : 's2-default-btn'}">${sel ? '✓ ' : ''}${esc(org)}</button>`;
+    }).join('');
+    box.querySelectorAll('[data-mmd-org]').forEach(b => b.onclick = () => {
+      const org = b.dataset.mmdOrg;
+      m._aclOrgs = (m._aclOrgs || []).includes(org) ? (m._aclOrgs || []).filter(x => x !== org) : [...(m._aclOrgs || []), org];
+      renderMmdAclOrgs(m);
+    });
+  }
+  function renderMmdAclUsers(m) {
+    const box = $('mmdPermAclUsers');
+    box.innerHTML = (m._aclUsers || []).map((u, i) => `
+      <span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full badge-primary text-xs">
+        <span class="w-5 h-5 rounded-full s2-primary-btn flex items-center justify-center" style="font-size:10px;">${esc((u[0] || '?').toUpperCase())}</span>${esc(u)}
+        <button type="button" data-mmd-uclr="${i}" class="cursor-pointer opacity-70 hover:opacity-100">✕</button>
+      </span>`).join('') +
+      `<input data-mmd-uadd type="text" placeholder="输入成员账号后回车添加" class="flex-1 min-w-[130px] bg-transparent text-xs s2-fg focus:outline-none px-1 py-1" />`;
+    box.querySelectorAll('[data-mmd-uclr]').forEach(b => b.onclick = () => {
+      (m._aclUsers || []).splice(+b.dataset.mmdUclr, 1);
+      renderMmdAclUsers(m);
+    });
+    box.querySelector('[data-mmd-uadd]').onkeydown = e => {
+      const v = e.target.value.trim();
+      if (e.key === 'Enter' && v) {
+        m._aclUsers = m._aclUsers || [];
+        if (!m._aclUsers.includes(v)) m._aclUsers.push(v);
+        renderMmdAclUsers(m);
+        showToast(`已授权「${v}」访问当前模型`);
+        setTimeout(() => $('mmdPermAclUsers').querySelector('[data-mmd-uadd]')?.focus(), 0);
+      }
+      if (e.key === 'Backspace' && !e.target.value && (m._aclUsers || []).length) {
+        m._aclUsers.pop();
+        renderMmdAclUsers(m);
+      }
+    };
+  }
+
+  // ================= SM Modals: 模型创建向导 / 指标维度编辑 / 术语编辑 =================
+  // 演示用物理表清单（真实环境由所选数据源的元数据接口返回）
+  const SM_WIZARD_TABLES = [
+    { db: 'H2_DEMO', table: 's2_visit_detail', cols: [{ n: 'user_name', t: 'varchar' }, { n: 'department', t: 'varchar' }, { n: 'page', t: 'varchar' }, { n: 'action_type', t: 'varchar' }, { n: 'imp_date', t: 'date' }, { n: 'pv_count', t: 'bigint' }, { n: 'uv_count', t: 'bigint' }, { n: 'stay_seconds', t: 'bigint' }] },
+    { db: 'H2_DEMO', table: 's2_sales_order', cols: [{ n: 'order_id', t: 'bigint' }, { n: 'user_name', t: 'varchar' }, { n: 'brand_name', t: 'varchar' }, { n: 'order_date', t: 'date' }, { n: 'order_amount', t: 'double' }, { n: 'order_quantity', t: 'bigint' }, { n: 'discount_rate', t: 'double' }] },
+    { db: 'H2_DEMO', table: 's2_company_brand', cols: [{ n: 'company_id', t: 'bigint' }, { n: 'company_name', t: 'varchar' }, { n: 'brand_id', t: 'bigint' }, { n: 'brand_name', t: 'varchar' }, { n: 'industry', t: 'varchar' }, { n: 'stat_year', t: 'date' }, { n: 'revenue', t: 'double' }, { n: 'profit', t: 'double' }] }
+  ];
+  const SM_NUMERIC_TYPES = new Set(['bigint', 'double', 'decimal', 'int', 'float']);
+  const smOvShow = id => { const el = $(id); el.classList.remove('hidden'); el.classList.add('flex'); };
+  const smOvHide = id => { const el = $(id); el.classList.add('hidden'); el.classList.remove('flex'); };
+
+  // ===== 模型创建向导 =====
+  let smWizStep = 1;
+  let smWizDraft = null;
+
+  function openModelWizard() {
+    smWizStep = 1;
+    smWizDraft = { db: SM_WIZARD_TABLES[0].db, table: null, cols: [], pk: '', name: '', bizName: '', desc: '' };
+    smOvShow('modelWizardOverlay');
+    renderSmWizard();
+  }
+  function closeModelWizard() { smOvHide('modelWizardOverlay'); smWizDraft = null; }
+
+  function renderSmWizard() {
+    if (!smWizDraft) return;
+    const stepLabels = ['选择数据源表', '字段角色映射', '模型基本信息'];
+    $('smWizSteps').innerHTML = stepLabels.map((l, i) => {
+      const n = i + 1;
+      const cls = n === smWizStep ? 'badge-primary' : (n < smWizStep ? 'badge-success' : 'badge-muted');
+      return `<span class="${cls} px-2 py-0.5 rounded-full">${n} ${esc(l)}</span>`;
+    }).join('<span class="s2-muted">→</span>');
+    $('btnSmWizBack').classList.toggle('hidden', smWizStep === 1);
+    $('btnSmWizNext').classList.toggle('hidden', smWizStep === 3);
+    $('btnSmWizFinish').classList.toggle('hidden', smWizStep !== 3);
+    $('smWizHint').textContent = smWizStep === 1 ? '选择数据库与物理表，字段列表将自动读取'
+      : (smWizStep === 2 ? '为每个列指定语义角色（维度/指标），并标记主键' : '填写模型名称与描述，完成创建');
+
+    if (smWizStep === 1) {
+      const dbs = [...new Set(SM_WIZARD_TABLES.map(t => t.db))];
+      $('smWizBody').innerHTML = `
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium">数据源</label>
+          <select id="smWizDb" class="w-full px-3 py-2 rounded-lg s2-input text-sm">${dbs.map(db => `<option value="${esc(db)}" ${db === smWizDraft.db ? 'selected' : ''}>${esc(db)}</option>`).join('')}</select>
+        </div>
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium">物理表</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${SM_WIZARD_TABLES.filter(t => t.db === smWizDraft.db).map(t => {
+              const on = smWizDraft.table === t.table;
+              return `<button type="button" data-wiz-tbl="${esc(t.table)}" class="text-left px-3.5 py-2.5 rounded-lg border s2-bd cursor-pointer transition ${on ? 's2-row-active' : 's2-row-hover'}">
+                <div class="font-mono text-xs font-semibold ${on ? 's2-pri' : ''}">${esc(t.table)}</div>
+                <div class="text-xs s2-muted mt-0.5">${t.cols.length} 列 · ${t.cols.filter(c => SM_NUMERIC_TYPES.has(c.t)).length} 数值列</div>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="rounded-lg px-3 py-2 text-xs badge-muted">原型演示：表结构与字段取自演示数据，真实环境将读取所选数据源的元数据。</div>`;
+      $('smWizDb').onchange = e => { smWizDraft.db = e.target.value; smWizDraft.table = null; smWizDraft.cols = []; smWizDraft.pk = ''; renderSmWizard(); };
+      $('smWizBody').querySelectorAll('[data-wiz-tbl]').forEach(b => b.onclick = () => {
+        smWizDraft.table = b.dataset.wizTbl;
+        const t = SM_WIZARD_TABLES.find(x => x.db === smWizDraft.db && x.table === smWizDraft.table);
+        smWizDraft.cols = t.cols.map(c => ({ ...c, role: SM_NUMERIC_TYPES.has(c.t) ? '指标' : '维度' }));
+        smWizDraft.pk = '';
+        renderSmWizard();
+      });
+    } else if (smWizStep === 2) {
+      $('smWizBody').innerHTML = `
+        <div class="rounded-lg border s2-bd overflow-hidden">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead><tr class="border-b s2-bd s2-subtle s2-muted">
+              <th class="py-2.5 px-3 font-medium">数据库列</th>
+              <th class="py-2.5 px-3 font-medium">类型</th>
+              <th class="py-2.5 px-3 font-medium">语义角色</th>
+              <th class="py-2.5 px-3 font-medium text-center">主键</th>
+            </tr></thead>
+            <tbody class="divide-y s2-bd">
+              ${smWizDraft.cols.map((c, i) => `
+                <tr>
+                  <td class="py-2 px-3 font-mono">${esc(c.n)}</td>
+                  <td class="py-2 px-3 font-mono s2-muted">${esc(c.t)}</td>
+                  <td class="py-2 px-3">
+                    <select data-wiz-role="${i}" class="px-2 py-1 rounded-md s2-input text-xs">
+                      <option value="维度" ${c.role === '维度' ? 'selected' : ''}>维度</option>
+                      <option value="指标" ${c.role === '指标' ? 'selected' : ''}>指标</option>
+                      <option value="skip" ${c.role === 'skip' ? 'selected' : ''}>不导入</option>
+                    </select>
+                  </td>
+                  <td class="py-2 px-3 text-center"><input type="radio" name="smWizPk" value="${esc(c.n)}" ${smWizDraft.pk === c.n ? 'checked' : ''} data-wiz-pk="${esc(c.n)}" class="cursor-pointer" /></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      $('smWizBody').querySelectorAll('[data-wiz-role]').forEach(s => s.onchange = () => { smWizDraft.cols[+s.dataset.wizRole].role = s.value; });
+      $('smWizBody').querySelectorAll('[data-wiz-pk]').forEach(r => r.onchange = () => { smWizDraft.pk = r.dataset.wizPk; });
+    } else {
+      const nDim = smWizDraft.cols.filter(c => c.role === '维度').length;
+      const nMetric = smWizDraft.cols.filter(c => c.role === '指标').length;
+      const nSkip = smWizDraft.cols.filter(c => c.role === 'skip').length;
+      $('smWizBody').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="block text-xs font-medium"><span style="color:var(--s2-error);">*</span> 模型名称</label>
+            <input id="smWizName" type="text" value="${esc(smWizDraft.name)}" placeholder="如：订单分析模型" class="w-full px-3 py-2 rounded-lg s2-input text-sm" />
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-medium">英文名称 (bizName)</label>
+            <input id="smWizBiz" type="text" value="${esc(smWizDraft.bizName)}" placeholder="如：sales_order_model" class="w-full px-3 py-2 rounded-lg s2-input font-mono text-sm" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-medium">模型描述</label>
+          <textarea id="smWizDesc" rows="3" class="w-full px-3 py-2 rounded-lg s2-input text-sm resize-y" placeholder="模型业务含义，供问答引用">${esc(smWizDraft.desc)}</textarea>
+        </div>
+        <div class="rounded-lg s2-subtle border s2-bd p-3 text-xs space-y-1.5">
+          <div>数据源：<span class="font-mono">${esc(smWizDraft.db)}</span> · 表：<span class="font-mono">${esc(smWizDraft.table || '-')}</span> · 主键：<span class="font-mono">${esc(smWizDraft.pk || '-')}</span></div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="badge-primary px-2 py-0.5 rounded-full">${nDim} 维度</span>
+            <span class="badge-success px-2 py-0.5 rounded-full">${nMetric} 指标</span>
+            <span class="badge-muted px-2 py-0.5 rounded-full">${nSkip} 列跳过</span>
+          </div>
+        </div>`;
+      $('smWizName').oninput = e => { smWizDraft.name = e.target.value; };
+      $('smWizBiz').oninput = e => { smWizDraft.bizName = e.target.value; };
+      $('smWizDesc').oninput = e => { smWizDraft.desc = e.target.value; };
+    }
+  }
+
+  function smWizValidate() {
+    if (smWizStep === 1 && !smWizDraft.table) { showToast('请先选择一张物理表'); return false; }
+    if (smWizStep === 2) {
+      if (!smWizDraft.cols.some(c => c.role !== 'skip')) { showToast('请至少导入一个字段'); return false; }
+      if (!smWizDraft.pk) { showToast('请选择主键列'); return false; }
+    }
+    if (smWizStep === 3 && !smWizDraft.name.trim()) { showToast('请填写模型名称'); return false; }
+    return true;
+  }
+
+  $('btnSmWizNext').onclick = () => { if (smWizValidate()) { smWizStep++; renderSmWizard(); } };
+  $('btnSmWizBack').onclick = () => { if (smWizStep > 1) { smWizStep--; renderSmWizard(); } };
+  $('btnSmWizClose').onclick = closeModelWizard;
+  $('btnSmWizFinish').onclick = () => {
+    if (!smWizValidate()) return;
+    const d = curSmDomain();
+    const m = {
+      id: Math.max(100, ...d.models.map(x => x.id)) + 1,
+      name: smWizDraft.name.trim(),
+      bizName: smWizDraft.bizName.trim() || smWizDraft.table,
+      db: smWizDraft.db,
+      pk: smWizDraft.pk,
+      dims: smWizDraft.cols.filter(c => c.role === '维度').length,
+      metrics: smWizDraft.cols.filter(c => c.role === '指标').length,
+      status: 1,
+      desc: smWizDraft.desc.trim() || `基于 ${smWizDraft.table} 创建的语义模型`,
+      fields: smWizDraft.cols.filter(c => c.role !== 'skip').map(c => ({ n: c.n, t: c.role }))
+    };
+    d.models.push(m);
+    closeModelWizard();
+    renderSemantic();
+    showToast(`已创建模型「${m.name}」`);
+  };
+
+  // ===== 指标 / 维度编辑 =====
+  let feCtx = null; // { kind: 'metric'|'dimension', modelId, name }  name=null 表示创建
+
+  // 表达式区对齐真实站：原子指标 = 度量列表（度量名称/限定条件/聚合函数）；衍生指标 = 表达式；维度 = 表达式 + 设为标签
+  function feRenderMeasures() {
+    const list = (feCtx && feCtx._measures) || [];
+    $('feMeasures').innerHTML = list.map((ms, i) => `
+      <div class="grid grid-cols-[1fr_1fr_96px_28px] gap-1.5 items-center" data-fe-ms="${i}">
+        <input data-fe-ms-name="${i}" type="text" value="${esc(ms.name || '')}" placeholder="度量名称" class="w-full px-2.5 py-1.5 rounded-lg s2-input font-mono text-xs" />
+        <input data-fe-ms-cond="${i}" type="text" value="${esc(ms.cond || '')}" placeholder="限定条件，如：类型 = 详情页" class="w-full px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+        <select data-fe-ms-agg="${i}" class="w-full px-2 py-1.5 rounded-lg s2-input text-xs">
+          ${['SUM', 'COUNT DISTINCT', 'AVG', 'MAX', 'MIN'].map(a => `<option ${a === (ms.agg || 'SUM') ? 'selected' : ''}>${a}</option>`).join('')}
+        </select>
+        <button type="button" data-fe-ms-rm="${i}" title="删除该度量" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>`).join('') || '<div class="text-xs s2-muted py-1">暂无度量，请点击下方按钮添加</div>';
+    $('feMeasures').querySelectorAll('[data-fe-ms-rm]').forEach(b => b.onclick = () => { feCtx._measures.splice(+b.dataset.feMsRm, 1); feRenderMeasures(); });
+  }
+  function feSyncMeasures() {
+    if (!feCtx) return;
+    $('feMeasures').querySelectorAll('[data-fe-ms]').forEach(row => {
+      const i = +row.dataset.feMs;
+      if (!feCtx._measures[i]) return;
+      feCtx._measures[i].name = row.querySelector(`[data-fe-ms-name="${i}"]`).value.trim();
+      feCtx._measures[i].cond = row.querySelector(`[data-fe-ms-cond="${i}"]`).value.trim();
+      feCtx._measures[i].agg = row.querySelector(`[data-fe-ms-agg="${i}"]`).value;
+    });
+  }
+  function feToggleExprArea() {
+    if (!feCtx) return;
+    const atomic = $('feType').value === '原子指标';
+    $('feMeasuresWrap').classList.toggle('hidden', !atomic);
+    $('feExprWrap').classList.toggle('hidden', atomic);
+  }
+
+  function openFieldEdit(kind, name) {
+    const m = curSmDomain().models.find(x => x.id === smModelDetailId);
+    if (!m) return;
+    feCtx = { kind, modelId: m.id, name, _measures: [] };
+    const isMetric = kind === 'metric';
+    const row = name ? modelDetailRows(m)[isMetric ? 'metrics' : 'dims'].find(x => x.name === name) : null;
+    feCtx._meta = (isMetric ? m._metricMeta : m._dimMeta)?.[name] || {};
+    feCtx._measures = (feCtx._meta.measures || [{ name: '', cond: '', agg: 'SUM' }]).map(x => ({ ...x }));
+    $('feKindBadge').textContent = isMetric ? '指标' : '维度';
+    $('feKindBadge').className = `${isMetric ? 'badge-warning' : 'badge-primary'} px-2 py-0.5 rounded-md text-xs font-medium`;
+    $('feTitle').textContent = row ? `编辑${isMetric ? '指标' : '维度'}「${row.name}」` : `创建${isMetric ? '指标' : '维度'}`;
+    $('feType').innerHTML = (isMetric ? METRIC_TYPE_OPTS : DIM_TYPE_OPTS).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    $('feSensWrap').classList.toggle('hidden', !isMetric);
+    $('feName').value = row ? row.name : '';
+    $('feName').readOnly = !!row;
+    $('feBiz').value = row ? row.bizName : '';
+    $('feType').value = row ? row.type : (isMetric ? METRIC_TYPE_OPTS[0] : DIM_TYPE_OPTS[1]);
+    if (isMetric) $('feSens').value = row && row.sensitivity ? row.sensitivity : '普通';
+    $('feDesc').value = row ? row.desc : '';
+    $('feAlias').value = feCtx._meta.alias || '';
+    $('feMetricExt').classList.toggle('hidden', !isMetric);
+    $('feDimExt').classList.toggle('hidden', isMetric);
+    if (isMetric) {
+      $('feCategory').value = feCtx._meta.category || '';
+      $('feFormat').value = feCtx._meta.format || '数值（千分位）';
+      $('feExpr').value = feCtx._meta.expr || '';
+      feRenderMeasures();
+      feToggleExprArea();
+    } else {
+      $('feDimExpr').value = feCtx._meta.dimExpr || '';
+      $('feIsTag').classList.toggle('on', !!feCtx._meta.isTag);
+      $('feIsTag').setAttribute('aria-checked', String(!!feCtx._meta.isTag));
+    }
+    $('feType').onchange = () => { if (feCtx && feCtx.kind === 'metric') feToggleExprArea(); };
+    smOvShow('fieldEditOverlay');
+  }
+  function closeFieldEdit() { smOvHide('fieldEditOverlay'); feCtx = null; }
+
+  $('btnFeClose').onclick = closeFieldEdit;
+  $('btnFeCancel').onclick = closeFieldEdit;
+  $('btnFeAddMeasure').onclick = () => { if (!feCtx) return; feSyncMeasures(); feCtx._measures.push({ name: '', cond: '', agg: 'SUM' }); feRenderMeasures(); };
+  $('feIsTag').onclick = () => {
+    const on = !$('feIsTag').classList.contains('on');
+    $('feIsTag').classList.toggle('on', on);
+    $('feIsTag').setAttribute('aria-checked', String(on));
+  };
+  $('btnFeSave').onclick = () => {
+    const m = curSmDomain().models.find(x => x.id === (feCtx && feCtx.modelId));
+    if (!m || !feCtx) return;
+    const isMetric = feCtx.kind === 'metric';
+    const name = $('feName').value.trim();
+    if (!name) { showToast('请填写名称'); return; }
+    const patch = { bizName: $('feBiz').value.trim(), type: $('feType').value, desc: $('feDesc').value.trim(), alias: $('feAlias').value.trim() };
+    if (isMetric) {
+      patch.sensitivity = $('feSens').value;
+      patch.category = $('feCategory').value.trim();
+      patch.format = $('feFormat').value;
+      feSyncMeasures();
+      if ($('feType').value === '原子指标') {
+        const ms = feCtx._measures.filter(x => x.name);
+        if (!ms.length) { showToast('原子指标至少需要一个度量：请填写度量名称'); return; }
+        patch.measures = ms; patch.expr = '';
+      } else {
+        patch.expr = $('feExpr').value.trim();
+        if (!patch.expr) { showToast('衍生指标需要表达式'); return; }
+        patch.measures = [];
+      }
+    } else {
+      patch.dimExpr = $('feDimExpr').value.trim();
+      patch.isTag = $('feIsTag').classList.contains('on');
+    }
+    const metaKey = isMetric ? '_metricMeta' : '_dimMeta';
+    m[metaKey] = m[metaKey] || {};
+    if (!feCtx.name) {
+      m.fields.push({ n: name, t: isMetric ? '指标' : '维度' });
+      if (isMetric) m.metrics += 1; else m.dims += 1;
+      m[metaKey][name] = patch;
+      showToast(`已创建${isMetric ? '指标' : '维度'}「${name}」`);
+    } else {
+      m[metaKey][feCtx.name] = { ...(m[metaKey][feCtx.name] || {}), ...patch };
+      showToast(`已保存${isMetric ? '指标' : '维度'}「${feCtx.name}」`);
+    }
+    closeFieldEdit();
+    renderSmModelDetail();
+  };
+
+  // ===== 术语编辑 =====
+  let teCtx = null; // 术语下标；null 表示新增
+
+  function openTermEdit(idx) {
+    teCtx = idx;
+    const t = idx !== null ? curSmDomain().terms[idx] : null;
+    $('teTitle').textContent = t ? `编辑术语「${t.name}」` : '新增术语';
+    $('teName').value = t ? t.name : '';
+    $('teAlias').value = t ? t.aliases.join(', ') : '';
+    $('teDesc').value = t ? t.desc : '';
+    smOvShow('termEditOverlay');
+  }
+  function closeTermEdit() { smOvHide('termEditOverlay'); teCtx = null; }
+
+  $('btnTeClose').onclick = closeTermEdit;
+  $('btnTeCancel').onclick = closeTermEdit;
+  $('btnTeSave').onclick = () => {
+    const d = curSmDomain();
+    const name = $('teName').value.trim();
+    if (!name) { showToast('请填写术语名称'); return; }
+    const aliases = $('teAlias').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    const desc = $('teDesc').value.trim();
+    if (teCtx !== null && d.terms[teCtx]) {
+      d.terms[teCtx] = { ...d.terms[teCtx], name, aliases: aliases.length ? aliases : [name], desc, updatedAt: '刚刚' };
+      showToast(`已保存术语「${name}」`);
+    } else {
+      d.terms.unshift({ id: 'tm-' + Date.now(), name, aliases: aliases.length ? aliases : [name], desc, createdBy: 'admin', updatedAt: '刚刚' });
+      showToast(`已新增术语「${name}」`);
+    }
+    closeTermEdit();
+    renderSemantic();
+  };
+
+  // 三个模态：点击遮罩 / Esc 关闭
+  $('modelWizardOverlay').onclick = e => { if (e.target.id === 'modelWizardOverlay') closeModelWizard(); };
+  $('fieldEditOverlay').onclick = e => { if (e.target.id === 'fieldEditOverlay') closeFieldEdit(); };
+  $('termEditOverlay').onclick = e => { if (e.target.id === 'termEditOverlay') closeTermEdit(); };
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('modelWizardOverlay').classList.contains('hidden')) closeModelWizard();
+    if (!$('fieldEditOverlay').classList.contains('hidden')) closeFieldEdit();
+    if (!$('termEditOverlay').classList.contains('hidden')) closeTermEdit();
+    if (!$('domainCreateOverlay').classList.contains('hidden')) smOvHide('domainCreateOverlay');
+  });
 
   // ================= Full Pipeline Debug Drawer (全链路流水线调试) =================
   const DBG_CASES = {
@@ -6498,7 +7819,7 @@
         <td class="py-3 pl-4 pr-2" data-met-stop><input data-met-check="${m.id}" type="checkbox" ${sel ? 'checked' : ''} class="accent-[var(--s2-primary)] cursor-pointer" /></td>
         <td class="py-3 px-3">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-semibold truncate ${on ? 's2-pri' : ''}">${esc(m.name)}</span>
+            <span data-met-open="${m.id}" class="font-semibold truncate ${on ? 's2-pri' : ''} cursor-pointer hover:underline" title="查看指标探索">${esc(m.name)}</span>
             ${metTypeTag(m.type)}
           </div>
           <div class="font-mono text-[10px] s2-muted truncate">${esc(m.bizName)} · #${m.id}</div>
@@ -6514,6 +7835,7 @@
         <td class="py-3 pl-3 pr-4 whitespace-nowrap text-right" data-met-stop>
           <div class="inline-flex items-center gap-2">
             ${m.status === 1 ? `<button type="button" data-met-offline="${m.id}" class="s2-muted hover:underline cursor-pointer">下架</button>` : `<button type="button" data-met-publish="${m.id}" class="s2-pri font-medium hover:underline cursor-pointer">发布</button>`}
+            <button type="button" data-met-explore="${m.id}" class="s2-pri font-medium hover:underline cursor-pointer">探索</button>
             <button type="button" data-met-edit="${m.id}" class="s2-pri font-medium hover:underline cursor-pointer">编辑</button>
             <button type="button" data-met-del="${m.id}" class="hover:underline cursor-pointer" style="color:var(--s2-error);">删除</button>
           </div>
@@ -6529,7 +7851,9 @@
     $('metTableBody').querySelectorAll('[data-met-check]').forEach(c => c.onchange = () => toggleMetSelect(+c.dataset.metCheck));
     $('metTableBody').querySelectorAll('[data-met-publish]').forEach(b => b.onclick = e => { e.stopPropagation(); setMetPublish(+b.dataset.metPublish, true); });
     $('metTableBody').querySelectorAll('[data-met-offline]').forEach(b => b.onclick = e => { e.stopPropagation(); setMetPublish(+b.dataset.metOffline, false); });
-    $('metTableBody').querySelectorAll('[data-met-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); showToast('指标编辑跳转指标编辑器（原型演示 /model/metric/edit/:id）'); });
+    $('metTableBody').querySelectorAll('[data-met-explore]').forEach(b => b.onclick = e => { e.stopPropagation(); openMetricExplore(+b.dataset.metExplore); });
+    $('metTableBody').querySelectorAll('[data-met-open]').forEach(b => b.onclick = e => { e.stopPropagation(); openMetricExplore(+b.dataset.metOpen); });
+    $('metTableBody').querySelectorAll('[data-met-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); openMetricEdit(+b.dataset.metEdit); });
     $('metTableBody').querySelectorAll('[data-met-del]').forEach(b => b.onclick = async e => {
       e.stopPropagation();
       const id = +b.dataset.metDel;
@@ -6583,6 +7907,7 @@
       return;
     }
     const m = METRICS.find(x => x.id === metActiveId);
+    const ext = metExExt(m.id);
     $('metEdTitle').textContent = m.name;
     $('metEdId').textContent = '#' + m.id;
     box.innerHTML = `
@@ -6595,11 +7920,19 @@
         <div class="space-y-1"><label class="block text-[11px] s2-muted">敏感度</label><div>${metSensitiveTag(m.sensitiveLevel)}</div></div>
         <div class="space-y-1"><label class="block text-[11px] s2-muted">所属主题域</label><div class="text-xs">${esc(m.domainName)}</div></div>
         <div class="space-y-1"><label class="block text-[11px] s2-muted">所属模型</label><div class="text-xs truncate">${esc(m.modelName)}</div></div>
+        <div class="space-y-1"><label class="block text-[11px] s2-muted">别名</label><div class="text-xs">${ext.alias ? esc(ext.alias) : '—'}</div></div>
+        <div class="space-y-1"><label class="block text-[11px] s2-muted">分类 / 格式化</label><div class="text-xs">${esc(ext.category || '—')} · ${esc(ext.format || '—')}</div></div>
       </div>
       <div class="space-y-1"><label class="block text-[11px] s2-muted">状态</label>${metStatusTag(m)}</div>
       <div class="space-y-1">
         <label class="block text-xs font-medium">描述</label>
         <div class="text-xs s2-muted leading-relaxed">${esc(m.description)}</div>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[11px] s2-muted">${ext.expr ? '表达式' : '度量列表'}</label>
+        ${ext.expr
+          ? `<div class="px-3 py-2 rounded-lg s2-subtle border s2-bd font-mono text-[11px] break-all">${esc(ext.expr)}</div>`
+          : `<div class="text-[11px] s2-muted">${(ext.measures || []).map(ms => `<span class="font-mono">${esc(ms.name)}</span>（${esc(ms.cond)} · ${esc(ms.agg)}）`).join('；')}</div>`}
       </div>
       <div class="space-y-1">
         <label class="block text-[11px] s2-muted">标签</label>
@@ -6610,15 +7943,17 @@
         <div class="flex justify-between"><span class="s2-muted">更新时间</span><span>${esc(m.updatedAt)}</span></div>
       </div>
       <div class="pt-1 flex items-center gap-2">
+        <button type="button" data-met-explorer="${m.id}" class="flex-1 px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">指标探索</button>
         ${m.status === 1
-          ? `<button type="button" data-met-offline="${m.id}" class="flex-1 px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">下架</button>`
-          : `<button type="button" data-met-publish="${m.id}" class="flex-1 px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">发布</button>`}
+          ? `<button type="button" data-met-offline="${m.id}" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">下架</button>`
+          : `<button type="button" data-met-publish="${m.id}" class="px-3 py-1.5 rounded-lg s2-primary-btn text-xs font-medium cursor-pointer">发布</button>`}
         <button type="button" data-met-edit="${m.id}" class="px-3 py-1.5 rounded-lg s2-default-btn text-xs font-medium cursor-pointer">编辑</button>
         <button type="button" data-met-del="${m.id}" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" style="background:var(--s2-error-soft);color:var(--s2-error);border:1px solid var(--s2-error-border);">删除</button>
       </div>`;
+    box.querySelectorAll('[data-met-explorer]').forEach(b => b.onclick = () => openMetricExplore(+b.dataset.metExplorer));
     box.querySelectorAll('[data-met-publish]').forEach(b => b.onclick = () => setMetPublish(+b.dataset.metPublish, true));
     box.querySelectorAll('[data-met-offline]').forEach(b => b.onclick = () => setMetPublish(+b.dataset.metOffline, false));
-    box.querySelectorAll('[data-met-edit]').forEach(b => b.onclick = () => showToast('指标编辑跳转指标编辑器（原型演示）'));
+    box.querySelectorAll('[data-met-edit]').forEach(b => b.onclick = () => openMetricEdit(+b.dataset.metEdit));
     box.querySelectorAll('[data-met-del]').forEach(b => b.onclick = async () => {
       const id = +b.dataset.metDel;
       const i = METRICS.findIndex(x => x.id === id);
@@ -6667,6 +8002,331 @@
     metSelected.clear();
     renderMetrics();
   });
+
+  // ================= Metric Explore (指标探索 · /metric/detail/:id) =================
+  // 对齐真实站「指标详情」页：定义信息（含别名/分类/数据格式化/表达式/度量列表）+ 指标探索（日期区间/维度下钻/维度筛选 + 趋势图 + 结果表）
+  const METRIC_EXT = {
+    21: { alias: 'PV, 页面访问量', category: '流量', format: '数值（千分位）', measures: [{ name: 'visit_count', cond: '页面类型 = 详情页', agg: 'SUM' }] },
+    22: { alias: 'UV, 独立访客', category: '流量', format: '数值（千分位）', measures: [{ name: 'uv_count', cond: '无', agg: 'COUNT DISTINCT' }] },
+    23: { alias: '人均停留', category: '行为', format: '时长（秒）', expr: '总停留时长 / 访问用户数', measures: [{ name: 'stay_time', cond: '有效停留 > 3s', agg: 'SUM' }] },
+    24: { alias: '总收入, Revenue', category: '财务', format: '金额（亿元）', measures: [{ name: 'revenue', cond: '收入类型 = 主营业务', agg: 'SUM' }] },
+    25: { alias: 'Profit', category: '财务', format: '金额（亿元）', measures: [{ name: 'net_profit', cond: '无', agg: 'SUM' }] },
+    26: { alias: 'YoY', category: '同比', format: '百分比', expr: '(本年营收 - 上年同期营收) / 上年同期营收', measures: [{ name: 'revenue', cond: '年度 = 本年', agg: 'SUM' }, { name: 'revenue', cond: '年度 = 上年', agg: 'SUM' }] },
+    27: { alias: '在架歌手数', category: '艺人', format: '数值（千分位）', measures: [{ name: 'singer_cnt', cond: '状态 = 有效', agg: 'COUNT DISTINCT' }] },
+    28: { alias: 'Hot Score', category: '热度', format: '原始数值', expr: '播放量得分 * 0.7 + 互动量得分 * 0.3', measures: [{ name: 'play_cnt', cond: '无', agg: 'SUM' }, { name: 'interact_cnt', cond: '无', agg: 'SUM' }] }
+  };
+  const METRIC_DIMS = ['部门', '渠道', '页面类型'];
+  let metExploreId = null;
+  let metExState = null;
+
+  function metExExt(id) {
+    return METRIC_EXT[id] || { alias: '', category: '', format: '数值（千分位）', measures: [{ name: 'metric_value', cond: '无', agg: 'SUM' }] };
+  }
+  // 确定性伪随机：同一 (id, nonce, i) 序列稳定，便于校验与 diff
+  function metExRand(seed) {
+    let x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function metExDays(range) { return range === '30' ? 30 : range === '90' ? 90 : 7; }
+  function metExSeries(id, range, nonce) {
+    const days = metExDays(range);
+    const pts = Math.min(days, 30);
+    const base = 40 + metExRand(id) * 120;
+    const out = [];
+    for (let i = 0; i < pts; i++) {
+      const trend = i * (0.6 + metExRand(id * 3) * 1.2);
+      const wave = Math.sin((i / pts) * Math.PI * 3 + id) * base * 0.18;
+      const noise = (metExRand(id * 17 + nonce * 31 + i) - 0.5) * base * 0.22;
+      out.push(Math.max(2, +(base + trend + wave + noise).toFixed(1)));
+    }
+    return out;
+  }
+  function metExDates(range) {
+    const days = metExDays(range);
+    const pts = Math.min(days, 30);
+    const step = Math.max(1, Math.round(days / pts));
+    const out = [];
+    for (let i = pts - 1; i >= 0; i--) out.push(`12-${String(26 - i * step).padStart(2, '0')}`);
+    return out;
+  }
+  function metExFormatVal(v, fmt) {
+    if (fmt === '百分比') return v.toFixed(1) + '%';
+    if (fmt === '金额（亿元）') return v.toFixed(1);
+    if (fmt === '时长（秒）') return Math.round(v) + 's';
+    return Math.round(v).toLocaleString('en-US');
+  }
+
+  function metEncodeHash() { return metExploreId ? `#/metric/${metExploreId}/explore` : null; }
+
+  function openMetricExplore(id, opts = {}) {
+    const m = METRICS.find(x => x.id === id);
+    if (!m) { showToast('指标不存在或已删除'); return; }
+    metExploreId = id;
+    metExState = { range: '7', drill: [], filterDim: '', filterOp: 'IN', filterVal: '', nonce: 0 };
+    hideAllViews();
+    setTopNav('metric');
+    $('viewMetricExplore').classList.remove('hidden');
+    renderMetricExplore();
+    window.scrollTo({ top: 0 });
+    if (!opts.fromHash) location.hash = metEncodeHash();
+  }
+
+  function renderMetricExplore() {
+    const m = METRICS.find(x => x.id === metExploreId);
+    if (!m) return;
+    const ext = metExExt(m.id);
+    $('metExTitle').textContent = m.name;
+    $('metExId').textContent = '#' + m.id;
+    $('metExBadges').innerHTML = metTypeTag(m.type) + metSensitiveTag(m.sensitiveLevel) + metStatusTag(m);
+    $('metExDesc').textContent = m.description;
+    $('metExName').textContent = m.name;
+    $('metExBiz').textContent = m.bizName;
+    $('metExAlias').textContent = ext.alias || '—';
+    $('metExCategory').textContent = ext.category || '—';
+    $('metExModel').textContent = `${m.modelName} (#${m.domainId})`;
+    $('metExType').textContent = METRIC_TYPE_TAG[m.type] || m.type;
+    $('metExFormat').textContent = ext.format;
+    $('metExMeta').textContent = `${m.createdBy} · ${m.updatedAt}`;
+    $('metExExpr').textContent = ext.expr || '（原子指标：由度量列表聚合定义）';
+    $('metExMeasures').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="text-[11px] s2-muted">
+      <th class="py-1 pr-4 font-medium">度量名称</th><th class="py-1 pr-4 font-medium">限定条件</th><th class="py-1 font-medium">聚合函数</th></tr></thead><tbody>
+      ${(ext.measures || []).map(ms => `<tr class="border-t s2-bd"><td class="py-1.5 pr-4 font-mono">${esc(ms.name)}</td><td class="py-1.5 pr-4">${esc(ms.cond)}</td><td class="py-1.5 font-mono">${esc(ms.agg)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+
+    // 控件区
+    $('metExRange').value = metExState.range;
+    $('metExDrill').innerHTML = METRIC_DIMS.map(dn => {
+      const on = metExState.drill.includes(dn);
+      return `<button type="button" data-metex-drill="${esc(dn)}" class="px-2.5 py-1 rounded-md text-xs cursor-pointer ${on ? 's2-selected font-medium' : 's2-default-btn'}">${on ? '✓ ' : ''}${esc(dn)}</button>`;
+    }).join('');
+    $('metExDrill').querySelectorAll('[data-metex-drill]').forEach(b => b.onclick = () => {
+      const dn = b.dataset.metexDrill;
+      metExState.drill = metExState.drill.includes(dn) ? metExState.drill.filter(x => x !== dn) : [...metExState.drill, dn].slice(0, 2);
+      renderMetricExplore();
+    });
+    $('metExFilterDim').innerHTML = '<option value="">不限</option>' + METRIC_DIMS.map(dn => `<option value="${esc(dn)}">${esc(dn)}</option>`).join('');
+    $('metExFilterDim').value = metExState.filterDim;
+    $('metExFilterOp').value = metExState.filterOp;
+    $('metExFilterVal').value = metExState.filterVal;
+    $('metExFilterDim').onchange = e => { metExState.filterDim = e.target.value; };
+    $('metExFilterOp').onchange = e => { metExState.filterOp = e.target.value; };
+    $('metExFilterVal').oninput = e => { metExState.filterVal = e.target.value; };
+
+    // 序列：维度下钻按首维拆分（最多 3 组 + 其他）
+    const dates = metExDates(metExState.range);
+    const ext2 = metExExt(m.id);
+    const drill = metExState.drill;
+    let series;
+    if (drill.length) {
+      const groups = ['华东', '华南', '华北'].slice(0, 3);
+      series = groups.map((g, gi) => ({ name: g, vals: metExSeries(m.id + gi * 7 + drill[0].length * 101, metExState.range, metExState.nonce) }));
+      const rest = metExSeries(m.id + 99 + drill[0].length, metExState.range, metExState.nonce).map((v, i) => Math.max(0, +(v * 0.35).toFixed(1)));
+      series.push({ name: '其他', vals: rest });
+    } else {
+      series = [{ name: m.name, vals: metExSeries(m.id, metExState.range, metExState.nonce) }];
+    }
+    $('metExLegend').innerHTML = series.map((s, i) => `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background:${SERIES_COLORS[i % SERIES_COLORS.length]}"></span>${esc(s.name)}</span>`).join('');
+    renderMetExChart(series, dates, ext2.format);
+    renderMetExResult(series, dates, drill, ext2.format);
+  }
+
+  const SERIES_COLORS = ['var(--s2-primary)', 'var(--s2-warning, #d97706)', 'var(--s2-success, #059669)', 'var(--s2-muted, #94a3b8)'];
+
+  function renderMetExChart(series, dates, fmt) {
+    const W = 760, H = 280, padL = 64, padR = 18, padT = 16, padB = 34;
+    const iw = W - padL - padR, ih = H - padT - padB;
+    const all = series.flatMap(s => s.vals);
+    const vmax = Math.max(...all) * 1.15 || 10;
+    const n = dates.length;
+    const px = i => padL + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+    const py = v => padT + ih - (v / vmax) * ih;
+    let grid = '', labels = '';
+    for (let g = 0; g <= 4; g++) {
+      const gy = padT + (ih * g) / 4;
+      const gv = vmax * (1 - g / 4);
+      grid += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="var(--s2-border, #e2e8f0)" stroke-width="1" ${g === 4 ? '' : 'stroke-dasharray="4 4"'} />`;
+      labels += `<text x="${padL - 8}" y="${gy + 4}" text-anchor="end" font-size="10" fill="var(--s2-muted, #64748b)">${metExFormatVal(gv, fmt)}</text>`;
+    }
+    const xt = [0, Math.floor((n - 1) / 2), n - 1];
+    xt.forEach(i => { labels += `<text x="${px(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--s2-muted, #64748b)">${dates[i]}</text>`; });
+    let paths = '', dots = '';
+    series.forEach((s, si) => {
+      const pts = s.vals.map((v, i) => `${px(i)},${py(v)}`).join(' ');
+      const color = SERIES_COLORS[si % SERIES_COLORS.length];
+      paths += si === 0 ? `<polygon points="${px(0)},${padT + ih} ${pts} ${px(n - 1)},${padT + ih}" fill="${color}" opacity="0.10" />` : '';
+      paths += `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />`;
+      s.vals.forEach((v, i) => { dots += `<circle cx="${px(i)}" cy="${py(v)}" r="2.5" fill="${color}"><title>${esc(s.name)} ${dates[i]}：${metExFormatVal(v, fmt)}</title></circle>`; });
+    });
+    $('metExChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="指标趋势图">${grid}${labels}${paths}${dots}</svg>`;
+  }
+
+  function renderMetExResult(series, dates, drill, fmt) {
+    const head = $('metExResultHead');
+    const cols = ['数据日期', ...drill, '结果'];
+    head.innerHTML = cols.map((c, i) => `<th class="py-2.5 px-3 font-medium whitespace-nowrap ${i === cols.length - 1 ? 'text-right' : ''}">${esc(c)}</th>`).join('');
+    const dimVals = { '部门': ['华东', '华南', '华北', '其他'], '渠道': ['PC', '移动端', '其他'], '页面类型': ['详情页', '列表页', '其他'] };
+    const rows = [];
+    if (drill.length) {
+      series.forEach(s => {
+        const avg = s.vals.reduce((a, b) => a + b, 0) / s.vals.length;
+        rows.push({ date: dates[0] + ' ~ ' + dates[dates.length - 1], dim: s.name, val: avg });
+      });
+    } else {
+      const s = series[0];
+      dates.forEach((d, i) => rows.push({ date: d, dim: null, val: s.vals[i] }));
+    }
+    $('metExResultBody').innerHTML = rows.map(r => `<tr class="s2-row-hover">
+      <td class="py-2 px-3 whitespace-nowrap font-mono">${esc(r.date)}</td>
+      ${drill.length ? `<td class="py-2 px-3">${esc(r.dim)}</td>` : ''}
+      <td class="py-2 px-3 text-right font-medium whitespace-nowrap">${metExFormatVal(r.val, fmt)}</td>
+    </tr>`).join('') || '<tr><td class="py-10 text-center s2-muted" colspan="' + cols.length + '">无结果</td></tr>';
+  }
+
+  $('metExBack').onclick = showMetricView;
+  $('metExQuery').onclick = () => { metExState.nonce += 1; renderMetricExplore(); showToast('查询完成（演示数据）'); };
+  $('metExDownload').onclick = () => showToast('结果已导出（原型演示）');
+  $('metExRange').onchange = e => { metExState.range = e.target.value; metExState.nonce += 1; renderMetricExplore(); };
+
+  function applyMetricHash() {
+    const m = (location.hash || '').match(/^#\/metric\/(\d+)\/(explore|edit)$/);
+    if (!m) return false;
+    const id = +m[1], mode = m[2];
+    if (mode === 'explore') {
+      if (metExploreId === id && !$('viewMetricExplore').classList.contains('hidden')) return true;
+      openMetricExplore(id, { fromHash: true });
+    } else {
+      if (metEditId === id && !$('viewMetricEdit').classList.contains('hidden')) return true;
+      openMetricEdit(id, { fromHash: true });
+    }
+    return true;
+  }
+
+  // ================= Metric Edit (指标编辑 · /model/metric/:domainId/:modelId/:metricId) =================
+  // 对齐真实站指标编辑页：左 sider 基本信息 / 表达式；保存后回写 METRICS 与 METRIC_EXT（市场列表、详情台、探索页同步）
+  let metEditId = null;
+  let metEditTab = 'basic';
+  let metEditDraft = null;
+  let metEditSavedSnap = '';
+  const MET_ED_AGGS = ['SUM', 'COUNT DISTINCT', 'AVG', 'MAX', 'MIN'];
+
+  function metEditHash() { return metEditId ? `#/metric/${metEditId}/edit` : null; }
+  function metEditDirty() { return !!metEditDraft && JSON.stringify(metEditDraft) !== metEditSavedSnap; }
+  async function confirmLeaveMetEdit() {
+    if (!metEditDirty()) { metEditId = null; metEditDraft = null; return true; }
+    const ok = await showConfirm({ title: '放弃未保存的修改？', message: '指标编辑页中存在未保存的修改，离开后将丢失这些修改。', okText: '放弃修改' });
+    if (ok) { metEditId = null; metEditDraft = null; }
+    return ok;
+  }
+
+  function openMetricEdit(id, opts = {}) {
+    const m = METRICS.find(x => x.id === id);
+    if (!m) { showToast('指标不存在或已删除'); return; }
+    const ext = metExExt(id);
+    metEditId = id;
+    metEditTab = 'basic';
+    metEditDraft = {
+      bizName: m.bizName, type: m.type, sensitiveLevel: String(m.sensitiveLevel),
+      alias: ext.alias || '', category: ext.category || '', format: ext.format || '数值（千分位）',
+      desc: m.description, expr: ext.expr || '',
+      measures: (ext.measures || [{ name: '', cond: '', agg: 'SUM' }]).map(x => ({ ...x }))
+    };
+    metEditSavedSnap = JSON.stringify(metEditDraft);
+    hideAllViews();
+    setTopNav('metric');
+    $('viewMetricEdit').classList.remove('hidden');
+    renderMetricEdit();
+    window.scrollTo({ top: 0 });
+    if (!opts.fromHash) location.hash = metEditHash();
+  }
+
+  function metEdRenderMeasures() {
+    $('metEdMeasures').innerHTML = metEditDraft.measures.map((ms, i) => `
+      <div class="grid grid-cols-[1fr_1fr_110px_28px] gap-1.5 items-center" data-mted-ms="${i}">
+        <input data-mted-ms-name="${i}" type="text" value="${esc(ms.name || '')}" placeholder="度量名称" class="w-full px-2.5 py-1.5 rounded-lg s2-input font-mono text-xs" />
+        <input data-mted-ms-cond="${i}" type="text" value="${esc(ms.cond || '')}" placeholder="限定条件，如：类型 = 详情页" class="w-full px-2.5 py-1.5 rounded-lg s2-input text-xs" />
+        <select data-mted-ms-agg="${i}" class="w-full px-2 py-1.5 rounded-lg s2-input text-xs">
+          ${MET_ED_AGGS.map(a => `<option ${a === (ms.agg || 'SUM') ? 'selected' : ''}>${a}</option>`).join('')}
+        </select>
+        <button type="button" data-mted-ms-rm="${i}" title="删除该度量" class="w-7 h-7 rounded-md s2-muted hover:opacity-80 flex items-center justify-center text-xs cursor-pointer">✕</button>
+      </div>`).join('') || '<div class="text-xs s2-muted py-1">暂无度量，请点击下方按钮添加</div>';
+    $('metEdMeasures').querySelectorAll('[data-mted-ms]').forEach(row => {
+      const i = +row.dataset.mtedMs;
+      row.querySelector(`[data-mted-ms-name="${i}"]`).oninput = e => { metEditDraft.measures[i].name = e.target.value.trim(); };
+      row.querySelector(`[data-mted-ms-cond="${i}"]`).oninput = e => { metEditDraft.measures[i].cond = e.target.value.trim(); };
+      row.querySelector(`[data-mted-ms-agg="${i}"]`).onchange = e => { metEditDraft.measures[i].agg = e.target.value; };
+      row.querySelector('[data-mted-ms-rm]').onclick = () => { metEditDraft.measures.splice(i, 1); metEdRenderMeasures(); };
+    });
+  }
+  function metEdToggleExprArea() {
+    const atomic = metEditDraft.type === 'ATOMIC';
+    $('metEdMeasuresWrap').classList.toggle('hidden', !atomic);
+    $('metEdExprWrap').classList.toggle('hidden', atomic);
+  }
+
+  function renderMetricEdit() {
+    const m = METRICS.find(x => x.id === metEditId);
+    if (!m) return;
+    $('metEdPageTitle').textContent = `编辑指标「${m.name}」`;
+    $('metEdBadges').innerHTML = metTypeTag(m.type) + metSensitiveTag(m.sensitiveLevel) + metStatusTag(m);
+    $('metEdIdInput').value = '#' + m.id;
+    $('metEdTypeText').value = METRIC_TYPE_TAG[m.type] || m.type;
+    $('metEdName').value = m.name;
+    $('metEdBiz').value = metEditDraft.bizName;
+    $('metEdSens').value = metEditDraft.sensitiveLevel;
+    $('metEdCategory').value = metEditDraft.category;
+    $('metEdAlias').value = metEditDraft.alias;
+    $('metEdFormat').value = metEditDraft.format;
+    $('metEdDesc').value = metEditDraft.desc;
+    $('metEdModelName').textContent = `${m.modelName}（${m.domainName}）`;
+    $('metEdType').value = metEditDraft.type;
+    $('metEdExpr').value = metEditDraft.expr;
+    document.querySelectorAll('[data-mted-tab]').forEach(b => {
+      const on = b.dataset.mtedTab === metEditTab;
+      b.className = `w-full text-left px-3 py-2 rounded-lg text-xs cursor-pointer ${on ? 's2-selected font-medium' : 's2-default-btn'}`;
+    });
+    $('metEdPanelBasic').classList.toggle('hidden', metEditTab !== 'basic');
+    $('metEdPanelExpr').classList.toggle('hidden', metEditTab !== 'expr');
+    metEdRenderMeasures();
+    metEdToggleExprArea();
+    $('metEdBiz').oninput = e => { metEditDraft.bizName = e.target.value.trim(); };
+    $('metEdSens').onchange = e => { metEditDraft.sensitiveLevel = e.target.value; };
+    $('metEdCategory').oninput = e => { metEditDraft.category = e.target.value.trim(); };
+    $('metEdAlias').oninput = e => { metEditDraft.alias = e.target.value.trim(); };
+    $('metEdFormat').onchange = e => { metEditDraft.format = e.target.value; };
+    $('metEdDesc').oninput = e => { metEditDraft.desc = e.target.value.trim(); };
+    $('metEdExpr').oninput = e => { metEditDraft.expr = e.target.value.trim(); };
+    $('metEdType').onchange = e => { metEditDraft.type = e.target.value; metEdToggleExprArea(); };
+  }
+
+  $('btnMetEdAddMeasure').onclick = () => { metEditDraft.measures.push({ name: '', cond: '', agg: 'SUM' }); metEdRenderMeasures(); };
+  document.querySelectorAll('[data-mted-tab]').forEach(b => b.onclick = () => { metEditTab = b.dataset.mtedTab; renderMetricEdit(); });
+  $('btnMetEdBack').onclick = async () => { if (await confirmLeaveMetEdit()) showMetricView(); };
+  $('btnMetEdCancel').onclick = async () => { if (await confirmLeaveMetEdit()) showMetricView(); };
+  $('btnMetEdSave').onclick = () => {
+    const m = METRICS.find(x => x.id === metEditId);
+    if (!m || !metEditDraft) return;
+    if (!metEditDraft.bizName) { showToast('请填写英文名称'); return; }
+    if (metEditDraft.type === 'ATOMIC') {
+      const ms = metEditDraft.measures.filter(x => x.name);
+      if (!ms.length) { showToast('原子指标至少需要一个度量：请填写度量名称'); return; }
+      metEditDraft.measures = ms; metEditDraft.expr = '';
+    } else if (!metEditDraft.expr) {
+      showToast('衍生指标需要表达式'); return;
+    }
+    m.bizName = metEditDraft.bizName;
+    m.type = metEditDraft.type;
+    m.sensitiveLevel = +metEditDraft.sensitiveLevel;
+    m.description = metEditDraft.desc;
+    m.updatedAt = '刚刚';
+    METRIC_EXT[m.id] = { ...(METRIC_EXT[m.id] || {}), alias: metEditDraft.alias, category: metEditDraft.category, format: metEditDraft.format };
+    if (metEditDraft.type === 'ATOMIC') METRIC_EXT[m.id].measures = metEditDraft.measures.map(x => ({ ...x }));
+    else METRIC_EXT[m.id].expr = metEditDraft.expr;
+    metEditSavedSnap = JSON.stringify(metEditDraft);
+    metEditId = null;
+    metEditDraft = null;
+    showMetricView();
+    showToast(`指标「${m.name}」已保存`);
+  };
 
   // ================= Database Connections (数源配置 · /database) =================
   const DB_TYPES = ['H2', 'MYSQL', 'CLICKHOUSE', 'STARROCKS', 'POSTGRESQL', 'PRESTO', 'TRINO', 'DUCKDB', 'KAFKA'];
@@ -7068,10 +8728,10 @@
     renderLlms();
     window.scrollTo({ top: 0 });
   }
-  $('navPlugin').onclick = async () => { if (await confirmLeaveDraft()) showPluginView(); };
-  $('navMetric').onclick = async () => { if (await confirmLeaveDraft()) showMetricView(); };
-  $('navDatabase').onclick = async () => { if (await confirmLeaveDraft()) showDatabaseView(); };
-  $('navLlm').onclick = async () => { if (await confirmLeaveDraft()) showLlmView(); };
+  $('navPlugin').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showPluginView(); };
+  $('navMetric').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showMetricView(); };
+  $('navDatabase').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showDatabaseView(); };
+  $('navLlm').onclick = async () => { if (await confirmLeaveDraft() && await confirmLeaveDsEditor()) showLlmView(); };
 
   // Admin 用户下拉菜单
   const ADMIN_MENU_LABELS = { userManagement: '用户管理', myData: '我的数据', accessToken: '访问令牌', changePassword: '修改密码', logout: '退出登录' };
