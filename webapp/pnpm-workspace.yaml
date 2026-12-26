@@ -16,7 +16,7 @@ overrides:
   '@isaacs/nonrecursive-glob-match@>=1.1.13': 1.1.11
   # 安全审计补丁钉版（docs/plans/webapp-refactor/security-audit.md §4，2026-12-26 签字执行）：
   # 仅钉受影响范围、只升补丁位（旧版冻结原则）；豁免项见审计文档 §5
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'path-to-regexp@>=2.0.0 <3.3.0': 3.3.0
   'lodash@<=4.17.23': 4.18.1
   'lodash-es@<=4.17.23': 4.18.1
@@ -25,6 +25,9 @@ overrides:
   'node-fetch@<2.6.7': 2.6.13
   'qs@<6.16.1': 6.16.1
   'decode-uri-component@<=0.5.0': 0.5.1
+  # 2026-12-26 audit 门禁首跑新披露（P0 复测后 npmjs 新 advisory）：
+  'fast-loops@<1.1.4': 1.1.4
+  'browserslist@<=4.28.6': 4.28.7
 
 preferWorkspacePackages: true
 

@@ -1,4 +1,7 @@
 {
+	"scripts": {
+		"audit:ci": "node scripts/audit-gate.mjs"
+	},
 	"dependencies": {
 		"supersonic-chat-sdk": "link:packages/chat-sdk"
 	}

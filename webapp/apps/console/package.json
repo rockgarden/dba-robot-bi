@@ -13,8 +13,19 @@
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "test": "vitest run",
     "manifest": "node scripts/gen-route-manifest.mjs",
-    "gen:api": "openapi-typescript ./openapi/openapi.json -o ./src/api/schema/openapi.d.ts"
+    "gen:api": "openapi-typescript ./openapi/openapi.json -o ./src/api/schema/openapi.d.ts",
+    "size": "size-limit"
   },
+  "size-limit": [
+    { "name": "首屏 JS 合计（entry + 4 vendor）", "path": ["dist/assets/index-*.js", "dist/assets/vendor-*.js"], "gzip": true, "limit": "270 KB" },
+    { "name": "entry 业务壳", "path": "dist/assets/index-*.js", "gzip": true, "limit": "6 KB" },
+    { "name": "vendor-react", "path": "dist/assets/vendor-react-*.js", "gzip": true, "limit": "75 KB" },
+    { "name": "vendor-antd", "path": "dist/assets/vendor-antd-*.js", "gzip": true, "limit": "155 KB" },
+    { "name": "vendor-router", "path": "dist/assets/vendor-router-*.js", "gzip": true, "limit": "35 KB" },
+    { "name": "vendor-query", "path": "dist/assets/vendor-query-*.js", "gzip": true, "limit": "10 KB" },
+    { "name": "画布 chunk（懒加载）", "path": "dist/assets/graph-spike-*.js", "gzip": true, "limit": "460 KB" },
+    { "name": "编辑器 chunk（懒加载）", "path": "dist/assets/codemirror-sql-editor-*.js", "gzip": true, "limit": "150 KB" }
+  ],
   "dependencies": {
     "@antv/g6": "^4.8.24",
     "@codemirror/lang-sql": "^6.8.0",
@@ -29,6 +40,7 @@
     "react-router": "^7.6.0"
   },
   "devDependencies": {
+    "@size-limit/file": "11.2.0",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^20.17.0",
@@ -39,6 +51,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^26.1.0",
     "openapi-typescript": "7.4.4",
+    "size-limit": "11.2.0",
     "stylelint": "^16.20.0",
     "stylelint-config-standard": "^38.0.0",
     "typescript": "~5.9.3",

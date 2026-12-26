@@ -1,0 +1,15 @@
+{
+  "$comment": "pnpm audit 白名单——与 docs/plans/webapp-refactor/security-audit.md §5 豁免登记一致。键为受影响模块名，值为豁免理由与到期条件。新增豁免必须先在审计文档登记。",
+  "maplibre-gl": "critical；无地图使用面，P7 随 @antv/charts 链删除",
+  "axios": "high；chat-sdk 0.x 直依，P6 chat-ui 收口时统一升 1.x",
+  "immutable": "high；x6 链，x6 已签字删除，P7 生效即消失",
+  "webpack": "high/moderate；umi 构建链框架锁定，构建期输入可信",
+  "serialize-javascript": "high/moderate；umi 构建链，随 umi 升级路线",
+  "rollup": "high/moderate；umi 构建链，随 umi 升级路线",
+  "terser": "high/moderate；umi 构建链，随 umi 升级路线",
+  "compression-webpack-plugin": "high/moderate；umi 构建链，随 umi 升级路线",
+  "brace-expansion": "high；eslint 链，随依赖维护升级消除",
+  "minimatch": "high；eslint 链，随依赖维护升级消除",
+  "js-yaml": "high；eslint 链，随依赖维护升级消除",
+  "flatted": "high；eslint 链，随依赖维护升级消除"
+}

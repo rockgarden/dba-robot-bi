@@ -25,7 +25,7 @@
 | 聚类 | 路径 | 影响 | 分级 | 处置与 owner |
 |---|---|---|---|---|
 | axios（约 30 条 advisory 汇聚） | `chat-sdk` 直接依赖（0.x） | 运行时 HTTP 库，影响面最大 | high | **owner：前端（默认 Wang Kan，待签字）**。chat-sdk 仅内部两个调用方（D5 已决），P6 chat-ui 收口时统一升 axios 1.x；P0/P1 不动旧链（升级是破坏性变更，违背冻结原则） |
-| cross-spawn（命令注入，Windows） | `supersonic-fe>cross-env` | 构建链，本机 Windows 可触达 | **critical** | **owner：前端**。P0 即钉 `cross-spawn@^7.1.0` overrides（纯补丁，无 API 变化） |
+| cross-spawn（命令注入，Windows） | `supersonic-fe>cross-env` | 构建链，本机 Windows 可触达 | **critical** | **owner：前端**。P0 即钉 `cross-spawn` overrides（纯补丁，无 API 变化）；2026-12-26 新 advisory 后钉 7.1.1（§4-4） |
 | maplibre-gl（XSS） | `supersonic-fe>insights-flow>@ant-design/charts>@antv/l7` | 运行时，但仅地图组件渲染时触达；SuperSonic 未用地图页面 | **critical** | **owner：前端**。豁免升级（补丁需升 l7/maps 整链，破坏冻结）；书面豁免理由：无地图使用面；P7 随 charts 链删除 |
 | minimatch / brace-expansion / js-yaml / flatted | `supersonic-fe>eslint-config-*` | 开发链 | high | **owner：前端**。随下一次 workspace 依赖维护升 eslint 链时一并消除；不单独动 |
 | rollup / serialize-javascript / compression-webpack-plugin / terser / webpack | umi 构建链 | 构建期 | high/moderate | **owner：前端**。umi 4 由框架锁定，不可单独升；豁免（构建期、输入可信），随 umi 升级路线走 |
@@ -37,7 +37,7 @@
 1. ✅ `webapp/pnpm-workspace.yaml` overrides 追加（scoped 到受影响范围，实际钉版均已发布 >12h）：`cross-spawn@>=7.0.0 <7.1.0 → 7.1.0`、`path-to-regexp@>=2.0.0 <3.3.0 → 3.3.0`、`lodash|lodash-es@<=4.17.23 → 4.18.1`、`js-cookie@<=3.0.5 → 3.0.8`、`d3-color@>=1.0.2 <3.1.0 → 3.1.1`、`node-fetch@<2.6.7 → 2.6.13`；执行中追加复跑发现的同原则两项：`qs@<6.16.1 → 6.16.1`、`decode-uri-component@<=0.5.0 → 0.5.1`；
 2. ✅ 重装 + 旧工程 `tsc --noEmit` = 0 错误 + 全量重建通过（见下复跑记录）；
 3. ✅ `pnpm audit --prod` 复跑：**87 → 69 项（critical 2→1，high 41→33，moderate 38→31，low 6→5）**；critical 仅剩书面豁免的 maplibre-gl；high 剩余全部在已登记聚类（axios 24 → P6 升 1.x、eslint 链 brace-expansion/js-yaml/minimatch/flatted → 随依赖维护、umi 构建链 webpack/serialize-javascript/rollup → 豁免、immutable/x6 → P7 消失）；
-4. CI 依赖审计门禁（计划 §7.2）：P1 加 `pnpm audit --prod --audit-level=high` 非零即失败 + 豁免清单白名单文件。
+4. ✅ CI 依赖审计门禁（计划 §7.2）：已落地 `webapp/scripts/audit-gate.mjs`（prod high/critical 非白名单即失败）+ 豁免白名单 `audit-exemptions.json`（与 §5 登记一致），接入 ubuntu-ci console job。**门禁首跑（2026-12-26）即捕获 P0 复测后新披露的 4 条 high**：cross-spawn 新 advisory（<7.1.1 命令注入）、browserslist ×2（<=4.28.6 内存增长/原型写入）、fast-loops（<1.1.4 原型污染）——按同原则补钉 `cross-spawn → 7.1.1`、`fast-loops@<1.1.4 → 1.1.4`、`browserslist@<=4.28.6 → 4.28.7`，audit 69 → **65 项**（high 33→29），旧工程 tsc 0 错误、console typecheck/build 通过（三枚均为构建链/死代码路径补丁，不触碰运行时 bundle）。
 
 ## 5. 豁免登记
 
@@ -56,6 +56,7 @@
 | 旧工程全量重建 | ⚠️→✅ 钉版重装后 `pnpm run build` 失败：重装破坏了 `packages/@umijs/max/bin/max.js` 的 .bin shim（"Cannot find module ...max.js"，非钉版依赖问题）。改直调 `node node_modules/@umijs/max/bin/max.js build`（REACT_APP_ENV=prod APP_TARGET=opensource）→ 92 s EXIT=0；lodash 4.17→4.18、path-to-regexp 3.x 补丁、qs 6.16.1 等钉版不破坏构建 |
 | 登录/列表页冒烟 | ✅ 通过（standalone classpath 直启 + 钉版重建的 dist 部署到 `launchers/standalone/target/classes/webapp/`）：/webapp/login 渲染、admin/123456 登录成功、认证后数据集管理列表页完整渲染（表格数据正常） |
 | audit 复跑 | ✅ 87 → 69 项；critical 仅剩豁免项 maplibre-gl |
+| audit 门禁首跑补钉（2026-12-26 晚） | ✅ 新披露 cross-spawn/browserslist×2/fast-loops 4 条 high 补钉后 69 → 65 项；旧工程 tsc 0 错误、console typecheck/build 通过 |
 
 ## 7. 复审节奏
 
