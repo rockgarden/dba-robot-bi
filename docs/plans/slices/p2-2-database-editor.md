@@ -1,6 +1,13 @@
 # 切片任务包:P2-2 数源编辑台(`/database` 新建/编辑 + 连接测试 + SQL 抽屉)
 
-- 状态:**AI 初稿,待签字**(2026-12-27 Wang Kan「确认」起草;本包状态清单与用例为 AI 草稿,签字即锁定)
+- 状态:**已完工**(2026-12-27「同意执行」开工;六门禁全绿 + 部署真机验收通过,实施注记见 §9)
+
+## 0.b 开工首日后端语义验证(2026-12-27,源码定案)
+
+1. **保存密码语义(§2 ② 修正)**:更新走 `DatabaseConverter.convert(req,DO)`→`getConnectInfo(req)`,**无留空回退**,config JSON 整体覆盖——password 缺字段/空串**都会清掉旧密码**。故前端行为定为:编辑态内存持有 `GET {id}` 返回的旧密文(该接口经 `convertWithPassword` 回传密文),用户未输入新密码时**原样回传密文**(不解密、DOM 不渲染,红线①③不变)。签字稿「未输入则不带 password 字段」按约定以实测修正,用例 3 断言同步改为「请求体 password = 原密文」。
+2. **加密链不兼容(预存 bug)**:前端 CryptoJS WordArray('supersonic@2024') 与后端 `aesDecryptECB` hex KEY(AES-256)双向解密失败(ERR_OSSL_BAD_DECRYPT 实测)——旧版 testConnect 对有密码库必然失败且静默。本切片前端加密 util 改用**后端同款 hex-KEY AES-256-ECB**(crypto-js `enc.Hex.parse`),仍是纯加密路径,红线③不违背;旧密文存量数据不兼容记矩阵 §8 后端整改注记。
+3. **executeSql 返回**:SemanticQueryResp(queryColumns + 结果行 + queryState)。
+4. **详情接口** `GET /{id}` 回传密文(留空保原密码的前提成立)。
 - 日期:2026-12-27 | 计划归属:P2 连接配置试点(第二刀) | 模板:`docs/plans/templates/slice.md`(首刀 P2-1 已定稿) | 参考:计划 §5.2、§6.2、§7.1
 
 ## 0. 六项输入齐备度(§6.2 缺一不开工)
@@ -90,3 +97,14 @@
 
 - P2-3 `/llm` 任务包(端点 `/api/chat/model/*`,JSON blob 编辑 UX 需产品决策)在本切片完工后起草。
 - 后端整改项(P2 收尾前):DatabaseResp 列表不回传 password(矩阵 §8)——P2-2 前端红线先行为兜底。
+
+## 9. 实施注记(2026-12-27 回填)
+
+1. **MSW FIFO vs Playwright LIFO**(两套 mock 分流方向相反):vitest 侧 `GET /:id` 会按注册顺序吞掉 `/getDatabaseParameters`,需数字路径守卫后 `return undefined` 落入下一 handler;e2e 侧 page.route 后注册先匹配,删除 catch-all 需 method 守卫 + `route.fallback()` 让位给编辑台路由。
+2. **动态参数去重的坑**:`CORE_KEYS` 必须显式包含 `'password'`——密码独立管理、不在 EMPTY_FIELDS 里,漏掉会让 mysql 参数组再渲染一个「密码」输入,与核心密码框形成双 `aria-label`(getByLabelText 歧义、单测报 multiple elements)。
+3. **CodeMirror chunk 归位**:CM 被抽屉与 spike 两个懒 chunk 共享,不指定 manualChunks 会被提升为 `index-*.js` 共享块,污染首屏 size glob(该 glob 匹配一切 `index-*.js`)。pnpm scoped 包在路径里是 `@codemirror+state@x.y.z`,「包名@」正则失配,必须按嵌套 `node_modules/<pkg>/` 前缀匹配;`@codemirror/@lezer/codemirror/crelt` 全归 `codemirror-sql-editor`。
+4. **预算实测(gzip)**:首屏合计 265KB/270KB;编辑台 chunk(含 crypto-js)9.1KB/15KB;SQL 抽屉壳 1KB/3KB;CM 共享 chunk 142KB/150KB。
+5. **e2e 断言收窄**:列表搜索框 aria-label「搜索连接名称或描述」子串撞「连接名称」(getByLabel 默认非精确),编辑台断言统一收窄到 `getByTestId('database-editor')` 作用域。
+6. **深链口径**:导航分流发生在旧入口 `/webapp/**`(ConsoleRouteFilter forward 到 /webapp-next/index.html),`/webapp-next/**` 一律直接放行且无 SPA 回落——真机验收 URL 是 `/webapp/database`,不是 `/webapp-next/database`。
+7. **CM6 jsdom 单测**:userEvent 对 contenteditable 打字可行,但需补 `Range.getClientRects/getBoundingClientRect` polyfill;CM 6.44 已重构内部引用(cmTile,无 cmView),测试不得依赖 CM 内部属性。
+8. **真机验收记录**(2026-12-27):dist→classes/webapp-next→`mvn -pl launchers/standalone package`→dist-run/lib 换 jar→9080 起服(约 30s);IAB 登录态:`/webapp/database` 列表渲染种子连接 S2数据库DEMO、行点击开编辑台并回填(类型下拉来自真实 params,含 H2)、真实密文全文档扫描不入 DOM(`htmlContainsCipher=false`)、真实 testConnect「连接测试通过」(success 62ms 入 telemetry.jsonl,全文无密钥字段);种子数据零变更(未保存未删除)。SQL 抽屉(用例 7)由单测补齐(3 例:执行回显/失败提示/空 SQL 不发请求)。

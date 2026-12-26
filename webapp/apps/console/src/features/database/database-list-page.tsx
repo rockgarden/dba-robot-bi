@@ -1,14 +1,18 @@
-// 数源连接列表页（切片 p2-1；Mockup §2.8 ⓻⓼，旧版证据 DatabaseTable.tsx）。
-// 组件选型注记：刻意不引入 antd Table/Input/Select——manualChunks 把 antd 全量归入
-// vendor-antd（首屏），懒加载页新增组件会顶爆已签字的 155KB 预算（size 门禁实测拦截过）。
-// 表格/过滤控件按 Mockup 的原生元素 + token 样式实现；message 走已入包的 App.useApp。
-import { useEffect, useMemo, useState } from 'react';
+// 数源连接列表页(切片 p2-1;Mockup §2.8 ⓻⓼,旧版证据 DatabaseTable.tsx)。
+// 组件选型注记:刻意不引入 antd Table/Input/Select——manualChunks 把 antd 全量归入
+// vendor-antd(首屏),懒加载页新增组件会顶爆已签字的 155KB 预算(size 门禁实测拦截过)。
+// 表格/过滤控件按 Mockup 的原生元素 + token 样式实现;message 走已入包的 App.useApp。
+// p2-2:行点击 → 编辑台联动(懒加载独立 chunk);无编辑权限行不进编辑台(§5 口径)。
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteDatabase, getDatabaseList } from './api';
 import type { DatabaseResp } from './api';
+import type { EditorTarget } from './database-editor-panel';
+
+const DatabaseEditorPanel = lazy(() => import('./database-editor-panel'));
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -35,6 +39,8 @@ export function DatabaseListPage() {
   /** 两步删除确认（P2-1 以行内确认替代旧版 Popconfirm，语义同 GWT 用例 4）。 */
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  /** p2-2 编辑台目标:null=空闲;create=新建;edit=行点击进编辑。 */
+  const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
 
   const listQuery = useQuery({ queryKey: ['database', 'list'], queryFn: getDatabaseList });
   // useMemo 稳定引用:避免下方两个 useMemo 因每次渲染新数组而失效(exhaustive-deps)
@@ -96,6 +102,13 @@ export function DatabaseListPage() {
           )}
         </div>
         <div className="s2-db-filters">
+          <button
+            type="button"
+            className="s2-btn"
+            onClick={() => setEditorTarget({ mode: 'create' })}
+          >
+            {t('database.action.create')}
+          </button>
           <input
             className="s2-input"
             placeholder={t('database.search.placeholder')}
@@ -137,66 +150,105 @@ export function DatabaseListPage() {
       )}
 
       {listQuery.isSuccess && (
-        <div className="s2-card s2-table-wrap">
-          {visibleRows.length === 0 ? (
-            <div className="s2-empty">{t('database.empty')}</div>
-          ) : (
-            <table className="s2-table">
-              <thead>
-                <tr>
-                  <th className="s2-col-id">{t('database.col.id')}</th>
-                  <th>{t('database.col.name')}</th>
-                  <th>{t('database.col.type')}</th>
-                  <th>{t('database.col.description')}</th>
-                  <th>{t('database.col.createdBy')}</th>
-                  <th>{t('database.col.updatedAt')}</th>
-                  <th className="s2-col-action">{t('database.col.action')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((row) => (
-                  <tr key={row.id}>
-                    <td className="s2-col-id">{row.id}</td>
-                    <td>{row.name}</td>
-                    <td>{row.type}</td>
-                    <td className="s2-col-desc">{row.description}</td>
-                    <td>{row.createdBy}</td>
-                    <td>{formatUpdatedAt(row.updatedAt)}</td>
-                    <td className="s2-col-action">
-                      {row.hasEditPermission ? (
-                        confirmId === row.id ? (
-                          <>
-                            <button
-                              type="button"
-                              className="s2-btn"
-                              disabled={deletingId === row.id}
-                              onClick={() => void onDelete(row)}
-                            >
-                              {deletingId === row.id ? t('database.action.deleting') : t('database.action.confirm')}
-                            </button>
-                            <button
-                              type="button"
-                              className="s2-link"
-                              onClick={() => setConfirmId(null)}
-                            >
-                              {t('database.action.cancel')}
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            className="s2-link s2-link-danger"
-                            onClick={() => setConfirmId(row.id ?? null)}
-                          >
-                            {t('database.action.delete')}
-                          </button>
-                        )
-                      ) : null}
-                    </td>
+        <div className="s2-db-body">
+          <div className="s2-card s2-table-wrap s2-db-main">
+            {visibleRows.length === 0 ? (
+              <div className="s2-empty">{t('database.empty')}</div>
+            ) : (
+              <table className="s2-table">
+                <thead>
+                  <tr>
+                    <th className="s2-col-id">{t('database.col.id')}</th>
+                    <th>{t('database.col.name')}</th>
+                    <th>{t('database.col.type')}</th>
+                    <th>{t('database.col.description')}</th>
+                    <th>{t('database.col.createdBy')}</th>
+                    <th>{t('database.col.updatedAt')}</th>
+                    <th className="s2-col-action">{t('database.col.action')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={row.hasEditPermission ? 's2-row-clickable' : undefined}
+                      onClick={() => {
+                        // p2-2:行点击进编辑台;无编辑权限行不响应(§5 口径)
+                        if (row.hasEditPermission && row.id !== undefined) {
+                          setEditorTarget({ mode: 'edit', id: row.id });
+                        }
+                      }}
+                    >
+                      <td className="s2-col-id">{row.id}</td>
+                      <td>{row.name}</td>
+                      <td>{row.type}</td>
+                      <td className="s2-col-desc">{row.description}</td>
+                      <td>{row.createdBy}</td>
+                      <td>{formatUpdatedAt(row.updatedAt)}</td>
+                      <td className="s2-col-action">
+                        {row.hasEditPermission ? (
+                          confirmId === row.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="s2-btn"
+                                disabled={deletingId === row.id}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void onDelete(row);
+                                }}
+                              >
+                                {deletingId === row.id ? t('database.action.deleting') : t('database.action.confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                className="s2-link"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setConfirmId(null);
+                                }}
+                              >
+                                {t('database.action.cancel')}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="s2-link s2-link-danger"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setConfirmId(row.id ?? null);
+                              }}
+                            >
+                              {t('database.action.delete')}
+                            </button>
+                          )
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {editorTarget && (
+            <Suspense
+              fallback={
+                <div className="s2-editor" aria-label={t('common.loading')}>
+                  <div className="s2-skeleton">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="s2-skeleton-row" />
+                    ))}
+                  </div>
+                </div>
+              }
+            >
+              <DatabaseEditorPanel
+                target={editorTarget}
+                onSaved={() => setEditorTarget(null)}
+                onClose={() => setEditorTarget(null)}
+              />
+            </Suspense>
           )}
         </div>
       )}

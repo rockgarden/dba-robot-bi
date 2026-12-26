@@ -2,7 +2,15 @@
 // API 用 page.route 拦截，fixture 与 vitest 共用；MSW 的 msw/node 只能在 Node 侧用，
 // 浏览器侧直接 route.fulfill 同语义 envelope。
 import { expect, type Page, test } from '@playwright/test';
-import { databaseFixtures, DELETE_FAIL_ID } from '../src/mocks/database-fixtures';
+import {
+  databaseDetailFixture,
+  databaseFixtures,
+  databaseParametersFixture,
+  DELETE_FAIL_ID,
+  DETAIL_PASSWORD_CIPHERTEXT,
+  sqlResultFixture,
+  TEST_CONNECT_FAIL_NAME,
+} from '../src/mocks/database-fixtures';
 
 function envelope(data: unknown, code = 200, msg = 'success') {
   return { code, msg, data, timestamp: 0, traceId: 'e2e' };
@@ -16,6 +24,10 @@ function envelope(data: unknown, code = 200, msg = 'success') {
 async function installDatabaseRoutes(page: Page) {
   const rows = databaseFixtures.map((row) => ({ ...row }));
   await page.route('**/api/semantic/database/*', (route) => {
+    // 只承接 DELETE;详情/参数等 GET 交给后注册的编辑台 handler(LIFO:后注册者先匹配)
+    if (route.request().method() !== 'DELETE') {
+      return route.fallback();
+    }
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
     if (id === DELETE_FAIL_ID) {
       return route.fulfill({ json: envelope(null, 500, '删除失败（fixture 模拟）') });
@@ -33,6 +45,72 @@ async function installDatabaseRoutes(page: Page) {
     route.fulfill({ json: envelope(rows) }),
   );
 }
+
+/**
+ * 编辑台路由(p2-2):必须在 installDatabaseRoutes 之后调用才拿得到 LIFO 优先级。
+ * 数字路径的 GET 是详情;其余路径(getDatabaseParameters 等)回落到具体 handler。
+ */
+async function installEditorRoutes(page: Page) {
+  await page.route('**/api/semantic/database/executeSql', (route) =>
+    route.fulfill({ json: envelope(sqlResultFixture) }),
+  );
+  await page.route('**/api/semantic/database/createOrUpdateDatabase', (route) =>
+    route.fulfill({ json: envelope({ id: 1, name: 'demo-mysql' }) }),
+  );
+  await page.route('**/api/semantic/database/testConnect', (route) => {
+    const body = route.request().postDataJSON() as { name?: string };
+    if (body.name === TEST_CONNECT_FAIL_NAME) {
+      return route.fulfill({ json: envelope(null, 500, '连接失败（fixture 模拟）') });
+    }
+    return route.fulfill({ json: envelope(true) });
+  });
+  await page.route('**/api/semantic/database/getDatabaseParameters', (route) =>
+    route.fulfill({ json: envelope(databaseParametersFixture) }),
+  );
+  await page.route('**/api/semantic/database/*', (route) => {
+    const request = route.request();
+    const segment = new URL(request.url()).pathname.split('/').pop() ?? '';
+    if (request.method() === 'GET' && /^\d+$/.test(segment)) {
+      return route.fulfill({ json: envelope(databaseDetailFixture(Number(segment))) });
+    }
+    return route.fallback();
+  });
+}
+
+test('用例 2(e2e):点击行打开编辑台;密码不回显(DOM 红线)', async ({ page }) => {
+  await installDatabaseRoutes(page);
+  await installEditorRoutes(page);
+  await page.goto('/database');
+  await expect(page.getByText('demo-mysql')).toBeVisible();
+
+  await page.getByText('demo-mysql').click();
+  const editor = page.getByTestId('database-editor');
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+  // 断言收窄到编辑台容器:列表搜索框 aria-label「搜索连接名称或描述」会子串撞「连接名称」
+  await expect(editor.getByLabel('连接名称')).toHaveValue('demo-mysql');
+  await expect(editor.getByLabel('用户名')).toHaveValue('fixture-user');
+
+  // 红线①:密码框空 + 占位文案;假密文不得出现在整个文档的任何位置
+  const passwordInput = editor.getByLabel('密码');
+  await expect(passwordInput).toHaveValue('');
+  await expect(passwordInput).toHaveAttribute('placeholder', '留空保持原密码');
+  const html = await page.evaluate(() => document.documentElement.outerHTML);
+  expect(html).not.toContain(DETAIL_PASSWORD_CIPHERTEXT);
+
+  // 权限红线:无编辑权限行没有可点击样式,不触发编辑台
+  await expect(page.locator('tr', { hasText: 'readonly-hive' })).not.toHaveClass(/s2-row-clickable/);
+});
+
+test('用例 4(e2e):编辑台测试连接成功提示', async ({ page }) => {
+  await installDatabaseRoutes(page);
+  await installEditorRoutes(page);
+  await page.goto('/database');
+  await page.getByText('demo-mysql').click();
+  await expect(page.getByTestId('database-editor')).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole('button', { name: '测试连接' }).click();
+  await expect(page.getByText('连接测试通过')).toBeVisible();
+});
 
 test('用例 1:打开 /database 渲染 3 行、徽标计数与时间格式化', async ({ page }) => {
   await installDatabaseRoutes(page);

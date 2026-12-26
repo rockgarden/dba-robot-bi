@@ -1,0 +1,356 @@
+// 数源编辑台(切片 p2-2;Mockup §2.8 右栏联动 + §2.10 SQL 抽屉入口)。
+// 组件选型:延续 P2-1 决策——懒加载 chunk 不引入新 antd 组件(保 vendor-antd 155KB 预算),
+// 表单为原生元素 + token 样式;message 走 App.useApp()。
+// 密码红线(任务包 §2):不回显(旧密文只存内存)、未输新密码则原样回传旧密文(§0.b-1 语义)、
+// 不实现解密;新密码经 password.ts 的后端兼容 ECB 加密。
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { App } from 'antd';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '../../shared/i18n';
+import { reportAction } from '../telemetry/telemetry';
+import {
+  getDatabaseDetail,
+  getDatabaseParameters,
+  saveDatabase,
+  testConnect,
+  type DatabaseReq,
+} from './api';
+import { encryptPassword } from './password';
+
+const SqlDrawer = lazy(() => import('./database-sql-drawer'));
+
+export type EditorTarget = { mode: 'create' } | { mode: 'edit'; id: number };
+
+interface Props {
+  target: EditorTarget;
+  onSaved: () => void;
+  onClose: () => void;
+}
+
+/** 表单字段集(密码独立管理,不进本对象)。 */
+interface FormFields {
+  name: string;
+  type: string;
+  host: string;
+  port: string;
+  username: string;
+  database: string;
+  schema: string;
+  url: string;
+  description: string;
+  [key: string]: string; // 动态参数字段
+}
+
+const EMPTY_FIELDS: FormFields = {
+  name: '',
+  type: '',
+  host: '',
+  port: '',
+  username: '',
+  database: '',
+  schema: '',
+  url: '',
+  description: '',
+};
+
+/** 核心字段集:动态参数里同名的不再渲染(值由核心表单承载;密码独立管理,也属核心)。 */
+const CORE_KEYS = new Set([...Object.keys(EMPTY_FIELDS), 'password']);
+
+export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
+  const [passwordInput, setPasswordInput] = useState('');
+  /** 编辑态持有的旧密文(仅内存;不渲染、不解密)。 */
+  const [oldCipher, setOldCipher] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [sqlOpen, setSqlOpen] = useState(false);
+
+  const isEdit = target.mode === 'edit';
+  const detailQuery = useQuery({
+    queryKey: ['database', 'detail', target.mode === 'edit' ? target.id : null],
+    queryFn: () => getDatabaseDetail((target as { id: number }).id),
+    enabled: isEdit,
+  });
+  const paramsQuery = useQuery({ queryKey: ['database', 'params'], queryFn: getDatabaseParameters });
+
+  // 详情回填:密码除外(红线①);旧密文仅入内存态
+  useEffect(() => {
+    const detail = detailQuery.data;
+    if (!detail) {
+      return;
+    }
+    setFields({
+      ...EMPTY_FIELDS,
+      name: detail.name ?? '',
+      type: detail.type ?? '',
+      host: detail.host ?? '',
+      port: detail.port ?? '',
+      username: detail.username ?? '',
+      database: detail.database ?? '',
+      schema: detail.schema ?? '',
+      url: detail.url ?? '',
+      description: detail.description ?? '',
+    });
+    setOldCipher(detail.password ?? '');
+    setPasswordInput('');
+  }, [detailQuery.data]);
+
+  // 加载失败埋点(详情)
+  useEffect(() => {
+    if (detailQuery.isError) {
+      reportAction('database.detail.load', 'fail');
+    }
+  }, [detailQuery.isError]);
+
+  const typeOptions = useMemo(() => Object.keys(paramsQuery.data ?? {}), [paramsQuery.data]);
+  // 动态参数与核心字段同名的不重复渲染(url/username 等已由核心表单承载,值随 buildBody 上送)
+  const dynamicParams = useMemo(
+    () =>
+      (paramsQuery.data?.[fields.type] ?? []).filter(
+        (param) => param.name !== undefined && !CORE_KEYS.has(param.name),
+      ),
+    [paramsQuery.data, fields.type],
+  );
+
+  const setField = (key: string, value: string) => {
+    setFields((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const validate = (): boolean => {
+    const errors: Record<string, string> = {};
+    const requiredCore: Array<[string, string]> = [
+      ['name', t('database.editor.field.name')],
+      ['type', t('database.editor.field.type')],
+    ];
+    for (const [key, label] of requiredCore) {
+      if (!fields[key]?.trim()) {
+        errors[key] = t('database.editor.required', { name: label });
+      }
+    }
+    for (const param of dynamicParams) {
+      const name = param.name ?? '';
+      if (param.require && !fields[name]?.trim()) {
+        errors[name] = param.comment || name;
+      }
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  /** 组装请求体。密码:新输入 → 加密;否则编辑态回传旧密文(留空保原),新建不带字段。 */
+  const buildBody = (): DatabaseReq => {
+    const core: DatabaseReq = {
+      name: fields.name.trim(),
+      type: fields.type,
+      host: fields.host,
+      port: fields.port,
+      username: fields.username,
+      database: fields.database,
+      schema: fields.schema,
+      url: fields.url,
+      description: fields.description,
+    };
+    if (isEdit) {
+      core.id = (target as { id: number }).id;
+      core.password = passwordInput ? encryptPassword(passwordInput) : oldCipher;
+    } else if (passwordInput) {
+      core.password = encryptPassword(passwordInput);
+    }
+    return core;
+  };
+
+  const onTest = async () => {
+    if (testing || !validate()) {
+      return;
+    }
+    setTesting(true);
+    const start = Date.now();
+    try {
+      const ok = await testConnect(buildBody());
+      if (!ok) {
+        throw new Error(t('database.editor.test.fail'));
+      }
+      reportAction('database.test', 'success', Date.now() - start);
+      void message.success(t('database.editor.test.success'));
+    } catch (error) {
+      reportAction('database.test', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('database.editor.test.fail'));
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const onSave = async () => {
+    if (saving || !validate()) {
+      return;
+    }
+    setSaving(true);
+    const start = Date.now();
+    try {
+      await saveDatabase(buildBody());
+      reportAction('database.save', 'success', Date.now() - start);
+      void message.success(t('database.editor.save.success'));
+      await queryClient.refetchQueries({ queryKey: ['database', 'list'] });
+      onSaved();
+    } catch (error) {
+      reportAction('database.save', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('database.editor.save.fail'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const renderInput = (
+    key: string,
+    label: string,
+    opts: { type?: string; placeholder?: string; error?: string } = {},
+  ) => (
+    <label className="s2-field">
+      <span className="s2-field-label">{label}</span>
+      <input
+        className="s2-input"
+        type={opts.type ?? 'text'}
+        value={fields[key] ?? ''}
+        placeholder={opts.placeholder}
+        aria-label={label}
+        onChange={(event) => setField(key, event.target.value)}
+      />
+      {opts.error && <span className="s2-field-error">{opts.error}</span>}
+    </label>
+  );
+
+  const busy = testing || saving;
+
+  return (
+    <aside className="s2-editor" data-testid="database-editor">
+      <header className="s2-editor-head">
+        <h2 className="s2-editor-title">
+          {isEdit ? t('database.editor.edit.title') : t('database.editor.create.title')}
+        </h2>
+        <button type="button" className="s2-link" onClick={onClose} aria-label={t('database.sql.close')}>
+          ✕
+        </button>
+      </header>
+
+      {isEdit && detailQuery.isPending && (
+        <div className="s2-skeleton" role="status" aria-label={t('common.loading')}>
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="s2-skeleton-row" />
+          ))}
+        </div>
+      )}
+      {isEdit && detailQuery.isError && (
+        <div className="s2-error-state" role="alert">
+          <p>{t('database.editor.detail.load.error')}</p>
+          <button type="button" className="s2-btn" onClick={() => void detailQuery.refetch()}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
+      {(detailQuery.data || !isEdit) && (
+        <>
+          <div className="s2-editor-body">
+            {renderInput('name', t('database.editor.field.name'), {
+              error: fieldErrors.name,
+            })}
+            <label className="s2-field">
+              <span className="s2-field-label">{t('database.editor.field.type')}</span>
+              <select
+                className="s2-input"
+                value={fields.type}
+                aria-label={t('database.editor.field.type')}
+                onChange={(event) => setField('type', event.target.value)}
+              >
+                <option value="">--</option>
+                {(isEdit && fields.type && !typeOptions.includes(fields.type)
+                  ? [fields.type, ...typeOptions]
+                  : typeOptions
+                ).map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.type && <span className="s2-field-error">{fieldErrors.type}</span>}
+            </label>
+            <div className="s2-field-row">
+              {renderInput('host', t('database.editor.field.host'))}
+              {renderInput('port', t('database.editor.field.port'))}
+            </div>
+            {renderInput('username', t('database.editor.field.username'))}
+            {/* 密码:永不回显;placeholder 提示留空保原 */}
+            <label className="s2-field">
+              <span className="s2-field-label">{t('database.editor.field.password')}</span>
+              <input
+                className="s2-input"
+                type="password"
+                value={passwordInput}
+                placeholder={isEdit ? t('database.editor.password.placeholder') : ''}
+                aria-label={t('database.editor.field.password')}
+                autoComplete="new-password"
+                onChange={(event) => setPasswordInput(event.target.value)}
+              />
+            </label>
+            {renderInput('database', t('database.editor.field.database'))}
+            {renderInput('schema', t('database.editor.field.schema'))}
+            {renderInput('url', t('database.editor.field.url'))}
+            {renderInput('description', t('database.editor.field.description'))}
+
+            {dynamicParams.length > 0 && (
+              <fieldset className="s2-params">
+                <legend>{t('database.editor.params.title')}</legend>
+                {dynamicParams.map((param) => {
+                  const name = param.name ?? '';
+                  const label = param.comment || name;
+                  return (
+                    <label className="s2-field" key={name}>
+                      <span className="s2-field-label">{label}{param.require ? ' *' : ''}</span>
+                      <input
+                        className="s2-input"
+                        value={fields[name] ?? ''}
+                        placeholder={param.placeholder}
+                        aria-label={label}
+                        onChange={(event) => setField(name, event.target.value)}
+                      />
+                      {fieldErrors[name] && (
+                        <span className="s2-field-error">{fieldErrors[name]}</span>
+                      )}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+          </div>
+
+          <footer className="s2-editor-foot">
+            {isEdit && (
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                onClick={() => setSqlOpen(true)}
+              >
+                {t('database.sql.open')}
+              </button>
+            )}
+            <button type="button" className="s2-btn" disabled={busy} onClick={() => void onTest()}>
+              {testing ? t('database.editor.testing') : t('database.editor.test')}
+            </button>
+            <button type="button" className="s2-btn" disabled={busy} onClick={() => void onSave()}>
+              {saving ? t('database.editor.saving') : t('database.editor.save')}
+            </button>
+          </footer>
+        </>
+      )}
+
+      {sqlOpen && isEdit && (
+        <Suspense fallback={null}>
+          <SqlDrawer id={(target as { id: number }).id} onClose={() => setSqlOpen(false)} />
+        </Suspense>
+      )}
+    </aside>
+  );
+}

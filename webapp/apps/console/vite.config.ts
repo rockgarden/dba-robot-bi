@@ -38,7 +38,14 @@ export default defineConfig(({ command }) => ({
           if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|dayjs|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
             return 'vendor-antd';
           }
-          // 其余包（G6、CodeMirror 等懒加载依赖）跟随导入方所在 chunk，不合并
+          // CodeMirror 归命名懒加载 chunk:被 SQL 抽屉与 spike 两个懒 chunk 共享,
+          // 若跟随导入方会被 Rollup 提升为 index-*.js 共享块,污染首屏 size glob。
+          // scoped 包在 pnpm 下的形态是 .pnpm/@codemirror+state@x/...node_modules/@codemirror/state/,
+          // 必须按嵌套 node_modules/<pkg>/ 前缀匹配,包名@ 写法对 scoped 包失配
+          if (/node_modules\/(@codemirror|@lezer|codemirror|crelt)(\/|\+|@)/.test(id)) {
+            return 'codemirror-sql-editor';
+          }
+          // 其余包（G6 等懒加载依赖）跟随导入方所在 chunk，不合并
           return undefined;
         },
       },

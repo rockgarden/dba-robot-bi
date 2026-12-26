@@ -193,3 +193,160 @@ body {
   text-align: center;
   color: var(--s2-color-text-secondary);
 }
+
+/* p2-2 编辑台与 SQL 抽屉(布局:列表 + 440px 右栏;<960px 全屏抽屉降级) */
+
+.s2-db-body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.s2-db-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.s2-row-clickable {
+  cursor: pointer;
+}
+
+.s2-row-clickable:hover {
+  background: var(--s2-color-bg-page);
+}
+
+.s2-editor {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+  width: 440px;
+  max-height: calc(100vh - 2 * var(--s2-space-page));
+  padding: 16px;
+  overflow: auto;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-editor-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.s2-editor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.s2-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.s2-field-row {
+  display: flex;
+  gap: 10px;
+}
+
+.s2-field-row .s2-field {
+  flex: 1;
+}
+
+.s2-field-label {
+  font-size: 13px;
+  color: var(--s2-color-text-secondary);
+}
+
+.s2-field-error {
+  font-size: 12px;
+  color: var(--s2-color-error);
+}
+
+.s2-params {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-params legend {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--s2-color-text-secondary);
+}
+
+.s2-editor-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.s2-btn-secondary {
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-primary);
+  border: 1px solid var(--s2-color-primary);
+}
+
+@media (width <= 960px) {
+  .s2-editor {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    width: auto;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+.s2-sql-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow: auto;
+  background: var(--s2-color-bg-container);
+  border-top: 2px solid var(--s2-color-primary);
+}
+
+.s2-sql-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-sql-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.s2-sql-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-sql-editor {
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+  overflow: hidden;
+}
+
+.s2-sql-result {
+  min-height: 120px;
+}
