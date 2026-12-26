@@ -27,7 +27,7 @@
 
 ## 发现与 P1 待办
 
-1. **灰度分桶按浏览器 cookie 实现**：计划 §5.1 原义「按登录用户 ID 哈希」，但页面导航请求不携带登录态（token 在 localStorage，仅 API 调用携带）。用户级分桶需登录态支持（如登录接口种桶 cookie 或网关层处理）→ **后端评审定稿**。
+1. ~~**灰度分桶按浏览器 cookie 实现**~~ → **已定稿（2026-12-26）**：按浏览器 cookie `s2_console_bucket` 分桶（导航请求不携带登录态，按用户 ID 哈希服务端不可行）。
 2. **launchers/common 无测试基建**（无 spring-boot-starter-test、无 src/test）：分流判定逻辑（清单加载、legacy/cookie/百分比三分支、404 兜底）应在 P1 测试基建中补单元测试。
 3. **context path**：Filter 已剥离 contextPath；`ErrorPageConfig` 分支未剥离（部署于非根 context 时清单匹配失败并安全回退旧版）。当前各 launcher 均为根 context，P1 评审时定稿。
 4. **旧应用跳转接线**（§5.1 第 5 条，P1）：旧 SPA 需要读清单（可 fetch `/webapp-next/route-manifest.json`）对已迁移路径做整页跳转。

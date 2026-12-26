@@ -1,7 +1,7 @@
 # 功能对照表（AI 初稿，待人工签字）
 
 - 日期：2026-12-26
-- 抽取基线：`webapp-refactor` @ `c34c07ae6`（路由清单 `webapp/packages/supersonic-fe/config/routes.ts` 全量 21 条，逐条机械抽取；service 证据以 `grep -n "export ...function"` 全量列出）
+- 抽取基线：`webapp-refactor` @ `c34c07ae6`（路由清单 `webapp/packages/supersonic-fe/config/routes.ts` 全量 32 个路由条目（含 3 条 redirect），归并为下表 21 行；service 证据以 `grep -n "export ...function"` 全量列出）
 - 抽取方法：路由 → 组件目录 → 页签 key → service 函数三层证据，每行附源码位置。**人工只做「处置」列的判断（保留/合并/下线），不做搜集**（计划 §4.2）。
 - 处置列默认留空为「待定」。未在本表出现的新 UI 入口不默认删除（计划 §4.2）。
 
@@ -15,7 +15,7 @@
 | 4 | `/model` → `/model/domain` | 主题域目录 + 领域工作台 | `OverviewContainer.tsx` → `DomainManager.tsx`（routes.ts:57–92） | `SemanticModel/service.ts:6–30`（domain CRUD） | P4a | 待定 |
 | 4a | ↳ 页签 overview | 领域概览 | `components/DomainManagerTab.tsx:41` | — | P4a | 待定 |
 | 4b | ↳ 页签 modelManage | 模型列表/模型工作台入口 | `DomainManagerTab.tsx:47` → `ModelManager.tsx`（routes.ts:82–90） | `service.ts:285–346`（datasourceRela/modelRela/viewInfo） | P4b | 待定 |
-| 4c | ↳ 页签 tagObjectManage | 标签对象管理 | `DomainManagerTab.tsx:65` | `service.ts`（tag 相关待补） | P4a（对照 Mockup 确认是否保留） | 待定 |
+| 4c | ↳ 页签 tagObjectManage | 标签对象管理 | `DomainManagerTab.tsx:65` | `service.ts`（tag 相关待补） | P4a（对照 Mockup 确认是否保留） | **下线**（2026-12-26 已签） |
 | 4d | ↳ 页签 termManage | 术语管理 | `DomainManagerTab.tsx:71`（`components/Term/`） | `service.ts`（term 相关待补） | P4a | 待定 |
 | 4e | ↳ 页签 permissonSetting | 领域权限（按组织/个人授权） | `DomainManagerTab.tsx:77`（`components/Permission/`） | `service.ts:236–262`（getGroupAuthInfo/create/update/remove） | P4a | 待定 |
 | 5 | ↳ 模型工作台 页签 metric | 模型内指标管理 | `components/ModelManagerTab.tsx:28–29` | `service.ts:116–208`（metric CRUD/批量状态/批量下载/别名 mock） | P4b→P5 复用 `features/metric/form` | 待定 |
@@ -26,7 +26,7 @@
 | 10 | `/model/dimension/:domainId/:modelId/:dimensionId` | 维度详情 | `SemanticModel/Dimension/Detail`（routes.ts:115–126） | `service.ts:52–110` | P4b | 待定 |
 | 11 | `/metric` → `/metric/market` | 指标市场（搜索/筛选/批量） | `SemanticModel/Metric/Market`（routes.ts:129–144） | `service.ts:116–163`（queryMetric/batchUpdateMetricStatus/batchDownloadMetric） | P5 | 待定 |
 | 12 | `/metric/detail/:metricId` | 指标详情 | `SemanticModel/Metric/Detail`（routes.ts:145–151） | `service.ts:198–206`（getMetricData/getDrillDownDimension） | P5（并入探索页） | 待定 |
-| 13 | `/tag`、`/tag/market`、`/tag/detail/:tagId` | 标签市场/详情 | `SemanticModel/Insights`（routes.ts:161–186，**受 `process.env.SHOW_TAG` 控制菜单**，routes.ts:166） | `Insights/service.ts`（**空文件 0 行**，实际调用待补） | 对照表专项 | 待定 |
+| 13 | `/tag`、`/tag/market`、`/tag/detail/:tagId` | 标签市场/详情 | `SemanticModel/Insights`（routes.ts:161–186，**受 `process.env.SHOW_TAG` 控制菜单**，routes.ts:166） | `Insights/service.ts`（**空文件 0 行**，实际调用待补） | 对照表专项 | **下线**（2026-12-26 已签：SHOW_TAG 长期关闭、Mockup 无对应入口） |
 | 14 | `/login` | 登录（含注册） | `./Login`（routes.ts:188–194，`layout:false`） | `Login/services.ts:17,24`（userRegister/postUserLogin） | P5 | 待定 |
 | 15 | `/database` | 数据源连接管理 | `SemanticModel/components/Database/DatabaseTable`（routes.ts:195–200） | `service.ts:364–402`（getDatabaseList/delete/save/testDatabaseConnect/executeSql/getCatalogs） | P2 试点 | 待定 |
 | 16 | `/llm` | 大模型连接管理 | `SemanticModel/components/LLM/LlmTable`（routes.ts:201–206） | `services/system.ts:3–53`（testLLMConn/debugLLMConn/getLlmList/getLlmConfig/saveLlmJsonConfig 等 9 个） | P2 试点 | 待定 |
@@ -47,12 +47,12 @@
 
 | 对象 | 证据 | 建议 |
 |---|---|---|
-| `SemanticModel/SemanticFlows/`、`SemanticModel/HeadlessFlows/` | 挂载点已注释（`SemanticGraphCanvas.tsx`）；tsconfig/eslint 排除；`@antv/xflow` 不在直接依赖 | 产品签字后 P0 末删除，清理 xflow 锁文件残留（计划 §4.2） |
-| 空服务文件 5 个（0 行） | `SemanticModel/Metric/service.ts`、`Insights/service.ts`、`SemanticGraph/service.ts`、`Datasource/service.ts`、`System/services.ts` | 无引用即可删除（删除前跑一次 import 检查） |
+| `SemanticModel/SemanticFlows/`、`SemanticModel/HeadlessFlows/` | 挂载点已注释（`SemanticGraphCanvas.tsx`）；tsconfig/eslint 排除；`@antv/xflow` 不在直接依赖 | **已签（2026-12-26），P0 已删除**（含 tsconfig 排除项与注释导入清理） |
+| 空服务文件 5 个（0 行） | `SemanticModel/Metric/service.ts`、`Insights/service.ts`、`SemanticGraph/service.ts`、`Datasource/service.ts`、`System/services.ts` | **已签（2026-12-26），P0 已删除**（删除前已验证零 import 引用，`../service` 均解析到中央 `SemanticModel/service.ts`） |
 | `MetricInfoCreateForm.tsx` 双副本 | `components/MetricInfoCreateForm.tsx`（1024 行）与 `Metric/components/MetricInfoCreateForm.tsx`（1022 行），行数相差 2 行 | P4b 收口为单一 `features/metric/form`（计划 §4 批次表） |
 
 ## 4. 签字记录
 
 | 日期 | 签字人 | 范围 | 备注 |
 |---|---|---|---|
-| — | 待定 | 全表 | — |
+| 2026-12-26 | Wang Kan | 全表处置列：#13 `/tag` 与 #4c tagObjectManage 下线；其余行按计划 §4 归属迁移（保留/合并）；§3 死代码（Flows 目录 + 空服务文件）删除 | 会话内确认（4 项均选推荐项） |

@@ -1,7 +1,6 @@
 // import { Radio } from 'antd';
 import React from 'react';
 import styles from './components/style.less';
-// import SemanticFlow from './SemanticFlows';
 import SemanticGraph from './SemanticGraph';
 
 type Props = Record<string, never>;
