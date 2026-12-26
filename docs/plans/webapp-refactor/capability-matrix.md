@@ -93,4 +93,4 @@
 
 | 日期 | 评审人 | 结论 | 备注 |
 |---|---|---|---|
-| — | 待定 | — | — |
+| 2026-12-26 | AI 代审（后端视角，待人工签字） | 逐条对回代码后：4 处需修订——① §4 令牌「仅创建时返回一次」不成立，`getUserTokens`/`getUserToken` 均回传 token 值（DefaultUserAdaptor:312），应改为「后端脱敏整改项」；② §3 数据库连接密码是现状问题而非待确认：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 AESEncryptionUtil；③ §1 提示词/场景元数据非缺口：后端已有 `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）与 `getToolTypes`，应记「前端未接入」；④ §3 `getMetricData` 实为 `getMetric/{id}` 指标详情，非探索数据接口。另有补充结论：`saveAgent` 更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准；`deleteAgent` 为无引用检查的级联删除（AgentServiceImpl:257-264），确认流程缺口成立。 | 其余抽查与代码一致：版本五接口、记忆四接口、batchUpdateStatus、downloadBatch/metric、getDrillDownDimension、debugLLMConn（确为 c34c07ae6 新增）、TOKEN_KEY/登录证据 file:line 均无误 |
