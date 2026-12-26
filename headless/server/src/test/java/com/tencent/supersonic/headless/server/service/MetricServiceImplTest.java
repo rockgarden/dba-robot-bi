@@ -62,6 +62,42 @@ public class MetricServiceImplTest {
     }
 
     @Test
+    void getMetricByModelAndBizNameReturnsExactMetricRegardlessOfResultOrder() {
+        MetricRepository metricRepository = Mockito.mock(MetricRepository.class);
+        ModelService modelService = Mockito.mock(ModelService.class);
+        AliasGenerateHelper aliasGenerateHelper = Mockito.mock(AliasGenerateHelper.class);
+        MetricServiceImpl service = buildService(metricRepository, modelService, aliasGenerateHelper);
+
+        MetricDO budget = new MetricDO();
+        budget.setId(1L);
+        budget.setModelId(7L);
+        budget.setName("年度预算");
+        budget.setBizName("annual_budget");
+        budget.setUnit("人");
+        budget.setDescription("部门编制人数（单位：人）");
+        MetricDO headcount = new MetricDO();
+        headcount.setId(2L);
+        headcount.setModelId(7L);
+        headcount.setName("编制人数");
+        headcount.setBizName("headcount");
+        headcount.setUnit("人");
+        headcount.setDescription("部门编制人数（单位：人）");
+
+        when(metricRepository.getMetric(any())).thenReturn(List.of(budget, headcount));
+        when(modelService.getModelMap(any())).thenReturn(new HashMap<>());
+
+        MetricResp result = service.getMetric(7L, "headcount");
+        Assertions.assertNotNull(result);
+        assertEquals(Long.valueOf(2L), result.getId());
+        assertEquals("headcount", result.getBizName());
+        assertEquals("部门编制人数（单位：人）", result.getDescription());
+        assertEquals(Long.valueOf(2L), service.getMetric(7L, " HEADCOUNT ").getId());
+        assertNull(service.getMetric(7L, "unknown"));
+        assertNull(service.getMetric(null, "headcount"));
+        assertNull(service.getMetric(7L, " "));
+    }
+
+    @Test
     void mockMetricDescriptionEnrichesMeasureAndModelContext() {
         MetricRepository metricRepository = Mockito.mock(MetricRepository.class);
         ModelService modelService = Mockito.mock(ModelService.class);

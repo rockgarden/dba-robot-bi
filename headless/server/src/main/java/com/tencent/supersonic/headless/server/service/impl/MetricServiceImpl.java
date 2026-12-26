@@ -540,14 +540,22 @@ public class MetricServiceImpl extends ServiceImpl<MetricDOMapper, MetricDO>
     @Deprecated
     @Override
     public MetricResp getMetric(Long modelId, String bizName) {
+        if (modelId == null || StringUtils.isBlank(bizName)) {
+            return null;
+        }
         MetricFilter metricFilter = new MetricFilter();
-        metricFilter.setBizName(bizName);
         metricFilter.setModelIds(Lists.newArrayList(modelId));
         List<MetricResp> metricResps = getMetrics(metricFilter);
         if (CollectionUtils.isEmpty(metricResps)) {
             return null;
         }
-        return metricResps.get(0);
+        // Do not rely on MetricFilter.bizName here: narrow by model first and
+        // match the requested bizName explicitly instead of an arbitrary list position.
+        return metricResps.stream()
+                .filter(metric -> metric != null && bizName.trim()
+                        .equalsIgnoreCase(StringUtils.trim(metric.getBizName())))
+                .findFirst()
+                .orElse(null);
     }
 
     @Override

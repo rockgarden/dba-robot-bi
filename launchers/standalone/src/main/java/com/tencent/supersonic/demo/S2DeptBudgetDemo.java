@@ -11,6 +11,7 @@ import com.tencent.supersonic.headless.api.pojo.DetailTypeDefaultConfig;
 import com.tencent.supersonic.headless.api.pojo.Dimension;
 import com.tencent.supersonic.headless.api.pojo.Identify;
 import com.tencent.supersonic.headless.api.pojo.Measure;
+import com.tencent.supersonic.headless.api.pojo.MetaFilter;
 import com.tencent.supersonic.headless.api.pojo.ModelDetail;
 import com.tencent.supersonic.headless.api.pojo.QueryConfig;
 import com.tencent.supersonic.headless.api.pojo.enums.DimensionType;
@@ -25,6 +26,7 @@ import com.tencent.supersonic.headless.api.pojo.response.DomainResp;
 import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,7 +35,12 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * 4-row Chinese department budget demo dataset ("部门预算数据集") designed to benchmark
@@ -48,6 +55,13 @@ public class S2DeptBudgetDemo extends S2BaseDemo {
     public static final String DOMAIN_BIZ_NAME = "dept_budget";
     public static final String DATASET_NAME = "部门预算数据集";
 
+    private static final String MODEL_BIZ_NAME = "s2_dept_budget";
+    private static final String BUDGET_BIZ_NAME = "annual_budget";
+    private static final String HEADCOUNT_BIZ_NAME = "headcount";
+    private static final String HEADCOUNT_UNIT = "人";
+    private static final String HEADCOUNT_DESCRIPTION = "部门编制人数（单位：人）";
+    private static final Map<String, MetricMetadata> METRIC_METADATA = buildMetricMetadata();
+
     public S2DeptBudgetDemo(DemoSupport demoSupport) {
         super(demoSupport);
     }
@@ -58,7 +72,7 @@ public class S2DeptBudgetDemo extends S2BaseDemo {
             ensurePhysicalTableAndSeedData();
             DomainResp domain = addDomain();
             ModelResp model = addModel(domain, demoDatabase);
-            updateMetricUnits(model);
+            ensureMetricUnits(model, false);
             addDataSet(domain, model);
             loadDictWord();
         } catch (Exception e) {
@@ -72,6 +86,7 @@ public class S2DeptBudgetDemo extends S2BaseDemo {
         List<DomainResp> domainList = domainService.getDomainList();
         for (DomainResp domainResp : domainList) {
             if (DOMAIN_BIZ_NAME.equalsIgnoreCase(domainResp.getBizName())) {
+                repairMetricUnitsIfNeeded(domainResp);
                 log.info("Already exist domain:{}, no need to re-create metadata", DOMAIN_BIZ_NAME);
                 return false;
             }
@@ -161,26 +176,100 @@ public class S2DeptBudgetDemo extends S2BaseDemo {
         return modelResp;
     }
 
-    private void updateMetricUnits(ModelResp model) {
-        updateMetricUnit(model, "annual_budget", "万元", "部门年度预算（单位：万元）");
-        updateMetricUnit(model, "headcount", "人", "部门编制人数（单位：人）");
-    }
-
-    private void updateMetricUnit(ModelResp model, String bizName, String unit, String desc) {
+    /**
+     * Keep the two dept-budget metric units/descriptions accurate. When repairing an existing
+     * database ({@code repairOnly=true}), only touch metadata that carries the signature of the
+     * historical bizName-lookup bug so intentional user edits are left alone.
+     */
+    void ensureMetricUnits(ModelResp model, boolean repairOnly) {
         try {
-            MetricResp metric = getMetric(bizName, model);
-            if (metric == null) {
+            List<MetricResp> metrics =
+                    metricService.getMetrics(new MetaFilter(Lists.newArrayList(model.getId())));
+            Map<String, MetricResp> metricsByBizName = indexByBizName(metrics);
+            if (repairOnly && !hasKnownMetricMetadataPollution(metricsByBizName)) {
                 return;
             }
-            MetricReq req = new MetricReq();
-            BeanUtils.copyProperties(metric, req);
-            req.setUnit(unit);
-            req.setDescription(desc);
-            metricService.updateMetric(req, defaultUser);
+            for (Map.Entry<String, MetricMetadata> entry : METRIC_METADATA.entrySet()) {
+                String bizName = entry.getKey();
+                MetricResp metric = metricsByBizName.get(bizName);
+                if (metric == null) {
+                    log.warn("Metric {} not found in dept budget model, skip unit repair", bizName);
+                    continue;
+                }
+                MetricMetadata metadata = entry.getValue();
+                if (Objects.equals(metadata.unit(), metric.getUnit())
+                        && Objects.equals(metadata.description(), metric.getDescription())) {
+                    continue;
+                }
+                updateMetricUnit(metric, metadata);
+            }
         } catch (Exception e) {
-            log.warn("Failed to set unit for metric {}: {}", bizName, e.getMessage());
+            log.warn("Failed to ensure dept budget metric metadata: {}", e.getMessage());
         }
     }
+
+    private void repairMetricUnitsIfNeeded(DomainResp domain) {
+        try {
+            List<ModelResp> models =
+                    modelService.getModelByDomainIds(Lists.newArrayList(domain.getId()));
+            if (models == null) {
+                return;
+            }
+            for (ModelResp model : models) {
+                if (MODEL_BIZ_NAME.equalsIgnoreCase(model.getBizName())) {
+                    ensureMetricUnits(model, true);
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to repair dept budget metric metadata: {}", e.getMessage());
+        }
+    }
+
+    private static Map<String, MetricResp> indexByBizName(List<MetricResp> metrics) {
+        Map<String, MetricResp> metricsByBizName = new HashMap<>();
+        if (metrics == null) {
+            return metricsByBizName;
+        }
+        for (MetricResp metric : metrics) {
+            if (metric != null && StringUtils.isNotBlank(metric.getBizName())) {
+                metricsByBizName.putIfAbsent(metric.getBizName().trim().toLowerCase(Locale.ROOT),
+                        metric);
+            }
+        }
+        return metricsByBizName;
+    }
+
+    static boolean hasKnownMetricMetadataPollution(Map<String, MetricResp> metricsByBizName) {
+        MetricResp budget = metricsByBizName.get(BUDGET_BIZ_NAME);
+        if (budget == null) {
+            return false;
+        }
+        return HEADCOUNT_UNIT.equals(budget.getUnit())
+                || HEADCOUNT_DESCRIPTION.equals(budget.getDescription());
+    }
+
+    private void updateMetricUnit(MetricResp metric, MetricMetadata metadata) {
+        try {
+            MetricReq req = new MetricReq();
+            BeanUtils.copyProperties(metric, req);
+            req.setUnit(metadata.unit());
+            req.setDescription(metadata.description());
+            metricService.updateMetric(req, defaultUser);
+        } catch (Exception e) {
+            log.warn("Failed to set unit for metric {}: {}", metric.getBizName(), e.getMessage());
+        }
+    }
+
+    private static Map<String, MetricMetadata> buildMetricMetadata() {
+        Map<String, MetricMetadata> metadata = new LinkedHashMap<>();
+        metadata.put(BUDGET_BIZ_NAME, new MetricMetadata("万元", "部门年度预算（单位：万元）"));
+        metadata.put(HEADCOUNT_BIZ_NAME,
+                new MetricMetadata(HEADCOUNT_UNIT, HEADCOUNT_DESCRIPTION));
+        return Collections.unmodifiableMap(metadata);
+    }
+
+    private record MetricMetadata(String unit, String description) {}
 
     private long addDataSet(DomainResp domain, ModelResp model) {
         DataSetReq dataSetReq = new DataSetReq();
