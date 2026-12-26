@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "test": "vitest run",
-    "manifest": "node scripts/gen-route-manifest.mjs"
+    "manifest": "node scripts/gen-route-manifest.mjs",
+    "gen:api": "openapi-typescript ./openapi/openapi.json -o ./src/api/schema/openapi.d.ts"
   },
   "dependencies": {
     "@antv/g6": "^4.8.24",
@@ -37,6 +38,7 @@
     "eslint": "^9.30.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^26.1.0",
+    "openapi-typescript": "7.4.4",
     "stylelint": "^16.20.0",
     "stylelint-config-standard": "^38.0.0",
     "typescript": "~5.9.3",

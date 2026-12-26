@@ -41,11 +41,9 @@ springdoc:
     operations-sorter: alpha
   api-docs:
     path: /v3/api-docs
-  group-configs:
-    - group: 'default'
-      paths-to-match: '/**'
   packages-to-scan: com.tencent.supersonic
-  paths-to-match: /api/chat/**,/api/semantic/**
+  # 契约管线（重构计划 §7.1）：/api/** 全量入契约（含 /api/auth 登录）；/openapi/**（对外开放接口镜像）不入
+  paths-to-match: /api/**
 
 knife4j:
   enable: true
