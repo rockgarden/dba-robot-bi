@@ -1,6 +1,7 @@
 # 基线报告（P0 §10「记录包体/性能数据」）
 
 - 日期：2026-12-26
+- 签字：已签字（2026-12-26，Wang Kan 同意结论；P1 行动项随之生效）
 - 环境：Windows 11 / Node v20.20.2 / pnpm 10.34.10 / OpenJDK 21.0.13
 - 口径：旧版 = `supersonic-fe`（umi max build，REACT_APP_ENV=prod APP_TARGET=opensource）；新版 = `apps/console`（vite build）。生产构建均为本机实测；Web Vitals 为**本机 localhost 暖缓存实验室值（最好情况）**，真实部署只会更差，用作相对基线而非 SLA。
 
