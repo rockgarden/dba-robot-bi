@@ -17,8 +17,11 @@ const DatabaseSettingModal: React.FC<CreateFormProps> = ({ onCancel, llmItem, op
 
   const handleTestConnection = async () => {
     setTestLoading(true);
-    await createFormRef.current.testLlmConnection();
-    setTestLoading(false);
+    try {
+      await createFormRef.current.testLlmConnection();
+    } finally {
+      setTestLoading(false);
+    }
   };
 
   const renderFooter = () => {

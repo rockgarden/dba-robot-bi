@@ -1,10 +1,11 @@
 import { useEffect, forwardRef, useImperativeHandle, useState, useRef } from 'react';
 import type { ForwardRefRenderFunction } from 'react';
-import { message, Form, Input } from 'antd';
+import { Alert, message, Form, Input, Space, Tag, Typography } from 'antd';
 import { saveLlmConfig } from '../../service';
 import { ConfigParametersItem, dependenciesItem } from '@/pages/System/types';
-import { testLLMConn, getLlmConfig } from '@/services/system';
+import { debugLLMConn, getLlmConfig } from '@/services/system';
 import { formLayout } from '@/components/FormHelper/utils';
+import { LLM_DEBUG_ERROR_LABELS, LlmDebugResult } from './LlmDebugDrawer';
 
 import { genneratorFormItemList } from '../../utils';
 import styles from '../style.less';
@@ -26,10 +27,13 @@ const LlmCreateForm: ForwardRefRenderFunction<any, Props> = ({ llmItem, onSubmit
       temperature: 0,
     },
   });
-  const [, setTestLoading] = useState<boolean>(false);
+  const [testResult, setTestResult] = useState<LlmDebugResult | null>(null);
+  const testReqSeqRef = useRef<number>(0);
 
   useEffect(() => {
+    testReqSeqRef.current += 1;
     form.resetFields();
+    setTestResult(null);
     if (llmItem) {
       form.setFieldsValue({ ...llmItem });
     }
@@ -62,9 +66,7 @@ const LlmCreateForm: ForwardRefRenderFunction<any, Props> = ({ llmItem, onSubmit
     message.error(msg);
   };
   const queryConfig = async () => {
-    setTestLoading(true);
     const { code, data } = await getLlmConfig();
-    setTestLoading(false);
     if (code === 200 && data) {
       let parameters = data;
       if (llmItem?.config) {
@@ -104,17 +106,41 @@ const LlmCreateForm: ForwardRefRenderFunction<any, Props> = ({ llmItem, onSubmit
   };
 
   const testLlmConnection = async () => {
-    const values = await form.validateFields();
-    setTestLoading(true);
-    const { code, data } = await testLLMConn({
-      ...values,
-    });
-    setTestLoading(false);
-    if (code === 200 && data) {
-      message.success('连接测试通过');
-      return;
+    const paramFieldNames = (Array.isArray(config) ? config : [])
+      .filter((item: any) => item?.visible !== false && item?.name)
+      .map((item: any) => item.name);
+    const values =
+      paramFieldNames.length > 0
+        ? await form.validateFields(paramFieldNames)
+        : form.getFieldsValue(true);
+    const seq = ++testReqSeqRef.current;
+    setTestResult(null);
+    try {
+      const { code, data, msg } = await debugLLMConn({
+        modelId: llmItem?.id,
+        config: values,
+      });
+      if (seq !== testReqSeqRef.current) {
+        return;
+      }
+      if (code === 200 && data) {
+        setTestResult(data);
+        if (data.success) {
+          message.success(`连接测试通过（耗时 ${data.latencyMs}ms）`);
+          return;
+        }
+        const errorType = data.errorType as keyof typeof LLM_DEBUG_ERROR_LABELS;
+        const label = LLM_DEBUG_ERROR_LABELS[errorType] || data.errorType;
+        message.error(`连接测试失败：${label}`);
+        return;
+      }
+      message.error(msg || '连接测试失败');
+    } catch (error) {
+      if (seq !== testReqSeqRef.current) {
+        return;
+      }
+      message.error('连接测试失败');
     }
-    message.error('连接测试失败');
   };
   const configIocDepMap = useRef<Record<string, any>>();
   const configMap = useRef<Record<string, ConfigParametersItem>>();
@@ -219,6 +245,59 @@ const LlmCreateForm: ForwardRefRenderFunction<any, Props> = ({ llmItem, onSubmit
 
   return (
     <>
+      {testResult && (
+        <Alert
+          showIcon
+          closable
+          onClose={() => setTestResult(null)}
+          type={testResult.success ? 'success' : 'error'}
+          style={{ marginBottom: 16 }}
+          message={
+            <Space wrap size={8}>
+              <span>
+                {testResult.success
+                  ? '连接测试通过'
+                  : `连接测试失败：${
+                      LLM_DEBUG_ERROR_LABELS[testResult.errorType] || testResult.errorType
+                    }`}
+              </span>
+              <Tag>{testResult.latencyMs} ms</Tag>
+              {testResult.httpStatus ? <Tag>HTTP {testResult.httpStatus}</Tag> : null}
+            </Space>
+          }
+          description={
+            <div style={{ fontSize: 12 }}>
+              {testResult.resolvedEndpoint && (
+                <div>
+                  请求地址：<Typography.Text code>{testResult.resolvedEndpoint}</Typography.Text>
+                </div>
+              )}
+              {testResult.success && testResult.responsePreview && (
+                <div style={{ marginTop: 4 }}>模型回复：{testResult.responsePreview}</div>
+              )}
+              {!testResult.success && testResult.suggestion && (
+                <div style={{ marginTop: 4 }}>排查建议：{testResult.suggestion}</div>
+              )}
+              {!testResult.success && testResult.errorMessage && (
+                <pre
+                  style={{
+                    margin: '6px 0 0',
+                    padding: '6px 8px',
+                    background: 'rgba(0,0,0,0.03)',
+                    borderRadius: 4,
+                    maxHeight: 120,
+                    overflow: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {testResult.errorMessage}
+                </pre>
+              )}
+            </div>
+          }
+        />
+      )}
       <Form
         {...formLayout}
         form={form}

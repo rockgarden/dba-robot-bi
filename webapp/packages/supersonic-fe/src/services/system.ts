@@ -7,6 +7,19 @@ export function testLLMConn(data: any) {
   });
 }
 
+export function debugLLMConn(data: any): Promise<any> {
+  return request(`${process.env.CHAT_API_BASE_URL}model/debugConnection`, {
+    method: 'POST',
+    data,
+  });
+}
+
+export function getLlmUsages(): Promise<any> {
+  return request(`${process.env.CHAT_API_BASE_URL}model/usages`, {
+    method: 'GET',
+  });
+}
+
 export function getLlmModelTypeList(): Promise<any> {
   return request(`${process.env.CHAT_API_BASE_URL}model/getModelTypeList`, {
     method: 'GET',

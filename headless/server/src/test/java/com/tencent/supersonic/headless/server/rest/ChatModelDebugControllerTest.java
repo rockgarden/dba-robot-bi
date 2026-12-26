@@ -1,0 +1,154 @@
+package com.tencent.supersonic.headless.server.rest;
+
+import com.tencent.supersonic.common.config.ChatModel;
+import com.tencent.supersonic.common.pojo.ChatModelConfig;
+import com.tencent.supersonic.common.pojo.ChatModelDebugReq;
+import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
+import com.tencent.supersonic.common.service.ChatModelService;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class ChatModelDebugControllerTest {
+
+    private ChatModel savedModel(int id, String admin, boolean isPublic) {
+        ChatModel model = new ChatModel();
+        model.setId(id);
+        model.setName("Local LLM");
+        model.setAdmin(admin);
+        model.setCreatedBy(admin);
+        model.setIsOpen(isPublic ? 1 : 0);
+        model.setConfig(ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey("secret-real-key")
+                .modelName("mtplx")
+                .timeOut(60L)
+                .build());
+        return model;
+    }
+
+    @Test
+    void controllerIsMountedOnlyUnderApiNotOpenApi() {
+        RequestMapping mapping = ChatModelDebugController.class.getAnnotation(RequestMapping.class);
+        assertEquals(Collections.singletonList("/api/chat/model"), Arrays.asList(mapping.value()));
+        for (String path : mapping.value()) {
+            assertFalse(path.startsWith("/openapi"));
+        }
+    }
+
+    @Test
+    void rejectsNullUser() {
+        ChatModelService service = mock(ChatModelService.class);
+        ChatModelDebugController controller = new ChatModelDebugController(service);
+
+        assertThrows(InvalidPermissionException.class,
+                () -> controller.resolveDebugConfig(ChatModelDebugReq.builder().modelId(1).build(),
+                        null));
+    }
+
+    @Test
+    void viewerCanDebugSavedModelWithoutOverrideButCannotOverrideDraftConfig() {
+        ChatModelService service = mock(ChatModelService.class);
+        User viewer = User.get(2L, "alice");
+        ChatModel publicModel = savedModel(1, "admin", true);
+        when(service.getChatModels(viewer)).thenReturn(Collections.singletonList(publicModel));
+
+        ChatModelDebugController controller = new ChatModelDebugController(service);
+
+        // 仅传 modelId 调试已保存连接：允许
+        ChatModelConfig savedResolved = controller.resolveDebugConfig(
+                ChatModelDebugReq.builder().modelId(1).build(), viewer);
+        assertEquals("http://127.0.0.1:7787/v1", savedResolved.getBaseUrl());
+        assertEquals("secret-real-key", savedResolved.getApiKey());
+
+        // 查看者企图覆盖 baseUrl 并借用占位符外带已保存密钥：必须拒绝
+        ChatModelConfig attackerDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://attacker.example.com/v1")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("x")
+                .build();
+        assertThrows(InvalidPermissionException.class,
+                () -> controller.resolveDebugConfig(
+                        ChatModelDebugReq.builder().modelId(1).config(attackerDraft).build(),
+                        viewer));
+    }
+
+    @Test
+    void adminInheritsMaskedKeyOnlyOnSameOriginAndExplicitEmptyStringClearsKey() {
+        ChatModelService service = mock(ChatModelService.class);
+        User admin = User.get(1L, "admin");
+        ChatModel model = savedModel(1, "admin", false);
+        when(service.getChatModels(admin)).thenReturn(Collections.singletonList(model));
+
+        ChatModelDebugController controller = new ChatModelDebugController(service);
+
+        // 同源修改路径/模型名且保留掩码：允许沿用已保存密钥
+        ChatModelConfig sameOriginDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1/chat/completions")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx-v2")
+                .build();
+        ChatModelConfig resolvedSameOrigin = controller.resolveDebugConfig(
+                ChatModelDebugReq.builder().modelId(1).config(sameOriginDraft).build(), admin);
+        assertEquals("secret-real-key", resolvedSameOrigin.getApiKey());
+
+        // 跨源修改 baseUrl 却仍带掩码：禁止沿用旧密钥，防止泄露给新主机
+        ChatModelConfig crossOriginDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:9999/v1")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveDebugConfig(
+                        ChatModelDebugReq.builder().modelId(1).config(crossOriginDraft).build(),
+                        admin));
+
+        // 显式清空 apiKey 为空串：保持为空串，不得偷偷回填旧密钥
+        ChatModelConfig clearedKeyDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey("")
+                .modelName("mtplx")
+                .build();
+        ChatModelConfig resolvedCleared = controller.resolveDebugConfig(
+                ChatModelDebugReq.builder().modelId(1).config(clearedKeyDraft).build(), admin);
+        assertEquals("", resolvedCleared.getApiKey());
+    }
+
+    @Test
+    void newConnectionDraftRejectsMaskPlaceholder() {
+        ChatModelService service = mock(ChatModelService.class);
+        User admin = User.get(1L, "admin");
+        ChatModelDebugController controller = new ChatModelDebugController(service);
+
+        ChatModelConfig draft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveDebugConfig(
+                        ChatModelDebugReq.builder().config(draft).build(), admin));
+
+        assertTrue(ChatModelDebugController.hasSameOrigin(
+                "https://api.example.com/v1", "https://api.example.com:443/v2"));
+        assertFalse(ChatModelDebugController.hasSameOrigin(
+                "http://127.0.0.1:7787/v1", "http://127.0.0.1:7659/v1"));
+    }
+}

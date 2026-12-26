@@ -1,12 +1,13 @@
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
-import { message, Button, Space, Popconfirm } from 'antd';
+import { message, Button, Space, Popconfirm, Tag } from 'antd';
 import React, { useRef, useState, useEffect } from 'react';
 import LlmSettingModal from './LlmSettingModal';
 import LlmJsonConfigModal from './LlmJsonConfigModal';
+import LlmDebugDrawer, { LlmModelUsage } from './LlmDebugDrawer';
 import { ISemantic } from '../../data';
 import { deleteLlmConfig } from '../../service';
-import { getLlmList } from '@/services/system';
+import { getLlmList, getLlmUsages } from '@/services/system';
 import dayjs from 'dayjs';
 
 type Props = Record<string, never>;
@@ -14,8 +15,13 @@ type Props = Record<string, never>;
 const LlmTable: React.FC<Props> = ({}) => {
   const [createModalVisible, setCreateModalVisible] = useState<boolean>(false);
   const [jsonModalVisible, setJsonModalVisible] = useState<boolean>(false);
+  const [debugDrawerVisible, setDebugDrawerVisible] = useState<boolean>(false);
+  const [debugModelId, setDebugModelId] = useState<number>();
   const [llmItem, setLlmItem] = useState<ISemantic.IDatabaseItem>();
   const [dataBaseList, setDataBaseList] = useState<any[]>([]);
+  const [usageMap, setUsageMap] = useState<Record<string, LlmModelUsage>>({});
+
+  const debugLlmItem = dataBaseList.find((item) => item.id === debugModelId);
 
   const actionRef = useRef<ActionType>();
 
@@ -25,6 +31,14 @@ const LlmTable: React.FC<Props> = ({}) => {
       setDataBaseList(data);
     } else {
       message.error(msg);
+    }
+    try {
+      const usageRes = await getLlmUsages();
+      if (usageRes?.code === 200 && usageRes?.data) {
+        setUsageMap(usageRes.data);
+      }
+    } catch (e) {
+      // 引用统计查询失败不影响模型列表展示
     }
   };
 
@@ -74,16 +88,66 @@ const LlmTable: React.FC<Props> = ({}) => {
     },
 
     {
+      title: '关联助理',
+      dataIndex: 'usage',
+      search: false,
+      width: 185,
+      render: (_, record) => {
+        const usage = usageMap[String(record.id)];
+        const openDebug = () => {
+          setDebugModelId(record.id);
+          setDebugDrawerVisible(true);
+        };
+        if (!usage || usage.agentCount === 0) {
+          return (
+            <a style={{ color: '#8c8c8c' }} onClick={openDebug}>
+              未被助理使用
+            </a>
+          );
+        }
+        if (usage.enabledAppCount === 0) {
+          return (
+            <a onClick={openDebug}>
+              <Tag style={{ cursor: 'pointer', marginRight: 0, color: '#8c8c8c' }}>
+                {usage.agentCount} 个助理（均未启用）
+              </Tag>
+            </a>
+          );
+        }
+        return (
+          <a onClick={openDebug}>
+            <Tag color="blue" style={{ cursor: 'pointer', marginRight: 0 }}>
+              {usage.agentCount} 个助理 / {usage.enabledAppCount} 启用场景
+            </Tag>
+          </a>
+        );
+      },
+    },
+
+    {
       title: '操作',
       dataIndex: 'x',
       valueType: 'option',
-      width: 100,
+      width: 140,
       render: (_, record) => {
-        // if (!record.hasEditPermission) {
-        //   return <></>;
-        // }
+        const usage = usageMap[String(record.id)];
+        let deleteConfirmTitle = '确认删除？';
+        if (usage && usage.enabledAppCount > 0) {
+          deleteConfirmTitle = `当前有 ${usage.agentCount} 个助理（${usage.enabledAppCount} 个启用场景）正在使用该模型，确认删除？`;
+        } else if (usage && usage.agentCount > 0) {
+          deleteConfirmTitle = `当前有 ${usage.agentCount} 个助理存在未启用场景绑定该模型，确认删除？`;
+        }
         return (
           <Space>
+            <a
+              key="llmDebugBtn"
+              onClick={() => {
+                setDebugModelId(record.id);
+                setDebugDrawerVisible(true);
+              }}
+            >
+              调试
+            </a>
             <a
               key="dimensionEditBtn"
               onClick={() => {
@@ -94,7 +158,7 @@ const LlmTable: React.FC<Props> = ({}) => {
               编辑
             </a>
             <Popconfirm
-              title="确认删除？"
+              title={deleteConfirmTitle}
               okText="是"
               cancelText="否"
               onConfirm={async () => {
@@ -175,6 +239,14 @@ const LlmTable: React.FC<Props> = ({}) => {
           }}
         />
       )}
+      <LlmDebugDrawer
+        open={debugDrawerVisible}
+        llmItem={debugLlmItem}
+        usage={debugLlmItem ? usageMap[String(debugLlmItem.id)] : undefined}
+        onClose={() => {
+          setDebugDrawerVisible(false);
+        }}
+      />
     </div>
   );
 };
