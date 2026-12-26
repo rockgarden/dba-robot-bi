@@ -1,0 +1,19 @@
+/* 全局重置：只做盒子模型与画布底色；组件样式一律走 CSS Modules + token 变量。 */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100vh;
+}
+
+body {
+  background-color: var(--s2-color-bg-page);
+  color: var(--s2-color-text-primary);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}

@@ -1,0 +1,6 @@
+{
+  "source": "webapp/apps/console/src/app/migrated-routes.ts",
+  "routes": [
+    "/console-spike"
+  ]
+}

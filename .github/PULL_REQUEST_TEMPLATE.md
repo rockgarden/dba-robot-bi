@@ -4,6 +4,16 @@
 
 Please include a summary of the change and which issue is fixed. Also include relevant motivation and context. List any dependencies that are required for this change.
 
+## 新控制台切片（webapp/apps/console PR 必填，其余删除本节）
+
+依据 `docs/plans/webapp-refactor-plan.md` §6.4：
+
+- **切片任务包链接**（`docs/plans/slices/<slice>.md`，PR 必须引用）：
+- **覆盖的验收用例**（Given/When/Then 编号列表）：
+- **截图**（light/dark、桌面/窄屏）：
+- **本地与 CI 验证命令输出**（lint / typecheck / test / build）：
+- **已知未实现项**（及禁用说明；无则写「无」）：
+
 ## Type of change
 
 Please delete options that are not relevant.

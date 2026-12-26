@@ -1,0 +1,24 @@
+/*
+ * 设计 token（计划 §3.4）：Mockup 语义 token → CSS variables → AntD token 映射。
+ * 此文件是唯一直接使用十六进制颜色的地方（.stylelintrc.json 对其豁免）。
+ * 当前值为 P1 正式对齐 Mockup 前的占位；替换时保持 light/dark 成对更新。
+ */
+:root {
+  --s2-color-bg-page: #f5f6f8;
+  --s2-color-bg-container: #fff;
+  --s2-color-text-primary: rgb(0 0 0 / 88%);
+  --s2-color-text-secondary: rgb(0 0 0 / 65%);
+  --s2-color-border: #d9d9d9;
+  --s2-color-primary: #2f6bff;
+  --s2-space-page: 24px;
+  --s2-radius-card: 8px;
+}
+
+:root[data-theme='dark'] {
+  --s2-color-bg-page: #101014;
+  --s2-color-bg-container: #1d1d22;
+  --s2-color-text-primary: rgb(255 255 255 / 90%);
+  --s2-color-text-secondary: rgb(255 255 255 / 62%);
+  --s2-color-border: #3a3a42;
+  --s2-color-primary: #4d83ff;
+}

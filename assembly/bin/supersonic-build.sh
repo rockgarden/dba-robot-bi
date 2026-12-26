@@ -49,6 +49,21 @@ function buildWebapp {
   echo "finished building supersonic webapp"
 }
 
+function buildConsole {
+  echo "starting building supersonic console (webapp-next)"
+  chmod +x $projectDir/webapp/start-console-prod.sh
+  cd $projectDir/webapp
+  sh ./start-console-prod.sh
+  # check build result
+  if [ $? -ne 0 ]; then
+      echo "Failed to build console webapp."
+      exit 1
+  fi
+  rm -rf ${buildDir}/console-dist
+  cp -r ./apps/console/dist ${buildDir}/console-dist
+  echo "finished building supersonic console"
+}
+
 function packageRelease {
   model_name=$1
   release_dir=supersonic-${model_name}-${MVN_VERSION}
@@ -69,6 +84,10 @@ function packageRelease {
   json='{"env": "''"}'
   echo $json > webapp/supersonic.config.json
   mv webapp $release_dir/
+  # package new console (webapp-next) —— 重构计划 §5.1
+  if [ -d console-dist ]; then
+    mv console-dist $release_dir/webapp-next
+  fi
   # package java service
   tar xvf $service_name-bin.tar.gz
   mv $service_name/* $release_dir/
@@ -87,8 +106,12 @@ if [ "$service" == "webapp" ]; then
   tar xvf $projectDir/webapp/supersonic-webapp.tar.gz -C $target_path
   rm -rf $target_path/webapp
   mv $target_path/supersonic-webapp $target_path/webapp
+  buildConsole
+  rm -rf $target_path/webapp-next
+  cp -r ${buildDir}/console-dist $target_path/webapp-next
 else
   buildJavaService $service
   buildWebapp
+  buildConsole
   packageRelease $service
 fi

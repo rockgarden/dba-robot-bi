@@ -74,3 +74,54 @@ jobs:
 
       - name: Production build
         run: pnpm run build:os
+
+  # 新控制台（webapp/apps/console）质量门禁 —— 重构计划 §7.2
+  console:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: webapp/apps/console
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@10.34.5 --activate
+
+      - name: Cache pnpm store
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('webapp/pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (eslint + stylelint)
+        run: pnpm run lint
+
+      - name: Type-check with tsc
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm run test
+
+      - name: Production build (external)
+        run: pnpm run build
+
+      - name: Production build (inner, VITE_APP_TARGET=inner)
+        run: pnpm run build
+        env:
+          VITE_APP_TARGET: inner
+
+      - name: Route manifest drift check
+        run: |
+          pnpm run manifest
+          git diff --exit-code route-manifest.json

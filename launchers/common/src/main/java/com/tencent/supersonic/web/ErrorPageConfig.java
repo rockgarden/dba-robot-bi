@@ -28,6 +28,12 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
      */
     private final boolean spaIndexHtmlExists = new ClassPathResource(SPA_INDEX_HTML).exists();
 
+    private final ConsoleRouteService consoleRouteService;
+
+    public ErrorPageConfig(ConsoleRouteService consoleRouteService) {
+        this.consoleRouteService = consoleRouteService;
+    }
+
     @Override
     public void registerErrorPages(ErrorPageRegistry registry) {
         if (!spaIndexHtmlExists) {
@@ -48,6 +54,13 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
         if (spaIndexHtmlExists
                 && handler instanceof ResourceHttpRequestHandler
                 && ex instanceof NoResourceFoundException) {
+            // 与 ConsoleRouteFilter 共用同一份路由清单判断（重构计划 §5.1）：
+            // 已迁移路径的深链 404 兜底到新控制台入口，其余兜底到旧入口
+            if (consoleRouteService.isNextIndexAvailable() && consoleRouteService.isManifestRoute(request.getRequestURI())) {
+                ModelAndView modelAndView = new ModelAndView(ConsoleRouteService.NEXT_INDEX_PATH);
+                response.setStatus(HttpStatus.OK.value());
+                return modelAndView;
+            }
             ModelAndView modelAndView = new ModelAndView("/webapp/index.html");
             response.setStatus(HttpStatus.OK.value());
             return modelAndView;

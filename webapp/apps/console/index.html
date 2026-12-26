@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SuperSonic 控制台</title>
+    <script>
+      // 首屏不闪错主题（计划 §4.1）：仅依据已持久化的用户偏好设定，默认 light。
+      try {
+        if (localStorage.getItem('s2-console-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch (e) {
+        /* localStorage 不可用时保持默认主题 */
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

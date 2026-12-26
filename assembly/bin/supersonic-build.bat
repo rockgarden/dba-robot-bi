@@ -28,10 +28,16 @@ if "%service%"=="webapp" (
    tar xvf supersonic-webapp.tar.gz
    move /y supersonic-webapp webapp
    move /y webapp %projectDir%\launchers\%STANDALONE_SERVICE%\target\classes
+   call :buildConsole
+   if exist "%buildDir%\console-dist" (
+       if exist "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next" rmdir /s /q "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next"
+       xcopy /E /I /Y "%buildDir%\console-dist" "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next"
+   )
    goto :EOF
 ) else (
    call :buildJavaService
    call :buildWebapp
+   call :buildConsole
    call :packageRelease
    goto :EOF
 )
@@ -80,6 +86,20 @@ if "%service%"=="webapp" (
    goto :EOF
 
 
+:buildConsole
+   echo "starting building supersonic console (webapp-next)"
+   cd %projectDir%\webapp
+   call start-console-prod.bat
+   IF ERRORLEVEL 1 (
+        ECHO Failed to build console webapp.
+        EXIT /B 1
+   )
+   if exist "%buildDir%\console-dist" rmdir /s /q "%buildDir%\console-dist"
+   xcopy /E /I /Y "apps\console\dist" "%buildDir%\console-dist"
+   echo "finished building supersonic console"
+   goto :EOF
+
+
 :packageRelease
    set "model_name=%service%"
    set "release_dir=supersonic-%model_name%-%MVN_VERSION%"
@@ -118,6 +138,11 @@ if "%service%"=="webapp" (
        echo {"env": ""} > webapp\supersonic.config.json
        move /y webapp %release_dir%
        del supersonic-webapp.tar.gz 2>nul
+   )
+
+   rem package new console (webapp-next) - refactor plan section 5.1
+   if exist console-dist (
+       move console-dist %release_dir%\webapp-next
    )
    
    rem verify deployment structure

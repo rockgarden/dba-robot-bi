@@ -12,6 +12,9 @@ public class WebConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/webapp/**").addResourceLocations("classpath:/webapp/");
 
+        // 新控制台静态资源（重构计划 §5.1）：构建产物位于 classpath:/webapp-next/
+        registry.addResourceHandler("/webapp-next/**").addResourceLocations("classpath:/webapp-next/");
+
         registry.addResourceHandler("/favicon.ico").addResourceLocations("classpath:/webapp/");
     }
 

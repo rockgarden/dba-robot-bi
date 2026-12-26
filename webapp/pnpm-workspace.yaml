@@ -11,5 +11,13 @@ allowBuilds:
 
 overrides:
   supersonic-chat-sdk: link:packages/chat-sdk
+  # 供应链策略 minimumReleaseAge 拦截的过新版本，钉到发布超过 12h 的版本（2026-12-26）
+  minimatch@>=11.0.24: 11.0.23
+  '@isaacs/nonrecursive-glob-match@>=1.1.13': 1.1.11
 
 preferWorkspacePackages: true
+
+# jest-dom 的 vitest 入口需要从 jest-dom 自身目录解析到 vitest（peer 可选依赖），
+# 公共提升后从 webapp/node_modules 可见；旧工程不使用 vitest，无影响
+publicHoistPattern:
+  - '*vitest*'

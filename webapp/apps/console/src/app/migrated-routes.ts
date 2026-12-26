@@ -1,0 +1,10 @@
+// 已迁移进新控制台的顶级路由清单 —— 计划 §5.1 的「路由清单单一来源」。
+// Spring ConsoleRouteFilter（服务端分流）、新控制台 router、旧应用跳转接线三方都读这里。
+// 修改本文件后运行 `pnpm --dir webapp/apps/console run manifest` 重新生成 route-manifest.json，
+// CI 会做漂移检查（生成物与提交不一致即失败）。
+//
+// 注意：进入清单意味着该路径在新控制台可用且由 Spring forward 到 /webapp-next/index.html。
+// `/console-spike` 是 P0/P1 分流验证用的占位路径（旧应用没有此路由，不影响真实用户），
+// P1 结束后由真实已迁移路由替换。
+
+export const MIGRATED_ROUTES: readonly string[] = ['/console-spike'];
