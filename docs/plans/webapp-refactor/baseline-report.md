@@ -23,6 +23,21 @@
 
 **警示**：旧版把全应用打进一个首屏包；新版空壳已比计划初始目标「壳 JS ≤ 200 KB gzip」超出 61 KB——**P1 实测后需拆包**（antd 图标/组件按需、route-level code split），编辑器/G6 已验证可独立出包。
 
+### 2.1 P1 拆包实测（2026-12-26，vite manualChunks 分层）
+
+| 首屏 chunk | gzip | 内容 |
+|---|---|---|
+| `index`（业务壳） | 3.50 | AppShell/providers/i18n/路由表（业务迭代只失效此块） |
+| `vendor-react` | 69.63 | react 19 / react-dom / scheduler |
+| `vendor-antd` | 147.64 | antd 6 + @rc-component/* + @ant-design/*（含 App 组件设计性引入的 Modal/message/notification→Form 全链） |
+| `vendor-router` | 31.26 | react-router 7（单构建包，无 dev/prod 导出条件可裁） |
+| `vendor-query` | 8.88 | @tanstack/react-query |
+| **首屏合计** | **260.91 KB** | 与拆包前 261.21 持平——分层改变缓存粒度而非传输量 |
+
+懒加载（不进首屏）：画布 446.74（G6）、编辑器 142.36（CM6），各自独立 chunk。
+
+**组成结论**：首屏地板 = antd 147 + react 70 + router 31 + query 9 + 业务 3.5。antd 占 57%，是 AntD 6 技术栈（ADR-0001）的固有成本；把 antd 移出关键渲染路径是跌破 200 KB 的唯一途径，与 ADR-0001 冲突。`<AntdApp>` 设计上即拉 Modal/message/notification→Form 链，P2 切片（toast/确认弹窗）必然使用，不值得拆除后重加。
+
 ## 3. Web Vitals（实验室值：localhost + 暖缓存 + Chrome/IAB）
 
 | 页面 | LCP | CLS | LCP 元素 | 备注 |
@@ -45,6 +60,6 @@
 
 ## 5. 结论与 P1 行动
 
-1. 首屏包对比已达标（1/6.6），但新壳 261.2 KB 仍超 200 KB 初始目标 → P1 拆包并实测新壳 vitals 后锁定预算（§7.2）。
+1. 拆包已完成（§2.1）：业务/antd/react/router/query 五块分层，首屏合计 260.91 KB gzip，业务迭代失效面从 261 KB 降到 3.5 KB。**预算建议：首屏 JS 合计 ≤ 270 KB gzip（当前 260.9，余量 9）；200 KB 初始目标在 antd-in-shell 前提下不可达，按本节组成结论锁定 270**（待签字）；size-limit 门禁按分块预算在 P1-4 落地。
 2. 旧版 INP/输入延迟（~400 ms 事件时延）与 1.7 MB 首屏包印证迁移价值；基线随每次发版不再重测（旧版冻结），新版预算以 P1 实测为准。
 3. Web Vitals 生产采集按 telemetry-plan.md P1 落地后，与本文实验室值对照。

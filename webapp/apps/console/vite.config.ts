@@ -9,6 +9,31 @@ export default defineConfig(({ command }) => ({
   plugins: [react()],
   build: {
     sourcemap: true,
+    // 分层拆包（P1-3，基线报告 §2）：framework 层与业务层分离，
+    // 业务迭代只失效 entry 小块；首屏 JS 合计量不变（均为静态 import）
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) {
+            return undefined;
+          }
+          if (/node_modules\/(.pnpm\/)?(react|react-dom|scheduler)@/.test(id)) {
+            return 'vendor-react';
+          }
+          if (/node_modules\/(.pnpm\/)?react-router@/.test(id)) {
+            return 'vendor-router';
+          }
+          if (/node_modules\/(.pnpm\/)?@tanstack/.test(id)) {
+            return 'vendor-query';
+          }
+          if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|dayjs|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
+            return 'vendor-antd';
+          }
+          // 其余包（G6、CodeMirror 等懒加载依赖）跟随导入方所在 chunk，不合并
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     port: 8794,
