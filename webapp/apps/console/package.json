@@ -15,8 +15,13 @@
     "manifest": "node scripts/gen-route-manifest.mjs"
   },
   "dependencies": {
+    "@antv/g6": "^4.8.24",
+    "@codemirror/lang-sql": "^6.8.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.34.0",
     "@tanstack/react-query": "5.108.9",
     "antd": "^6.0.0",
+    "codemirror": "^6.0.2",
     "dayjs": "^1.11.13",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

@@ -145,8 +145,8 @@ webapp/
 | 接口契约 | 后端引入 springdoc 产出 OpenAPI → `openapi-typescript` 生成类型；生成物入库并在 CI 校验无漂移 | 不让 AI 从 `any` 的旧 service 或 Java 源码“推断”字段；未接入 springdoc 的旧接口，先补 DTO 注解再生成 |
 | 客户端全局状态 | 仅会话、主题、权限用轻量 store/Context | 不把服务端数据复制进全局 store |
 | 样式 | Mockup 语义 token → CSS variables → AntD token 映射；局部 CSS Modules | 双主题、密度、焦点态集中管理；禁止新增全局样式和 `!important` |
-| 关系画布 | 新工程封装 G6 4.8 做**只读概览**（懒加载，独立 chunk）；关系/字段编辑用表单抽屉 | G6 4 为命令式 DOM 库，不依赖 React 版本；节点绘制逻辑从 `CustomNodeRegister` 抽出为纯模块复用；G6 5 不在本期 |
-| SQL/提示词编辑 | P0 对比 CodeMirror 6 与现有 Ace 后择一 | 必须延迟加载，不进首屏包 |
+| 关系画布 | 新工程封装 G6 4.8 做**只读概览**（懒加载，独立 chunk，P0 spike 已过：ADR-0002）；关系/字段编辑用表单抽屉 | G6 4 为命令式 DOM 库，不依赖 React 版本；节点绘制逻辑从 `CustomNodeRegister` 抽出为纯模块复用；G6 5 不在本期 |
+| SQL/提示词编辑 | **已定 CodeMirror 6**（P0 对比：gzip 142.35 vs Ace 149.84 KB，ADR-0003） | 必须延迟加载，不进首屏包 |
 | 时间/图表 | dayjs；ECharts 留在 Chat 包内按需加载 | 迁移 SDK 时删除 moment |
 | i18n | 新壳从第一天用 key 化文案（默认只交付 zh-CN） | AI 抽取 key 成本很低，事后补成本高；翻译范围见 §11 D3 |
 | 测试 | Vitest + Testing Library + MSW + Playwright；axe 做可访问性检查 | 不再使用 Puppeteer 5/CRA 测试链 |

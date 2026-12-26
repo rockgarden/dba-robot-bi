@@ -32,5 +32,5 @@
 
 - `publicHoistPattern: ['*vitest*']`（pnpm-workspace.yaml）：@testing-library/jest-dom 的 vitest 入口需解析 vitest（可选 peer）；旧工程不用 vitest，无影响。
 - Playwright / axe / MSW / size-limit：P1 引入（计划 §7.2 CI 门禁全集的一部分），不随空壳引入。
-- G6 4.8 封装 spike 与编辑器选型（CodeMirror 6 vs Ace）：P0 剩余项，后续会话完成并出 ADR-0002/0003。
+- G6 4.8 封装 spike 与编辑器选型：已完成（2026-12-26），见 ADR-0002 / ADR-0003。
 - 正式 ADR 目录：docs/plans/webapp-refactor/adr/。

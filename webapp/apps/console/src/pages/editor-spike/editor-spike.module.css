@@ -1,0 +1,14 @@
+.page {
+  padding: var(--s2-space-page);
+}
+
+.editor-card {
+  margin-bottom: var(--s2-space-page);
+}
+
+.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 240px;
+}

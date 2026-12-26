@@ -1,12 +1,35 @@
+import { Suspense, lazy } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { Spin } from 'antd';
 import HomePage from '../pages/home';
+import { t } from '../shared/i18n';
 import { MIGRATED_ROUTES } from './migrated-routes';
+
+// spike 页懒加载：G6 / 编辑器等重组件必须留在独立 chunk，不进首屏（计划 §4.2、§7.3）
+const GraphSpikePage = lazy(() => import('../pages/graph-spike'));
+const EditorSpikePage = lazy(() => import('../pages/editor-spike'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
   {
     path: '/console-spike',
     element: <HomePage />,
+  },
+  {
+    path: '/console-spike/graph',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <GraphSpikePage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/console-spike/editor',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <EditorSpikePage />
+      </Suspense>
+    ),
   },
 ];
 

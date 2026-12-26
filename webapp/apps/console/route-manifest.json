@@ -1,6 +1,8 @@
 {
   "source": "webapp/apps/console/src/app/migrated-routes.ts",
   "routes": [
-    "/console-spike"
+    "/console-spike",
+    "/console-spike/graph",
+    "/console-spike/editor"
   ]
 }

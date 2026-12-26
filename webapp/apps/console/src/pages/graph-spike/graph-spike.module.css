@@ -1,0 +1,11 @@
+.page {
+  padding: var(--s2-space-page);
+}
+
+.canvas-card {
+  min-height: 460px;
+}
+
+.hint {
+  margin-top: var(--s2-space-page);
+}

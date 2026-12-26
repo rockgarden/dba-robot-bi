@@ -5,6 +5,11 @@
 //
 // 注意：进入清单意味着该路径在新控制台可用且由 Spring forward 到 /webapp-next/index.html。
 // `/console-spike` 是 P0/P1 分流验证用的占位路径（旧应用没有此路由，不影响真实用户），
-// P1 结束后由真实已迁移路由替换。
+// P1 结束后由真实已迁移路由替换；/graph 与 /editor 是 P0 spike 深链页，
+// 同时用于验证 Spring 对清单内子路径的前缀匹配分流（spring-routing-spike.md 待办 7）。
 
-export const MIGRATED_ROUTES: readonly string[] = ['/console-spike'];
+export const MIGRATED_ROUTES: readonly string[] = [
+  '/console-spike',
+  '/console-spike/graph',
+  '/console-spike/editor',
+];
