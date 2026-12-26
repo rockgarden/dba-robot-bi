@@ -18,4 +18,8 @@ for (const route of routes) {
   }
 }
 
-export const router = createBrowserRouter(routes, { basename: '/webapp' });
+// 生产环境 URL 为 /webapp/<路由>（Spring 分流），basename 取 /webapp；
+// dev 模式没有 Spring（vite.config.ts 的 base 注释），basename 取 /。
+const basename = import.meta.env.DEV ? '/' : '/webapp';
+
+export const router = createBrowserRouter(routes, { basename });

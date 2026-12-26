@@ -14,8 +14,8 @@
 ## 常用命令
 
 ```bash
-pnpm --dir webapp/apps/console run dev        # 本地开发（vite，port 8794，base /webapp-next/）
-pnpm --dir webapp/apps/console run build      # tsc -b + vite build + 生成 route-manifest
+pnpm --dir webapp/apps/console run dev        # 本地开发（vite，port 8794；dev 下 base=/，访问 http://localhost:8794/console-spike）
+pnpm --dir webapp/apps/console run build      # tsc -b + vite build（base=/webapp-next/）+ 生成 route-manifest
 pnpm --dir webapp/apps/console run lint       # eslint + stylelint
 pnpm --dir webapp/apps/console run typecheck  # tsc --noEmit
 pnpm --dir webapp/apps/console run test       # vitest run
@@ -41,4 +41,4 @@ pnpm --dir webapp/apps/console run manifest   # 重新生成 route-manifest.json
 ## 构建 target 说明
 
 - token 键名按构建目标区分：`VITE_APP_TARGET=inner` 构建 → `TME_TOKEN`，否则 → `SUPERSONIC_TOKEN`（证据：旧工程 `common/constants.ts:2`）。inner/外部两种构建都必须能在 CI 构建（计划 §3.3）。
-- vite `base: '/webapp-next/'`，router basename `/webapp`；不要改这两个值，Spring 分流依赖它们。
+- vite 构建产物 `base: '/webapp-next/'`；router basename：生产 `/webapp`、dev `/`（dev 没有 Spring 分流，见 vite.config.ts 注释）。不要改这些值，Spring 分流依赖它们。
