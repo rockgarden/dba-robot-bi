@@ -1,285 +1,325 @@
 # 跨数据集 DuckDB 联邦计算 P2 修复与 P3 实施计划
 
-> **文档状态**：待评审、未实施  
-> **制定日期**：2026-12-26  
-> **基线**：`refactor` 分支 `0d25fc0a1`（P1-3 指标元数据修复已提交）  
+> **文档状态**：评审定稿版 v2.0（已纳入最新代码走查修订与 §8 架构裁决；未实施）  
+> **制定/修订日期**：2026-12-26  
+> **基线**：`refactor` 分支 `c5302d55f`（含 `0d25fc0a1` P1-3 指标元数据修复及 `webapp-refactor-plan.md` v3.1 前端重构基线）  
 > **范围**：P2 遗留缺陷修复与 P3「跨数据集 DuckDB 联邦计算」的契约、实现、验证和灰度方案  
-> **约束**：本文只制定方案。除已说明的历史提交外，不代表下列事项已实施或已测试通过。
+> **约束**：本文为实施契约与评审定稿方案。除已说明的历史提交与驱动实测结论外，不代表下列事项已实施或已测试通过。
+
+### v1.0 → v2.0 评审定稿修订摘要
+
+1. **锁死两段式（`/parse` → `/executeDecomposed`）职责边界（P0）**：源侧自治预聚合 S2SQL 生成、`@S2DataPermission` 翻译与 `GROUP BY` 结构校验必须在 `/parse` 阶段完成并持久化为标准 `SubQuestionGroup` + `SemanticParseInfo`（保持前端与 `run_eval.py` 现有协议零改动）；`/executeDecomposed` 只做并发物理执行、对齐收敛、DuckDB `Post-SQL` 与流式解读，杜绝二次 Text2SQL 调用。
+2. **补齐解读规则层联邦兼容（P0）**：修复 `DataInterpretHelper.detectMissingTimeFilterHint` 仅扫无 `WHERE` 的顶层 `Post-SQL` 导致所有带时间约束的跨库题被误判 `STATUS: MISMATCH`（前端默认折叠隐藏主表）的问题，改为联合检查 `relatedResults[*].querySql`，且联邦结果跳过单表 `ExecutionFeedbackCorrector`。
+3. **闭合顶层流式解读前后端与评测链路（P0）**：前端 `ChatItem` 抽出公共 `startSummaryPolling` 供单表 `onExecute` 与拆解 `executeDecomposed` 共用；后端 `executeSubQuestionGroups` 补齐 `finally { DataInterpretProcessor.markQuerySaved(queryId); }`，并修复 `STREAM_CACHE` 在 `persistStreamingOutcome` 写库完成前被轮询抢先驱逐的竞态；`run_eval.py` 同步识别 `CROSS_DATASET_COMPUTE`。
+4. **独立 `DuckDbFederationSession` 并固化 `duckdb_jdbc:0.10.0` / `jsqlparser:4.9` 实测事实（P1）**：不接入存在 `Types.DECIMAL(3)` / `Types.TIMESTAMP_WITH_TIMEZONE(2014)` 静默吞行缺陷的 `DuckDbSource`；固化 `SET lock_configuration = true`、`LocalDate -> java.sql.Date` 绑定、`HUGEINT` 数值列识别，以及 AST 白名单自定义 `FromItemVisitor` 显式拦截 `TableFunction`（弥补 `TablesNamesFinder` 返回 `[]` 的盲区）。
+5. **修正多轮追问靶点、预聚合归一化分层与前端历史回放细节（P1/P2）**：多轮改写 `NL2SQLParser.doRewriteMultiTurnIfNeeded` 实际读 `s2_chat_parse` 而非 `ChatContext`（禁止写 `dataSetId=null` 合成上下文）；源库只按 `GROUP BY raw_key` 预聚合，L1+L2 统一在 DuckDB 二次收敛，对 `COUNT DISTINCT` 采取「同源单射放行（保住 `XDS-02`）、同源碰撞回退」；修复前端 `initChatItem` 历史回放 `parseInfo=undefined` 丢 `queryId` 问题，并与 `webapp-refactor-plan.md` v3.1 对齐抽出纯 TS 联邦协议辅助模块；§8 五项设计决策全部锁定。
+
+---
 
 ## 0. 执行摘要
 
 P2 已有的规划、实体对齐、粒度分析、受管 SQL 生成和 DuckDB 执行能力是 P3 的起点，但 P2 的**编排方式和结果展示仍以 `CROSS_DATASET_SYNTHESIS` 为唯一形态**，不能原样扩展成 P3：
 
-- P2 现流程先并发执行各数据集子查询，再在 JVM 侧做实体对齐和粒度判断，最后生成一条 `Post-SQL`。P3 要求先把对齐键、度量和该库自己的预聚合写入 `CROSS_DATASET_COMPUTE` 计划，各物理库只返回按对齐键收敛的小结果表。
-- P2 使用 `CrossDataSetFederationExecutor` 的私有匿名连接；P3 要向项目内置的 `DuckDbSource` 体系收口。现有 `DuckDbSource` 是共享连接池且默认关闭的加速组件，**不能直接把请求级临时表写到共享连接里，也不能把仅适用于单次联邦查询的沙箱设置应用到全局加速组件**。
-- P2 顶层解读是同步完成的；P3 要求主表先返回，只对顶层结果做一次流式综合解读。展示层必须提前兼容同步最终态与流式中间态，不能只为旧模式写临时页面。
-- P2 的 1:N/M:N 粒度告警与 SQL 生成器是在对已取得的数据做事后判断。P3 要支持转化率、ROI 和排名，防护必须前移到**各数据集自治预聚合计划**，事后告警只能作为第二道校验。
+- P2 现流程先并发执行各数据集子查询，再在 JVM 侧做实体对齐和粒度判断，最后由 LLM 生成一条自由 `Post-SQL`。P3 要求在 `/parse` 阶段先把对齐键、度量和该库自己的预聚合写入 `CROSS_DATASET_COMPUTE` 计划并产出各源受控 S2SQL→物理 SQL，各物理库在 `/executeDecomposed` 阶段只返回按原始对齐键收敛的小结果表。
+- P2 使用 `CrossDataSetFederationExecutor` 的内部私有连接管理；现有 `DuckDbSource` 既是默认关闭（`s2.accelerator.duckDb.enable=false`）的全局加速连接池，其 `buildResult` 又未处理 `Types.DECIMAL` 与 `Types.TIMESTAMP_WITH_TIMEZONE` 且会在异常时静默吞掉全部结果行。**P2 与 P3 统一收口到独立无状态的请求级会话 `DuckDbFederationSession`（`AutoCloseable`），绝不读写全局 `DuckDbSource` 连接池或复用其结果映射**。
+- P2 顶层解读是同步完成的；P3 要求主表先返回，只对顶层结果做一次流式综合解读。展示层与后端流式缓存必须提前闭合 `executeDecomposed` 轮询、`markQuerySaved` 门闩和落库后驱逐时序，不能只为旧同步模式写临时页面。
+- P2 的 1:N/M:N 粒度告警与 SQL 生成器是在对已取得的数据做事后判断。P3 要支持转化率、ROI 和排名，防护必须前移到**各数据集自治预聚合计划 + DuckDB 二次规范键收敛 + 确定性 `Post-SQL` 编译**，事后告警只作兜底校验。
 
-建议按「P2/P3 共用底座 → P3 新规划与执行链路 → 流式解读与灰度」推进。P2 旧链路保留兼容和降级，但不再加厚；PG CTE 下推退出规划；不在本轮处理内网测试凭据问题。
+按「P2/P3 共用底座修复 → P3 新规划与两段式预聚合执行 → 确定性联邦计算 → 流式解读与灰度」推进。P2 旧链路保留只读兼容与回退，不再加厚；PG CTE 下推彻底退出联邦引擎选项；不在本轮处理内网测试凭据问题。
 
 ## 1. 基线核对与范围
 
 ### 1.1 最新代码基线
 
-| 项目 | 当前事实 | 对本计划的影响 |
+| 项目 | 当前事实（`HEAD: c5302d55f`） | 对本计划的影响 |
 |---|---|---|
 | P2 主体 | `bdf4b5d90` 已提交 `CROSS_DATASET_SYNTHESIS` 相关代码；`14afb8a81` 又加固了需求状态和前端拆解提示 | P2 不是待提交工作区，后续修复必须是新的、可独立回滚的提交 |
 | P1-3 指标串写 | `0d25fc0a1` 已修复 `getMetric(modelId, bizName)` 精确匹配，并在 Demo 中定向修复已知污染；已有新增单测 | 不再列为待修复项，保留现有行为回归即可 |
-| P3 新模式/编排 | 当前代码没有 `CROSS_DATASET_COMPUTE` 规划类型或对应结果构造 | P3 是新增链路，不应伪装成 P2 的小改 |
-| DuckDB | 有 `DuckDbSource` 组件，但它是 `s2.accelerator.duckDb.enable=false` 默认关闭的单例 Hikari 数据源；P2 另用每次请求新建的 `jdbc:duckdb:` 连接 | 需要明确的请求级会话边界，不能把临时表跨连接共享当作事实 |
-| P2 遗留问题 | Web 只展示子表、正则表白名单误判/漏检、`AUTO` 与 PG 下推说明不符、粒度告警可漏报、数值和日期退化为 DOUBLE/VARCHAR、三表以上锚点池和失败缓存问题仍在 | 这些仍是 P3 可用性的前置条件，但不能全部落进现 `ChatQueryServiceImpl` 合成分支 |
+| P3 新模式/编排 | 当前代码没有 `CROSS_DATASET_COMPUTE` 规划类型或对应结果构造；Web 端与 `run_eval.py` 均以 `subQuestionGroups.length > 0` 触发 `executeDecomposed` | P3 是新增链路，但其 `/parse` 输出必须兼容 `SubQuestionGroup` + `SemanticParseInfo` 持久化契约 |
+| DuckDB 0.10.0 实测 | 每次 `DriverManager.getConnection("jdbc:duckdb:")` 内存 Catalog 完全隔离；`SET lock_configuration = true` 原生支持；`ps.setObject(idx, LocalDate)` 不支持（须转 `java.sql.Date`）；`SUM(BIGINT)` 返回 `HUGEINT(2000)`；而 `DuckDbSource.buildResult` 遇 `Types.DECIMAL(3)` / `2014` 会抛错并静默返回 0 行 | 新建独立 `DuckDbFederationSession`，禁止复用 `DuckDbSource.query/buildResult`，在会话层一次性固化沙箱锁定与类型绑定规范 |
+| P2 遗留问题 | Web 只展示子表且历史回放 `initChatItem` 丢 `queryId`、`DataInterpretHelper` 对带时间跨库题误判 `MISMATCH` 隐藏主表、`TablesNamesFinder` 漏检 `TableFunction` 且现有正则误判 `EXTRACT(... FROM ...)`、`AUTO` 与 PG 下推说明不符、粒度告警漏报、数值/日期退化为 DOUBLE/VARCHAR、3+ 表锚点池与失败缓存问题 | 全部在 Phase 1 共用底座解决，避免把旧漏洞带入 P3 |
+| 前端重构协同 | `c5302d55f` 已定稿 `docs/plans/webapp-refactor-plan.md` v3.1：旧 `supersonic-fe` 与 `chat-sdk` 进入维护冻结（仅接 P0 修复），P6 将新建 React 19 内部包 `chat-ui` | Phase 1A 修复旧 `chat-sdk` 属准入的 P0 修复，须把联邦判定、主/子表拆分、流式合并、CSV 提取抽成零 UI 依赖纯 TS 工具模块，供未来 `chat-ui` 直接对齐契约 |
 | 凭据 | 公司内网测试用途，已明确不关注 | 从修复清单、阻断项和验收范围中完全移除 |
 
 ### 1.2 本次要交付的用户能力
 
-1. 用户提出跨 2～3 个数据集的对比、转化率、ROI、差值/比值、联合排名等分析问题时，规划器产出可验证的 `CROSS_DATASET_COMPUTE` 计划，并给出每个数据集的真实对齐键。
-2. 各数据集在自身物理库内完成过滤、权限条件、度量和按对齐键的预聚合，并行执行；只把按键收敛后的结果写入请求隔离的 DuckDB 内存表。
-3. DuckDB 内完成关联、四则运算和排名等 `Post-SQL`，返回一张带业务列名、单位、格式和来源解释的综合结果表。
-4. 表格产生后，只对顶层综合结果启动一次统一解读，前端复用既有流式展示机制接收内容；原始子表只作折叠溯源。
+1. 用户提出跨 2～3 个数据集的对比、转化率、ROI、差值/比值、联合排名等分析问题时，规划器在 `/parse` 阶段产出可验证的 `CROSS_DATASET_COMPUTE` 计划及各数据集按真实对齐键预聚合的子查询解析。
+2. `/executeDecomposed` 阶段各数据集在自身物理库内并行执行已注入过滤条件与行级权限（RLS）的预聚合 SQL；只把按键收敛后的低基数结果写入请求隔离的 DuckDB 内存表，并按合并策略完成同源规范键唯一化。
+3. DuckDB 内优先通过确定性编译执行关联、四则运算和排名等 `Post-SQL`，返回一张带业务列名、单位、格式和来源解释的综合结果表。
+4. 表格产生后先返回首屏，只对顶层综合结果启动一次流式综合解读，前端在拆解链路复用统一轮询机制增量接收内容；原始子表只作折叠溯源。
 5. 普通查询、单数据集查询、普通拆解、依赖子问题、普通导出和原有失败语义不回归。
 
 ### 1.3 明确不做
 
 - **不处理 P0-2 凭据问题**：不改模型默认配置、不轮换密钥、不迁移环境变量、不清理 Git 历史。
-- **不修复或继续优化 PG CTE 下推**：P3 统一用 DuckDB 联邦；P2/P3 的联算都不应以 PG CTE 作为可用引擎。按 Phase 1 的配置迁移要求收敛现有选项，不保留一条半可用路径。
-- **不改变普通查询的规划行为**：没有 `CROSS_DATASET_COMPUTE` 计划或新开关关闭时不进入联邦链路；普通 `SINGLE_STEP`、`MULTI_STEP`、拒答、澄清及依赖执行保持原语义。
-- **不为了让联邦可用而修改共享只读 SQL 校验、全局全量指标接口、全局 DuckDB 加速池或通用拆解收集逻辑**。新增能力以专用组件和明确的调用边界实现。
-- **不做新的数据库表结构迁移**。计划对象通过已有解析/执行契约传递；若最终必须持久化新计划，应作为独立版本化字段按评估决定，不能无条件替换旧 `crossDataSetSynthesisSpec`。
+- **不修复或继续优化 PG CTE 下推**：P2/P3 统一用请求级 DuckDB 内存联邦；按 Phase 1B 收敛现有配置项与系统设置候选值，不保留半可用且二次扫库的 PG CTE 路径。
+- **不改变普通查询的规划行为**：没有 `CROSS_DATASET_COMPUTE` 计划或新开关关闭时不进入新联邦链路；普通 `SINGLE_STEP`、`MULTI_STEP`、拒答、澄清及依赖执行保持原语义。
+- **不修改共享 `ReadOnlySqlValidator` 公共语义、全局指标接口、全局 `DuckDbSource` 加速池或 `DecompositionResults` 的普通子问题收集逻辑**；**不向 `ChatContext` 写入 `dataSetId == null` 的合成 `SemanticParseInfo`**。
+- **不做新的数据库表结构迁移**：计划对象以独立版本化字段存放在 `SemanticParseInfo.properties["crossDataSetComputePlan"]`，与旧 `crossDataSetSynthesisSpec` 严格隔离。
 - **不把非聚合明细级跨库 JOIN 作为 P3 第一版能力**：先支持按对齐键聚合后的关联分析，无法保证粒度的计划显式回退，不输出看似成功的假数。
-- **不增加逐子表解读**：综合结果只有一次顶层解读；子表解读不是换取速度的手段。
+- **不增加逐子表解读**：综合结果只有一次顶层解读；子表 `skipDataInterpret=true`。
 
 ## 2. 目标架构与不变条件
 
-### 2.1 目标链路
+### 2.1 目标链路（严格对齐 `/parse` → `/executeDecomposed` 两段式协议）
 
 ```mermaid
 flowchart TD
-    Q["用户问题"] --> P0["QueryPlanner: 授权、覆盖、候选与跨库计算需求判定"]
-    P0 -->|"不具备条件/不需要跨库联算"| OLD["原有路径完全不变"]
-    P0 -->|"可形成跨库计算计划"| PLAN["CROSS_DATASET_COMPUTE 计划<br/>数据源步骤 + 对齐键 + 度量/合并语义 + 输出/运算"]
-    PLAN --> V1{"计划校验<br/>键存在、归属正确、粒度可合并、无乱连"}
-    V1 -->|"失败"| DEG["旧 P2 兼容路径（若可用）或并列结果 + 告警"]
-    V1 -->|"通过"| SQL["按计划生成每个数据源自治预聚合 SQL<br/>复用既有语义翻译、过滤、RLS 和物理库方言"]
-    SQL --> PAR["有界并发执行各数据源"]
-    PAR --> VAL["校验结果列/行、对齐键与预聚合粒度"]
-    VAL --> MAP["确定性值归一化 + 低基数残余对齐<br/>归一化冲突按合并策略处理"]
-    MAP --> DUCK["请求级 DuckDB 会话<br/>按来源建内存表，执行 Post-SQL"]
-    POST["Post-SQL 编译/受控生成 + AST 白名单校验"] --> DUCK
-    DUCK --> ROOT["唯一顶层 QueryResult<br/>CROSS_DATASET_COMPUTE + 来源 relatedResults"]
-    ROOT --> OUT["先返回表格<br/>只对顶层启动一次综合解读"]
+    subgraph S1["阶段一：POST /api/chat/query/parse"]
+        Q["用户问题"] --> P0["QueryPlanner: 授权、覆盖、候选与跨库计算判定"]
+        P0 -->|"不具备条件/无需跨库联算"| OLD["原有单步 / 普通拆解 / 拒答 / 澄清路径不变"]
+        P0 -->|"形成结构化计算计划"| PLAN["CrossDataSetComputePlan<br/>数据源步骤 + 真实对齐键 + 度量/三级合并策略 + 联合算子"]
+        PLAN --> V1{"计划与预聚合结构校验<br/>键在白名单、度量归属正确、<br/>各源 S2SQL->物理 SQL 含权限/RLS 且按 raw_key GROUP BY"}
+        V1 -->|"校验不通过"| DEG1["无损降级：旧 P2 兼容Spec（若可用）或普通并列 SubQuestionGroups"]
+        V1 -->|"通过"| SAVE1["持久化 SubQuestionGroups + SemanticParseInfo<br/>properties 独立保存 crossDataSetComputePlan"]
+    end
+
+    subgraph S2["阶段二：POST /api/chat/query/executeDecomposed"]
+        SAVE1 --> PAR["CrossDataSetComputeOrchestrator<br/>有界并发执行各源已翻译物理 SQL（0 次额外 Text2SQL 调用）"]
+        PAR --> MAP["L1 确定性规整 + L2 低基数残余对齐（等价簇合并）"]
+        MAP --> MERGE{"同源 raw_key -> _join_key 是否碰撞?"}
+        MERGE -->|"无碰撞（1:1 单射）"| DUCK["DuckDbFederationSession（独立匿名连接 + lock_configuration）<br/>类型保真建表写入，断言每源每 _join_key 至多 1 行"]
+        MERGE -->|"有碰撞：按三级合并策略"| M2{"度量可安全二次合并?"}
+        M2 -->|"可合并（SUM/MIN/MAX/子分母）"| REAGG["DuckDB 内显式 GROUP BY _join_key 二次聚合"] --> DUCK
+        M2 -->|"不可合并（如碰撞下的 COUNT DISTINCT）"| DEG2["保留已成功源结果，回退并列展示 + PARTIAL 告警"]
+        POST["Post-SQL 确定性编译器（优先，0 LLM）<br/>或 CUSTOM_EXPR 受控生成 + AST 表/表函数白名单"] --> DUCK
+        DUCK --> ROOT["唯一顶层 QueryResult（queryMode=CROSS_DATASET_COMPUTE）<br/>+ relatedResults 挂载原始子表溯源"]
+        ROOT --> OUT["saveQueryResult + markQuerySaved<br/>立即返回主表，后台异步流式顶层解读（getExecuteSummary 轮询）"]
+    end
 ```
 
 ### 2.2 两条链路的关系
 
-- **旧 P2 链路**保持 `CROSS_DATASET_SYNTHESIS` 和已有 `CrossDataSetSynthesisSpec`，用于历史结果回放与升级期间兼容。P2 修复的目标是让它不再显示错误数据、不再误放行 SQL、不再产生虚假的粒度安全感。
-- **新 P3 链路**使用 `CROSS_DATASET_COMPUTE`，不复用 P2 的「先拉原始子表再生成一条任意 Post-SQL」思路。两者可以共用 SQL 解析、实体桥接、DuckDB 会话、类型映射和告警组件。
-- 新链路开启后，**计划决定走哪条路**：有合法计算计划则只执行 P3；没有或计划校验失败，先尝试旧 P2 兼容路径（仅当其开关、Spec 与条件都满足），否则保留并列子结果和明确告警。不能在同一请求里重复执行同一批子查询，也不能把 P2 和 P3 的结果同时作为主结果。
-- 两条链路使用同一份前端「联邦结果」展示契约。是否联邦结果不应只由某个新增字符串散落在多个组件中判断，应由一个公共判定方法统一维护旧/新模式。
+- **旧 P2 链路（保留只读兼容与回退，§8 裁决 1）**：保持 `CROSS_DATASET_SYNTHESIS` 和已有 `CrossDataSetSynthesisSpec`，用于历史消息回放与 P3 计划未命中/关闭时的兼容路径。Phase 1 修复后，P2 共享新的前端展示、安全 AST 校验、`DuckDbFederationSession`、等价簇实体桥接与解读时间规则豁免，不再加厚新功能。
+- **新 P3 链路**：使用 `CROSS_DATASET_COMPUTE` 与独立版本化 `CrossDataSetComputePlan`。新开关 `s2.parser.planner.cross-dataset-compute.enable` 开启且在 `/parse` 阶段产出通过校验的计划与预聚合子解析时，只执行 P3；若计划校验未通过，在 `/parse` 阶段直接退化为旧 P2（若其开关与条件满足）或普通并列子问题，**绝不在同一请求内重复解析或重复扫库执行同一批子查询**。
+- **前端与评测统一判定**：前端与 `run_eval.py` 均通过统一的联邦模式集合 `{"CROSS_DATASET_SYNTHESIS", "CROSS_DATASET_COMPUTE"}` 识别顶层综合结果，禁止在多个组件中硬编码散落的字符串分支。
 
 ### 2.3 不可破坏的业务边界
 
-1. **零侵入普通业务**：`crossDatasetCompute` 只由 `QueryPlanner` 的明确分支产生；单数据集、普通多数据集、闲聊、澄清、普通拆解都不进入新控制器。
-2. **权限不降级**：P3 的每个数据源 SQL 继续走原语义翻译、数据范围过滤和行级权限入口；不因「要下推聚合」而回退到直接执行用户或模型提供的物理 SQL。
-3. **失败不丢已有数据**：规划、某源执行、对齐合并、DuckDB、Post-SQL 任何一步失败，都不能抛异常吞掉已成功的数据源结果；按既有契约返回可展示结果并标 `PARTIAL`/警告。失败后不得自动重跑全部数据源来掩盖问题。
-4. **不制造多余模型调用**：普通路径调用次数不变；P3 的规划输出尽量一次结构化完成，Post-SQL 优先确定性编译；确有需要才做一次受控生成和一次纠偏，且必须计入预算。
-5. **结果只解读一次**：每个最终展示结果至多一个综合摘要，不能对其子表分别调用解读处理器。
-6. **先保证真值再谈速度**：无法确定对齐键、合并语义或粒度时宁可走旧路径/并列结果，也不做猜测式 JOIN 或四则运算。
+1. **零侵入普通业务**：`CrossDataSetComputePlan` 只由 `QueryPlanner` 在新开关开启且命中多数据集联合计算时产生；单数据集、普通多数据集并列、闲聊、澄清、依赖子问题均不进入新编排器。
+2. **权限不降级**：每个数据源的预聚合查询继续在 `/parse` 走既有 `ChatWorkflowEngine` → `SemanticLayerService.translate`（`@S2DataPermission`）并在执行期走 `SqlExecutor` → `SemanticLayerService.queryByReq`（`@S2DataPermission`），确保列级敏感度校验、时间范围与行级权限（RLS）在物理源库生效。
+3. **失败不丢已有数据**：`/executeDecomposed` 期间某源失败、行数超限、同源非可加键碰撞、DuckDB 执行失败时，绝不抛异常吞掉已成功的子表结果；统一退回并列多子结果并标 `PARTIAL` 与明确 `decompositionWarning`。
+4. **严控模型调用次数**：普通路径调用次数不变；P3 在 `/executeDecomposed` 阶段 **0 次源侧 Text2SQL 调用**，首批标准联合计算 **0 次 `Post-SQL` LLM 调用**（确定性编译），仅低基数残余对齐最多 1 次百 token L2 确认（带作用域缓存）与顶层 1 次流式综合解读。
+5. **结果只解读一次**：子查询全部 `skipDataInterpret=true`，仅顶层最终结果触发 1 次 `DataInterpretProcessor`。
+6. **先保真值再谈速度**：无法确认对齐键、度量归属或发生不可合并键碰撞时宁可退回并列结果，也不做猜测式 `JOIN` 或把 `AVG` / `COUNT DISTINCT` 强行二次 `SUM`。
 
 ## 3. 核心数据与执行契约
 
-### 3.1 `QueryPlan` 与计算计划
+### 3.1 `QueryPlan`、计算计划 DTO 与两段式契约
 
-在现有 `chat/api/.../QueryPlan.java` 的规划结果上增加一种**明确、可选**的计划类型（暂名 `CROSS_DATASET_COMPUTE`），不重载现有 `MULTI_STEP`，不改普通计划默认值。计算计划本体建议用版本化 DTO，放在 `headless/api` 的跨数据集模型包内，与旧 `CrossDataSetSynthesisSpec` 并存，不复用旧类硬塞 P3 字段。
+在 `chat/api/.../QueryPlan.java` 增加可选的 `PlanType.CROSS_DATASET_COMPUTE`，并在 `headless/api` 新增独立版本化 DTO `CrossDataSetComputePlan`（与 `CrossDataSetSynthesisSpec` 并存，绝不混用反序列化）。
 
-计划至少表达：
+#### 两段式接口契约（必守）
 
-| 信息 | 要求 |
+- **`/parse` 阶段**：`NL2SQLParser.parse` 同时处理 `MULTI_STEP` 与 `CROSS_DATASET_COMPUTE`。对 `CROSS_DATASET_COMPUTE`，按计划中的每个数据源步骤生成受控重写子问题并调用 `parseSubQuestions` 并发产出 `SemanticParseInfo`（含已翻译的 `querySQL`），校验每步 SQL 确实输出对齐键并具备外层按对齐键聚合结构；通过后组装标准 `ChatParseResp.subQuestionGroups`（确保前端与 `run_eval.py` 原生路由到 `/executeDecomposed`），并将 `crossDataSetComputePlan` 独立写入 `ChatParseResp` 及 `SemanticParseInfo.properties["crossDataSetComputePlan"]`。
+- **`/executeDecomposed` 阶段**：从持久化 `properties` 优先恢复 `CrossDataSetComputePlan`（若存在且版本受支持，则忽略同条记录上的旧 Spec，走 `CrossDataSetComputeOrchestrator`），并发执行已翻译好的源侧查询，不再触发任何 S2SQL 生成。
+
+#### `CrossDataSetComputePlan` 必备结构
+
+| 字段组 | 契约要求 |
 |---|---|
-| `version` | 计划格式版本，供解析持久化、升级兼容和拒绝未知版本 |
-| 原问题与分析目标 | 保存用户原话和明确的联合计算目标，不能只留重写后子问题 |
-| 数据源步骤 | 每步有稳定 step id、datasetId、子问题/语义解析关联、限定问题、使用的模型/数据集、聚合输出的业务含义 |
-| 对齐键 | 每步真实维度名/bizName、标准化逻辑键名、实体类别、值类型、可用的别名/值映射；每步 SQL 必须输出该键 |
-| 聚合输出 | 输出列 alias、度量来源、单位/展示名、聚合方式及**归一化后的合并策略** |
-| 联合操作 | 关联键配对和连接语义（保留两侧缺键时默认全外关联）；差值/比值/ROI 等表达式只能引用已声明输出 |
-| 排序/排名 | 明确排序列、方向、NULL 规则和并列处理，不把 `ROW_NUMBER`/`RANK`/`DENSE_RANK` 当同义词 |
-| 展示与溯源 | 顶层列顺序、显示名、单位、格式、关联的子结果 id |
+| `version` | 整数版本号（初版 `1`），未知版本拒绝并安全回退旧逻辑 |
+| 原问题与目标 | 保存用户原话 `originalQuestion` 与结构化计算目标，不丢失时间/筛选语义 |
+| 数据源步骤 `steps` | 稳定 `stepId`、`subQuestionId`、`tableAlias`（`t_1..t_k`）、`dataSetId`、`dataSetName`、限定子问题文本 |
+| 对齐键 `joinKeys` | 每步真实维度 `bizName` / `name`、标准化逻辑键名、`entityCategory`、值类型 |
+| 聚合输出与三级合并策略 | 输出列内部标识 `bizName`、显示名 `name`、来源指标、单位 `unit`、源侧聚合方式及**同源多键碰撞时的合并策略**（见下表） |
+| 联合算子 `joinSpec` & `projections` | 关联键配对与连接类型（默认 `FULL OUTER JOIN` + `COALESCE` 对齐键展示）；派生四则/比值/差值/转化率/ROI AST 节点仅引用已声明步骤输出列（或显式标记 `CUSTOM_EXPR` 兜底） |
+| 排序与排名 `orderBy` / `ranking` | 明确排序列、升降序、`NULLS LAST/FIRST` 及排名函数（精确区分 `ROW_NUMBER` / `RANK` / `DENSE_RANK`）与 `LIMIT` |
 
-约束：
+#### 三级度量可合并白名单（§8 裁决 3，已锁定）
 
-- 至少包含两个**不同且当前授权**的 dataSetId；每步对齐键必须在其真实数据集 Schema 白名单中，禁止把 LLM 写的模糊列名直接当键。
-- 对齐必须来自共享的实体类别/明确的可映射维度，或用户明确指定的键；无法确认的语义类别不做「看起来都有 name 列」式关联。
-- 所有度量必须归属到一个明确的数据源；跨源表达式只能出现在 Post-SQL 的计划表达式层，不能混进某数据源自己的聚合函数。
-- 每个数据源步骤的输出粒度必须是「一个对齐键一行」。允许的数据粒度/运算白名单先保守，例如：可加法汇总的度量、预聚合计数、可由分子/分母重新计算的比率；不可安全合并的聚合（如 `COUNT DISTINCT` 在归一化后合并）默认拒绝，不用最终值相加冒充正确合并。
-- 计划校验失败时保留可解释的 warning，不进入 DuckDB；对缺少可对齐键的「公司利润 vs 歌手流派」类问题继续保持拒绝而非乱连。
+| 等级 | 覆盖度量类型 | 源库预聚合输出 | 同源多 `raw_key` 归一化碰撞时的 DuckDB 处理 |
+|---|---|---|---|
+| **Tier 1：无条件可二次合并** | `SUM`、`COUNT`、`MIN`、`MAX` | 按 `raw_key` 输出 `SUM/COUNT/MIN/MAX` | 在 DuckDB 内按 `"_join_key"` 自动执行对应 `SUM`（`COUNT` 二次汇总用 `SUM`）/`MIN`/`MAX` 收敛至每键 1 行 |
+| **Tier 2：拆分子分母可二次合并** | 均值 `AVG`、比率、转化率、ROI、客单价/人均等派生比值 | 源库拆解输出可加分子 `SUM(num)` 与分母 `SUM(den)` / `COUNT(den)`（拒绝把单源算完的比率直接送入二次平均） | DuckDB 内先按 `"_join_key"` 分别 `SUM(num)`、`SUM(den)` 收敛，再在 `Post-SQL` 执行 `CAST(num AS DOUBLE PRECISION) / NULLIF(den, 0)` |
+| **Tier 3：单射放行、碰撞回退** | `COUNT(DISTINCT ...)`（如 UV/去重用户数）、分位数等非可加度量 | 源库按 `raw_key` 输出精确 `COUNT(DISTINCT ...)` | 若 L1+L2 归一化后**该源内部** `raw_key -> _join_key` 为 1:1 单射（无同源多键合并，如 `XDS-02` 的 `'HR' -> '人力资源部'`），数学真值 100% 精确，直接放行；**一旦该源内部出现 ≥2 个 `raw_key` 归并到同一 `_join_key`，严禁相加，立即回退并列展示并告警** |
+
+计划强校验规则：
+- 至少包含 2 个**不同且当前 Agent 授权**的 `dataSetId`；每步对齐键必须真实存在于该 `DataSetSchema` 维度白名单中。
+- 对齐键必须共享同一语义实体类别/时间粒度或用户显式指定的可映射维度；「公司利润 vs 歌手流派」类无共享键问题继续在门禁层判 `OUT_OF_SCOPE` 拒答。
+- 所有基础度量必须唯一归属到单一步骤的数据集，严禁在单步子问题中虚构跨库指标。
 
 ### 3.2 自治预聚合与值对齐的先后关系
 
-这是 P3 正确性的关键，必须在编码前定稿：
-
-1. **能在规划/译前确定的值映射**（精确值、Schema 值别名、大小写/空白等确定性规整）尽可能放进该数据源的 `GROUP BY` 键表达式或通过既有维度值映射完成，让数据库直接按归一化键预聚合，避免一个源内多个原始值落到同一标准键后出现两行。
-2. **必须取得结果后才能确认的残余值映射（L2）**放在源结果返回之后。此时表已按原始键预聚合；把多个原始键映射到同一 canonical key 可能导致「一个源、一个键、多行」。因此：
-   - 只有该源的聚合输出可安全再合并时，才在进入最终 JOIN 前按 canonical key 再合并一次（在 DuckDB 内用明确生成的聚合，不在 Java 里手工加总所有数值）；
-   - 合并策略需由计划携带，不能统一用 `SUM(所有数值列)`。`COUNT DISTINCT`、未加权平均等无法从已得结果无损合并的度量，应改取必要的分子/分母/去重状态，或在计划阶段判定不支持并回退；
-   - 同一原始键映射冲突、两个不同标准实体被误合、或映射不唯一时，保留未对齐并拒绝该计算，不静默挑一个。
-3. 最终每源表必须通过断言：每个 canonical `_join_key` 至多一行。多条来源之间缺键且需要展示两侧实体时，按计划使用全外关联和 `COALESCE`，不允许无提示的 `INNER JOIN` 吞数。
-4. 旧 P2 桥接复用的确定性/LLM 对齐结果也需遵守这一合并规则；不能把 P2 现存的「只归一键但未处理合并后重复」直接搬到 P3。
+1. **源库预聚合保持纯净方言兼容**：**不向源侧 S2SQL 的 `GROUP BY` 注入跨方言正则/CASE 字符串清洗或后缀剥离表达式**（防止破坏 Calcite 语义翻译、物理索引及 `validateFinalS2Sql` Schema 列校验）。各物理源库统一按其真实对齐维度 `GROUP BY raw_key` 完成过滤、RLS 与预聚合，返回行数收敛至该维度的原始去重基数（通常十余行至数百行），从根源消除源内明细级 M:N 扇出。
+2. **统一在 DuckDB 会话内完成归一化与碰撞收敛**：
+   - 源结果返回后，统一运行 `CrossDataSetEntityBridge`（L1 确定性规整 + `DimValueMaps` 双向别名 + 类别安全后缀 → L2 低基数残余确认），得到每张表 `raw_key -> canonical _join_key` 映射。
+   - 检查每张源表映射后的 canonical `_join_key` 是否唯一：
+     - 已唯一（1:1 单射）：直接建表写入参与跨源 `JOIN`；
+     - 存在同源多行落入同一 `_join_key`：若该表所有度量均属 Tier 1 / Tier 2，则在 DuckDB 内生成确定性预收敛视图/表 `GROUP BY "_join_key"` 按声明策略二次聚合；若含 Tier 3（如 `COUNT DISTINCT`）不可合并度量，拒绝联算并退回并列结果；
+     - 映射自身出现歧义冲突（同一原始值指向多个不同标准簇）时，保持未对齐或回退，绝不静默任选其一。
+3. **跨表连接前硬断言**：进入最终 `Post-SQL` 的每张源表（或二次收敛表）必须满足 `totalRows == distinct(_join_key)`（每键至多 1 行）。跨源存在缺键且需保留全量实体时默认使用 `FULL OUTER JOIN` 与 `COALESCE(t_1."_join_key", t_2."_join_key", ...)`。
+4. 旧 P2 链路在 Phase 1D 修复后同样共享「同源重复 `_join_key` 检测」保护，不再把同一源表的重复标准键裸暴露给 `JOIN`。
 
 ### 3.3 实体桥接（P2 与 P3 共用）
 
-- L1 先做确定性归一化、已有 `DimValueMaps` 双向映射、受类别约束的安全后缀规整；L2 只做低基数残余确认。绝不凭向量相似度直接判等，LLM 无把握时不映射。
-- P2-1 的三表以上场景使用等价类/簇增量合并，而非把每轮未匹配值不经确认就追加为可信锚点。只有规则、已知别名或经严格校验的 LLM 映射能合并簇；一个值存在多个候选簇时保持冲突状态，不任意合并。
-- LLM 解析返回分为 `VALID_PAIRS`、`VALID_EMPTY`、`INVALID_FORMAT`、`CALL_FAILED`；只有前两者可进缓存，失败不写 30 分钟错误缓存。缓存用结构化 key（代理、类别、左右 dataSetId、真实键名、左右值集合及必要的版本信息），不以可能含分隔符的字符串拼接。缓存仍限作用域与可失效。
-- L2 每次最多一批低基数确认，多个表不能演化成串行多次调用；高基数和超预算直接走确定性结果/回退。`PipelineTrace` 只记录必要的对齐结果和脱敏摘要，不写入未获授权的原始明细值。
+- **L1（0ms 确定性）**：空白/全半角/大小写规整、`SchemaValueMap`（`DimValueMaps`）双向字典、`DEPARTMENT` / `COMPANY` 受限安全后缀剥离（剥离后长度 `>= 2`）。
+- **L2（低基数残余确认）**：仅当残余未匹配基数 `<= s2.parser.cross-dataset.bridge-l2-max-cardinality`（默认 `50`）时触发最多一次批量 LLM 等价确认；绝不凭向量相似度直接拍板等价。
+- **3+ 表增量等价簇（修复 P2 锚点池缺陷）**：以并查集/等价簇（Equivalence Cluster）维护跨 2～3+ 表的实体归并，取代仅索引 `tables.get(0)` 的固定锚点池，确保只在 `t_2` 与 `t_3` 出现的同一实体（如 `t_2="市场部"`、`t_3="marketing"`）也能正确对齐；同一表内或跨表出现多簇冲突时保持隔离不误合。
+- **缓存状态机**：L2 解析结果严格区分 `VALID_PAIRS`、`VALID_EMPTY`、`INVALID_FORMAT`、`CALL_FAILED` 四态；**仅 `VALID_PAIRS` 与明确的 `VALID_EMPTY`（合法空 JSON `{}`）允许写入 Caffeine 30 分钟缓存**，模型超时或非 JSON 乱码绝不缓存。缓存使用结构化不可变 Key 对象（含 `agentId`、`entityCategory`、左右 `dataSetId`、真实维度 `bizName`、排序去重值列表及配置版本），淘汰分隔符字符串拼接。
 
-### 3.4 DuckDB 会话、`DuckDbSource` 与沙箱
+### 3.4 请求级 `DuckDbFederationSession` 与沙箱（§8 裁决 2，已结合 `0.10.0` 实测锁定）
 
-**现状约束**：`DuckDbSource` 当前建一个 Hikari 数据源，URL 为 `jdbc:duckdb:`；初始化会应用全局内存、临时目录、线程等参数。Hikari 池中的多个连接不能未经测试就假定共享同一个内存数据库，且该组件还可能被其他 DuckDB 加速业务使用。
+**代码与驱动实测前提**：
+- `headless/core` 中的 `DuckDbSource` 是默认关闭的全局加速池，且 `DuckDbSource.buildResult` 未处理 `Types.DECIMAL(3)` 与 `Types.TIMESTAMP_WITH_TIMEZONE(2014)`，报错后会在 `catch` 中吞掉异常静默返回 0 行。
+- 实测项目内置 `duckdb_jdbc:0.10.0`：① 每次 `DriverManager.getConnection("jdbc:duckdb:")` 均创建完全隔离的私有内存数据库，关闭连接即释放全部内存；② 原生支持 `SET lock_configuration = true`，执行后任何 `SET memory_limit` / `SET enable_external_access` 均被拒绝；③ `ps.setObject(idx, java.time.LocalDate)` 会抛 `Unsupported parameter type`；④ `SUM(BIGINT)` 返回 `HUGEINT`（`sqlType = 2000` / `BigInteger`）。
 
-**方案**：
+**定稿方案**：
+- **独立会话组件**：新增无状态的请求级会话 `DuckDbFederationSession`（实现 `AutoCloseable`），**不修改、不继承、不注入 `DuckDbSource`，严禁调用 `DuckDbSource.query/buildResult`**。P2 `CrossDataSetFederationExecutor` 与 P3 `CrossDataSetComputeOrchestrator` 共用该会话层。
+- **强制沙箱初始化与配置锁定**：会话打开 `jdbc:duckdb:` 连接后立即按顺序执行：
+  ```sql
+  SET memory_limit = '128MB';
+  SET threads = 2;
+  SET enable_external_access = false;
+  SET lock_configuration = true;
+  ```
+  任何一条执行失败立即 `conn.close()` 并抛受检异常触发优雅回退。
+- **类型保真与 `0.10.0` 参数绑定契约**：
+  - **高精度小数**：含 `BigDecimal`（或 `BigDecimal` 与整数混排且无 `Double/Float` NaN/Infinity）的列，按实际数据最大有效位数与标度动态推导 `DECIMAL(p, s)`（上限 `p <= 38`，超出或含浮点科学计数时显式退化为 `DOUBLE`），使用 `ps.setBigDecimal` 与 `ps.setNull(idx, Types.DECIMAL)` 绑定，杜绝金额精度丢失或静默置空；
+  - **日期与时间**：仅当列全量非空值均为 `java.sql.Date` / `java.time.LocalDate` 时建为 `DATE`，**绑定时统一将 `LocalDate` 转为 `java.sql.Date.valueOf(localDate)` 调用 `ps.setDate`**（规避 `0.10.0` `setObject(LocalDate)` 异常）；全量非空值为 `Timestamp` / `LocalDateTime` / `Instant` 时建为 `TIMESTAMP` 并用 `ps.setTimestamp` 绑定；普通字符串列哪怕形如日期也保持 `VARCHAR` 不擅自改型；
+  - **整数与结果集读取**：整数列建为 `BIGINT`；结果集构建 `QueryColumn` 时，除标准 JDBC 数值类型外，**必须将 `HUGEINT`（`sqlType == Types.JAVA_OBJECT` 且值为 `BigInteger` / 类型名含 `INT`）识别为 `showType = "NUMBER"`**，将 `Types.DECIMAL`、`Types.TIMESTAMP_WITH_TIMEZONE`、`LocalDate` 正常映射为 JSON 友好值，严禁吞异常返回空表。
+- **资源门禁**：入库前同时检查单表最大行数（`s2.parser.cross-dataset.max-fetch-rows`，默认 `5000`）与估算内存字节上限，并设置 Statement 查询超时；超限保留源表结果并降级告警。
 
-- P3 实现一个**请求级 DuckDB 执行会话**，推荐通过 `DuckDbSource` 新增的「新建隔离会话」能力供联邦使用，或在其同一模块提供等价的独立会话工厂，复用 JDBC 驱动、配置读取、查询封装。不得直接拿全局 `DuckDbSource.getDuckDbJdbcTemplate()` 跑请求临时表。
-- 一次联邦分析独占一个连接/数据库（实际实现需在目标 DuckDB 0.10.0 上验证连接与内存库的关系），表按请求存在，会话关闭即释放。不同请求可使用相同内部表名，但绝不能互见数据。
-- 沙箱参数在专用会话创建时最先应用并验证：内存上限、线程数、禁止外部访问、锁定配置。原审核文档声称已设置、但 P2 实际未设置的 `lock_configuration` 不等于已实现，必须先有真实驱动测试；若锁定能力不成立，不能声称沙箱已锁定，也不能默默删除该安全要求。配置错误应使该会话创建失败并走回退。
-- 不修改默认全局 DuckDB 加速池的 memory、线程、配置锁定行为；确需共用配置时只读取公共默认值，不能写入全局状态。
-- 使用参数化/受控标识符写入内存表，不拼用户值。表名和列名必须双引号转义，来源表和请求步骤一一对应。一次写入完成前不对外提供半成品，异常时只删除会话本身。
-- 类型保真放在公共内存表写入组件：
-  - `BigDecimal` 和混有整数的小数列按实际数据动态选择受支持的精度与标度，不固定 `DECIMAL(38,10)`，溢出不静默截断/置空；
-  - 只有明确时间类型且全部非空值可无损转换时才用 `DATE`/`TIMESTAMP`，日期字符串不可自动改型；
-  - 小数精度、整数、浮点、空值、日期/时间及无法转换的混合列各有确定策略与参数绑定，不允许建表类型和绑定类型不一致。
-- 行数/内存/超时门禁：限制在各数据源预聚合结果进入内存表前及结果集消费时；不得只查数据库层面总行数而放过实际拉回 JVM 的字节量。超限保留已经成功的可展示结果并告警。
+### 3.5 SQL AST 白名单校验与两档 `Post-SQL` 生成（§8 裁决 4，已锁定）
 
-### 3.5 SQL 校验与 Post-SQL
+- **作用域感知的 AST 表与表函数白名单**：
+  - 保留 `ReadOnlySqlValidator.validate(sql, "postgresql")`（基于 Druid `1.2.24`）做通用只读语句级预检（不改动其公共语义），并在联算模块新增基于 `JSqlParser 4.9` 的专用 `FederatedSqlAstValidator`。
+  - **必须自定义 `SelectVisitor` / `FromItemVisitor` 递归遍历作用域**，维护当前查询块可见的 `WithItem`（CTE）名称栈，只允许引用本次会话实际加载的源表别名（`t_1..t_k`）及当前作用域内已定义的 CTE。
+  - **封堵 `TablesNamesFinder` 表值函数盲区**：实测 `JSqlParser 4.9` 的 `TablesNamesFinder.findTables` 对 `FROM duckdb_tables()`、`FROM pragma_database_list()`、`FROM read_parquet(...)` 等 `TableFunction` 返回空列表 `[]`！专用校验器必须显式覆盖 `visit(TableFunction)` **默认一律拒绝所有表值函数**，并校验所有 `Table` 节点的 `schemaName == null && database == null`（拦截 `pg_catalog.*`、`information_schema.*`）；正确支持引号标识符、逗号连接 `FROM t_1, secret`、子查询嵌套、`EXTRACT(YEAR FROM col)`、`SUBSTRING(col FROM 1 FOR 3)`、`TRIM('x' FROM col)`、`IS DISTINCT FROM` 与 `::DOUBLE PRECISION`。
+  - AST 解析失败、命中未知 `FromItem` 子类或未授权表源时**直接拒绝并回退**，绝不退回正则放行；`EXPLAIN` 与实际执行必须使用校验后的**同一条 SQL 字符串**，校验后禁止二次改写。
+- **两档 `Post-SQL` 生成（§8 裁决 4）**：
+  1. **第一档：确定性模板/AST 编译器（首批标准场景 100% 覆盖，0 LLM 调用）**——覆盖 2～3 表 `FULL OUTER / LEFT / INNER JOIN`、`COALESCE` 对齐键展示、四则运算、差值、比值、转化率、ROI（统一生成 `CAST(num AS DOUBLE PRECISION) / NULLIF(CAST(den AS DOUBLE PRECISION), 0)` 防整数截断与除零）、多列 `ORDER BY ... NULLS LAST`、`ROW_NUMBER / RANK / DENSE_RANK` 排名及 `LIMIT`。
+  2. **第二档：受控 LLM 生成兜底**——仅当计划显式标记第一档无法表达的 `CUSTOM_EXPR`（或旧 P2 路径）时触发；输入严格限制为已加载表结构与计划列，经 `FederatedSqlAstValidator` + `EXPLAIN` 校验，最多允许 **1 次**带精确报错的纠偏重试，耗时计入总预算，失败即降级并列结果。
+- **输出列键值强一致契约**：构造顶层 `QueryColumn` 时（显示名 `name`、内部标识 `bizName`、单位 `unit`、`showType`），`queryResults` 每行 `Map<String, Object>` 的 key **必须严格等于 `QueryColumn.bizName`**（即序列化后的前端 `column.nameEn`），同时满足前端表格渲染、CSV 导出（`item[column.nameEn]`）与后端 `DataInterpretHelper.findAllNullMetricColumns`（`row.get(column.getBizName())`）的一致取值。
 
-- 联算 SQL 的**表白名单**改为作用域感知的 AST 关系提取：只接受计划声明并实际加载的来源表、查询自身在对应作用域定义的 CTE。正确处理引号标识符、别名、嵌套查询、逗号表源、集合运算和 `EXTRACT(... FROM ...)`、`TRIM(... FROM ...)`、`IS DISTINCT FROM` 等表达式，不再用全局正则把 `FROM` 当表源。
-- AST 解析失败、出现未声明表或无法确定引用的表值函数时**拒绝并回退**；不要退回宽松正则继续执行。校验使用 JSqlParser 等已经存在的解析能力时，也必须自己处理 CTE 作用域，不能把整棵 AST 里所有名字塞进白名单。
-- 不改 `ReadOnlySqlValidator` 的公共语义。它继续做通用只读预检；联算专用校验器新增在联算模块，并在 `EXPLAIN` 和实际执行前验证**同一条字符串**，校验后不再对其进行第二次改写。
-- Post-SQL 的生成分两档：
-  1. **优先模板/编译器**：连接、COALESCE、远离零除法的比率、差值、ROI、排序和排名等由计划中的显式节点编译成 SQL，稳定、可测试、零额外 LLM 调用；
-  2. 只有计划表达无法被第一档覆盖时，才走受控生成器，输入只能是已声明的表、列、单位和计算目标。继续做 AST 校验与最多一次基于精确错误的纠正，次数和耗时计入性能预算；不靠不断重试碰对。
-- 数值契约：比率/平均类避免 PostgreSQL/DuckDB 整数除法；分母为 0 或空时显式 NULL/按约定处理，不用任意的极大值假装结果；金额/比率保留需要的精度，不用展示层四舍五入掩盖中间计算错误。输出格式与 `QueryResult` 的列元数据、文本结果一致。
+### 3.6 顶层结果、解读规则兼容、流式闭环与多轮改写
 
-### 3.6 顶层结果、流式解读与上下文
-
-- 成功主结果使用 `queryMode = CROSS_DATASET_COMPUTE`，其 `relatedResults` 挂原始子表用于溯源；子表中的 `skipDataInterpret` 只影响子结果，不能阻止顶层唯一一次解读。结果保存后刷新/回放须保持同一表格与解读。
-- 复用已有 `DataInterpretProcessor` 的流式缓存、`interpretStreaming` 标志与 `getExecuteSummary` 轮询方式，不另起一套互相竞争的摘要服务：
-  1. 联邦结果表先形成并返回，首屏展示不等待长解读；
-  2. 仅对最终顶层结果启动一次综合解读，按 queryId（必要时加结果指纹/版本）幂等防重；失败/超时保留确定性表格和明确状态；
-  3. 轮询快照只增量更新摘要状态，不覆盖已经展示的列、行、来源、状态；
-  4. 完成结果落盘，刷新可恢复；并发轮询、失败重试/降级不能产生第二份总结。
-- P2 旧链路保持同步最终解读即可接同一展示组件；不为了统一而强行把 P2 也改成新异步器。
-- 多轮上下文不可直接把只有查询语句和说明的合成 `SemanticParseInfo` 当普通单表上下文写回。P3 需要等计划、结果和最终解读状态稳定后，保存一份可解释的联邦结果摘要/上下文（含原始问题、来源数据集、联合求和或计算语义）；失败或过期摘要不得覆盖上一份可用上下文。该项以追问回归通过为前提，不作为表格正确性验收的前置条件。
+- **顶层结果结构**：成功主结果设置 `queryMode = "CROSS_DATASET_COMPUTE"`，`relatedResults` 挂载各数据源原始 `QueryResult` 供折叠溯源；保留 `RequirementOutcome`、`overallStatus` 与实体对齐说明摘要。
+- **解读规则层联邦适配（修复时间条件误判 `MISMATCH`）**：
+  - 修改 `DataInterpretHelper.detectMissingTimeFilterHint`：当 `response.queryMode` 属于联邦模式（`CROSS_DATASET_SYNTHESIS` 或 `CROSS_DATASET_COMPUTE`）时，联合检查顶层 `Post-SQL` **以及 `response.relatedResults[*].querySql`（各源实际执行的物理 SQL）**；只要源侧 SQL 已包含对应年份/时间 `WHERE` 条件，不得误报「缺少时间 WHERE」的 `CRITICAL ... STATUS: MISMATCH` 提示（防止前端 `ExecuteItem` 将正确的联算主表折叠隐藏）。
+  - `DataInterpretProcessor` 对联邦模式结果跳过单数据集 `ExecutionFeedbackCorrector.tryCorrectOnMismatch`。
+- **顶层单次流式解读闭环**：
+  1. 复用 `DataInterpretProcessor` 的 `STREAM_CACHE`、`interpretStreaming = true` 与 `/api/chat/query/getExecuteSummary` 接口，不另建第二套摘要服务；P2 旧路径保持同步解读不变，P3 顶层结果开启 `streamingResult = true`，主表落库后立即返回首屏。
+  2. **修复后端落盘门闩与缓存驱逐竞态**：`executeSubQuestionGroups` 在调用 `saveQueryResult(saveReq, synthesized)` 时，必须在 `finally` 中调用 `DataInterpretProcessor.markQuerySaved(queryId)` 唤醒 `savedLatch`（消除 5 秒空等）；同时修改 `DataInterpretProcessor.getStreamingSnapshot(queryId)`——当流已完成但后台 `persistStreamingOutcome` **尚未写完数据库前，严禁在轮询读取时抢先从 `STREAM_CACHE` 移除状态**，统一由持久化完成点（或无需持久化分支 / TTL 过期）标记并清理，彻底消除轮询/刷新读回空摘要的窗口期。
+  3. **补齐前端拆解流式轮询**：将 `ChatItem/index.tsx` 单表 `onExecute` 中的 `getExecuteSummary` 轮询提取为公共函数 `startSummaryPolling(baseData, queryId)`，在 `executeDecomposed` 返回 `interpretStreaming === true` 时同样启动轮询；增量快照只更新 `textSummary`、`interpretStatus`、`interpretRelevance`、`interpretWarning`、`interpretStreaming` 五个字段，绝不覆盖已渲染的 `queryColumns`、`queryResults`、`relatedResults`、`requirementOutcomes`。
+- **多轮追问改写兼容（对齐真实源码机制）**：
+  - 源码核查确认：`NL2SQLParser.doRewriteMultiTurnIfNeeded` 读取的是 `getHistoryQueries(chatId, 1)`（即 `s2_chat_query` + `s2_chat_parse` 的 `lastQuery.getParseInfos().get(0)`），**并不读取 `ChatContextService`**；而 `ChatContext` 仅供单表规则态继承使用。
+  - 因此：**禁止向 `ChatContext` 写入 `dataSetId == null` 的合成 `SemanticParseInfo`**；在 `NL2SQLParser.doRewriteMultiTurnIfNeeded` 中识别上一轮 `lastQuery.getQueryResult().getQueryMode()` 属于联邦模式时，改用上一轮原始跨库问题文本 + `lastQuery.getParseInfos()` 中全部参与子问题的 `dataSetIds` 联合映射 Schema 与子查询摘要构造改写 Prompt，防止追问「只看市场部和销售部」时丢失第二个数据集。
 
 ## 4. 分阶段实施任务
 
-各阶段单独提交、单独验收。Phase 1 的几个组件可按顺序独立落地；Phase 2 以后必须在前一阶段的可复用接口稳定后进行。任何阶段都不得修改与任务无关的模块；第 1.3 节明确不做的事项也不因实现方便而纳入。
+各阶段单独提交、单独验收。Phase 1 各子项可独立提交；Phase 2～6 须在前序阶段契约通过单测后推进。
 
 ### Phase 0：基线、开关与特征化测试（0.5～1 个工作日）
 
-**目标**：确认「改之前哪里是正常的」，避免后续把旧问题或已有的无关改动误算成自己的回归。
+**目标**：在最新 `HEAD (c5302d55f)` 固化现状回归与计时探针。
 
-1. 在 `0d25fc0a1` 记录源码状态；构建并运行 `chat/server`、`headless/chat`、`common` 相关既有测试，以及 Chat SDK 的 ChatItem/DecompositionResults 测试。文档中 P2 的 176 项结果只是历史记录，不能代替这次基线。
-2. 为以下现有行为补特征化用例（只描述现状，不在本阶段改行为）：
-   - 无跨库 Spec 时普通单数据集、普通拆解、拒答和依赖子问题不进入合成代码；
-   - 合成失败仍并列展示并带 `PARTIAL` 警告；
-   - 原 `crossDatasetSynthesisSpec` 持久化与 `executeDecomposed` 恢复；
-   - 普通 `getExecuteSummary` 轮询和综合结果的刷新回放；
-   - `/chat/query/export` 对普通结果的行为，以及当前跨库结果被禁止导出的边界。
-3. 建立性能采样口径：分记 `parseStart → 计划完成`、各数据源墙钟（串并行分开）、对齐、写入 DuckDB、EXPLAIN、执行 Post-SQL、表就绪、摘要首段/完成。先测量现有 P2 在 2 数据集场景的实际时间，再决定 P3 的预算拆项；不要用计划中的未经验证估算替代。
-4. 确认新开关的命名和配置注册方式。建议新增 `s2.parser.planner.cross-dataset-compute.enable`，在实现 Phase 2 时注册并**初始默认关闭**；P2 已有 `s2.parser.planner.cross-dataset-synthesis.enable` 不改名。P3 不再使用 `s2.parser.cross-dataset.execution-mode` 选择引擎。
+1. 运行并记录 `common`、`headless/core`、`headless/chat`、`headless/server`、`chat/server`、前端 `chat-sdk`（`ChatItem` / `DecompositionResults` / `ExecuteItem`）及 `evaluation/agent_eval/test_agent_eval.py` 现有测试结果。
+2. 补齐特征化回归测试（锁定现状不退化）：
+   - 无跨库计划时普通单数据集、普通并列拆解、拒答、澄清、依赖子问题完全不触发联邦组件；
+   - 联邦失败时退回并列子结果并标 `PARTIAL` 警告；
+   - 旧 `crossDataSetSynthesisSpec` 两段式 `/parse` → `/executeDecomposed` 持久化恢复；
+   - 单表 `getExecuteSummary` 流式轮询及普通查询 Excel/CSV 导出行为。
+3. 建立分段耗时埋点口径：`parseTotalMs`（含规划与源侧预聚合 S2SQL 翻译）、各数据源物理执行耗时（并行墙钟 vs 单源耗时）、`entityBridgeMs`、`duckDbLoadAndReaggMs`、`postSqlCompileOrGenMs`、`postSqlExecMs`、`tableReadyMs`、`interpretFirstTokenMs`、`interpretCompleteMs`。
+4. 明确开关约定：Phase 2 注册 `s2.parser.planner.cross-dataset-compute.enable`（**初始默认 `"false"`**）；P2 既有 `s2.parser.planner.cross-dataset-synthesis.enable` 保持原名兼容。
 
-**退出条件**：基线结果和失败例外有记录；普通路径有可重复的回归命令；性能基线与数据源/模型环境一并记录，不能只留一个数字。
+**退出条件**：基线全绿记录可复现；普通路径回归集与分段计时埋点就绪。
 
-### Phase 1：P2 正确性修复与公共底座（3～5 个工作日，可拆成多个提交）
+### Phase 1：P2 正确性修复与 P2/P3 公共底座（3～5 个工作日，拆分为独立提交）
 
-#### 1A. 联邦结果展示先做成通用能力
+#### 1A. 通用联邦结果展示、历史回放修复与解读时间规则适配
 
-涉及前端 [ChatItem/index.tsx](../../webapp/packages/chat-sdk/src/components/ChatItem/index.tsx)、[DecompositionResults.tsx](../../webapp/packages/chat-sdk/src/components/ChatItem/DecompositionResults.tsx) 及新增的联邦结果组件/测试。
+涉及前端 [ChatItem/index.tsx](../../webapp/packages/chat-sdk/src/components/ChatItem/index.tsx)、[DecompositionResults.tsx](../../webapp/packages/chat-sdk/src/components/ChatItem/DecompositionResults.tsx)（及纯 TS 协议辅助模块）与后端 [DataInterpretHelper.java](../../chat/server/src/main/java/com/tencent/supersonic/chat/server/processor/execute/DataInterpretHelper.java)。
 
-- 建立公共判定：只有最终顶层结果且属于联邦分析模式时才进入「主结果 + 折叠溯源」视图。先支持旧 `CROSS_DATASET_SYNTHESIS`，并为将来的 `CROSS_DATASET_COMPUTE` 留出同一接口，不复制两套页面。
-- 顶层区域展示根结果的表格/图表、业务列名、解读及实际完成状态；保留 `RequirementOutcome`、`overallStatus`、`decompositionWarning`，不能无脑改写为成功。子结果放入明确标为原始数据来源的折叠区，并可展开既有 `ExecuteItem`。
-- 不改变普通拆解组件对无根的独立子问题、依赖广播、部分失败和重试展示；不把 `subQuestionId == null` 的节点直接塞进以数字 id 为键的通用结果 Map。
-- CSV 只针对当前根结果数据导出；Excel 先维持禁止。后端 `exportQueryExcel(queryId, parseId)` 目前按解析重跑，尚无证据能重建合成计划，先不因前端识别出模式就放开，待独立验证服务端可按已保存结果导出后再开放。
-- 历史旧合成消息若没有能识别的新模式信息仍按原样正常显示，不批量重写数据；旧有主表截图/文本导出不回归。
-- 测试：新旧模式顶层根、无根普通拆解、带 outcome 的部分完成、失败降级、CSV 只含根列、Excel 仍被拦截、折叠展开、摘要从空到流式再到完成的更新。
+- **抽出零 UI 依赖的纯 TS 协议模块**（如 `federationResultUtils.ts`，对齐 `webapp-refactor-plan.md` v3.1）：统一维护 `isFederatedQueryMode(mode)`（同时覆盖 `CROSS_DATASET_SYNTHESIS` 与 `CROSS_DATASET_COMPUTE`）、主表与折叠溯源子表提取、流式摘要快照增量合并、根表 CSV 导出列提取逻辑，供当前 `chat-sdk` 修复和后续 P6 新 `chat-ui` 直接复用同一契约。
+- **前端联邦主视图**：当顶层 `data` 命中联邦模式且 `queryState === 'SUCCESS'` 时，主区域直接渲染顶层综合结果的表格/图表、业务列名、单位、总结读以及 `RequirementOutcome` / `decompositionWarning`，下方以默认折叠的「数据来源明细」面板渲染 `relatedResults`（展开复用 `ExecuteItem`）；绝不掉入只收集 `subQuestionId != null` 的 `DecompositionResults` 普通列表。普通无根拆解、部分失败降级展示保持不变。
+- **修复历史回放 `queryId` 丢失**：`initChatItem` 对含 `relatedResults` 的消息会将 `parseInfo` 置为 `undefined`；联邦主视图渲染 `<ExecuteItem>`、`<SimilarQuestionItem>` 及底部 `<Tools>` 时，必须统一传入 `effectiveQueryId`（`parseInfo?.queryId || data?.queryId || questionId`）与 `data?.queryMode || parseInfo?.queryMode`，保证刷新后图表切换、点赞反馈与重跑正常。
+- **导出门禁**：联邦模式下放行顶层主表 CSV 前端直出（仅导出顶层根表列与行，不含折叠子表）；Excel 导出（`/api/chat/query/export/{queryId}` 因服务端按单 `parseId` 重跑无法重建联邦结果）继续明确提示暂不支持。
+- **后端解读时间规则修复**：按 3.6 节修复 `DataInterpretHelper.detectMissingTimeFilterHint`（联合检查 `relatedResults[*].querySql`）并在 `DataInterpretProcessor` 中对联邦模式跳过单表 `ExecutionFeedbackCorrector`，消除带年份/相对时间跨库题被误标 `MISMATCH` 隐藏主表的缺陷。
+- **测试**：新旧联邦模式顶层渲染、历史消息 `initChatItem` 回放 `queryId` 完整、无根普通拆解不回归、带年份跨库题不被标 `MISMATCH`、CSV 仅含根表列、Excel 友好拦截、流式摘要中间态到完成态过渡。
 
-#### 1B. 停放 PG CTE 下推并修正配置语义
+#### 1B. 停用 PG CTE 下推并收敛系统设置选项
 
-- 针对 [ParserConfig.java](../../headless/chat/src/main/java/com/tencent/supersonic/headless/chat/parser/ParserConfig.java) 和 `CrossDataSetFederationExecutor` 的路径选择：默认 `AUTO` 的现状就是 DuckDB，保留这个低成本路径；不再把 PG CTE 当作 P2/P3 的可选执行引擎。
-- 对仍配置 `PG_CTE_PUSHDOWN` 的升级环境给一次性兼容处理：不再执行 `executeViaPostgresCte`，按受控告警回到请求级 DuckDB（P2 若可用）或并列结果。更新参数说明、抓取日志和兼容测试，禁止悄悄二次扫库。
-- 不实施原建议中的 PG 下推重试、子查询 LIMIT 去除、额外禁词扫描等补丁；这些不能修复语义差异，只会让错误路径更复杂。
-- 测试：每一种 execution-mode 都不形成 PG CTE 执行；旧的 P2 合成结果在 DuckDB 路径仍取到真值；配置加载不会因旧值报错而阻断其他查询。
+- 在 `CrossDataSetFederationExecutor` 中移除 `executeViaPostgresCte` 执行分支；对历史已持久化 `s2.parser.cross-dataset.execution-mode = PG_CTE_PUSHDOWN` 的环境打印一次受控降级日志并统一走请求级 DuckDB 会话，彻底杜绝物理库二次扫表。
+- 在 [ParserConfig.java](../../headless/chat/src/main/java/com/tencent/supersonic/headless/chat/parser/ParserConfig.java) 中更新 `CROSS_DATASET_EXECUTION_MODE` 参数描述，并从下拉 `candidateValues` 中移除 `PG_CTE_PUSHDOWN`，防止管理后台继续勾选已停用项。
+- **测试**：显式传入 `AUTO` / `DUCKDB_MEMORY` / 历史遗留 `"PG_CTE_PUSHDOWN"` 均只走 DuckDB 会话且 0 次调用 `DatabaseService.executeSql` 二次下推。
 
-#### 1C. 公共 DuckDB 会话、内存表类型与 SQL 校验
+#### 1C. `DuckDbFederationSession`、类型保真与 `FederatedSqlAstValidator`
 
-- 按 3.4 节提供请求级 DuckDB 会话/内存表写入层，P2 旧执行器改用该层，不再维护自己的 `DriverManager` 私有连接、类型判断和关闭逻辑。P3 后续只依赖这层，不再复制一份。
-- 在接入前做最小驱动验证：隔离会话是否只属于此次请求、`lock_configuration` 是否真的生效、错误配置能否在连接创建阶段被发现。若用内存表写入后再切换参数，不得把未验证的配置锁定写在注释里当作完成。
-- 按 3.4 节实现动态小数精度和时间类型、参数绑定、NULL 和不可转换混合列的策略。旧行为 `DOUBLE`/`VARCHAR` 只作为明确的安全退化结果，不能加总/比较出静默错误值。
-- 新增联算专用 AST 表白名单校验器，按 3.5 节替代 `CrossDataSetSqlGenerator` 的两个敏感正则。现有 `FORBIDDEN_FUNCTION_PATTERN`/`ReadOnlySqlValidator` 可继续作为辅助预检，但不得用 `EXTRACT(... FROM ...)` 合法语法误杀换来的宽松表源校验。
-- 测试至少包括：`EXTRACT(YEAR FROM col)`、`SUBSTRING(col FROM 1 FOR 3)`、`TRIM('x' FROM col)`、`IS DISTINCT FROM` 的合法 SQL；`FROM t_1, secret_table`、隐藏在同名 CTE 作用域、带引号/嵌套/子查询中的未授权表被拒绝；受控 CTE、子查询、正常别名、逗号合法来源被允许；`read_csv` 等外部访问在配置和 SQL 两层都失败；会话结束后内存表不存在且另请求同表名互不可见；高精度小数和日期/时间真值保真，混合值不被置空。
-- 测试用真实 DuckDB 执行时验证 `EXPLAIN` 与实际执行一致，不只用 mock 断言调用了校验函数。不得将 `lock_configuration` 尚未存在的现状算作已有测试通过。
+- 按 3.4 节实现独立 `DuckDbFederationSession`（含 `memory_limit`、`threads`、`enable_external_access = false`、**`lock_configuration = true`**、动态 `DECIMAL(p,s)`、`LocalDate -> java.sql.Date` 参数绑定、`TIMESTAMP`、`HUGEINT` `showType="NUMBER"` 映射及行数/字节/超时门禁），将 P2 `CrossDataSetFederationExecutor` 切换至该会话层。
+- 按 3.5 节实现基于 `JSqlParser 4.9` 作用域遍历的 `FederatedSqlAstValidator`，替换 `CrossDataSetSqlGenerator` 中的 `CTE_ALIAS_PATTERN` 与 `TABLE_REF_PATTERN` 正则。
+- **测试（全部基于真实 DuckDB 0.10.0 驱动）**：
+  - `lock_configuration = true` 生效后篡改 `memory_limit` / `enable_external_access` 报错、`read_csv_auto` 在 SQL 校验与引擎双层拦截、并发双会话同名表 `t_1` 互不可见；
+  - `BigDecimal` 精确小数计算不退化为浮点误差、`java.time.LocalDate` 与 `java.sql.Date` 批量写入及 `DATE_TRUNC` / `EXTRACT` 正常、`SUM(BIGINT)` 产出的 `HUGEINT` 列 `showType` 为 `"NUMBER"`、混合脏字符串列安全退化为 `VARCHAR` 不静默置空；
+  - AST 放行 `EXTRACT(YEAR FROM col)`、`SUBSTRING(col FROM 1 FOR 3)`、`TRIM('x' FROM col)`、`IS DISTINCT FROM`、`::DOUBLE PRECISION`、合法局部 CTE；精准拒绝 `FROM t_1, secret_table`、`FROM duckdb_tables()`、`FROM pragma_database_list()`、`FROM pg_catalog.pg_tables`、子查询遮蔽越权表及非只读语句。
 
-#### 1D. 粒度与实体对齐的局部修正
+#### 1D. 粒度 AST 校验与实体桥接等价簇修正
 
-- [CrossDataSetGrainValidator](../../chat/server/src/main/java/com/tencent/supersonic/chat/server/executor/cross/CrossDataSetGrainValidator.java) 的误匹配/漏报修复改为查询块 AST 判断：多行基表在与其他多行来源连接前是否已按 `_join_key` 收敛；检查 `GROUP BY` 真包含对齐键，不把 `t_1_agg` 当 `t_1`，不因无关 CTE 放行。继续只影响风险提示，不自动改写用户 SQL，不碰单数据集多事实分治。
-- 实体桥接按 3.3 节做增量等价簇与严格状态缓存；先新增「一个实体只在后两张表出现」和三表缺锚点用例，再替换现有仅 `tables.get(0)` 的索引。失败结果不写入缓存；进程内缓存清空/隔离测试可重复。
-- 对「归一化后同源重复 key」增加一个当前 P2 也可暴露的回归测试，按 3.2 节决定是安全再聚合、预先在源 SQL 规整，还是明确拒绝；不能留下同时存在两行 canonical key 的表给 JOIN。
+- 将 [CrossDataSetGrainValidator](../../chat/server/src/main/java/com/tencent/supersonic/chat/server/executor/cross/CrossDataSetGrainValidator.java) 改为基于 JSqlParser 查询块 AST 检查：多行基表 `t_k` 在与其他表 `JOIN` 前，是否已在单表 CTE / 派生子查询内对 `"_join_key"` 完成 `GROUP BY` 收敛（消除 `"t_1"` 子串误匹配 `"t_1_agg"` 及主查询裸连后外层 `GROUP BY` 的漏报）。
+- 按 3.3 节升级 [CrossDataSetEntityBridge](../../chat/server/src/main/java/com/tencent/supersonic/chat/server/executor/cross/CrossDataSetEntityBridge.java)：改为 3+ 表并查集/等价簇增量对齐 + 四态解析结果（失败/乱码不入缓存）+ 结构化 Cache Key。
+- 增加「同源多原始键归一化后碰撞」的检测与回归测试（P2 路径对安全可加列收敛或明确告警拒绝，不留重复 `_join_key` 裸 `JOIN`）。
 
-**Phase 1 退出条件**：P2 的已知正确性/展示缺陷有回归覆盖；普通查询、普通拆解、普通生成/导出测试无行为差异；公共层接口足以让 P3 在不改旧执行器的前提下调用；没有可触发的 PG CTE 二次查询；Update/Delete/DDL/任意外部表被 `EXPLAIN` 前拒绝。
+**Phase 1 退出条件**：P2 所有已知展示、时间规则误杀、表函数漏检、精度退化、3+ 表对齐与粒度漏报缺陷全部修复且单测全绿；普通查询零行为差异。
 
-### Phase 2：`CROSS_DATASET_COMPUTE` 计划与校验（3～4 个工作日）
+### Phase 2：`CROSS_DATASET_COMPUTE` 计划契约与 `/parse` 阶段预聚合生成（3～4 个工作日）
 
-**目标**：先形成「不执行也能证明它要算什么」的计划，避免先写一套 SQL 再靠结果补救。
+**目标**：在 `/parse` 阶段一次性产出经过 Schema 白名单与聚合结构验证的 `CrossDataSetComputePlan` 及各源预聚合 `SemanticParseInfo`。
 
-1. **规划入口**：在 `QueryPlanner` 已授权候选和覆盖判断之后，增加只对新开关生效的跨库计算判定。判定不只看关键词或两个数据集都有 `department`：要确认至少有两个授权候选、各自存在可对齐键语义、各源能提供目标度量/维度、用户问题要求聚合后的联合计算，而不是普通并列查询。
-2. **结构化产出**：规划输出按 3.1 节生成 DTO。数据源步骤绑定明确 datasetId 和其真实键/度量，联合操作引用这些稳定 id。计划应保存原问题、每步重写子问题与目标，不能靠下游再次猜测“哪张表是利润、哪张表是播放量”。不能解析成合法有限结构就回退，不把自由文本当计划继续执行。
-3. **计划校验器**：检查授权、键真实存在且类型/类别可对齐、原问题各数据集角色无漏/无多、度量归属正确、每个源输出按 key 聚合、支持的计算/合并策略、排名规则完整、输出 id 不重复、未知版本/未知算子拒绝。特别覆盖：无共享键拒连、同 key 名义但实体类别冲突、跨源冒名指标、同源两度量误当跨库、`COUNT DISTINCT` 不可合并、授权范围外数据集。
-4. **传递**：计划随解析结果经现有接口进入 `executeDecomposed`；与 P2 旧 Spec 分开存放，不得让反序列化把两种计划混为一谈。若放进 `properties`，必须做版本、大小、来源可信和失败忽略策略；历史旧记录仍可解析。为此加真实两段式 parse→executeDecomposed 回归，而不只测内存中的 `ChatParseResp`。
-5. **开关/优先级**：新开关初始关闭。开关开启且有合法计划才进入 P3；无计划、低置信、未知模式仍按普通结果或旧 P2。规划崩溃不得破坏原有候选，并记录可诊断原因。
-6. **测试**：纯计划单测对上述正反例；保留原有 `QueryPlannerTest` 中普通意图、澄清、拒答、拆解数量/顺序断言；对 P2 旧合成计划不加新必填字段，旧 JSON fixture 不用迁移。
+1. **规划门禁与结构化产出**：在 `QueryPlanner` 已授权高分候选（`>= 2` 个不同数据集）与可对齐维度门禁通过后，仅当 `s2.parser.planner.cross-dataset-compute.enable=true` 且问题需要跨库聚合联算（对比/差值/比值/转化率/ROI/联合排名）时产出 `CrossDataSetComputePlan (version=1)`。普通并列提问（「分别查询 A 和 B」）保持原有 `MULTI_STEP` 并列拆解。
+2. **独立计划校验器 `CrossDataSetComputePlanValidator`**：校验数据集授权、真实对齐键存在于对应 `DataSetSchema`、实体类别一致、度量归属不跨库冒名、Tier 1/2/3 合并策略合法（均值/比率类必须拆为可加分子/分母步骤输出，不得直接请求二次平均）、联合表达式仅引用已声明列、排序/排名参数完整、未知版本/算子拒绝。
+3. **`/parse` 阶段同步生成并校验各源预聚合 SQL**：在 `NL2SQLParser` 中将计划步骤转为带明确对齐键分组要求的子问题，复用 `parseSubQuestions` 并发完成 S2SQL 生成、语义修正与 `@S2DataPermission` 物理 SQL 翻译；对产出的每条源 SQL 做只读与结构校验（投影必含对齐键，且具备按对齐键收敛的分组聚合结构）。任一步骤不满足结构要求时，在 `/parse` 阶段即安全退化为旧 P2 或普通并列 `SubQuestionGroups`。
+4. **两段式持久化与恢复**：在 `ChatParseResp` 与 `SemanticParseInfo.properties["crossDataSetComputePlan"]` 独立保存版本化计划（与 `crossDataSetSynthesisSpec` 互不覆盖），并在 `ChatQueryServiceImpl.executeDecomposed` 中按优先级恢复。
+5. **测试**：计划校验正反例单测（无共享键拒连、越权数据集、跨库冒名指标、Tier 2 拆分子分母、Tier 3 `COUNT DISTINCT` 标记、普通并列不误触）、真实 `/parse` → `/executeDecomposed` 两段式序列化恢复测试、`QueryPlannerTest` 全量既有回归。
 
-**退出条件**：任何进入下一阶段的计划都经过独立校验器；没有任何失败计划以空 steps 或宽松文本进入执行；原来能正常回答的问题仍走原 PlanType。
+**退出条件**：所有进入 `executeDecomposed` 的 P3 请求均已具备合法的 `CrossDataSetComputePlan` 和已翻译的源侧预聚合 SQL；开关关闭时 100% 走原路径。
 
-### Phase 3：各数据源自治预聚合与并行执行（5～7 个工作日）
+### Phase 3：数据源有界并发执行与 DuckDB 二次收敛（4～6 个工作日）
 
-**目标**：把「不能跨库扇出」落实到各数据源内部，把最终进入 DuckDB 的数据从原始明细改成按对齐键收敛的小结果表。
+**目标**：在 `/executeDecomposed` 中由独立编排器高效拿回各源按键收敛结果，并在进入跨表 `JOIN` 前完成实体对齐与同源键唯一化。
 
-1. **生成源侧语义查询**：每个计划步骤复用既有语义解析/翻译能力产生该数据集自己的 S2SQL→物理 SQL。要求查询的最终投影明确包含对齐键（用计划指定输出名）和度量，按该键及确保粒度的必要维度 `GROUP BY`；外部筛选/时间条件、用户可见权限与 RLS 必须在源库查询阶段生效，不能先拉回超范围数据再靠 DuckDB 二次过滤补救，也不能绕过现有 `S2DataPermissionAspect`/执行链。
-2. **保留聚合语义**：对简单 SUM/COUNT 等确定可合并输出直接按 key 汇总；对比率、平均或派生指标，按计划需要的分子/分母/权重产生可合并状态，不先把一个最终平均值送入 DuckDB 再二次平均。不能生成安全合并表达式的计划在此校验阶段早退，而不是输出看似计算成功的错值。
-3. **结构校验**：生成的每个源 SQL 必须是只读查询且输出键已在查询中；检查最终 SQL 确实存在对应分组和外层聚合，不期待 DB 会自动遵守文本提示。对 LLM 自由写出的 SQL 再做当前执行层已有的语义/Schema 校验；不要为新链路绕过老链路已有的保护。
-4. **执行编排**：由独立的 `CrossDataSetComputeOrchestrator`（或同职责的新服务）负责，不把数百行逻辑继续塞进 `ChatQueryServiceImpl`。以现有 `s2.parser.subquestion.max-concurrency` 等配置为上限并发启动数据源；各源有独立超时、取消和异常收敛，单个失败不抛掉其他成功返回。
-5. **结果校验**：列集/顺序与计划匹配、键列存在、键值合理、行数与字节限制；原始结果保留用于溯源，规范键后的结果必须满足每源每个 canonical key 最多一行；源内重复键按 3.2 节合并或明确失败。对高基数残余值不调 LLM，按确定性结果或回退。
-6. **测试**：真实 DuckDB + 至少一个真实 PostgreSQL 和一个异构源（MySQL/H2 按本地可重复环境，生产验收不得只靠 H2 模拟）的预聚合/过滤/权限真值；两源 1:1、1:N、M:N 各例；三源其中某实体仅出现在后两源、多原始别名归并到同一键、不可合并平均被拒；执行超时/一源失败时其他结果可见；认证用户越权维度不被预聚合绕过；并发请求不串行化/不串表。
+1. **独立编排器 `CrossDataSetComputeOrchestrator`**：从 `ChatQueryServiceImpl` 抽离，只通过清晰接口被 `executeSubQuestionGroups` 调用。复用 `s2.parser.subquestion.max-concurrency` 信号量有界并发执行各源已翻译查询（走既有 `SqlExecutor` / `SemanticLayerService.queryByReq`，**0 次额外 Text2SQL 调用**，完整保留源库查询缓存与 `@S2DataPermission` 行列权限拦截）。
+2. **单源异常收敛与溯源保留**：每源独立超时与异常捕获；原始 `QueryResult` 原样保留用于挂载 `relatedResults` 溯源；任一必需源失败或超 `max-fetch-rows` 时不抛异常，直接退回已成功子表并列展示（`PARTIAL` + 明确原因）。
+3. **L1+L2 实体对齐与同源碰撞二次收敛**：
+   - 调用 Phase 1D 升级后的 `CrossDataSetEntityBridge` 获取各表 `raw_key -> _join_key` 映射；
+   - 通过 `DuckDbFederationSession` 写入原始收敛表后，检查各表 `_join_key` 唯一性：
+     - 无碰撞（`totalRows == distinct(_join_key)`）：直接作为关联输入（含 Tier 3 `COUNT DISTINCT` 单射放行，确保 `XDS-02` 等 UV 场景 100% 精确通过）；
+     - 有碰撞：若全部度量属 Tier 1 / Tier 2，由编译器自动在 DuckDB 内执行 `SELECT "_join_key", SUM(...) ... GROUP BY "_join_key"` 生成唯一键视图；若包含 Tier 3 不可合并度量，立即中止联算并退回并列结果 + 告警。
+4. **测试**：双源/三源跨异构库（真实 DuckDB + PostgreSQL + MySQL/H2 本地可复现夹具）并发预聚合与 RLS 权限生效测试；同源大小写/别名碰撞下 Tier 1/2 二次聚合精确对账；同源碰撞下 `COUNT DISTINCT` 安全拒绝回退；单射异名下 `COUNT DISTINCT`（`XDS-02` 模型）精确放行；单源超时/失败优雅降级测试。
 
-**退出条件**：任何交给 Phase 4 的表已经按 key 收敛；失败或不可合并计划能无异常返回原有并列结果；没有为了预聚合新增额外的数据源全表扫描。
+**退出条件**：任何进入 Phase 4 跨源 `JOIN` 的 DuckDB 表 100% 满足每源每个 `_join_key` 至多一行，且零额外源库全表重扫。
 
-### Phase 4：DuckDB 联邦联合计算（4～6 个工作日）
+### Phase 4：DuckDB 确定性 `Post-SQL` 联邦计算与结果封装（4～5 个工作日）
 
-1. 将 Phase 3 结果通过公共会话层写入内存表；表名、列名和列类型按 3.4 节固定，不在 Post-SQL 生成后临时猜类型。每源表先完成写入和结构断言，再允许引用。
-2. 在 DuckDB 内执行连接和计算。优先编译模板覆盖 P3 首批场景：两/三源按标准键全外关联（默认不吞任何一侧）、COALESCE 显示键、差值/比值/ROI、降序/升序、明确排名和 NULL 规则。计算表达式引用计划定义的列，不直接采信自由生成的新列名。
-3. 引入受控生成器仅作模板缺口兜底。输出经 3.5 节 AST 校验后才允许 `EXPLAIN` 与实际执行；错误最多一次按精确报错纠正。不要把解释失败、权限拒绝或不可合并的计划错误当作可让 LLM“重试”修正的 SQL 语法问题。
-4. 统一输出成现有 `QueryResult`：表头/列单位/格式、行数据、文本结果、`queryMode=CROSS_DATASET_COMPUTE`、来源挂载、统计信息与警告。数值类型保持和展示格式分开，不把 `BigDecimal` 全转 double 后再用字符串掩盖。
-5. 编写确定性真值和边界测试：部门预算/访问比值精确值；三数据集 ROI 或转化率数学真值；M:N 回归验证不膨胀；缺一侧键仍出现；零分母/NULL；金额小数精度；同分排名及并列处理；非法 `read_csv`、未授权表、`EXTRACT FROM` 合法式；`EXPLAIN` 成功但执行失败的退化；后续重试不重复对已成功来源算量。P2 与 P3 的结果模型不能互相转换或误认。
-6. 以 `PipelineTrace` 记规划/执行路径、每步 SQL 和结果统计、表键唯一性、L2 命中/缓存、降级原因；自由文本摘要不能替代结构化告警。
+1. **确定性 `Post-SQL` 编译器 `CrossDataSetPostSqlCompiler`（主力路径，0 LLM）**：将 `CrossDataSetComputePlan` 编译为标准 DuckDB/PG SQL——支持 2～3 表 `FULL OUTER / LEFT / INNER JOIN`、`COALESCE` 主键列、加减乘除/差值/比值/转化率/ROI（统一浮点转换 + `NULLIF(den, 0)`）、`ROUND` 保留计算精度、多列 `ORDER BY ... NULLS LAST`、`ROW_NUMBER / RANK / DENSE_RANK` 窗口排名及 `LIMIT`。
+2. **受控生成兜底（仅 `CUSTOM_EXPR`）**：仅在计划包含编译器未覆盖的显式 `CUSTOM_EXPR` 时调用受控生成器，强制经 `FederatedSqlAstValidator` + `EXPLAIN` 校验，最多 1 次语法/列名报错重试。
+3. **标准 `QueryResult` 与列键一致性封装**：产出 `queryMode = "CROSS_DATASET_COMPUTE"` 的顶层 `QueryResult`，填充业务列名 `name`、内部标识 `bizName`、指标 `unit`、`showType`、`textResult`、`relatedResults`、`RequirementOutcome` 及 `PipelineTrace` 结构化诊断字段；**强制断言每行 Map key 与 `QueryColumn.bizName` 完全一致**。
+4. **评测器同步适配**：更新 [run_eval.py](../../evaluation/agent_eval/run_eval.py) 与 [test_agent_eval.py](../../evaluation/agent_eval/test_agent_eval.py)，将联邦顶层模式判断扩展为 `{"CROSS_DATASET_SYNTHESIS", "CROSS_DATASET_COMPUTE"}`，仅对顶层主表做行数与 GT 对账，不重复计入 `relatedResults`。
+5. **测试**：2～3 数据集比值、差值、转化率、ROI、并列排名（`RANK` vs `DENSE_RANK`）、缺键保留（`FULL OUTER JOIN`）、零分母返回 `NULL`、`BigDecimal` 金额精度、列名 `bizName/nameEn` 与前端 CSV 导出对齐、`run_eval.py` 新模式单测全绿。
 
-**退出条件**：P3 输出表与独立基准对账一致；每条计算都能回查源表和键；无法安全计算的路径没有在 DuckDB 内“算出一个数”；所有非法表源都在 `EXPLAIN` 前拒绝。
+**退出条件**：P3 顶层结果表与独立数学真值 100% 对账一致；所有标准场景 `Post-SQL` 阶段 LLM 调用次数为 `0`。
 
-### Phase 5：统一流式综合解读与多轮兼容（3～4 个工作日）
+### Phase 5：顶层单次流式综合解读与多轮追问兼容（3～4 个工作日）
 
-1. 按 3.6 节把最终顶层表格与综合解读解耦。复用现有 `interpretStreaming` 和 `getExecuteSummary` 快照协议，由顶层联邦结果的明确入口只启动一次解读。触发应以实际最终结果为准，不在子查询成功时提前调用，也不因前端轮询多次调用。
-2. 落实快照合并、幂等 key、超时/失败状态和落盘：轮询仅更新摘要相关字段；完整后持久化；失败不影响表格；刷新能看到同一完成态或明确的中断态；降级结果不能沿用已经取消/失败的综合摘要当成功结论。
-3. 前端以同一联邦结果组件消费流式快照，不为了 P3 临时识别旧同步结果；`textSummary` 为空是合法的「解读进行中」，不能误认为失败或拆回子表。普通单表摘要展示和轮询次数/清理行为不动。
-4. 上下文按 3.6 节在成功最终结果稳定后单独处理。先增加多轮追问回归（“刚才的结果按另一维度再看”等），再决定存储字段；不把异步解读对 `SemanticParseInfo` 的临时修改写回。失败/重试不能污染上一份成功上下文。
-5. 性能与稳定性测试：表先返回而摘要继续；重复轮询/并发刷新只存在一份解读；模型超时、空响应、非法 JSON、连接关闭/线程中断都不损坏表；用户切换会话不串摘要。
+1. **后端流式触发与门闩/缓存竞态修复**：
+   - P3 顶层结果调用 `DataInterpretProcessor` 时启用 `streamingResult = true`，主表持久化后立即返回接口响应；
+   - 在 `ChatQueryServiceImpl.executeSubQuestionGroups` 保存顶层联邦结果的 `finally` 块补齐 `DataInterpretProcessor.markQuerySaved(queryId)`；
+   - 修复 `DataInterpretProcessor` 缓存驱逐时序：仅在 `persistStreamingOutcome` 完成数据库更新后（或无需持久化时）才从 `STREAM_CACHE` 移除条目，确保并发轮询与页面刷新在任何时刻都能拿到一致摘要，且同一 `queryId` 顶层解读幂等只触发 1 次。
+2. **前端拆解流式轮询接入**：在 [ChatItem/index.tsx](../../webapp/packages/chat-sdk/src/components/ChatItem/index.tsx) 抽出公共 `startSummaryPolling(baseData, queryId)`，在 `executeDecomposed` 返回 `interpretStreaming === true` 时自动轮询 `getExecuteSummary`，复用 Phase 1A 纯函数增量合并摘要状态，不抖动主表与折叠溯源区，组件卸载/重跑时清理定时器。
+3. **多轮追问改写适配**：按 3.6 节修改 [NL2SQLParser.java](../../chat/server/src/main/java/com/tencent/supersonic/chat/server/parser/NL2SQLParser.java) 的 `doRewriteMultiTurnIfNeeded`——当历史上一轮 `queryResult.queryMode` 属于联邦模式时，提取上一轮原跨库问题及全部参与子问题的 `dataSetIds` 联合 Schema 供 `REWRITE_MULTI_TURN` 改写，且不向 `ChatContext` 写入 `dataSetId == null` 的合成对象。
+4. **测试**：主表先返回 + 轮询流式增量补齐摘要 + 刷新后从 DB 完整回放；`onComplete` 写库前并发轮询不丢摘要；流式模型报错/超时不损坏已展示主表；跨库查询后追问「只看销售部和市场部」「按预算升序排」不丢第二个数据集。
 
-**退出条件**：API 和 Web 展示的表/来源/摘要状态一致；同一最终结果调用计数为 1；历史不回放「解读中」为永久卡住；普通摘要与上下文测试全过。
+**退出条件**：表格首屏返回不再等待解读 LLM；同一请求顶层解读调用严格 `= 1`；流式轮询、刷新回放与多轮追问回归全绿。
 
-### Phase 6：性能、评测、灰度与收尾（3～5 个工作日）
+### Phase 6：性能基准、GT 评测集扩充、灰度与文档收尾（3～4 个工作日）
 
-1. 在约定基准环境（明确模型、是否缓存、数据规模、数据源种类）按 Phase 0 口径压测 2～3 数据集。用户给出的 **3.5～10.0s** 作为目标区间，拆成表就绪与摘要首段/完成分别报告，不能用表已返回掩盖摘要永久等待，也不能只报热缓存最好值。至少报告 P50/P95、失败率、额外模型调用次数。
-2. 针对热点做**有证据的**优化：规划一次结构化输出；确定性 Post-SQL 编译覆盖常用公式；确认/结果缓存只在作用域、版本和正确值内生效；并行各源受有界并发保护；没有必要时不启动二次模型调用。禁止以去掉权限/节点校验、跳过重试安全门、先猜结果再验证来换速度。
-3. 用评测集验证：P2 既有 `XDS-01`～`XDS-04` 不退化；新增跨异构源转化率/ROI、3 源、M:N、无共享键拒连、不可合并聚合退化、授权/注入负例。GT 按顶层综合表校验，不把 `relatedResults` 重复计为结果行；日期/比例排序容差和单位需明确。
-4. 灰度：新开关初始关闭 → 内部指定 Agent/数据集开启 → 小流量 → 默认评估；按模式/来源/失败原因监控。关闭 P3 开关应立即回到已有 P2/普通链路，不删 P3 数据也不做不可逆迁移；旧 P2 按计划仍可关闭回普通并列展示。
-5. GA 前补齐运行说明：配置项、诊断字段、已知不支持范围、回退操作、测试证据链接。P3 稳定且历史兼容验证后才评估移除 P2 执行代码；本计划不预设必须删除旧链路。修订 `docs/todo.md` 时把本计划引用为执行方案，不把计划状态写成已实现。
+1. **双档性能压测（按 §8 裁决 5 口径）**：在约定基准环境（固定内网/本地评测模型 + PostgreSQL 数据源）分别测量**冷缓存（含 L2 对齐）**与**热缓存（Caffeine 命中）**下的分段耗时（P50 / P95）：
+   - **表就绪耗时（`parse` + `executeDecomposed` 返回主表 JSON）**：目标 P50 ≤ 5.0s、P95 ≤ 10.0s；
+   - **流式解读耗时**：单独报告 `interpretFirstTokenMs` 与 `interpretCompleteMs`，以及每请求总 LLM 调用次数。
+2. **GT 评测集验收**：
+   - P2 既有 `XDS-01`～`XDS-04` 100% 通过（含 `XDS-02` `COUNT DISTINCT`）；
+   - 新增 P3 专项评测题：带显式年份/相对时间的跨异构库转化率/ROI、3 数据集联合排名（含某实体仅出现在第 2/3 源）、源内 M:N 明细预聚合防扇出、同源多键碰撞下 Tier 1/2 二次合并真值与 Tier 3 `COUNT DISTINCT` 安全回退、无共享键拒连与 `TableFunction` 注入拦截负例。
+3. **灰度与一键回退验证**：`s2.parser.planner.cross-dataset-compute.enable` 默认关闭 → 指定测试 Agent 验证 → 小流量灰度 → 评估默认开启；验证关闭开关可秒级无损退回修复后的 P2 / 并列拆解链路。
+4. **文档收尾**：补充运维配置、监控诊断字段、支持边界与回退手册；更新 `docs/todo.md` 引用本定稿计划。
 
 ## 5. 验证矩阵与发布门槛
 
@@ -287,75 +327,72 @@ flowchart TD
 
 | 层级 | 必须覆盖 | 通过标准 |
 |---|---|---|
-| 契约/单测 | Plan 类型与 DTO 版本、计划白名单、SQL AST 作用域、实体簇合并/缓存状态、类型映射、流式幂等 | 正例通过，错键/越权/非法表/不可合并等负例明确拒绝，而非返回 0 行冒充成功 |
-| 组件集成 | 公共 DuckDB 会话沙箱和隔离、源表写入、`EXPLAIN`/执行、Post-SQL 数学与排序、摘要快照 | 真实 DuckDB、真实驱动运行；不依赖只 mock SQL 字符串 |
-| 后端回归 | 普通单查询、普通拆解、依赖子问题、拒答/澄清、P2 旧合成/降级、导出、历史反序列化 | 与 Phase 0 基线一致；普通路径无新增调用/无新分支 |
-| 前端回归 | 普通拆解、RequirementOutcome、摘要轮询、历史消息、联合结果、CSV/Excel 门禁 | 不串根/子节点，不让流式空值把根隐藏；Excel 不错误重算导出 |
-| 端到端 | 2～3 数据集跨异构库 ROI/转化率/M:N/缺键/排名/拒答；失败降级；刷新 | 顶层行、列、顺序、单位、数值/摘要与独立 GT 对账；源表可溯源 |
+| 契约/单测 | `CrossDataSetComputePlan` 版本与三级度量白名单、自定义 `FromItemVisitor` AST 表/表函数/CTE 作用域校验、等价簇合并与四态缓存、`DuckDbFederationSession` 类型绑定、纯 TS 联邦展示/合并工具函数 | 正例精确通过；越权表、`TableFunction`（`duckdb_tables()`）、同源碰撞 `COUNT DISTINCT`、非法版本等负例 100% 明确拒绝，绝不静默返回 0 行冒充成功 |
+| 组件集成 | 真实 DuckDB 0.10.0 会话隔离与 `lock_configuration`、`DECIMAL/DATE(LocalDate)/TIMESTAMP/HUGEINT` 读写、确定性 `Post-SQL` 编译器数学真值与排名、流式摘要写库竞态防护 | 真实 DuckDB 0.10.0 驱动执行对账，不以 Mock SQL 字符串代替 |
+| 后端回归 | 普通单表查询、普通拆解、依赖子问题、拒答/澄清、两段式 `/parse` → `/executeDecomposed` 恢复、带时间条件跨库解读不误判 `MISMATCH`、多轮跨库追问改写、P2 兼容降级 | 与 Phase 0 基线一致；普通路径 0 新增 LLM 调用、0 新增分支副作用 |
+| 前端回归 | 联邦主表 + 折叠溯源渲染、`initChatItem` 历史回放 `effectiveQueryId`、`executeDecomposed` 流式摘要轮询、RequirementOutcome、根表 CSV 导出与 Excel 拦截 | 主表/总结正常展示，刷新不丢 `queryId`，流式空摘要中间态不闪烁回退子表 |
+| 端到端评测 | `XDS-01`～`XDS-04` + 新增 2～3 源跨库 ROI/转化率/排名/带年份过滤/碰撞回退 GT 题 | `run_eval.py` 顶层 GT 行列数值、排序、单位与解读状态全绿，顶层解读调用计数 `= 1` |
 
 ### 5.2 必跑场景清单
 
-- 普通「查询某数据集销售额」：只走原单数据集路径，无联邦计划、无 DuckDB 写表。
-- 普通「分别给出两个数据集的结果」：保持原拆解/并列展示，不因能匹配共享列就自动 JOIN。
-- 跨库比值：两表中英文部门别名经确定性/一次 L2 对齐得到 4 行精确真值，不能出现 4+4=8 行未合并或重复求和。
-- 跨库转化率/ROI：分子分母单位、零分母、小数和舍入正确，输出列可追溯到源指标。
-- 三源、某实体只在第二/三源出现：后续表仍可对齐；缺失键不被 INNER JOIN 吞去。
-- M:N：源表先按对齐键聚合，最终结果无扇出；声称已预聚合但实际在主查询里直接连接基表会被校验/告警。
-- 同源多个原始键归并到同一 canonical key：采用合并策略或明确拒绝，不能给同一标准键两行参与 JOIN。
-- 没有共享键/类别冲突：不进 DuckDB，按明确拒答或并列回退处理。
-- SQL 安全：合法日期截断表达式不误杀；逗号表源、嵌套/同名 CTE、外部文件函数、写操作、验证后变更 SQL 都不得执行。
-- 状态：单源失败、超时、缓存污染、非法计划、摘要失败、轮询重复、Redis/DB 代替物不可用时，表格和告警仍正确、无重复解读。
-- 并发隔离：同请求内的临时表互不串，不同用户/请求不共享表；用户权限过滤在源库仍生效。
-- 性能：按约定基准报告表就绪、摘要完成、各阶段耗时、模型调用/重试次数；目标区间达标且失败率可接受。
+- 普通单数据集查询：只走原单步路径，无联邦计划、无 DuckDB 会话创建。
+- 普通并列多数据集查询（「分别列出各部门预算和各歌手播放量」）：保持原 `MULTI_STEP` 并列卡片展示，不强行 `JOIN`。
+- 跨库比值（`XDS-01`）：中英文部门名经一次 L2 确认对齐为 4 行精确比值，无 4+4=8 行未合并。
+- 跨库含 `COUNT DISTINCT` 排序（`XDS-02`）：单射异名对齐下 Tier 3 放行，4 行有序真值完全匹配。
+- 带明确年份/相对时间的跨库 ROI / 转化率（如「2025年各渠道投放预算与近30天转化订单比值」）：源侧预聚合下推时间 `WHERE`，顶层无 `WHERE` 的 `Post-SQL` **不被 `DataInterpretHelper` 误标 `MISMATCH`**，主表正常直接展示。
+- 3 数据集联合计算且某实体仅在第 2、3 数据集出现：等价簇正确对齐后续表，`FULL OUTER JOIN` 完整保留缺键实体，分母为 0 输出 `NULL`。
+- 1:N / M:N 防扇出：各源按 `raw_key` 预聚合后再入 DuckDB，指标零扇出膨胀；P2 旧路径若生成未预聚合裸连 SQL 能被 AST 粒度校验器准确检出。
+- 同源多 `raw_key` 碰撞（如同一表内同时含 `'HR'` 与 `'hr '` / `'人事部'`）：Tier 1/2 度量在 DuckDB 内二次聚合精确合并为 1 行；Tier 3 `COUNT DISTINCT` 度量明确拒绝合并并回退并列展示。
+- 无共享键防乱连（`XDS-04`）：门禁层直接判 `OUT_OF_SCOPE` 拒答，不进 DuckDB。
+- SQL 与沙箱安全：`EXTRACT(YEAR FROM col)`、`TRIM('x' FROM col)`、`IS DISTINCT FROM` 合法通过；`FROM t_1, secret`、`FROM duckdb_tables()`、`FROM pg_catalog.pg_tables`、`read_csv('/etc/passwd')`、写操作及 `SET` 篡改全部拦截。
+- 状态、并发与多轮：单源超时降级并列结果、L2 非法响应不污染 30 分钟缓存、并发请求同名 `t_1` 内存完全隔离、`executeDecomposed` 流式轮询与刷新回放无空窗、跨库后第二轮追问过滤条件不丢数据集。
 
 ### 5.3 发布门槛
 
-- 所有 Phase 1 退出条件满足后，才可开始把公共层接给 P3；不得在 P2 展示与安全修复尚未验收时为新链路复制旧有漏洞。
-- Phase 2/3/4 的接口冻结分别有评审记录；Phase 4 真值对账是 P3 可对外灰度的硬门槛，不用「模型回答看起来合理」代替。
-- 普通业务全量回归通过、P2 兼容和降级通过、摘要仅一次通过是灰度门槛；延迟数字必须在相同模型/环境条件下复测。
-- 任何检查失败采用「保留旧路径 + 明确告警」的回退策略，不以扩大 LLM 权限、放宽白名单或跳过权限来使 P3 成功。
+- Phase 1 全部退出条件达成且单测全绿后，方可合入 Phase 2+ 代码。
+- Phase 4 确定性真值对账与 AST 安全负例 100% 通过是开启内部灰度的硬门槛。
+- 普通业务全量回归全绿、P2 回退链路可用、带时间跨库题无 `MISMATCH` 误杀、顶层解读严格单次调用且表就绪延迟达标后，方可进入默认开启评估。
 
 ## 6. 风险与应对
 
-| 风险 | 预防/发现手段 | 发生后的处理 |
+| 风险 | 预防与发现手段 | 发生后的降级处理 |
 |---|---|---|
-| 模型虚构跨库字段或对齐键 | 计划结构化 + Schema 白名单 + 度量归属校验；不接受自由文本直接生成执行 SQL | 拒绝计划，走旧兼容/并列结果 |
-| 共享 DuckDB 池导致串表或修改全局配置 | 请求级会话、隔离测试、绝不写全局 DuckDbSource 配置 | 直接关闭会话并回退；P3 开关不可绕过 |
-| 提前预聚合后多 key 归一化造成重复行/双计 | 规划携带聚合/合并策略；同源规范键唯一性断言；不可合并时早退 | 不进入 JOIN；保留原结果并说明不可联合计算 |
-| 1:N/M:N 扇出仍然存在 | 源侧先聚合 + 计划粒度校验 + 最终 AST/结果检查，三层而非只靠告警 | 退回并列结果，不输出膨胀数值 |
-| 预聚合绕过行级权限或过滤 | 通过原语义执行链生成源 SQL；权限与过滤在源库生效；越权负例 | 查询失败不降级为无权限 SQL |
-| 两个引擎/两套展示出现行为分叉 | 共用 DuckDB/类型/校验/结果组件；前端统一联邦判定；P2 适配器仅桥接旧格式 | 关闭新链路回到基线，不并行展示两套主结果 |
-| 串行 LLM 把 10s 目标打穿 | 确定性编译优先、缓存限定作用域、重试有上限、记录 token/调用/毫秒 | 回退旧路径或保留表不等待总结；不能跳安全门 |
-| 流式摘要重复/丢失/覆盖表格 | 幂等状态机、只写摘要字段、完成落盘、轮询回归、异常保留表格 | 停止摘要任务，显示明确状态，表格仍可用 |
-| 历史计划/旧消息不兼容 | 新旧 DTO 分开、版本化、旧 JSON fixture、两段式重构回归 | 忽略未知版本并走旧逻辑，不清空历史数据 |
-| 测试只有 H2/mock，PG/异构库真值未验 | Phase 0 定义环境；真实 DuckDB、PG 和异构源集成/对账是发布门槛 | 不能宣称 GA，只能留在内部实验开关下 |
+| 模型虚构跨库字段或冒名指标 | 结构化计划 + `DataSetSchema` 维度/指标白名单 + 度量单源归属强校验 | `/parse` 阶段拒绝计划，无损退回旧 P2 或普通并列拆解 |
+| `/executeDecomposed` 重复跑 Text2SQL 击穿 10s 预算 | 两段式契约锁死：源侧预聚合 S2SQL 与翻译仅在 `/parse` 完成并落库；编译优先 0 LLM 生成 `Post-SQL` | 监控每阶段 LLM 调用计数，超预算直接回退已得子表 |
+| 带时间约束跨库题被 `DataInterpretHelper` 误标 `MISMATCH` 隐藏主表 | `detectMissingTimeFilterHint` 识别联邦模式并联合检查 `relatedResults[*].querySql`；跳过单表 `ExecutionFeedbackCorrector` | 专项回归覆盖年份与相对时间跨库用例 |
+| 误用 `DuckDbSource` 导致串表或 `DECIMAL/TIMESTAMP_TZ` 静默 0 行 | 独立 `DuckDbFederationSession`，严禁调用 `DuckDbSource`；真实 `0.10.0` 驱动覆盖 `DECIMAL`、`LocalDate`、`HUGEINT` 与 `lock_configuration` | 会话初始化或绑定异常立即关闭连接并退回并列结果 |
+| `JSqlParser` `TablesNamesFinder` 放行 `TableFunction` | 自定义 `FromItemVisitor` 显式拒绝一切 `TableFunction` 与非空 `schemaName/database`，按作用域栈管理 CTE | AST 校验不通过直接中止 `EXPLAIN` 与执行，退回并列结果 |
+| 预聚合后同源多键归一化导致重复行或 `COUNT DISTINCT` 错加 | 三级度量合并白名单 + DuckDB 二次聚合 + 进入 `JOIN` 前 `_join_key` 唯一性硬断言；Tier 3 同源碰撞即早退 | Tier 3 碰撞不强算，保留各源精确子表并提示原因 |
+| 流式摘要阻塞 5s、写库前缓存被删或前端拆解不轮询 | `executeSubQuestionGroups` 补 `markQuerySaved`；`STREAM_CACHE` 写库完成后再驱逐；`ChatItem` 共用 `startSummaryPolling` | 摘要异常/超时仅标记摘要状态，绝不覆盖或清空已返回主表 |
+| 多轮追问只按第 1 个子数据集改写丢表，或写脏 `ChatContext` | 不写 `dataSetId=null` 的 `ChatContext`；在 `NL2SQLParser.doRewriteMultiTurnIfNeeded` 聚合联邦历史全部参与数据集 Schema | 改写失败时回退原问题，不覆盖历史解析记录 |
+| 旧 `chat-sdk` 修复与 `webapp-refactor-plan` v3.1 新 `chat-ui` 脱节 | 联邦协议判断、主/子表拆分、流式合并、CSV 提取抽成零 UI 依赖纯 TS 工具模块并锁定契约测试 | 新 `chat-ui` P6 切片直接复用纯函数契约与验收用例 |
 
 ## 7. 实施顺序与提交划分
 
-建议的提交边界（可按评审再拆，但禁止把不相关修复压成一个大提交）：
+每个提交保持单一职责、可独立测试与独立回滚；第 7 项起新开关默认关闭，不在功能实现提交中直接默认开启：
 
-1. `test: establish cross-dataset regression and timing baseline`（只测试/诊断）
-2. `fix(chat): harden federated result presentation`（前端 + 共用判定；旧结果同步态）
-3. `refactor(chat): share request-scoped DuckDB federation runtime`（会话、类型、写入；接旧 P2）
-4. `fix(chat): enforce semantic SQL table allowlist`（AST 校验与测试）
-5. `fix(chat): tighten cross-dataset grain and entity bridge`（粒度、簇合并/缓存）
-6. `refactor(planner): retire PG CTE pushdown for federation`（配置迁移说明与路径收口）
-7. `feat(planner): add cross-dataset compute plan contract`（新开关默认关，仅计划）
-8. `feat(chat): execute dataset-local preaggregation in parallel`（源侧执行与真值）
-9. `feat(chat): run DuckDB post-sql federation`（P3 主链路、结果与校验）
-10. `feat(chat): stream one synthesized interpretation`（顶层摘要）
-11. `test(eval): validate P3 compute and performance gates`（评测、灰度和文档）
+1. `test(chat): establish cross-dataset regression and stage timing baseline`（Phase 0 基线测试与分段计时探针）
+2. `fix(chat): support federated root presentation, history replay, and time-filter interpret rule`（Phase 1A 前端纯 TS 协议模块 + 主表/折叠溯源 + `initChatItem` `effectiveQueryId` + 后端 `DataInterpretHelper` 联邦时间规则适配）
+3. `refactor(chat): retire PG CTE pushdown for cross-dataset federation`（Phase 1B 移除 PG CTE 执行分支并收敛 `ParserConfig` 候选值）
+4. `refactor(chat): introduce isolated DuckDbFederationSession with lock_configuration and type fidelity`（Phase 1C 独立 DuckDB 会话、沙箱锁定、`DECIMAL/LocalDate/HUGEINT` 保真，接入旧 P2）
+5. `fix(chat): enforce scoped AST table and table-function allowlist for federated SQL`（Phase 1C `FederatedSqlAstValidator` 替代正则校验）
+6. `fix(chat): upgrade cross-dataset grain AST check and equivalence-cluster entity bridge`（Phase 1D 粒度 AST 检查、3+ 表等价簇、四态缓存与同源重复键保护）
+7. `feat(planner): add versioned CrossDataSetComputePlan contract and parse-stage preaggregation`（Phase 2 `/parse` 阶段计划生成、独立校验器、预聚合子解析校验与持久化，新开关默认 `false`）
+8. `feat(chat): add CrossDataSetComputeOrchestrator with parallel execution and DuckDB key convergence`（Phase 3 有界并发物理执行、L1+L2 对齐及三级度量二次收敛/碰撞回退）
+9. `feat(chat): compile and execute deterministic DuckDB post-sql federation`（Phase 4 确定性编译器、`CUSTOM_EXPR` 受控兜底、列键一致性断言与 `run_eval.py` 模式适配）
+10. `feat(chat): enable single top-level streaming interpretation and federated multi-turn rewrite`（Phase 5 `markQuerySaved` 与 `STREAM_CACHE` 竞态修复、前端 `executeDecomposed` 共用流式轮询、`doRewriteMultiTurnIfNeeded` 多数据集历史改写）
+11. `test(eval): add P3 cross-dataset GT benchmark, performance report, and rollout docs`（Phase 6 GT 评测扩充、冷/热缓存性能报告与运维回退文档）
 
-每个提交都应能单独回滚；第 7 项以后不得把新开关默认打开与实现代码混在同一个无法降级的提交中。P1-3 的已提交修改不纳入上述提交序列。
+## 8. 评审已锁定架构裁决（实现契约基准）
 
-## 8. 实施前需要评审拍板的事项
+以下 5 项设计选择已完成评审锁定，各阶段编码与代码审查一律以此为准，不在实现中临时变更：
 
-以下不是需求空白，而是实现前必须锁定的设计选择，锁定后写入对应阶段契约，不在编码中临时决定：
+| # | 决策项 | 已锁定裁决结论 |
+|---|---|---|
+| 1 | **旧 P2（`CROSS_DATASET_SYNTHESIS`）去留** | **保留作为只读兼容与自动回退路径（只修缺陷、不加新特性）**。P3 开关开启且在 `/parse` 产出合法 `CrossDataSetComputePlan` 时只走 P3；计划未命中或新开关关闭时按原条件回退修复后的 P2 或并列子结果；历史消息零迁移。 |
+| 2 | **请求级 DuckDB 会话形态** | **新建独立无状态的 `DuckDbFederationSession`（`AutoCloseable`），不修改、不继承、不调用 `DuckDbSource`**。每次会话独占 `jdbc:duckdb:` 匿名内存连接，固定依次执行 `memory_limit`、`threads`、`enable_external_access = false`、`lock_configuration = true`，关闭即销毁。 |
+| 3 | **第一版可合并度量白名单** | **采用三级白名单**（详见 §3.1）：① Tier 1（`SUM/COUNT/MIN/MAX`）无条件支持 DuckDB 二次合并；② Tier 2（均值/比率/转化率/ROI）必须在源库拆为可加分子与分母输出后再合并相除；③ Tier 3（`COUNT DISTINCT` 等非可加度量）执行**「同源单射放行（兼容 `XDS-02` 等 UV 场景）、同源多键碰撞拒绝回退」**。 |
+| 4 | **`Post-SQL` 确定性编译与 LLM 边界** | **首批标准算子（2～3 表关联、`COALESCE`、四则/差值/比值/转化率/ROI、多列排序、`ROW_NUMBER/RANK/DENSE_RANK`、`LIMIT`）100% 走确定性编译（0 LLM 调用）**；仅计划显式标记 `CUSTOM_EXPR` 缺口时允许受控 LLM 生成（上限：1 次生成 + 最多 1 次 `EXPLAIN` 报错纠偏），失败直接回退并列展示。 |
+| 5 | **性能基准与验收口径** | 在固定评测模型与 PostgreSQL 基准库上，按**冷缓存（含 L2 对齐）**与**热缓存（Caffeine 命中）**双档分别报告 P50/P95：① **表就绪耗时**（`parse` + `executeDecomposed` 返回主表 JSON）目标 P50 ≤ 5.0s、P95 ≤ 10.0s（不设人为延迟下限）；② **流式解读**单独统计 `interpretFirstTokenMs` 与 `interpretCompleteMs`；③ 顶层解读 LLM 调用次数严格 `= 1`。 |
 
-1. **P2 修复是否继续保留旧合成链路作为可关闭的兼容路径**：本计划建议保留；P3 开启后默认不再进入旧链路，仅计划失败/新链路关闭时按优先级回退。若选择直接下线 P2，必须另列历史回放和兼容验收，不能顺手删除。
-2. **请求级 DuckDB 会话在 `DuckDbSource` 上的具体 API**：只新增独立会话能力并复用驱动/配置，还是抽出同层工厂。无论选哪种，都要通过「不写全局池、并发表隔离、会话关闭释放」三项验收，不接受直接注入共享 `JdbcTemplate` 的捷径。
-3. **第一版可合并度量白名单**：先支持可加和/分子分母可重建的度量，还是支持更多指标。必须先确定，避免到 ETL 阶段才用一个通用 `SUM` 把所有指标糊在一起。
-4. **确定性 Post-SQL 编译覆盖范围与 LLM 兜底边界**：首批 ROI/转化率/对比/排名是否全部模板化；兜底模型调用上限、失败文案和回归责任。这个决定直接关系 3.5～10.0s 目标与结果可信度。
-5. **性能基准口径**：明确数据源、模型、冷/热缓存、网络和并发条件，明确「表就绪」「摘要首段」「摘要完成」各自目标。3.5～10.0s 不是人为延迟的下限，不应为了落在区间而拖慢已经完成的请求。
-
-满足各阶段退出条件后再进入下一阶段；当前状态是**计划待评审、尚未执行**。
+满足各阶段退出条件后依次推进；当前状态：**评审定稿完成，待按 Phase 0 启动实施**。
