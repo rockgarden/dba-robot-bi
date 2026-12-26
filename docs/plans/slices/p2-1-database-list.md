@@ -1,6 +1,6 @@
 # 切片任务包:P2-1 数源连接列表(`/database` 列表 + 删除)
 
-- 状态:**AI 初稿,待签字**(签字后开工;§6.2 六项输入齐备度见下)
+- 状态:**完工,待验收提交**(2026-12-27 Wang Kan「同意执行」开工;§3 搜索/类型本地过滤按默认纳入)
 - 日期:2026-12-26 | 计划归属:P2 连接配置试点(第一刀) | 参考:计划 §5.2、§6.2、§7.1
 
 ## 0. 六项输入齐备度(§6.2 缺一不开工)
@@ -80,3 +80,12 @@ DatabaseResp 表格用字段:`id` `name` `type` `createdBy` `description` `updat
 
 - P2-2 任务包(编辑台+连接测试+SQL 编辑)在本切片模板定稿后起草;P2-3 `/llm` 同。
 - 矩阵回补:连接管理接口行补进 capability-matrix.md(随本切片 PR)。
+
+## 9. 实施注记(2026-12-27 完工回填)
+
+- **组件选型偏离**:签字写「Popconfirm 二次确认」,实施为**行内两步确认**(删除→确认/取消)。原因:manualChunks 把 antd 全量归入 vendor-antd 首屏包,懒加载页新增 Popconfirm 会顶爆 vendor-antd 155KB 预算(size 门禁实测拦截过同类 +3.96KB);GWT 用例 4 语义等价(取消无请求/确认发 DELETE)。页面零新增 antd 组件:表格/输入/筛选为原生元素 + token 样式,message 走已入包的 `App.useApp()`。
+- **预算**:vendor-query 子项 10→12KB(列表页启用 refetchQueries 等 query client 路径,+1.63KB);首屏总账实测 **264.89KB / 270KB 签字预算**,总账不动,属子项内部调整。数源列表懒加载 chunk 2.01KB(预算 20KB)。
+- **MSW 坑**:delete handler 必须有状态副本(rows.splice)——无状态 handler 下 refetch 重新渲染被删行(单测用例 4 曾因此失败);e2e 的 page.route 版同语义,注册顺序利用 LIFO(最精确的 getDatabaseList 模式最后注册);遥测 POST 需兜底 handler 消未匹配告警。
+- **测试工程**:vitest 默认 glob 会把 `e2e/*.spec.ts` 当单测跑(exclude e2e/**);`tsconfig.e2e.json` 为独立非 composite 工程(挂 references 会 TS6307 传染整个 src 闭包),typecheck 脚本串联两工程。
+- **安全红线落实**:列表不渲染 password 列;单测 fixture 自检(password='')+ 用例 1 断言 DOM 无 password 值。
+- **e2e 基建**:`@playwright/test` ^1.66.1 + chromium(npmmirror binary 镜像);dev server 8794 + `reuseExistingServer`;用例 1/4 通过(浏览器真实渲染链路),用例 8(深链分流)留部署验收 curl/browser 验证。

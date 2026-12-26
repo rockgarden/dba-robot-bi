@@ -50,7 +50,7 @@ jq -r 'select(.event.type=="vitals" and .event.metric=="lcp") | .event.value' lo
 ## 4. 发布顺序（本次实测发现的陷阱，必须遵守）
 
 1. **先部署新 dist，再打包**：`webapp/apps/console` 构建产物必须先复制到 `launchers/standalone/target/classes/webapp-next/`，然后 `mvn -pl launchers/standalone package`——assembly 会把 `target/classes` 现状打进 jar，残留旧 webapp-next 会随 jar 发布（2026-12-26 实测：jar 供旧 bundle 且不易察觉）。
-2. **index.html 缓存策略（遗留待办）**：Spring 静态资源默认无 Cache-Control，浏览器对 index.html 启发式缓存，发版后可能读到旧 index.html → 引用已不存在的旧 hash 资源 404、白屏。临时绕开：URL 加 query 强刷。正式修法（P2 待办）：对 `/webapp-next/index.html` 下发 `Cache-Control: no-cache`，对 `/webapp-next/assets/*`（带 hash）下发长缓存 immutable。
+2. **index.html 缓存策略（✅ 已落地，P2-1，2026-12-27）**：`WebConfig`（launchers/common）对 `/webapp-next/assets/**` 下发 `Cache-Control: max-age=31536000, public, immutable`，对 `/webapp-next/**`（含 index.html）下发 `Cache-Control: no-cache`。发布后浏览器总拿最新 index.html，hash 资源长缓存；不再需要 query 强刷。此前陷阱（静态资源无 Cache-Control → 启发式缓存 → 旧 index.html 引用已删 hash 404 白屏）由该策略根除。验收:`curl -sI http://<host>/webapp-next/index.html | grep -i cache-control` 应为 no-cache,assets 下任一 js 应为 immutable。
 3. 验证：发布后 `curl -s http://<host>/webapp/console-spike | grep -o 'index-[A-Za-z0-9]*\.js'` 比对 dist/index.html 的 hash 一致。
 
 ## 5. 交付加固可选项

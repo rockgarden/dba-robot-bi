@@ -8,6 +8,8 @@ import { MIGRATED_ROUTES } from './migrated-routes';
 // spike 页懒加载：G6 / 编辑器等重组件必须留在独立 chunk，不进首屏（计划 §4.2、§7.3）
 const GraphSpikePage = lazy(() => import('../pages/graph-spike'));
 const EditorSpikePage = lazy(() => import('../pages/editor-spike'));
+// P2-1 数源连接列表（首个真实业务切片）
+const DatabaseListPage = lazy(() => import('../features/database/database-list-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -28,6 +30,14 @@ const routes: RouteObject[] = [
     element: (
       <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
         <EditorSpikePage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/database',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <DatabaseListPage />
       </Suspense>
     ),
   },

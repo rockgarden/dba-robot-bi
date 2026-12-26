@@ -37,3 +37,159 @@ body {
   border: none;
   border-radius: var(--s2-radius-card);
 }
+
+/* ==== 数源连接列表（features/database，P2-1）==== */
+
+/* token 化语义表格与过滤控件；不用 antd Table（vendor-antd 预算），样式跟随 Mockup §2.8 */
+
+.s2-db-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--s2-space-page);
+}
+
+.s2-db-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-db-title {
+  display: inline;
+  margin: 0 8px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-badge {
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--s2-color-primary);
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-primary);
+  border-radius: 999px;
+}
+
+.s2-db-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-input {
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--s2-color-text-primary);
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-card {
+  overflow-x: auto;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-table {
+  width: 100%;
+  font-size: 13px;
+  color: var(--s2-color-text-primary);
+  border-collapse: collapse;
+}
+
+.s2-table th {
+  padding: 10px 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--s2-color-text-secondary);
+  border-bottom: 1px solid var(--s2-color-border);
+}
+
+.s2-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--s2-color-border);
+}
+
+.s2-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.s2-col-id {
+  width: 64px;
+}
+
+.s2-col-desc {
+  max-width: 320px;
+}
+
+.s2-col-action {
+  width: 140px;
+  text-align: right;
+}
+
+.s2-btn {
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--s2-color-bg-container);
+  cursor: pointer;
+  background: var(--s2-color-primary);
+  border: none;
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.s2-link {
+  padding: 0;
+  font-size: 13px;
+  color: var(--s2-color-primary);
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.s2-link + .s2-btn,
+.s2-btn + .s2-link {
+  margin-left: 8px;
+}
+
+.s2-link-danger {
+  color: var(--s2-color-error);
+}
+
+.s2-skeleton {
+  padding: 16px;
+}
+
+.s2-skeleton-row {
+  height: 18px;
+  margin: 12px 0;
+  background: var(--s2-color-border);
+  border-radius: 4px;
+}
+
+.s2-error-state {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  color: var(--s2-color-error);
+}
+
+.s2-empty {
+  padding: 48px;
+  text-align: center;
+  color: var(--s2-color-text-secondary);
+}

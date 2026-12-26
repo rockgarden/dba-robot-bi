@@ -9,9 +9,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/gen-route-manifest.mjs --dist",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.e2e.json",
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "test": "vitest run",
+    "e2e": "playwright test",
     "manifest": "node scripts/gen-route-manifest.mjs",
     "gen:api": "openapi-typescript ./openapi/openapi.json -o ./src/api/schema/openapi.d.ts",
     "size": "size-limit"
@@ -54,7 +55,7 @@
       "name": "vendor-query",
       "path": "dist/assets/vendor-query-*.js",
       "gzip": true,
-      "limit": "10 KB"
+      "limit": "12 KB"
     },
     {
       "name": "画布 chunk（懒加载）",
@@ -67,6 +68,12 @@
       "path": "dist/assets/codemirror-sql-editor-*.js",
       "gzip": true,
       "limit": "150 KB"
+    },
+    {
+      "name": "数源列表 chunk（懒加载）",
+      "path": "dist/assets/database-list-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
     }
   ],
   "dependencies": {
@@ -84,9 +91,11 @@
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@size-limit/file": "11.2.0",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^20.17.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
@@ -94,6 +103,7 @@
     "eslint": "^9.30.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^26.1.0",
+    "msw": "^3.0.13",
     "openapi-typescript": "7.4.4",
     "size-limit": "11.2.0",
     "stylelint": "^16.20.0",

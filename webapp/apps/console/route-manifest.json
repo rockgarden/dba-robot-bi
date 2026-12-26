@@ -3,6 +3,7 @@
   "routes": [
     "/console-spike",
     "/console-spike/graph",
-    "/console-spike/editor"
+    "/console-spike/editor",
+    "/database"
   ]
 }
