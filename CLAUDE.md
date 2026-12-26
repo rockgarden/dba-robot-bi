@@ -40,7 +40,7 @@ pnpm build
 pnpm test
 ```
 
-**Requirements:** Node.js >=16, pnpm 9.12.3+
+**Requirements:** Node.js 20 LTS (CI uses Node 20; the old `engines.node >=16` in package.json is legacy), pnpm 10 (CI 10.34.5; the old `packageManager` pin to 9.12.3 is legacy and being unified)
 
 ### Quick Start
 
@@ -94,7 +94,9 @@ supersonic/
 
 **Backend:** Spring Boot 3.3.9, MyBatis-Plus 3.5.10.1, LangChain4j 0.36.2, JSqlParser 4.9, Calcite 1.38.0
 
-**Frontend:** React 18, UmiJS 4, Ant Design 5.17.4, ECharts 5.0.2, AntV G6/X6
+**Frontend (legacy, maintenance only):** React 18.3.1, Umi Max 4.2.5, Ant Design 5.17.4, ECharts 5.5, AntV G6 4.8 (`webapp/packages/supersonic-fe`, `webapp/packages/chat-sdk`)
+
+**Frontend (new console):** React 19 + Vite + Ant Design 6 + React Router + TanStack Query at `webapp/apps/console` — see its `AGENTS.md` for rules. Migration plan: [docs/plans/webapp-refactor-plan.md](docs/plans/webapp-refactor-plan.md). Do not copy patterns (global models, `any`, `!important`) from the legacy app into the new console.
 
 **Databases:** MySQL, PostgreSQL (with pgvector), H2, ClickHouse, StarRocks, Presto, Trino, DuckDB
 
@@ -102,7 +104,7 @@ supersonic/
 
 **Java tests:** JUnit 5, Mockito. Located in `src/test/java/` of each module.
 
-**Frontend tests:** Jest with Puppeteer environment in `webapp/packages/supersonic-fe/`
+**Frontend tests:** legacy app has 4 source test files (21 cases) + 1 smoke test, not run in CI; the new console at `webapp/apps/console` uses Vitest + Testing Library + MSW + Playwright (CI-gated)
 
 **Evaluation scripts:** Python scripts in `evaluation/` directory for Text2SQL accuracy testing.
 
