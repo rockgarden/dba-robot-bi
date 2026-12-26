@@ -1,7 +1,7 @@
 # Spring 分流 spike 结论（P0 §10 清单第 4 条之一）
 
 - 日期：2026-12-26
-- 状态：已实现；AI 代审完成（2026-12-26，6 步验证 5 过 1 不过，见验证记录与待办第 7 条），待人工签字（计划 §6.1：后端实现可由 AI 完成，但必须经后端评审）
+- 状态：**已签字通过**（2026-12-26 AI 代审 6 步验证 5 过 1 不过 → 按评审发现 #7/#8/#9 整改 → 复测全过，Wang Kan 同意结论）；测试基建（待办 2）与旧应用接线（待办 4）留 P1
 - 关联：`webapp-refactor-plan.md` §5.1、§8 第 1 条
 
 ## 已实现
@@ -40,7 +40,24 @@
 | 6b | `GET /webapp/console-spike/x.png` | ❌ 旧版 index（200 + HTML） |
 | 6c | `HEAD /webapp/console-spike`（精确清单路由） | ❌ 旧版（Content-Length 121 = 旧 index） |
 
-**步骤 6 不通过**：`ErrorPageConfig` 的清单分支在当前接线下实际不可达，详见待办第 7 条。
+**步骤 6 不通过**：`ErrorPageConfig` 的清单分支在当前接线下实际不可达，详见待办第 7 条（→ 已整改并复测通过，见下）。
+
+### 复测记录（2026-12-26，整改后，同一环境 127.0.0.1:9080）
+
+新 index 特征：Content-Length 805（旧占位为 121）；旧版特征：HTML 含 `LEGACY-OLD-CONSOLE` 标记。
+
+| 项 | 请求 | 结果 |
+|---|---|---|
+| 2/3 回归 | `GET /webapp/console-spike`、`GET /webapp/agent` | ✅ 前者新 index、后者旧版（整改未破坏原过项） |
+| 6a 复测 | `GET /webapp/console-spike/detail`（清单内子路径） | ✅ 新控制台 index（原 ❌） |
+| 6b 复测 | `GET /webapp/console-spike/x.png`（子路径下资源） | ✅ 新控制台 index（原 ❌ 200 旧 HTML） |
+| 6c 复测 | `HEAD /webapp/console-spike` | ✅ Content-Length 805 = 新 index（原 ❌ 121） |
+| 9 复测 | `GET /webapp-next/assets/no-such-bundle.js` | ✅ 404（不再兜底成旧 index） |
+| 8a 复测 | 重启 `-Ds2.webapp.console.rollout-percent=0` 后首刷 | ✅ 旧版 |
+| 8b 复测 | rollout=50 + cookie `s2_console_bucket=99` | ✅ 旧版 |
+| 8c 复测 | rollout=50 + cookie `s2_console_bucket=50`（边界） | ✅ 旧版（`< percent` 严格小于才进版） |
+| 8d 复测 | rollout=50 + cookie `s2_console_bucket=0` | ✅ 新控制台 index（引用 `webapp-next/assets/*`，无旧版标记） |
+| 8e 复测 | rollout=50 无 cookie 首刷 | ✅ 200 并下发 `Set-Cookie: s2_console_bucket=…`（多次观测 32/92，随机分配，sticky 生效） |
 
 ## 发现与 P1 待办
 
@@ -50,6 +67,7 @@
 4. **旧应用跳转接线**（§5.1 第 5 条，P1）：旧 SPA 需要读清单（可 fetch `/webapp-next/route-manifest.json`）对已迁移路径做整页跳转。
 5. `rollout-percent`/cookie 属自有环境手段；交付环境保持默认 `auto`/100 即符合 §5.1（交付环境不应配置这两项，运维文档 P1 补）。
 6. Java 侧本次未加单测（无基建，见第 2 条）；`mvn compile -pl launchers/common` 通过。
-7. **【P1 评审核心发现】深链兜底不成立（验证步骤 6 失败）**：`isManifestRoute` 对清单做**精确匹配**，子路径永不命中；且无扩展名请求会先被 `WebConfig` 的视图控制器 `/webapp/**/{path:[^\.]*}`（AntPathMatcher，`**` 可匹配零段）转发到旧 `index.html`，请求根本到不了资源处理器的 404 → `ErrorPageConfig` 清单分支实际不可达（HEAD / 精确路由实测也落旧版）。P1 需定稿：清单改为前缀匹配 + Filter 对已迁移路由的子路径直接 forward（或调整视图控制器与 404 兜底的优先级），并补单测锁行为。
-8. **灰度首刷必进新版**：`bucket()` 无 cookie 时返回 -1，`-1 < percent` 恒真 → 灰度模式下所有新访客首次导航必然进新版，随后才靠下发的桶 cookie 变慢。`rollout-percent` 实际语义变成「老访客留在旧版的比例」而非新版流量占比。应在首刷时先分配桶值再比较，进版才下发 cookie。
-9. **`/webapp-next/**` 静态 404 也被兜底成旧 index（200 HTML）**：`ErrorPageConfig` 对所有 `NoResourceFoundException` 统一兜底，新控制台资源写错路径（如 bundle 404）会静默返回旧版页面，排障困难。应对 `/webapp-next/**` 的资源 404 保持 404，只对导航路径兜底。
+7. ~~【P1 评审核心发现】深链兜底不成立~~ → **已整改（2026-12-26）**：清单改**前缀匹配**；Filter 对清单命中（含子路径、无扩展名 GET/HEAD）在视图控制器之前直接 forward；ErrorPage 对清单内路径（含子路径与其下资源）兜底新入口。复测 6a/6b/6c 全过。
+8. ~~**灰度首刷必进新版**~~ → **已整改（2026-12-26）**：`resolveNextIndex` 在灰度分支先分配桶并下发 `s2_console_bucket` cookie，再按桶值比较；复测：percent=0 首刷留旧版、percent=50 桶 99 留旧版 / 桶 0 进新版、首刷下发桶 cookie。
+9. ~~**`/webapp-next/**` 静态 404 被兜底成旧 index~~ → **已整改（2026-12-26）**：ErrorPageConfig 对 `/webapp-next/**` 资源 404 返回 null（保持 404）。复测 `/webapp-next/assets/no-such-bundle.js` → 404。
+10. contextPath 剥离已统一：`ConsoleRouteService.webappPathOf` 为唯一剥离函数，Filter/Service/ErrorPage 三处共用（原待办第 3 条）。

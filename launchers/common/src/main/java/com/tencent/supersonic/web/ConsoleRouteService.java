@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.security.SecureRandom;
 import java.util.HashSet;
 import java.util.Set;
@@ -15,7 +16,10 @@ import org.springframework.stereotype.Component;
 /**
  * 新旧控制台分流判定（重构计划 §5.1「路由清单单一来源」）：
  * 读 webapp-next/route-manifest.json（由 webapp/apps/console 构建生成），
- * 决定无扩展名的导航请求 forward 到 /webapp-next/index.html 还是留在旧 /webapp/index.html。
+ * 决定导航请求 forward 到 /webapp-next/index.html 还是留在旧 /webapp/index.html。
+ *
+ * <p>清单匹配为<b>前缀匹配</b>（已迁移路由的子路径同属新控制台，2026-12-26 评审整改：
+ * 精确匹配会让深链子路径漏回旧版，且 ErrorPage 兜底分支不可达）。
  */
 @Component
 public class ConsoleRouteService {
@@ -49,21 +53,29 @@ public class ConsoleRouteService {
         return properties.getRolloutPercent();
     }
 
-    /** 404 兜底（ErrorPageConfig）也要走同一份判断，所以暴露该查询。 */
-    public boolean isManifestRoute(String pathWithinContext) {
+    /** 404 兜底（ErrorPageConfig）与导航分流（Filter）共用的清单查询（前缀匹配）。 */
+    public boolean isManifestRoute(HttpServletRequest request) {
         if (properties.isLegacy()) {
             return false;
         }
-        return loadManifest().contains(stripWebappPrefix(pathWithinContext));
+        return matchesManifest(webappPathOf(request));
+    }
+
+    private boolean matchesManifest(String path) {
+        for (String route : loadManifest()) {
+            if (path.equals(route) || path.startsWith(route + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return 命中且允许时返回新控制台 index 路径；否则返回 null（留在旧控制台）。 */
-    public String resolveNextIndex(HttpServletRequest request) {
+    public String resolveNextIndex(HttpServletRequest request, HttpServletResponse response) {
         if (!nextIndexExists || properties.isLegacy()) {
             return null;
         }
-        String path = stripWebappPrefix(request.getRequestURI());
-        if (!loadManifest().contains(path)) {
+        if (!matchesManifest(webappPathOf(request))) {
             return null;
         }
 
@@ -83,40 +95,48 @@ public class ConsoleRouteService {
         if (percent <= 0) {
             return null;
         }
-        return bucket(request) < percent ? NEXT_INDEX_PATH : null;
+        // 灰度分桶（2026-12-26 定稿：浏览器 cookie sticky）。
+        // 评审整改：首刷先分配桶并下发 cookie，再按桶值比较——否则 -1 < percent 恒真，
+        // 所有新访客首刷必进新版，percent 实际语义变成「老访客留旧版比例」。
+        int bucketValue = bucket(request);
+        if (bucketValue < 0) {
+            bucketValue = newBucket();
+            issueBucketCookie(response, bucketValue);
+        }
+        return bucketValue < percent ? NEXT_INDEX_PATH : null;
     }
 
-    /**
-     * sticky 分桶：同一浏览器稳定落在同一桶。
-     * 计划 §5.1 原义为「按登录用户 ID 哈希」，但页面导航请求不携带登录态（token 在 localStorage），
-     * 用户级分桶需登录态支持，由后端评审定稿（§8）；spike 先按浏览器 cookie 分桶实现。
-     */
+    private void issueBucketCookie(HttpServletResponse response, int value) {
+        Cookie cookie = new Cookie(BUCKET_COOKIE, String.valueOf(value));
+        cookie.setPath("/");
+        cookie.setMaxAge(365 * 24 * 3600);
+        response.addCookie(cookie);
+    }
+
+    /** sticky 分桶：同一浏览器稳定落在同一桶。无有效桶 cookie 时返回 -1（由调用方分配）。 */
     private int bucket(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (BUCKET_COOKIE.equals(cookie.getName())) {
-                    try {
-                        int value = Integer.parseInt(cookie.getValue());
-                        if (value >= 0 && value < 100) {
-                            return value;
-                        }
-                    } catch (NumberFormatException ignored) {
-                        // 落到重新分配
+        if (cookies == null) {
+            return -1;
+        }
+        for (Cookie cookie : cookies) {
+            if (BUCKET_COOKIE.equals(cookie.getName())) {
+                try {
+                    int value = Integer.parseInt(cookie.getValue());
+                    if (value >= 0 && value < 100) {
+                        return value;
                     }
+                } catch (NumberFormatException ignored) {
+                    // 落到重新分配
                 }
             }
         }
         return -1;
     }
 
-    /** 给当前响应分配一个稳定桶值（由 Filter 在灰度模式下调用）。 */
+    /** 给当前响应分配一个稳定桶值。 */
     public int newBucket() {
         return random.nextInt(100);
-    }
-
-    public String getBucketCookieName() {
-        return BUCKET_COOKIE;
     }
 
     private String getCookieValue(HttpServletRequest request, String name) {
@@ -160,6 +180,16 @@ public class ConsoleRouteService {
             manifestLoaded = true;
             return routes;
         }
+    }
+
+    /** 统一入口：剥离 contextPath（评审整改：三处判断共用）再剥离 /webapp 前缀。 */
+    private String webappPathOf(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
+            uri = uri.substring(contextPath.length());
+        }
+        return stripWebappPrefix(uri);
     }
 
     /** "/webapp/model" -> "/model"；"/webapp" -> "/" */

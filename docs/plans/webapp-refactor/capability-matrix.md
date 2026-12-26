@@ -12,15 +12,15 @@
 | 交互 | 接口（证据） | 状态 | 备注 |
 |---|---|---|---|
 | 助理列表 | `getAgentList` Agent/service.ts:4 | 已有 | 返回类型 `AgentType[]`，唯一有类型的列表接口 |
-| 助理保存 | `saveAgent` :17 | 已有待确认语义 | 与版本化的边界需明确（哪些字段入版本） |
+| 助理保存 | `saveAgent` :17 | 已有待确认语义 | 代审（§7）：更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准 |
 | 版本列表/详情/diff | `listAgentVersions` :68、`getAgentVersionDetail` :74、`diffAgentVersions` :86 | 已有 | P3 版本化 UI 的基础 |
 | 创建版本/激活版本 | `createAgentVersion` :95、`activateAgentVersion` :102 | 已有待确认语义 | 回滚=激活旧版本？候选版本（实验备注）无字段载体 → 缺口 |
 | 非版本化字段更新 | `updateAgentNonVersionedFields` :112 | 已有 | |
-| 删除助理 | `deleteAgent` :119 | 已有 | 删除被引用对象的确认流程 → 缺口 |
+| 删除助理 | `deleteAgent` :119 | 已有；**确认流程缺口成立** | 代审（§7）：无引用检查的级联删除（AgentServiceImpl:257-264） |
 | 模型/指标引用 | `getModelList` :125、`getMetricList` :134 | 已有 | |
 | 记忆列表/保存/删除/新建 | `getMemeoryList` :148、`saveMemory` :170、`batchDeleteMemory` :177、`createMemory` :190 | 已有 | Mockup「记忆审核」流程与此的映射待确认 |
 | 工具类型 | `getToolTypes` :184 | 已有待确认语义 | Mockup 工具面板所需元数据（§8：场景/工具清单不能前端写死） |
-| 问答流水线场景元数据/系统提示词/变量/依赖 | — | **缺口** | 计划 §8 专项；未提供前不得在前端写死场景清单 |
+| 问答流水线场景元数据/系统提示词/变量/依赖 | `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）、`getToolTypes` Agent/service.ts:184 | 已有，**前端未接入** | 代审（§7）修订：非后端缺口；P3 接入时确认超管专用语义与流水线需求的匹配 |
 | 评测对比 | — | 不做（D4 已决 2026-12-26） | 只做版本管理与实验备注存档 |
 | 并发编辑冲突/发布失败回滚 | — | **缺口** | 计划 §8 专项 |
 
@@ -44,7 +44,7 @@
 | 指标批量操作 | `batchUpdateMetricStatus` :142、`batchUpdateDimensionStatus` :148、`batchDownloadMetric` :154 | 已有待确认语义 | 批量部分失败如何回滚（§8） |
 | 指标别名 AI mock | `mockMetricAlias` :164、`mockMetricDescription` :170 | 已有 | |
 | 数据备注 | `queryRemarks` :180、`deleteMetricDataRemark` :186、`insertOrUpdateMetircDataRemark` :192 | 已有 | |
-| 指标探索数据 | `getMetricData` :198、`getDrillDownDimension` :202、`getMeasureListByModelId` :208 | 已有待确认语义 | 探索页的日期区间/维度下钻/筛选/下载由哪个接口承载、延迟与上限 → **缺口确认**（§8 专项；Mockup 前端改写数据是演示行为，不能照搬） |
+| 指标探索数据 | `getMetricData` :198（代审：实为 `getMetric/{id}` 指标详情，非探索查询）、`getDrillDownDimension` :202、`getMeasureListByModelId` :208 | **缺口确认** | 探索页的聚合查询/日期区间/维度下钻/筛选/下载仍无承载接口（§8 专项；Mockup 前端改写数据是演示行为，不能照搬） |
 | 指标标签 | `getMetricTags` :176 | 已有 | |
 | 资源授权 | `getGroupAuthInfo` :236、`createGroupAuth` :243、`updateGroupAuth` :250、`removeGroupAuth` :257 | 已有待确认语义 | 行级权限后端不支持，本期仅规划态说明（§8） |
 | 领域扩展配置 | `addDomainExtend` :264、`editDomainExtend` :271、`getDomainExtendConfig` :278 | 已有 | |
@@ -52,7 +52,7 @@
 | 模型关系 | `createOrUpdateModelRela` :298、`deleteModelRela` :305、`getModelRelaList` :314 | 已有 | 概览画布只读 + 关系表单编辑够用；节点/边数量上限 → §8 确认 |
 | 数据集(view) | `createOrUpdateViewInfo` :321、`getViewInfoList` :328、`deleteViewInfo` :334 | 已有 | 关闭公开后按组织/个人授权的字段载体 → 确认 |
 | 领域 schema | `getDomainSchemaRela` :346 | 已有 | |
-| 数据库连接 | `getDatabaseList` :364、`deleteDatabase` :370、`saveDatabase` :376、`testDatabaseConnect` :383、`executeSql` :397、`getCatalogs` :402 | 已有待确认语义 | **连接测试/密钥**：必须确认任何情况下不返回明文密钥（§8 专项）；SQL 编辑入口的执行权限 |
+| 数据库连接 | `getDatabaseList` :364、`deleteDatabase` :370、`saveDatabase` :376、`testDatabaseConnect` :383、`executeSql` :397、`getCatalogs` :402 | **现状问题（后端脱敏整改项）** | 代审（§7）：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 `AESEncryptionUtil`——「任何情况下不返回明文密钥」现状不满足；SQL 编辑入口的执行权限另确认 |
 | 术语/标签对象管理 | 前端组件存在（`components/Term/`、DomainManagerTab.tsx:65,71），**service 函数未在 grep 中出现** | **缺口/待补** | AI 下一步从组件内 fetch 调用处补齐（对照表 #4c/4d） |
 
 ## 4. 系统与账户域（P5）
@@ -63,7 +63,7 @@
 | 用户管理 | `getUserList` :22、`addUser` :28、`updateUser` :40、`deleteUser` :53 | 已有 | |
 | 系统配置 | `getSystemConfig` :59、`saveSystemConfig` :65 | 已有待确认语义 | Mockup「设置元数据（类型/默认值/依赖）由后端下发」→ 缺口确认（§8） |
 | 修改密码 | `changePassword` :72 | 已有 | |
-| 访问令牌 | `getUserAccessTokens` :83、`generateAccessToken` :87、`removeAccessToken` :94 | 已有 | 令牌值只在创建时返回一次——前端不得回显（§3.3） |
+| 访问令牌 | `getUserAccessTokens` :83、`generateAccessToken` :87、`removeAccessToken` :94 | 已有；**后端脱敏整改项** | 代审（§7）：现状 `getUserTokens`/`getUserToken` 均回传 token 值（DefaultUserAdaptor:312）——前端仍不回显，后端整改为仅创建时返回一次 |
 | 登录/注册 | `postUserLogin` Login/services.ts:24、`userRegister` :17 | 已有 | Mockup「任意账号密码可登录」是**演示行为**；CSRF/token 过期刷新策略 → §8 |
 | LLM 连接 | `testLLMConn` system.ts:3、`debugLLMConn` :10、`getLlmUsages` :17、`getLlmModelTypeList` :23、`getLlmModelAppList` :29、`getLlmList` :35、`getLlmConfig` :41、`getLlmJsonConfig` :47、`saveLlmJsonConfig` :53 | 已有 | `debugLLMConn` 为 `c34c07ae6` 新增的连接调试能力，P2 需保留进新 UI |
 
@@ -94,3 +94,4 @@
 | 日期 | 评审人 | 结论 | 备注 |
 |---|---|---|---|
 | 2026-12-26 | AI 代审（后端视角，待人工签字） | 逐条对回代码后：4 处需修订——① §4 令牌「仅创建时返回一次」不成立，`getUserTokens`/`getUserToken` 均回传 token 值（DefaultUserAdaptor:312），应改为「后端脱敏整改项」；② §3 数据库连接密码是现状问题而非待确认：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 AESEncryptionUtil；③ §1 提示词/场景元数据非缺口：后端已有 `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）与 `getToolTypes`，应记「前端未接入」；④ §3 `getMetricData` 实为 `getMetric/{id}` 指标详情，非探索数据接口。另有补充结论：`saveAgent` 更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准；`deleteAgent` 为无引用检查的级联删除（AgentServiceImpl:257-264），确认流程缺口成立。 | 其余抽查与代码一致：版本五接口、记忆四接口、batchUpdateStatus、downloadBatch/metric、getDrillDownDimension、debugLLMConn（确为 c34c07ae6 新增）、TOKEN_KEY/登录证据 file:line 均无误 |
+| 2026-12-26 | Wang Kan（同意代审结论） | 四处修订（①②③④）与补充结论均采纳，状态列已同步修订 | 会话内确认；脱敏整改项（令牌回传、数据库密码明文）转入后端整改清单 |

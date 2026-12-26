@@ -54,9 +54,14 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
         if (spaIndexHtmlExists
                 && handler instanceof ResourceHttpRequestHandler
                 && ex instanceof NoResourceFoundException) {
-            // 与 ConsoleRouteFilter 共用同一份路由清单判断（重构计划 §5.1）：
-            // 已迁移路径的深链 404 兜底到新控制台入口，其余兜底到旧入口
-            if (consoleRouteService.isNextIndexAvailable() && consoleRouteService.isManifestRoute(request.getRequestURI())) {
+            // 评审整改（2026-12-26）：新控制台自身静态资源 404 保持 404，
+            // 否则 bundle 路径写错会静默回退旧版页面，排障困难
+            if (uriWithinContext(request).startsWith("/webapp-next/")) {
+                return null;
+            }
+            // 与 ConsoleRouteFilter 共用同一份路由清单前缀判断（重构计划 §5.1）：
+            // 已迁移路径（含子路径与其下资源）兜底到新控制台入口，其余兜底到旧入口
+            if (consoleRouteService.isNextIndexAvailable() && consoleRouteService.isManifestRoute(request)) {
                 ModelAndView modelAndView = new ModelAndView(ConsoleRouteService.NEXT_INDEX_PATH);
                 response.setStatus(HttpStatus.OK.value());
                 return modelAndView;
@@ -67,5 +72,14 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
         }
 
         return null;
+    }
+
+    private String uriWithinContext(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
+            return uri.substring(contextPath.length());
+        }
+        return uri;
     }
 }
