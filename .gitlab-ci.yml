@@ -1,7 +1,7 @@
 # GitLab CI(egitlab 实例;实例 runner #2 在线,标签 anolis/safe/test,项目已启用实例 Runners)。
 # 背景:.github/workflows/*.yml 是 GitHub Actions 格式,GitLab CE 不执行(2026-12-27 实测:
 # 推送曾零流水线,项目流水线历史仅 1 条 11 个月前 Auto DevOps 失败记录)。P1-4 契约漂移
-# 门禁先行移植;console 六门禁 job 待 runner 工具链探明(见 env-probe 输出)后补充。
+# 门禁先行移植;console 六门禁 job 随 P2-3 收官移植(防御式自举 node,不依赖 probe 结论)。
 stages:
   - probe
   - verify
@@ -93,3 +93,57 @@ contract-drift:
     - if [ "$code" != "200" ]; then echo "::error::standalone 未在 450s 内就绪(HTTP $code)"; grep -n -m8 "Caused by\|Application run failed\|Error starting ApplicationContext\|APPLICATION FAILED" logs/boot.log || true; sed -n "/Application run failed/,\$p" logs/boot.log | head -400; exit 1; fi
     - curl -s http://127.0.0.1:9080/v3/api-docs -o /tmp/openapi-fetched.json
     - node "$CI_PROJECT_DIR/webapp/apps/console/scripts/check-contract-drift.mjs" /tmp/openapi-fetched.json "$CI_PROJECT_DIR/webapp/apps/console/openapi/openapi.json"
+
+# console 六门禁(P2-3 §8 收官项;六门禁=typecheck/lint/test/build/size/manifest 漂移)。
+# runner 的 node 家底未证实(env-probe 只跑了旧版流水线),照 contract-drift 处理 JDK 的
+# 模式防御式自举:node>=20 缺失即从 npmmirror 拉 tarball 到 $CI_PROJECT_DIR/.tools
+# (版本锚定本地 v20.20.2,engines >=20);corepack 起 pnpm@12.30.1 与本地同版
+# (lockfileVersion 9.0 稳定,避免跨大版本重写 lockfile 触发 frozen 失败)。
+# registry 全走 npmmirror(本机经验:npmjs 直连极慢,见 pnpm-env-mirror-policy)。
+# e2e 不进门禁:需 chromium 下载与显示环境,本地 8/8 已过,后续按需单独 job。
+console-gates:
+  stage: verify
+  tags:
+    - anolis
+    - safe
+    - test
+  cache:
+    key:
+      files:
+        - webapp/pnpm-lock.yaml
+    paths:
+      - .pnpm-store
+  variables:
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    COREPACK_NPM_REGISTRY: https://registry.npmmirror.com
+    npm_config_registry: https://registry.npmmirror.com
+    npm_config_store_dir: $CI_PROJECT_DIR/.pnpm-store
+    npm_config_verify_deps_before_run: "false"
+  script:
+    - uname -m
+    - NODE_VER=20.20.2
+    - case "$(uname -m)" in x86_64) NODE_ARCH=x64;; aarch64) NODE_ARCH=arm64;; *) echo "::error::未适配架构 $(uname -m)"; exit 1;; esac
+    - NODE_DIR="$CI_PROJECT_DIR/.tools/node-v$NODE_VER-linux-$NODE_ARCH"
+    - if [ ! -x "$NODE_DIR/bin/node" ]; then
+        echo "下载 node v$NODE_VER($NODE_ARCH)自 npmmirror";
+        mkdir -p "$CI_PROJECT_DIR/.tools";
+        curl -fsSL --max-time 180 -o /tmp/node.tar.xz "https://npmmirror.com/mirrors/node/v$NODE_VER/node-v$NODE_VER-linux-$NODE_ARCH.tar.xz" || { echo "::error::node tarball 下载失败"; exit 1; };
+        tar -xJf /tmp/node.tar.xz -C "$CI_PROJECT_DIR/.tools/";
+      fi
+    - export PATH="$NODE_DIR/bin:$PATH"
+    - node --version
+    - corepack enable pnpm --install-directory "$NODE_DIR/bin"
+    - pnpm --version
+    - cd webapp
+    # 全量 install(不过滤 @supersonic/console):publicHoistPattern '*vitest*' 是
+    # jest-dom peer 解析的公共提升,过滤安装可能丢 hoist;store 缓存兜速度
+    - pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+    - cd apps/console
+    - pnpm run typecheck
+    - pnpm run lint
+    - pnpm run test
+    - pnpm run build
+    - pnpm run size
+    # manifest 漂移:重生成后与工作树比对,路由增删未同步 migrated-routes 即失败
+    - pnpm run manifest
+    - git diff --exit-code -- route-manifest.json
