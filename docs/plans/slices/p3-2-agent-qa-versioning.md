@@ -1,6 +1,6 @@
 # 切片任务包:P3-2 问答配置流水线与整包版本化(`/agent/:agentId` 问答配置页签 + 版本闭环 + 并发冲突方案 + 卡片视图回补)
 
-- 状态:**AI 初稿待签字**(六签字点见会话呈报;签字即锁定 §5/§6)
+- 状态:**完工**(2026-12-27;六门禁 + e2e 21/21 + 真机只读验收全过;签字即锁定 §5/§6;实施注记见 §9)
 - 日期:2026-12-27 | 计划归属:P3 助理与插件(第二刀/P3 核心刀) | 模板:`docs/plans/templates/slice.md` | 参考:计划 §5.2 P3 行;p3-1 §8 切刀路线;前置=p3-1 完工(da309bd8f/951f23908)
 
 ## 0.b 开工前摸底结论(2026-12-27,源码定案)
@@ -124,3 +124,19 @@
 1. **P3-3 工具/记忆/权限/预览**:工具页签(本刀只读透传的 toolConfig 转正编辑)、记忆页签(pageMemories 服务端分页+审核)、权限页签(admins/adminOrgs/viewers/viewOrgs/isOpen 显式保存)、用户端预览(Ⓛ)、纯逻辑第二批。
 2. **P3-4 插件管理**:`/plugin` 列表(改发 `dataSet` 筛选)+行内编辑台;parity #3 处置列随签。
 3. 遗留挂账(后端评审):deleteAgent/deletePlugin 鉴权与级联、插件 authCheck、createVersion 期望版本校验(本刀签字点 2 落前端方案后仍挂账)。
+
+## 9. 实施注记(2026-12-27 完工回填)
+
+**验证结果**:六门禁全绿(typecheck app+e2e 双 tsconfig / eslint+stylelint / vitest 132/132(17 文件,新增 version-logic、qa-dependency、qa-tab、drawer 四测试件)/ build 双 target(`tsc -b` + vite + manifest)/ size-limit 全子项达标 / manifest 零漂移(路由未变));Playwright e2e 全量 21/21(agent 13 条:P3-1 用例 1/3/4/6/7 + 本刀签字用例 4(qa 渲染)/5(保存并生效整包契约)/6(存候选+抽屉行)/7(抽屉 diff/载入/激活)/8(并发冲突)/9(非 admin 只读)/10(批量模型)/12(卡片视图)+ database 回归 4 + llm 回归 4;dev server 8794 由 webServer 自动起)。
+
+**实施 delta 与发现**:
+
+1. **并发检查 staleTime 坑(e2e 抓出的真 bug,签字点 2 的兑现修正)**:全局 QueryClient `staleTime: 30_000` 下,「保存并生效」前的 `queryClient.fetchQuery(versions)` 直接吐 30s 内缓存、从不真打网络,冲突检查形同虚设——e2e 并发用例(override 返回 active v9)翻车暴露。修复:fetchQuery 显式 `staleTime: 0` 强制 refetch。单测测不出(单测 harness 的 QueryClient 未设全局 staleTime),属「e2e 存在的独立价值」实证。
+2. **Playwright route glob 两个坑**:① glob 不匹配查询串——版本五接口全带 `?agentId=…`,模式必须 `*` 收尾(`versions*` 不会误吞 `versions/diff`,因 `*` 不跨 `/`);② `?` 在 Playwright glob 中是字面量而非单字符通配(读 playwright-core globToRegexPattern 源码定案)。
+3. **entry 预算子项调整(有意识决策,总账不动,§7 预案兑现)**:qa 域 ~70 条 i18n key 进共享词典 zh-CN.ts(进 entry chunk),entry 实测 gzip 9.37 KB 超 9 KB 子项 366 B → 上调 10 KB(P2-3/P3-1 同款先例);首屏合计 269.22 KB / 270 KB 内。detail chunk 实测 gzip 12.06 KB / 预算 20 KB(qa 编辑器+抽屉全进详情懒 chunk,远低于预案,拆分成立)。
+4. **fixture 版本号陷阱(单测与 e2e 各踩一次)**:agent 1 版本 fixture 为 v1–v3,整包新建并生效后是 v4 而非 v2;候选新行改按备注「调参实验」唯一定位,不猜版本号。
+5. **列表行内开关真 bug(单测抓出,P3-1 潜伏)**:列表测试从「MemoryRouter 裸挂」改「MemoryRouter+Routes」后,暴露行内启停开关点击冒泡到 tr onClick 误导航详情(此前被 MemoryRouter 无 Routes 时「组件不卸载」的行为掩盖)——组件补 `stopPropagation`。
+6. **冲突弹窗定位三重撞名**:「取消」同时出现在 body 文案、footer 按钮、头部 ✕ 的 aria-label → e2e 按 footer 样式类 `button.s2-btn-secondary` 定位。
+7. **create 态 qa 走 POST 通道落地**:buildCreateAgentPayload 增加 qaDraft 形参,仅当 qaDirty>0 时将草稿并入 chatAppConfig(9 键白名单)+visualConfig.promptProfile;P3-1 模板合并路径不变。
+
+**真机验收记录(2026-12-27)**:dist → `dist-run/.../conf/webapp-next`(classpath 首位覆盖,同 P2-3/P3-1)→ 9080 起服 ~30s;本会话 IAB bridge 不可用,改用 Playwright(HeadlessChrome)直连 9080——同证据链且更可审计(全程 `page.on('request')` 网络审计)。legacy 登录页 AES-ECB 链路(admin,种子密码 123456,data-h2.sql:2)。`/webapp/agent` 深链:Spring 分流进新控制台,真实种子 **4 条**(超音数分析助手/企业分析助手/艺人分析助手/多数据集查询助手——P3-1 时为 3 条,新增多数据集查询助手为环境演进非本刀改动);`/webapp/agent/2`(企业分析助手)qa 页签启用:四阶段流水线渲染、7 张场景卡片真实模板回填、已启用 5 场景(REWRITE_MULTI_TURN/QUERY_PLANNER/S2SQL_PARSER/DATA_INTERPRETER/UNIT_COMPLETION_PARSER——真实模板集含 UNIT_COMPLETION_PARSER,MSW fixture 为其子集,组件按后端返回渲染无碍)、干净基线保存按钮禁用、promptProfile 选择器可用(qaReady 后渲染于基本信息 tab);版本抽屉真实列表「共 1 个版本」v1 生效中(初始版本,后端启动时自动创建——即真实后端存在版本闭环数据);telemetry.jsonl 仅 `agent.page_view`(只读导航无 qa 写事件),payload 无 prompt/appKey 值;**零触碰**:全程网络监听除 `/api/auth/**` 与 `/api/telemetry/**` 外零非 GET 请求,种子零变更(真机写路径按 §7 默认不做,由 e2e/单测覆盖)。临时验收 spec 用后即删,不入库。
