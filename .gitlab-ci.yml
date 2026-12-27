@@ -18,7 +18,7 @@ env-probe:
     - uname -a
     - java -version 2>&1 | head -2
     - mvn -version 2>&1 | head -3
-    - node --version 2>&1 || echo "node: MISSING"
+    - node --version 2>&1 || echo "node MISSING"
     - git --version
     - curl --version 2>&1 | head -1
 
