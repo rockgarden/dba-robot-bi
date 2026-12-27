@@ -72,6 +72,10 @@ contract-drift:
     - DIST="$PWD/dist-run/launchers-standalone-1.0.0-SNAPSHOT"
     - mkdir -p "$DIST/logs"
     - cd "$DIST"
+    # s2-config.yaml token.appSecret=supersonic:${SUPERSONIC_JWT_SECRET} 无默认值
+    # (README_DEV 要求宿主机 openssl rand -hex 64 设置;docker-compose 缺失即拒起)。
+    # CI 用一次性 H2 实例,运行时随机生成即可,不往仓库提交任何真实密钥
+    - export SUPERSONIC_JWT_SECRET="$(openssl rand -hex 64 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     - nohup java -Dfile.encoding=UTF-8 -Xmx1024m -cp "conf:$CI_PROJECT_DIR/launchers/common/target/classes:$CI_PROJECT_DIR/launchers/standalone/target/classes:lib/*" com.tencent.supersonic.StandaloneLauncher > logs/boot.log 2>&1 &
     - code=000
     - for i in $(seq 1 90); do sleep 5; code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:9080/v3/api-docs || true); if [ "$code" = "200" ]; then break; fi; done
