@@ -42,6 +42,9 @@ const NotFoundPage = lazy(() => import('../features/shell/not-found-page'));
 const SystemPage = lazy(() => import('../features/system/system-page'));
 // P5-3 登录页(功能对照表 #14;legacy layout:false——独立页不挂壳顶栏)
 const LoginPage = lazy(() => import('../features/login/login-page'));
+// P6-1 /chat 问答(功能对照表 #1;三入口同组件:壳内 /chat + 全屏独立 /chat/mobile、/chat/external;
+// 组件面在 @supersonic/chat-ui 包,经 manualChunks 归入 chat-ui 共享懒 chunk)
+const ChatPage = lazy(() => import('../pages/chat-page'));
 
 const withSuspense = (page: React.ReactNode) => <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{page}</Suspense>;
 
@@ -68,6 +71,13 @@ const businessRoutes: RouteObject[] = [
   {
     path: '/llm',
     element: withSuspense(<LlmListPage />),
+  },
+  {
+    // P6-1 问答主入口(功能对照表 #1):壳内布局同 legacy Umi layout;?agentId 深链由
+    // Chat 内部消化(localStorage AGENT_ID + history.replaceState),manifest 单条 '/chat'
+    // 前缀覆盖 /chat/mobile 与 /chat/external(ConsoleRouteService equals||startsWith)。
+    path: '/chat',
+    element: withSuspense(<ChatPage />),
   },
   {
     path: '/agent',
@@ -160,6 +170,19 @@ const routes: RouteObject[] = [
     // 401 改向 redirectToLogin 落此路由(redirect 参数存 SPA 路径,登录成功 navigate 直达)。
     path: '/login',
     element: withSuspense(<LoginPage />),
+    errorElement: withSuspense(<NotFoundPage />),
+  },
+  {
+    // P6-1 /chat/mobile、/chat/external:壳外全屏独立页(legacy layout:false 同款)。
+    // Spring 侧由 manifest '/chat' 前缀匹配一并 forward,无须单独登记;
+    // external 入口先 absorbTokenFromUrl 回收 URL token(旧外链带 token 语义)。
+    path: '/chat/mobile',
+    element: withSuspense(<ChatPage standalone />),
+    errorElement: withSuspense(<NotFoundPage />),
+  },
+  {
+    path: '/chat/external',
+    element: withSuspense(<ChatPage standalone />),
     errorElement: withSuspense(<NotFoundPage />),
   },
   {

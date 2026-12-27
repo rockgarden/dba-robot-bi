@@ -5,6 +5,7 @@ export const zhCNShellAccount = {
   'shell.nav.plugin': '插件管理',
   'shell.nav.model': '语义建模',
   'shell.nav.metric': '指标管理',
+  'shell.nav.chat': '智能问答',
   'shell.nav.database': '数源配置',
   'shell.nav.llm': '模型配置',
   'shell.nav.system': '系统设置',

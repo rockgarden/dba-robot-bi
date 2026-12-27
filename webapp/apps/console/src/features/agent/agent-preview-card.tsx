@@ -1,5 +1,6 @@
 // 用户端预览卡 Ⓛ + 权限摘要卡 Ⓚ(切片 p3-3,任务包 §3 mockup:4032-4074):
-// 纯前端示意卡随基本信息表单实时变化(name/desc/示例/联想开关/标签);对话测试按钮属 P6 不做;
+// 纯前端示意卡随基本信息表单实时变化(name/desc/示例/联想开关/标签);
+// 「对话测试」按钮随 P6-1 落地(签字点 4 内嵌入口,模态在 agent-chat-test-modal);
 // Ⓚ 摘要「全员公开|指定范围 n·n」+「前往权限管理 →」切换页签。演示数据不实现(签字点 1)。
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNAgent } from '../../shared/i18n/zh-CN-agent';
@@ -17,16 +18,28 @@ export type AgentPreviewCardProps = {
   debugMode: boolean;
   summary: PermSummary | null;
   onGotoPerm: () => void;
+  /** P6-1:发起对话测试(仅编辑态既有助理;新建态不渲染)。 */
+  onChatTest?: () => void;
 };
 
 export function AgentPreviewCard(props: AgentPreviewCardProps) {
-  const { name, description, examples, enableSearch, simpleMode, debugMode, summary, onGotoPerm } = props;
+  const { name, description, examples, enableSearch, simpleMode, debugMode, summary, onGotoPerm, onChatTest } = props;
   const shownExamples = examples.map((question) => question.trim()).filter((question) => question !== '');
   return (
     <aside className="s2-preview-aside">
       <div className="s2-card s2-preview" data-testid="agent-preview-card">
         <div className="s2-preview-head">
           <span className="s2-preview-badge">{t('agent.preview.badge')}</span>
+          {onChatTest && (
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              data-testid="agent-preview-chat-test"
+              onClick={onChatTest}
+            >
+              {t('agent.preview.chatTest')}
+            </button>
+          )}
         </div>
         <div className="s2-preview-name">{name || t('agent.preview.unnamed')}</div>
         {description && <p className="s2-preview-desc">{description}</p>}

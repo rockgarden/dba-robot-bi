@@ -17,6 +17,8 @@ export const SHELL_NAV_ITEMS: ShellNavItem[] = [
   { key: 'plugin', labelKey: 'shell.nav.plugin', href: '/plugin', enabled: true },
   { key: 'model', labelKey: 'shell.nav.model', href: '/model', enabled: true },
   { key: 'metric', labelKey: 'shell.nav.metric', href: '/metric', enabled: true },
+  // P6-1 问答入口(parity #1 桌面入口;legacy Umi 布局 /chat 菜单同款)
+  { key: 'chat', labelKey: 'shell.nav.chat', href: '/chat', enabled: true },
   { key: 'database', labelKey: 'shell.nav.database', href: '/database', enabled: true },
   { key: 'llm', labelKey: 'shell.nav.llm', href: '/llm', enabled: true },
   { key: 'system', labelKey: 'shell.nav.system', href: '/system', enabled: true },

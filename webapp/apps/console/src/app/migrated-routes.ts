@@ -33,8 +33,11 @@ export const MIGRATED_ROUTES: readonly string[] = [
   '/system',
   // P5-3 登录页（功能对照表 #14，2026-12-28 签字迁移）；401 改向落地新控制台。
   '/login',
+  // P6-1 问答（功能对照表 #1，2026-12-28 签字迁移）；单条前缀覆盖壳内 /chat 与
+  // 全屏独立页 /chat/mobile、/chat/external 三入口（路由级零分支，签字点 4）。
+  '/chat',
   // P5-3 根切换点（2026-12-28）：根路径接管进新控制台。Java 前缀匹配下本条目只
-  // equals 命中 /webapp 根自身，不吞未迁移子路径（chat 等 P6 路径仍走旧应用）；
+  // equals 命中 /webapp 根自身，不吞未迁移子路径（清单外路径仍走旧应用）；
   // 应急回退 = cookie s2_console=legacy 或本文件回退重部署。
   '/',
 ];

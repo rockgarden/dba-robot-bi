@@ -36,6 +36,7 @@ import { AgentToolsTab } from './agent-tools-tab';
 import { AgentMemoryTab } from './agent-memory-tab';
 import { AgentPermissionTab } from './agent-permission-tab';
 import { AgentPreviewCard } from './agent-preview-card';
+import { AgentChatTestModal } from './agent-chat-test-modal';
 import {
   createAgent,
   createAgentVersion,
@@ -133,6 +134,8 @@ export function AgentDetailPage() {
   const [permDraft, setPermDraft] = useState<PermDraft | null>(null);
   const [permBaseline, setPermBaseline] = useState<PermDraft | null>(null);
   const [permSaving, setPermSaving] = useState(false);
+  // ---- 对话测试模态(P6-1;仅编辑态既有助理开放)----
+  const [chatTestOpen, setChatTestOpen] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['agent', 'list'],
@@ -899,6 +902,7 @@ export function AgentDetailPage() {
           debugMode={form.debugMode}
           summary={permDraft ? buildPermSummary(permDraft.isOpen, permDraft.admins, permDraft.viewers) : null}
           onGotoPerm={() => setActiveTab('perm')}
+          onChatTest={!isCreate && agentId !== undefined ? () => setChatTestOpen(true) : undefined}
         />
         </div>
       )}
@@ -917,6 +921,10 @@ export function AgentDetailPage() {
             void queryClient.refetchQueries({ queryKey: ['agent', 'list'] });
           }}
         />
+      )}
+
+      {chatTestOpen && agentId !== undefined && (
+        <AgentChatTestModal agentId={agentId} onClose={() => setChatTestOpen(false)} />
       )}
 
       {conflictActive !== null && (

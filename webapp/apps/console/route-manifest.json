@@ -12,6 +12,7 @@
     "/metric",
     "/system",
     "/login",
+    "/chat",
     "/"
   ]
 }

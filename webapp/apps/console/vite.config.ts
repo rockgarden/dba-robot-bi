@@ -23,6 +23,20 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // chat-ui workspace 包源码路径不含 node_modules 字样,必须放在下方守卫之前,
+          // 否则规则是死代码(P6-1 勘误:守卫在前时 chat-ui 源码落进按公共祖先目录自动
+          // 命名的 src-*.js 懒 chunk,size-limit 的 chat-ui 条目只剩 axios,契约失真)。
+          // chat-ui 包源码+axios 归命名懒加载 chunk(P6-1):chat-page 与 agent 对话测试模态
+          // 两个懒入口共享,不归组会被 Rollup 提升进 index-*.js 首屏块击穿 270KB 门禁
+          // (codemirror/graph-canvas 同款先例)。P6-2 echarts 另归 graph-canvas。
+          // dayjs 随包:业务唯一引用方是 chat-ui(时间格式化);不显式归组会被 Rollup
+          // 提升进 vendor-antd 首屏(+3.2KB gzip,P6-1 实测),归 chat-ui 后零首屏增量。
+          if (
+            id.includes('packages/chat-ui/src')
+            || /node_modules\/(.pnpm\/)?(axios|dayjs)@/.test(id)
+          ) {
+            return 'chat-ui';
+          }
           if (!id.includes('node_modules')) {
             return undefined;
           }
@@ -35,7 +49,8 @@ export default defineConfig(({ command }) => ({
           if (/node_modules\/(.pnpm\/)?@tanstack/.test(id)) {
             return 'vendor-query';
           }
-          if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|dayjs|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
+          // dayjs 已随 chat-ui 归组(见上),不进 vendor-antd。
+          if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
             return 'vendor-antd';
           }
           // CodeMirror 归命名懒加载 chunk:被 SQL 抽屉与 spike 两个懒 chunk 共享,

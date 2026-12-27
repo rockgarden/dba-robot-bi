@@ -74,7 +74,7 @@
 | 认证 token 读写 | `TOKEN_KEY` services/request.ts:13–15 ← `common/constants` 按 APP_TARGET 区分 `TME_TOKEN`/`SUPERSONIC_TOKEN` | 已有 | 新应用读写同一 localStorage 键（计划 §3.3）；401 时带 redirect 跳旧登录页（§5.1） |
 | 401/403 语义 | 统一错误模型 | **缺口** | 计划 §3.3：401 与 403 分开；403 不跳登录；字段错误落到表单 |
 | 菜单显隐 | envEnableList（chat/semantic）、SHOW_TAG、SYSTEM_ADMIN | 已有 | 新壳 route-manifest 需保留等价开关 |
-| 全链路调试 trace | — | **缺口** | trace 字段/采样/保留期/导出 → §8 专项（P6） |
+| 全链路调试 trace | `getDebugTrace` chat-sdk service/index.ts:187（GET `/chat/query/{queryId}/debugTrace`）；类型 `QueryDebugTraceRespType`/`TraceNodeType`（chat-sdk common/type.ts:96-118，phases 递归树+artifacts 六类 sql/sql_diff/llm_io/kv/json/text） | **已有（2026-12-28 P6 摸底勘误：原「缺口」不成立）** | 后端 ChatQueryController:133 有实现+契约有路径+SDK 类型齐；真实缺口只剩采样/保留期/导出策略（§8 后端运维项，不阻塞 P6） |
 | 错误上报/Web Vitals | — | **缺口** | 计划 §7.2 可观测性；新壳 P1 内实现 |
 
 ## 6. Mockup 演示行为清单（不得实现，评审专项检查）
@@ -96,3 +96,4 @@
 | 2026-12-26 | AI 代审（后端视角，待人工签字） | 逐条对回代码后：4 处需修订——① §4 令牌「仅创建时返回一次」不成立，`getUserTokens`/`getUserToken` 均回传 token 值（DefaultUserAdaptor:312），应改为「后端脱敏整改项」；② §3 数据库连接密码是现状问题而非待确认：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 AESEncryptionUtil；③ §1 提示词/场景元数据非缺口：后端已有 `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）与 `getToolTypes`，应记「前端未接入」；④ §3 `getMetricData` 实为 `getMetric/{id}` 指标详情，非探索数据接口。另有补充结论：`saveAgent` 更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准；`deleteAgent` 为无引用检查的级联删除（AgentServiceImpl:257-264），确认流程缺口成立。 | 其余抽查与代码一致：版本五接口、记忆四接口、batchUpdateStatus、downloadBatch/metric、getDrillDownDimension、debugLLMConn（确为 c34c07ae6 新增）、TOKEN_KEY/登录证据 file:line 均无误 |
 | 2026-12-26 | Wang Kan（同意代审结论） | 四处修订（①②③④）与补充结论均采纳，状态列已同步修订 | 会话内确认；脱敏整改项（令牌回传、数据库密码明文）转入后端整改清单 |
 | 2026-12-27 | Wang Kan（同意 AI 摸底修订） | P3 摸底修订随 p3-1 签字采纳：①remark 即候选版本实验备注载体；②「批量设置模型」=客户端改包+一次 createAgentVersion（非批量接口）；③版本五接口全部 requireAdmin；④deleteAgent 无鉴权+级联不含记忆、插件 authCheck 空壳/deletePlugin 无鉴权、createVersion 无期望版本校验——转后端整改/评审清单；⑤旧插件主题域筛选字段不匹配（model vs dataSet）从未生效 | P3-1 任务包（slices/p3-1-agent-list.md）对话内「确认」 |
+| 2026-12-28 | Wang Kan（P6 摸底签字，六签字点均按推荐） | §5「全链路调试 trace=缺口」勘误采纳：debugTrace 端点后端有实现+契约在+SDK 类型齐，状态列已改「已有」，真实缺口仅采样/保留期/导出策略；另 P6 摸底发现 SDK 死端点四组（switchQuery/choice/recommend×3/conf.modelList.dataSet/chatQuery——后端零 mapping，SwitchEntity 活挂载现网必 404）转后端挂账清单，前端不迁/禁用占位 | P6 任务包（slices/p6-recon-slicing.md）对话内「确认，均按推荐」 |

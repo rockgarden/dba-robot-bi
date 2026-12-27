@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/gen-route-manifest.mjs --dist",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.e2e.json",
-    "lint": "eslint . && stylelint \"src/**/*.css\"",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p ../../packages/chat-ui/tsconfig.json && tsc --noEmit -p tsconfig.e2e.json",
+    "lint": "eslint . ../../packages/chat-ui/src && stylelint \"src/**/*.css\" \"../../packages/chat-ui/src/**/*.css\"",
     "test": "vitest run",
     "e2e": "playwright test",
     "manifest": "node scripts/gen-route-manifest.mjs",
@@ -25,7 +25,7 @@
         "dist/assets/vendor-*.js"
       ],
       "gzip": true,
-      "limit": "271 KB"
+      "limit": "272 KB"
     },
     {
       "name": "entry 业务壳",
@@ -224,10 +224,17 @@
       "path": "dist/assets/system-page-*.js",
       "gzip": true,
       "limit": "15 KB"
+    },
+    {
+      "name": "chat-ui 共享 chunk（懒加载,P6-1,问答组件面+axios;chat 页与对话测试模态共用）",
+      "path": "dist/assets/chat-ui-*.js",
+      "gzip": true,
+      "limit": "40 KB"
     }
   ],
   "dependencies": {
     "@antv/g6": "^4.8.24",
+    "@supersonic/chat-ui": "workspace:*",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-sql": "^6.8.0",
     "@codemirror/lint": "^6.9.8",

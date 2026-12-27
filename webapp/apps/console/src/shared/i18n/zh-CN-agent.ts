@@ -107,4 +107,7 @@ export const zhCNAgent = {
   'agent.permSummary.open': '全员公开',
   'agent.permSummary.scoped': '指定范围({n} 管理员 · {m} 使用者)',
   'agent.permSummary.goto': '前往权限管理',
+  // ---- 对话测试模态(P6-1,签字点 4 内嵌入口)----
+  'agent.preview.chatTest': '对话测试',
+  'agent.chatTest.title': '对话测试（当前助理）',
 } as const;

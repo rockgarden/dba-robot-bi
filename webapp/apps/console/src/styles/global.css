@@ -1135,6 +1135,7 @@ body {
 .s2-preview-head {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-bottom: 6px;
 }
 
@@ -2775,5 +2776,54 @@ body {
     position: static;
     order: 2;
     width: auto;
+  }
+}
+
+/* ---- P6-1 问答页/对话测试模态（组件面在 packages/chat-ui，cu-* 样式随包；此处只定容器高度）---- */
+
+/* 壳内 /chat：占满顶栏以下视口（bar 52px + 分隔线 1px） */
+.s2-chat-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 53px);
+}
+
+/* /chat/mobile、/chat/external 全屏独立页（legacy layout:false） */
+.s2-chat-page-standalone {
+  height: 100vh;
+}
+
+/* 对话测试模态：加宽 + 固定高度体 */
+.s2-chat-test-modal {
+  width: min(880px, 92vw);
+}
+
+.s2-chat-test-body {
+  height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.s2-chat-test-body > .cu-chat {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 对话测试模态的 Suspense fallback：chat-ui 懒 chunk 就绪前渲染，须自包含
+   （红线 5：feature 零 antd；不依赖 chat.css 的 cu-spin，故此处独立 keyframes） */
+.s2-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--s2-color-border);
+  border-top-color: var(--s2-color-primary);
+  border-radius: 50%;
+  animation: s2-spin 0.8s linear infinite;
+}
+
+@keyframes s2-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

@@ -47,9 +47,10 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/nomatch')).toBe(null);
   });
 
-  it('导航七项且 system 项 P5-3 起放开', () => {
-    expect(SHELL_NAV_ITEMS).toHaveLength(7);
+  it('导航八项（P6-1 增智能问答）且 system 项 P5-3 起放开', () => {
+    expect(SHELL_NAV_ITEMS).toHaveLength(8);
     expect(SHELL_NAV_ITEMS.find((item) => item.key === 'system')?.enabled).toBe(true);
+    expect(SHELL_NAV_ITEMS.find((item) => item.key === 'chat')?.enabled).toBe(true);
   });
 });
 

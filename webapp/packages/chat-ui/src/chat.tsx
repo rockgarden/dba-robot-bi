@@ -1,0 +1,437 @@
+// Chat 主体：chat-sdk Chat/index.tsx 等价移植（P6-1 骨架，零 antd/零 ahooks）。
+// 编排：助理列表初始化与 ?agentId 深链（localStorage AGENT_ID + history.replaceState）、
+// 会话选择/新建/历史分页（滚动到顶加载）、精简/调试模式（visualConfig 优先）、
+// QUESTION 消息驱动 ChatItem、伪流式结果回填。
+// P6-4 收口：Copilot 浮窗（本组件 forwardRef.sendCopilotMsg 已就位）+ MobileAgents。
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import dayjs from 'dayjs';
+import 'dayjs/locale/zh-cn';
+import './chat.css';
+import { MessageContainer } from './components/message-container';
+import { Footer } from './components/footer';
+import { Conversation, type ConversationHandle } from './components/conversation';
+import { AgentList } from './components/agent-list';
+import { queryAgentList, getHistoryMsg } from './service';
+import { setToken } from './http/token';
+import {
+  agentListVisible,
+  buildHelloMsg,
+  buildQuestionMsg,
+  chatHeaderVisible,
+  cx,
+  filterEnabledAgents,
+  isMobileUA,
+  matchAgentByMention,
+  mergeHistoryPage,
+  pickInitialAgent,
+  resolveAgentMode,
+  updateScrollToBottom,
+  uuid,
+} from './chat-logic';
+import { HISTORY_PAGE_SIZE } from './constants';
+import type {
+  AgentType,
+  ConversationDetailType,
+  MessageItem,
+  MsgDataType,
+  SendMsgParamsType,
+} from './types';
+
+dayjs.locale('zh-cn');
+
+const MOBILE = isMobileUA(window.navigator.userAgent);
+
+export type ChatProps = {
+  token?: string;
+  agentIds?: number[];
+  initialAgentId?: number;
+  chatVisible?: boolean;
+  noInput?: boolean;
+  isDeveloper?: boolean;
+  isCopilot?: boolean;
+  onCurrentAgentChange?: (agent?: AgentType) => void;
+  onReportMsgEvent?: (msg: string, valid: boolean) => void;
+  onAddAgent?: () => void;
+};
+
+export type ChatHandle = {
+  sendCopilotMsg: (params: SendMsgParamsType) => void;
+};
+
+const SCROLL_THROTTLE_MS = 200;
+
+export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
+  {
+    token,
+    agentIds,
+    initialAgentId,
+    chatVisible,
+    noInput,
+    isDeveloper,
+    isCopilot,
+    onCurrentAgentChange,
+    onReportMsgEvent,
+    onAddAgent,
+  },
+  ref,
+) {
+  const [messageList, setMessageList] = useState<MessageItem[]>([]);
+  const [inputMsg, setInputMsg] = useState('');
+  const [pageNo, setPageNo] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [historyInited, setHistoryInited] = useState(false);
+  const [currentConversation, setCurrentConversation] = useState<ConversationDetailType | undefined>(
+    MOBILE ? { chatId: 0, chatName: '问答', createTime: '', creator: '', lastQuestion: '', lastTime: '' } : undefined,
+  );
+  const [historyVisible, setHistoryVisible] = useState(!MOBILE);
+  const [agentList, setAgentList] = useState<AgentType[]>([]);
+  const [agentListLoading, setAgentListLoading] = useState(false);
+  const [currentAgent, setCurrentAgent] = useState<AgentType>();
+  const [agentListShown, setAgentListShown] = useState(true);
+  const [isSimpleMode, setIsSimpleMode] = useState(false);
+  const [isDebugMode, setIsDebugMode] = useState(true);
+
+  const conversationRef = useRef<ConversationHandle>(null);
+  const footerInputRef = useRef<HTMLInputElement | null>(null);
+  const lastScrollRunRef = useRef(0);
+  // 分页加载期间的 messageList 快照（避免 setState 异步导致前插丢页）
+  const messageListRef = useRef<MessageItem[]>([]);
+  messageListRef.current = messageList;
+
+  useImperativeHandle(ref, () => ({
+    sendCopilotMsg,
+  }));
+
+  const updateCurrentAgent = (agent?: AgentType) => {
+    setCurrentAgent(agent);
+    onCurrentAgentChange?.(agent);
+    localStorage.setItem('AGENT_ID', `${agent?.id ?? ''}`);
+    if (agent) {
+      const mode = resolveAgentMode(agent);
+      setIsSimpleMode(mode.isSimpleMode);
+      setIsDebugMode(mode.isDebugMode);
+    }
+    if (!isCopilot) {
+      window.history.replaceState({}, '', `${window.location.pathname}?agentId=${agent?.id ?? ''}`);
+    }
+  };
+
+  const initAgentList = async () => {
+    setAgentListLoading(true);
+    try {
+      const res = await queryAgentList();
+      const list = filterEnabledAgents(res?.data ?? [], agentIds);
+      setAgentList(list);
+      if (list.length > 0) {
+        updateCurrentAgent(pickInitialAgent(list, initialAgentId, localStorage.getItem('AGENT_ID')));
+      }
+    } finally {
+      setAgentListLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void initAgentList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legacy 同款：仅挂载时初始化
+  }, []);
+
+  useEffect(() => {
+    if (token) {
+      setToken(token);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (chatVisible) {
+      inputFocus();
+      updateScrollToBottom();
+    }
+  }, [chatVisible]);
+
+  // 会话切换：新建态发欢迎/预置问题；选中态拉历史第 1 页
+  useEffect(() => {
+    if (!currentConversation) {
+      return;
+    }
+    const { initialMsgParams, isAdd } = currentConversation;
+    if (isAdd) {
+      inputFocus();
+      if (initialMsgParams) {
+        onSendMsg(initialMsgParams.msg, [], initialMsgParams.modelId, initialMsgParams);
+        return;
+      }
+      sendHelloRsp();
+      return;
+    }
+    void updateHistoryMsg(1);
+    setPageNo(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legacy 同款：仅会话对象变化时触发
+  }, [currentConversation]);
+
+  const sendHelloRsp = (agent?: AgentType) => {
+    if (noInput) {
+      return;
+    }
+    setMessageList([buildHelloMsg(agent?.name ?? currentAgent?.name ?? agentList[0]?.name) as MessageItem]);
+  };
+
+  const updateHistoryMsg = async (page: number) => {
+    if (!currentConversation) {
+      return;
+    }
+    const res = await getHistoryMsg(page, currentConversation.chatId, HISTORY_PAGE_SIZE);
+    const { hasNextPage: more, list } = res?.data ?? { hasNextPage: false, list: [] };
+    const msgList = mergeHistoryPage(list, page, page === 1 ? [] : messageListRef.current, currentAgent?.id);
+    setMessageList(msgList);
+    setHasNextPage(more);
+    if (page === 1) {
+      if (list.length === 0) {
+        sendHelloRsp();
+      }
+      updateScrollToBottom();
+      setHistoryInited(true);
+      inputFocus();
+    } else {
+      const firstId = messageListRef.current[0]?.id;
+      if (firstId != null) {
+        document.getElementById(`${firstId}`)?.scrollIntoView();
+      }
+    }
+  };
+
+  const handleScroll = (event: Event) => {
+    const now = Date.now();
+    if (now - lastScrollRunRef.current < SCROLL_THROTTLE_MS) {
+      return;
+    }
+    lastScrollRunRef.current = now;
+    const target = event.target as HTMLElement | null;
+    if (target && target.scrollTop === 0 && hasNextPage) {
+      const nextPage = pageNo + 1;
+      setPageNo(nextPage);
+      void updateHistoryMsg(nextPage);
+    }
+  };
+
+  useEffect(() => {
+    if (!historyInited) {
+      return;
+    }
+    const element = document.getElementById('messageContainer');
+    element?.addEventListener('scroll', handleScroll);
+    return () => {
+      element?.removeEventListener('scroll', handleScroll);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legacy 同款：随 historyInited 挂/卸
+  }, [historyInited]);
+
+  const inputFocus = () => {
+    if (!MOBILE) {
+      footerInputRef.current?.focus();
+    }
+  };
+
+  const onSendMsg = async (
+    msg?: string,
+    list?: MessageItem[],
+    modelId?: number,
+    sendMsgParams?: SendMsgParamsType,
+  ) => {
+    const currentMsg = msg ?? inputMsg;
+    if (currentMsg.trim() === '') {
+      setInputMsg('');
+      return;
+    }
+    const mentionAgent = matchAgentByMention(currentMsg, agentList);
+    if (sendMsgParams) {
+      const paramAgent = agentList.find((item) => item.id === sendMsgParams.agentId);
+      if (paramAgent) {
+        updateCurrentAgent(paramAgent);
+      }
+    } else if (mentionAgent) {
+      updateCurrentAgent(mentionAgent);
+    }
+    const base = list ?? messageList;
+    const next: MessageItem[] = [
+      ...base,
+      {
+        ...(buildQuestionMsg(
+          {
+            msg: currentMsg,
+            modelId,
+            agentId: sendMsgParams?.agentId ?? currentAgent?.id,
+            filters: sendMsgParams?.filters,
+          },
+          mentionAgent,
+        ) as MessageItem),
+        id: uuid(),
+      },
+    ];
+    setMessageList(next);
+    updateScrollToBottom();
+    setInputMsg('');
+  };
+
+  const onMsgDataLoaded = (
+    data: MsgDataType,
+    questionId: string | number,
+    question: string,
+    valid: boolean,
+    isRefresh?: boolean,
+  ) => {
+    onReportMsgEvent?.(question, valid);
+    if (!MOBILE) {
+      void conversationRef.current?.updateData(currentAgent?.id);
+    }
+    if (!data) {
+      return;
+    }
+    setMessageList((prev) =>
+      prev.map((item) => (item.id === questionId ? { ...item, msgData: data } : item)),
+    );
+    if (!isRefresh) {
+      updateScrollToBottom(`${questionId}`);
+    }
+  };
+
+  const onSelectConversation = (
+    conversation: ConversationDetailType,
+    sendMsgParams?: unknown,
+    isAdd?: boolean,
+  ) => {
+    setCurrentConversation({
+      ...conversation,
+      initialMsgParams: sendMsgParams as SendMsgParamsType | undefined,
+      isAdd,
+    });
+    if (conversation.chatId !== -1) {
+      localStorage.setItem('CONVERSATION_ID', `${conversation.chatId}`);
+    } else {
+      localStorage.removeItem('CONVERSATION_ID');
+    }
+  };
+
+  const onSelectAgent = (agent: AgentType) => {
+    if (agent.id === currentAgent?.id) {
+      return;
+    }
+    if (messageList.length === 1 && messageList[0]?.type === 'agentList') {
+      setMessageList([]);
+    }
+    updateCurrentAgent(agent);
+    updateScrollToBottom();
+  };
+
+  const sendMsg = (value: string, modelId?: number) => {
+    void onSendMsg(value, messageList, modelId);
+  };
+
+  const sendCopilotMsg = (params: SendMsgParamsType) => {
+    setAgentListShown(false);
+    if (currentAgent?.id !== params.agentId) {
+      setMessageList([]);
+      const agent = agentList.find((item) => item.id === params.agentId);
+      const withParams: AgentType = {
+        ...(agent ?? ({ name: '', description: '', examples: [], status: 1 } as unknown as AgentType)),
+        initialSendMsgParams: params,
+      };
+      updateCurrentAgent(withParams);
+    } else {
+      void onSendMsg(params.msg, messageList, params.modelId, params);
+    }
+  };
+
+  const onAddConversation = () => {
+    void conversationRef.current?.onAddConversation();
+    inputFocus();
+  };
+
+  return (
+    <div
+      className={cx('cu-chat', MOBILE && 'cu-chat-mobile', historyVisible && 'cu-chat-history-open')}
+      data-testid="chat-root"
+    >
+      <div className="cu-chat-section">
+        {!MOBILE && agentListShown && agentListVisible(agentListLoading, agentList.length) && (
+          <AgentList
+            agentList={agentList}
+            currentAgent={currentAgent}
+            loading={agentListLoading}
+            onSelectAgent={onSelectAgent}
+            onAddAgent={onAddAgent}
+          />
+        )}
+        <div className="cu-chat-app">
+          {currentConversation && (
+            <div className="cu-chat-body">
+              <div className="cu-chat-content">
+                {chatHeaderVisible(MOBILE, noInput, Boolean(currentAgent)) && (
+                  <div className="cu-chat-header">
+                    <div className="cu-chat-header-title">{currentAgent?.name}</div>
+                    <div className="cu-chat-header-tip">{currentAgent?.description}</div>
+                    <label
+                      className="cu-chat-header-mode"
+                      title="精简模式下，问答结果将以文本形式输出"
+                    >
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        data-testid="chat-simple-mode"
+                        checked={isSimpleMode}
+                        onChange={(event) => setIsSimpleMode(event.target.checked)}
+                      />
+                      <span>精简模式</span>
+                    </label>
+                  </div>
+                )}
+                <MessageContainer
+                  chatId={currentConversation?.chatId}
+                  messageList={messageList}
+                  historyVisible={historyVisible}
+                  currentAgent={currentAgent}
+                  chatVisible={chatVisible}
+                  isDeveloper={isDeveloper}
+                  isSimpleMode={isSimpleMode}
+                  isDebugMode={isDebugMode}
+                  onMsgDataLoaded={onMsgDataLoaded}
+                  onSendMsg={(value) => void onSendMsg(value)}
+                />
+                {!noInput && (
+                  <Footer
+                    inputMsg={inputMsg}
+                    chatId={currentConversation?.chatId}
+                    agentList={agentList}
+                    currentAgent={currentAgent}
+                    isMobile={MOBILE}
+                    onToggleHistoryVisible={() => setHistoryVisible((prev) => !prev)}
+                    onInputMsgChange={setInputMsg}
+                    onSendMsg={sendMsg}
+                    onAddConversation={onAddConversation}
+                    onSelectAgent={onSelectAgent}
+                    onOpenAgents={() => setAgentListShown((prev) => !prev)}
+                    inputRef={footerInputRef}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        <Conversation
+          ref={conversationRef}
+          currentAgent={currentAgent}
+          currentConversation={currentConversation}
+          historyVisible={historyVisible}
+          onSelectConversation={onSelectConversation}
+          onCloseConversation={() => setHistoryVisible(false)}
+        />
+      </div>
+      {/* MobileAgents 移动端助理抽屉属 P6-4 收口 */}
+    </div>
+  );
+});
