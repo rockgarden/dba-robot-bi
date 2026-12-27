@@ -201,4 +201,26 @@ git add docs/plans/slices/p5-recon-slicing.md docs/plans/functional-parity-table
 git commit -m 'docs(plan): p5-1 完工——§10 实施注记回填(text:null/日期列 showType 真机勘误/单序列 null 对齐/转置即查/IN 拆分/crypto-js 已有依赖/根 tsc 与 tsc -b 差异/e2e LIFO 覆盖路由入 capture/hasCollect+createdBy 真机核验/19-19 ALL_PASS 记录+提交命令)+parity #9/#11/#12 完工标注;P5-2 壳+账户待启动'
 ```
 
-**P5-2 待启动**：应用壳+账户模态组（签字点 5 采纳范围+#18/#19/#21 收尾），任务包 §1 刀表依赖=本刀无遗留。
+**P5-2 完工记录见下节。**
+
+### P5-2 应用壳+账户模态组（完工 2026-12-27）
+
+**实施范围落地**：路由重构=壳布局路由 `{path:'/',element:<Suspense><LazyAppShell/></Suspense>,errorElement:<NotFoundPage/>}` 收编全部业务路由为 children+`{index:true,element:<Navigate to="/model" replace/>}`（#18/#19/#20）；新文件 app-shell.tsx（sticky 52px 顶栏：logo+主导航七项 NavLink+system 禁用态+主题切换+账户下拉菜单外点/Escape/路由变化三重关闭+四模态按 activeModal 条件挂载）/user-management-modal.tsx（后端 name 模糊搜索+前端分页 10+新增五键/编辑六键表单互斥+删除两步+isSelf 禁删）/my-data-modal.tsx（三筛选+域分组+筛选集口径汇总行+adminPermission 门控编辑深链）/access-tokens-modal.tsx（脱敏+复制+新增 inline 表单+删除两步）/change-password-modal.tsx（三字段 ECB）/not-found-page.tsx（useRouteError 404/401 分流）/shell-logic.ts（activeNavKey 最长前缀段边界/isSelf/buildExpireTime/validatePasswordRule/maskToken/filterMyData/groupMyData/buildUserSaveBody）/shell-logic.test.ts 24 用例/not-found-page.test.tsx 3 用例（loader 抛 Response 真路径驱动 useRouteError——e2e 无 loader 可抛 401，401 分支在此覆盖）/zh-CN-shell-account.ts 第九刀 ~100 键；index.html #21=legacy document.ejs 口径（no-cache 三 meta+favicon.ico 拷入 public/+title=SuperSonic）。
+
+**manifest 勘误（DoD 预估「P5-2 后 10 条」不成立）**：壳 `/` 是布局层不产生新顶级业务路径，**不进清单**——ConsoleRouteService 前缀匹配语义下 '/' 条目会把 /webapp/login、/chat 等未迁移路径全部吞进新控制台，破坏旧应用共存。manifest 维持 **9 条**，自检循环改为遍历壳 children 对照 MIGRATED_ROUTES（壳本身与 index/:param 子路由不登记）。生产 `/webapp/` 根因此仍留在旧入口（真机观察 title=Supersonic 200），根路径切换点归 P5-3 登录切换时接管。
+
+**组件层勘误（实施中发现）**：① console request client 自带 `JSON.stringify(options.body)`——api 层传对象即可，初版 POST 双重 stringify 导致线上体为字符串（e2e 捕获 keys=0..97 暴露），四处修正；② 既有 s2 类名盘点后模态改齐 codebase 惯例：`s2-sql-title` 标题/`s2-params` 表单面板/`s2-editor-foot` 底栏/`s2-filter-row` 筛选行/`s2-field-error` 错误文案/`s2-btn`（实心即主键，s2-btn-primary 不存在）——新增类仅壳系 s2-shell-*（平台层独占）+s2-search-narrow/s2-confirm-inline/s2-empty-cell/s2-tag(+ok/info)/s2-group-block/head/s2-error-page*；③ message 一律 `App.useApp()`（与 P4b 前例同口径）；④ 真机 getCurrentUser superAdmin=true 布尔直判与 agent/permission.ts 同源。
+
+**e2e 规划落地差异（§5 p5-shell-account）**：实为 11 用例=规划 10 例拆出「4b 非 superAdmin 无用户管理项」；规划用例 10 的「401 呈现态」因 e2e 无 loader 可抛 401 改由 not-found-page.test.tsx vitest 覆盖（e2e 只验 404 分支+根重定向）。shell-logic 24 用例=规划「≥12」。
+
+**门禁总账**：vitest 355=328+27（shell-logic 24+not-found 3）；e2e 103=92+11（p5-shell-account 全过）；build route-manifest **9 条**（勘误如上）；size-limit 32 条目（+app-shell chunk 6.25KB≤10KB+crypto-js 共享 chunk pad-pkcs7 6.78KB≤10KB——壳与数源编辑台共用后独立成 chunk，数源编辑台 chunk 相应变小）；typecheck/eslint/stylelint 零输出。
+
+**真机只读验收（standalone H2 9080，20/20 ALL_PASS）**：部署 conf/webapp-next 替换免重启；验收过：/webapp/model 壳顶栏七项+system 禁用+语义建模高亮；admin 账户菜单五项（superAdmin 真值）；用户管理真列表 5 行+isSelf 首行禁删（只读未提交）；我的数据 4 组共 4 个已授权 4；令牌列表 1 行；改密模态开不提交；主题切换刷新持久；/webapp/model/definitely-missing-sub → err404 呈现；退出登录→/webapp/login 旧登录页；根 /webapp/ 留旧应用（勘误记录项）；**页面级写端点=0+无 JS 异常**。验收脚本两教训：模态关闭必须点 footer 按钮，**外部 removeChild 摘 .s2-modal-mask 会崩 React 树**（根 errorElement 接管后整壳消失，表现为后续 click 全部 timeout——真机脚本勿用 DOM 摘除法）；Playwright 断言失败先看 URL 是否已被 redirectToLegacyLogin 带走。
+
+**提交命令（路径 B，用户手动执行）**：
+```
+git add webapp/apps/console
+git commit -m 'feat(console): P5-2 应用壳+账户模态组——AppShell 顶栏(logo+七项导航 system 禁用+主题切换+账户菜单 superAdmin 门控)挂壳布局路由收编业务 children+index Navigate /model+根 errorElement 404/401 分流+四模态(用户管理分页搜索增改删 isSelf 禁删/我的数据三筛选分组深链/访问令牌脱敏生成删除两步/改密三字段 ECB)+index.html no-cache+favicon+title 口径+shell-logic 24 用例+not-found 401 分流 3 用例+e2e 11 例+size app-shell/crypto-js 共享 chunk 两条目'
+git add docs/plans/slices/p5-recon-slicing.md docs/plans/functional-parity-table.md
+git commit -m 'docs(plan): p5-2 完工——§10 实施注记回填(manifest 维持 9 条勘误壳 / 不进清单/request client 双 stringify 坑/s2 类名盘点改齐/errorElement 摘 DOM 崩树教训/20-20 ALL_PASS)+parity #18/#19/#20/#21+#17 四模态部分完工标注;P5-3 系统设置+登录待启动'
+```
