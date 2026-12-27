@@ -24,4 +24,6 @@ export const MIGRATED_ROUTES: readonly string[] = [
   '/agent',
   // P3-4 插件管理（功能对照表 #3，2026-12-27 签字迁移）；Spring 前缀匹配覆盖 /plugin 深链。
   '/plugin',
+  // P4a-1 语义建模·主题域目录（功能对照表 #4，2026-12-27 签字迁移）；Spring 前缀匹配覆盖 /model 深链。
+  '/model',
 ];

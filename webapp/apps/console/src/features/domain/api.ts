@@ -1,0 +1,169 @@
+// 语义建模·主题域目录 API(切片 p4a-1;契约证据:headless/server/rest/DomainController.java
+// 基路径 /api/semantic/domain、TermController.java /api/semantic/term、
+// DataSetController.java /api/semantic/dataSet;DomainReq/DomainUpdateReq(extends DomainReq+id)、
+// TermReq{name,domainId,description,alias[],relatedMetrics[],relateDimensions[]}(UI 消费五键)、
+// MetaBatchReq{ids}、DomainResp{parentId,viewers,viewOrgs,admins,adminOrgs,isOpen,hasEditPermission,hasModel})。
+// 红线:主题域/数据集/术语真实业务名不进遥测/fixture 断言;后端挂账本切片不改:
+// deleteDomain 仅预检模型存在(数据集/术语不级联清理),queryGroup 组授权属模型权限(P4b)。
+import { request } from '../../api/client';
+
+// 权限选择器数据源复用 P3-3 契约(人员=getUserList,组织树=getOrganizationTree)。
+export type { UserItem, Organization } from '../agent/api';
+export { getUserList, getOrganizationTree } from '../agent/api';
+
+/** 主题域行(契约 DomainResp extends SchemaItem+RecordInfo;列表平铺,客户端按 parentId 建树)。 */
+export type DomainRow = {
+  id?: number;
+  name?: string;
+  bizName?: string;
+  description?: string;
+  parentId?: number;
+  fullPath?: string;
+  viewers?: string[];
+  viewOrgs?: string[];
+  admins?: string[];
+  adminOrgs?: string[];
+  isOpen?: number;
+  hasEditPermission?: boolean;
+  hasModel?: boolean;
+  createdBy?: string;
+  createdAt?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+};
+
+/** 主题域列表(GET /api/semantic/domain/getDomainList;平铺返回,树在 domain-logic 构建)。 */
+export function getDomainList(): Promise<DomainRow[]> {
+  return request<DomainRow[]>('/api/semantic/domain/getDomainList');
+}
+
+/** 新建体(POST createDomain;恰四键——parentId=0 顶层,后端置 createdBy/createdAt)。 */
+export type DomainCreateBody = {
+  name: string;
+  bizName: string;
+  description: string;
+  parentId: number;
+};
+
+/** 新建主题域(POST /api/semantic/domain/createDomain;返回 DomainResp 含 id)。 */
+export function createDomain(body: DomainCreateBody): Promise<DomainRow> {
+  return request<DomainRow>('/api/semantic/domain/createDomain', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 编辑体(POST updateDomain;DomainUpdateReq=DomainReq+id,整对象覆盖——
+ * 编辑与权限保存共用,体必须带全权限字段以免覆盖清空,白名单在 domain-logic)。
+ */
+export type DomainUpdateBody = {
+  id?: number;
+  name: string;
+  bizName: string;
+  description: string;
+  parentId: number;
+  isOpen: number;
+  viewers: string[];
+  viewOrgs: string[];
+  admins: string[];
+  adminOrgs: string[];
+};
+
+/** 编辑主题域(POST /api/semantic/domain/updateDomain;后端 BeanMapper 整对象覆盖)。 */
+export function updateDomain(body: DomainUpdateBody): Promise<DomainRow> {
+  return request<DomainRow>('/api/semantic/domain/updateDomain', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 删除主题域(DELETE /api/semantic/domain/deleteDomain/{id};后端仅预检「存在模型拒绝删除」,
+ * 数据集/术语不级联清理——确认文案如实告知,后端整改挂账)。
+ */
+export function deleteDomain(id: number): Promise<boolean> {
+  return request<boolean>(`/api/semantic/domain/deleteDomain/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** 术语行(契约 TermResp extends RecordInfo;alias 为逗号分隔来源的数组)。 */
+export type TermRow = {
+  id?: number;
+  domainId?: number;
+  name?: string;
+  description?: string;
+  alias?: string[];
+  createdBy?: string;
+  createdAt?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+};
+
+/** 术语列表(GET /api/semantic/term?domainId&queryKey;queryKey 后端按名称/别名 like)。 */
+export function getTermList(domainId: number, queryKey?: string): Promise<TermRow[]> {
+  let url = `/api/semantic/term?domainId=${encodeURIComponent(domainId)}`;
+  if (queryKey) {
+    url += `&queryKey=${encodeURIComponent(queryKey)}`;
+  }
+  return request<TermRow[]>(url);
+}
+
+/** 术语保存体(POST saveOrUpdate 恰五键;relatedMetrics/relateDimensions 旧版 UI 未暴露,不写)。 */
+export type TermSaveBody = {
+  id?: number;
+  domainId: number;
+  name: string;
+  description: string;
+  alias: string[];
+};
+
+/** 保存术语(POST /api/semantic/term/saveOrUpdate;后端置 createdBy/updatedBy)。 */
+export function saveTerm(body: TermSaveBody): Promise<boolean> {
+  return request<boolean>('/api/semantic/term/saveOrUpdate', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 批量删除术语(POST /api/semantic/term/deleteBatch;MetaBatchReq 仅取 ids 键)。 */
+export function deleteTerms(ids: number[]): Promise<boolean> {
+  return request<boolean>('/api/semantic/term/deleteBatch', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+}
+
+/**
+ * 数据集行(契约 DataSetResp:SchemaItem 基础字段+domainId/alias/queryConfig/dataSetDetail;
+ * PUT 启停按旧版语义整对象回传,queryConfig/dataSetDetail 原样透传——后端 DataSetReq 未知键忽略)。
+ */
+export type DataSetRow = {
+  id?: number;
+  domainId?: number;
+  name?: string;
+  bizName?: string;
+  alias?: string;
+  description?: string;
+  status?: number;
+  createdBy?: string;
+  createdAt?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+} & Record<string, unknown>;
+
+/** 数据集列表(GET /api/semantic/dataSet/getDataSetList?domainId;勘误:parity #8 旧记 viewInfo 系误标)。 */
+export function getDataSetList(domainId: number): Promise<DataSetRow[]> {
+  return request<DataSetRow[]>(`/api/semantic/dataSet/getDataSetList?domainId=${encodeURIComponent(domainId)}`);
+}
+
+/** 数据集更新(PUT /api/semantic/dataSet;启停=整对象回传+status 切换,后端置 updatedBy/updatedAt)。 */
+export function updateDataSet(row: DataSetRow): Promise<boolean> {
+  return request<boolean>('/api/semantic/dataSet', { method: 'PUT', body: JSON.stringify(row) });
+}
+
+/** 删除数据集(DELETE /api/semantic/dataSet/{viewId})。 */
+export function deleteDataSet(viewId: number): Promise<boolean> {
+  return request<boolean>(`/api/semantic/dataSet/${encodeURIComponent(viewId)}`, { method: 'DELETE' });
+}

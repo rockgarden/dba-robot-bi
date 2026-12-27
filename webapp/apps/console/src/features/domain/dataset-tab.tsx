@@ -1,0 +1,268 @@
+// 数据集管理页签(切片 p4a-1;mockup §3.2 ②:搜索+状态筛选+卡片/列表双视图+启停+删除两步;
+// 新建/编辑入口移交 P4a-2,空态文案已告知;启停=整对象回传+status 切换,legacy DataSetTable 同语义;
+// 状态值契约 ONLINE=1/OFFLINE=2 见 domain-logic)。
+import { useEffect, useMemo, useState } from 'react';
+import { App } from 'antd';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '../../shared/i18n';
+import { reportAction } from '../telemetry/telemetry';
+import { deleteDataSet, getDataSetList, updateDataSet } from './api';
+import type { DataSetRow } from './api';
+import {
+  DATA_SET_STATUS_OFFLINE,
+  DATA_SET_STATUS_ONLINE,
+  dataSetStatusKey,
+  dataSetWithStatus,
+  filterDataSets,
+  formatUpdatedAt,
+  isToggleable,
+} from './domain-logic';
+
+export type DataSetTabProps = {
+  domainId: number;
+  /** 域 hasEditPermission 门控(legacy Detail.tsx 同语义;只读域隐藏启停/删除)。 */
+  editable: boolean;
+};
+
+export function DataSetTab({ domainId, editable }: DataSetTabProps) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState('');
+  const [view, setView] = useState<'card' | 'table'>('card');
+  const [deleteTarget, setDeleteTarget] = useState<DataSetRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  /** 启停提交中的行 id(防重复提交;P3-3/P3-4 手写提交态同款,不引 useMutation)。 */
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  const listQuery = useQuery({
+    queryKey: ['domain', 'datasets', domainId],
+    queryFn: () => getDataSetList(domainId),
+  });
+
+  useEffect(() => {
+    if (listQuery.isError) {
+      reportAction('domain.dataset.load', 'fail');
+    }
+  }, [listQuery.isError]);
+
+  const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const visible = useMemo(
+    () => filterDataSets(rows, keyword, status),
+    [rows, keyword, status],
+  );
+
+  const onToggle = async (row: DataSetRow) => {
+    if (row.id == null || togglingId != null) {
+      return;
+    }
+    setTogglingId(row.id);
+    try {
+      await updateDataSet(
+        dataSetWithStatus(row, row.status === DATA_SET_STATUS_ONLINE ? DATA_SET_STATUS_OFFLINE : DATA_SET_STATUS_ONLINE),
+      );
+      reportAction('domain.dataset.toggle', 'success');
+      message.success(t('domain.ds.toggle.success'));
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'datasets', domainId] });
+    } catch {
+      reportAction('domain.dataset.toggle', 'fail');
+      message.error(t('domain.ds.toggle.fail'));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!deleteTarget) {
+      setDeleting(false);
+    }
+  }, [deleteTarget]);
+
+  const doDelete = async () => {
+    if (!deleteTarget?.id || deleting) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await deleteDataSet(deleteTarget.id);
+      reportAction('domain.dataset.delete', 'success');
+      message.success(t('domain.ds.delete.success'));
+      setDeleteTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'datasets', domainId] });
+    } catch {
+      reportAction('domain.dataset.delete', 'fail');
+      message.error(t('domain.ds.delete.fail'));
+    }
+  };
+
+  const statusBadge = (row: DataSetRow) => {
+    const key = dataSetStatusKey(row.status);
+    if (!key) {
+      return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+    }
+    return (
+      <span className={`s2-badge${key === 'online' ? '' : ' s2-badge-warn'}`}>
+        {t(`domain.ds.status.${key}` as 'domain.ds.status.online')}
+      </span>
+    );
+  };
+
+  const emptyKey = keyword || status ? 'domain.ds.filter.empty' : 'domain.ds.empty';
+
+  const actions = (row: DataSetRow) =>
+    editable && (
+      <>
+        {isToggleable(row) && (
+          <button
+            type="button"
+            className="s2-link"
+            data-testid={`dataset-toggle-${row.id}`}
+            disabled={togglingId != null}
+            onClick={() => void onToggle(row)}
+          >
+            {row.status === DATA_SET_STATUS_ONLINE ? t('domain.ds.action.disable') : t('domain.ds.action.enable')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="s2-link s2-link-danger"
+          data-testid={`dataset-delete-${row.id}`}
+          onClick={() => setDeleteTarget(row)}
+        >
+          {t('domain.ds.action.delete')}
+        </button>
+      </>
+    );
+
+  return (
+    <section data-testid="dataset-tab">
+      <div className="s2-qa-toolbar">
+        <div className="s2-qa-filters">
+          <input
+            className="s2-input s2-qa-search"
+            type="search"
+            placeholder={t('domain.ds.search')}
+            aria-label={t('domain.ds.search')}
+            data-testid="dataset-search"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+          <select
+            className="s2-input"
+            aria-label={t('domain.ds.status')}
+            data-testid="dataset-status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">{t('domain.ds.statusAll')}</option>
+            <option value="1">{t('domain.ds.status.online')}</option>
+            <option value="2">{t('domain.ds.status.offline')}</option>
+          </select>
+          <span className="s2-view-toggle">
+            <button
+              type="button"
+              className={`s2-btn s2-btn-secondary${view === 'card' ? ' s2-view-btn-active' : ''}`}
+              data-testid="dataset-view-card"
+              onClick={() => setView('card')}
+            >
+              {t('domain.ds.view.card')}
+            </button>
+            <button
+              type="button"
+              className={`s2-btn s2-btn-secondary${view === 'table' ? ' s2-view-btn-active' : ''}`}
+              data-testid="dataset-view-table"
+              onClick={() => setView('table')}
+            >
+              {t('domain.ds.view.table')}
+            </button>
+          </span>
+        </div>
+      </div>
+
+      {listQuery.isLoading ? (
+        <p className="s2-empty">{t('common.loading')}</p>
+      ) : listQuery.isError ? (
+        <p className="s2-empty">{t('domain.ds.load.error')}</p>
+      ) : visible.length === 0 ? (
+        <p className="s2-empty" data-testid="dataset-empty">{t(emptyKey as 'domain.ds.empty')}</p>
+      ) : view === 'card' ? (
+        <div className="s2-ds-cards">
+          {visible.map((row) => (
+            <div key={row.id} className="s2-ds-card" data-testid={`dataset-card-${row.id}`}>
+              <div className="s2-ds-card-head">
+                <span className="s2-ds-card-name">{row.name || '-'}</span>
+                {statusBadge(row)}
+              </div>
+              <p className="s2-hint">{row.description || row.alias || '-'}</p>
+              <div className="s2-ds-card-foot">
+                <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
+                <span>{actions(row)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <table className="s2-table">
+          <thead>
+            <tr>
+              <th className="s2-col-id">{t('domain.ds.col.id')}</th>
+              <th>{t('domain.ds.col.name')}</th>
+              <th>{t('domain.ds.col.bizName')}</th>
+              <th>{t('domain.ds.col.status')}</th>
+              <th>{t('domain.ds.col.creator')}</th>
+              <th>{t('domain.ds.col.updated')}</th>
+              <th className="s2-col-action">{t('domain.ds.col.action')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => (
+              <tr key={row.id} data-testid={`dataset-row-${row.id}`}>
+                <td className="s2-col-id">{row.id}</td>
+                <td>{row.name || '-'}</td>
+                <td className="s2-col-desc">{row.bizName || '-'}</td>
+                <td>{statusBadge(row)}</td>
+                <td>{row.createdBy || '-'}</td>
+                <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
+                <td className="s2-col-action">{actions(row)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {deleteTarget && (
+        <div className="s2-modal-mask" data-testid="dataset-delete-modal">
+          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.ds.delete.title')}>
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('domain.ds.delete.title')}</p>
+              <p className="s2-json-hint">{t('domain.ds.delete.body').replace('{name}', deleteTarget.name ?? '')}</p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="dataset-delete-cancel"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  {t('database.action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="dataset-delete-confirm"
+                  disabled={deleting}
+                  onClick={() => void doDelete()}
+                >
+                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// React.lazy 边界约定 default 导出;测试用具名导出。
+export default DataSetTab;

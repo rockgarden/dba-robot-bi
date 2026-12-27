@@ -19,6 +19,8 @@ const AgentListPage = lazy(() => import('../features/agent/agent-list-page'));
 const AgentDetailPage = lazy(() => import('../features/agent/agent-detail-page'));
 // P3-4 插件管理(功能对照表 #3)
 const PluginListPage = lazy(() => import('../features/plugin/plugin-list-page'));
+// P4a-1 语义建模·主题域目录(功能对照表 #4)
+const DomainListPage = lazy(() => import('../features/domain/domain-list-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -84,6 +86,14 @@ const routes: RouteObject[] = [
     element: (
       <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
         <PluginListPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/model',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <DomainListPage />
       </Suspense>
     ),
   },

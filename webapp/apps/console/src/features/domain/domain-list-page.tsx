@@ -1,0 +1,489 @@
+// 语义建模·主题域目录工作台(切片 p4a-1;mockup §3.2:/model 单路由,左侧目录树+右侧
+// 三页签工作台;路由态走 search params(domainId/tab)——签字点 2;子域工作台为空态说明
+// (模型管理页签随 P4b),数据集新建/编辑入口随 P4a-2——签字点 1/3;
+// 权限页签显式保存+dirty 离开守卫——签字点 4,守卫为页内拦截,P3-3 agent 同款无 router blocker)。
+import { useEffect, useMemo, useState } from 'react';
+import { App } from 'antd';
+import { useSearchParams } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { registerMessages, t } from '../../shared/i18n';
+import { zhCNDomain } from '../../shared/i18n/zh-CN-domain';
+import { reportAction } from '../telemetry/telemetry';
+import {
+  createDomain,
+  deleteDomain,
+  getDataSetList,
+  getDomainList,
+  getOrganizationTree,
+  getUserList,
+  updateDomain,
+} from './api';
+import type { DomainRow } from './api';
+import { DataSetTab } from './dataset-tab';
+import { TermTab } from './term-tab';
+import { DomainPermissionTab } from './permission-tab';
+import { DomainTree } from './domain-tree';
+import {
+  buildDomainTree,
+  domainSaveBody,
+  permissionBody,
+  permDraftFromRow,
+  permissionDiffers,
+  validateDomainDraft,
+} from './domain-logic';
+import type { DomainPermDraft } from './domain-logic';
+
+// p4a-1:本页文案随懒加载 chunk 懒注册,不进首屏 bundle(总账 270KB 红线)。
+registerMessages(zhCNDomain);
+
+type TabKey = 'overview' | 'termManage' | 'permissonSetting';
+const TAB_KEYS: TabKey[] = ['overview', 'termManage', 'permissonSetting'];
+
+type DomainModalState =
+  | { mode: 'create' }
+  | { mode: 'edit'; row: DomainRow };
+
+type DomainDraft = { name: string; bizName: string; description: string };
+
+const emptyDraft: DomainDraft = { name: '', bizName: '', description: '' };
+
+export function DomainListPage() {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // ---- 路由态(domainId/tab;签字点 2:单路由+search params)----
+  const rawDomainId = searchParams.get('domainId');
+  const selectedId =
+    rawDomainId && Number.isInteger(Number(rawDomainId)) && Number(rawDomainId) > 0
+      ? Number(rawDomainId)
+      : undefined;
+  const tabParam = searchParams.get('tab');
+  const tab: TabKey = TAB_KEYS.includes(tabParam as TabKey) ? (tabParam as TabKey) : 'overview';
+
+  const updateParams = (next: { domainId?: number; tab?: TabKey }) => {
+    const params = new URLSearchParams(searchParams);
+    if (next.domainId !== undefined) {
+      params.set('domainId', String(next.domainId));
+    }
+    if (next.tab) {
+      params.set('tab', next.tab);
+    }
+    setSearchParams(params, { replace: true });
+  };
+
+  const clearParams = () => setSearchParams(new URLSearchParams(), { replace: true });
+
+  // ---- 数据(域列表/数据集计数/权限选择器数据源——users/orgTree 复用 agent 缓存键)----
+  const listQuery = useQuery({ queryKey: ['domain', 'list'], queryFn: getDomainList });
+  const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const tree = useMemo(() => buildDomainTree(rows), [rows]);
+  const selected = useMemo(
+    () => rows.find((row) => row.id === selectedId),
+    [rows, selectedId],
+  );
+  const isChild = selected != null && selected.parentId != null && selected.parentId !== 0;
+  const editable = selected?.hasEditPermission === true;
+
+  const datasetsQuery = useQuery({
+    queryKey: ['domain', 'datasets', selectedId],
+    queryFn: () => getDataSetList(selectedId as number),
+    enabled: selectedId != null,
+  });
+
+  const usersQuery = useQuery({ queryKey: ['agent', 'users'], queryFn: getUserList });
+  const orgTreeQuery = useQuery({ queryKey: ['agent', 'orgTree'], queryFn: getOrganizationTree });
+
+  useEffect(() => {
+    reportAction('domain.page_view', 'success');
+  }, []);
+  useEffect(() => {
+    if (listQuery.isError) {
+      reportAction('domain.load', 'fail');
+    }
+  }, [listQuery.isError]);
+
+  // 默认选中:无有效 domainId 时选第一棵顶层树节点;失效 id(已删)同样回退。
+  useEffect(() => {
+    if (!listQuery.isSuccess) {
+      return;
+    }
+    if (rows.length === 0 || rows.some((row) => row.id === selectedId)) {
+      return;
+    }
+    const firstTop = tree[0]?.row;
+    if (firstTop?.id != null) {
+      updateParams({ domainId: firstTop.id, tab: 'overview' });
+    } else if (selectedId != null) {
+      clearParams();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 路由态回填只在列表/选中态变化时执行
+  }, [listQuery.isSuccess, rows, tree, selectedId]);
+
+  // ---- 权限页签草稿(页面持有;选中行变化时以行基线重置——
+  // TanStack structural sharing 保证未变更列表引用稳定,不打断未保存草稿)----
+  const [permDraft, setPermDraft] = useState<DomainPermDraft | null>(null);
+  const [permSaving, setPermSaving] = useState(false);
+  useEffect(() => {
+    setPermDraft(selected ? permDraftFromRow(selected) : null);
+  }, [selected]);
+  const permDirty = Boolean(selected && permDraft && permissionDiffers(selected, permDraft));
+
+  // ---- 域新建/编辑模态与删除两步 ----
+  const [modal, setModal] = useState<DomainModalState | null>(null);
+  const [draft, setDraft] = useState<DomainDraft>(emptyDraft);
+  const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
+  const [modalSaving, setModalSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DomainRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  /** dirty 离开守卫的挂起动作(切域/切页签)。 */
+  const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
+
+  const guarded = (next: () => void) => {
+    if (permDirty) {
+      setPendingNav(() => next);
+      return;
+    }
+    next();
+  };
+
+  useEffect(() => {
+    if (!modal && !deleteTarget) {
+      setDeleting(false);
+      setModalSaving(false);
+    }
+  }, [modal, deleteTarget]);
+
+  const submitDomainModal = async () => {
+    if (!modal || modalSaving) {
+      return;
+    }
+    const errors = validateDomainDraft(draft);
+    setDraftErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+    setModalSaving(true);
+    try {
+      if (modal.mode === 'create') {
+        const created = await createDomain(domainSaveBody({ ...draft, parentId: 0 }));
+        reportAction('domain.create', 'success');
+        message.success(t('domain.create.success'));
+        setModal(null);
+        await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
+        if (created.id != null) {
+          updateParams({ domainId: created.id, tab: 'overview' });
+        }
+      } else {
+        const row = modal.row;
+        // 编辑保存体=权限十键基线+基础三键:防 updateDomain 整对象覆盖把权限字段清空
+        // (契约 DomainUpdateReq=DomainReq+id;权限草稿不在编辑模态里动)。
+        const body = {
+          ...permissionBody(row, permDraftFromRow(row)),
+          name: draft.name.trim(),
+          bizName: draft.bizName.trim(),
+          description: draft.description.trim(),
+        };
+        await updateDomain(body);
+        reportAction('domain.update', 'success');
+        message.success(t('domain.update.success'));
+        setModal(null);
+        await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
+      }
+    } catch (error) {
+      reportAction(modal.mode === 'create' ? 'domain.create' : 'domain.update', 'fail');
+      message.error(error instanceof Error ? error.message : t('domain.update.fail'));
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
+  const onDeleteDomainConfirm = async () => {
+    if (!deleteTarget?.id || deleting) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await deleteDomain(deleteTarget.id);
+      reportAction('domain.delete', 'success');
+      message.success(t('domain.delete.success'));
+      setDeleteTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
+      if (deleteTarget.id === selectedId) {
+        clearParams();
+      }
+    } catch (error) {
+      reportAction('domain.delete', 'fail');
+      message.error(error instanceof Error ? error.message : t('domain.delete.fail'));
+    }
+  };
+
+  const onPermSave = async () => {
+    if (!selected || !permDraft || permSaving) {
+      return;
+    }
+    setPermSaving(true);
+    try {
+      await updateDomain(permissionBody(selected, permDraft));
+      reportAction('domain.perm.save', 'success');
+      message.success(t('domain.perm.save.success'));
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
+    } catch (error) {
+      reportAction('domain.perm.save', 'fail');
+      message.error(error instanceof Error ? error.message : t('domain.perm.save.fail'));
+    } finally {
+      setPermSaving(false);
+    }
+  };
+
+  // 页签可见性:子域不渲染页签(空态说明);只读域隐藏权限页签(legacy 需 hasEditPermission)。
+  const visibleTabs: TabKey[] =
+    isChild ? [] : editable ? TAB_KEYS : TAB_KEYS.filter((key) => key !== 'permissonSetting');
+
+  return (
+    <div className="s2-db-page" data-testid="domain-page">
+      <header className="s2-db-toolbar s2-domain-head-top">
+        <div>
+          <h1 className="s2-db-title">{t('domain.title')}</h1>
+          <p className="s2-hint">{t('domain.hint')}</p>
+        </div>
+        <span className="s2-badge" data-testid="domain-count">
+          {t('domain.count').replace('{n}', String(rows.length))}
+        </span>
+      </header>
+
+      {listQuery.isLoading ? (
+        <p className="s2-empty">{t('common.loading')}</p>
+      ) : listQuery.isError ? (
+        <p className="s2-empty">{t('domain.load.error')}</p>
+      ) : (
+        <div className="s2-domain-layout">
+          <DomainTree
+            tree={tree}
+            selectedId={selectedId}
+            loading={listQuery.isLoading}
+            onSelect={(row) =>
+              row.id != null &&
+              guarded(() => updateParams({ domainId: row.id, tab: 'overview' }))
+            }
+            onCreate={() => {
+              setDraftErrors({});
+              setDraft(emptyDraft);
+              setModal({ mode: 'create' });
+            }}
+            onEdit={(row) => {
+              setDraftErrors({});
+              setDraft({
+                name: row.name ?? '',
+                bizName: row.bizName ?? '',
+                description: row.description ?? '',
+              });
+              setModal({ mode: 'edit', row });
+            }}
+            onDelete={(row) => setDeleteTarget(row)}
+          />
+
+          <section className="s2-domain-workspace">
+            {!selected ? (
+              <p className="s2-empty" data-testid="domain-workspace-empty">{t('domain.header.noDomain')}</p>
+            ) : (
+              <>
+                <div className="s2-domain-head" data-testid="domain-head">
+                  <div>
+                    <h2 className="s2-qa-title">{selected.name || '-'}</h2>
+                    <p className="s2-hint">{selected.description || selected.bizName || '-'}</p>
+                  </div>
+                  {tab === 'overview' && !isChild && datasetsQuery.data && (
+                    <span className="s2-badge" data-testid="domain-head-count">
+                      {t('domain.header.datasets').replace('{n}', String(datasetsQuery.data.length))}
+                    </span>
+                  )}
+                </div>
+
+                {visibleTabs.length > 0 && (
+                  <div className="s2-tabs" data-testid="domain-tabbar">
+                    {visibleTabs.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`s2-tab${tab === key ? ' s2-tab-active' : ''}`}
+                        data-testid={`domain-tab-${key}`}
+                        onClick={() => guarded(() => updateParams({ tab: key }))}
+                      >
+                        {t(`domain.tab.${key}` as 'domain.tab.overview')}
+                        {key === 'overview' && datasetsQuery.data && (
+                          <span className="s2-badge">{datasetsQuery.data.length}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {isChild ? (
+                  <p className="s2-empty" data-testid="domain-child-empty">{t('domain.child.empty')}</p>
+                ) : tab === 'overview' ? (
+                  <DataSetTab domainId={selectedId as number} editable={editable} />
+                ) : tab === 'termManage' ? (
+                  <TermTab domainId={selectedId as number} editable={editable} />
+                ) : (
+                  <DomainPermissionTab
+                    editable={editable}
+                    saving={permSaving}
+                    draft={permDraft ?? permDraftFromRow(selected)}
+                    users={usersQuery.data ?? []}
+                    orgTree={orgTreeQuery.data ?? []}
+                    dirty={permDirty}
+                    onPatch={(patch) =>
+                      setPermDraft((prev) => ({ ...(prev ?? permDraftFromRow(selected)), ...patch }))
+                    }
+                    onSave={() => void onPermSave()}
+                  />
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {modal && (
+        <div className="s2-modal-mask" data-testid="domain-modal">
+          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}>
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">
+                {modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}
+              </p>
+              <div className="s2-field">
+                <label className="s2-field-label" htmlFor="domain-field-name">{t('domain.field.name')}</label>
+                <input
+                  id="domain-field-name"
+                  className="s2-input"
+                  type="text"
+                  data-testid="domain-field-name"
+                  value={draft.name}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                />
+                {draftErrors.name && <p className="s2-field-error">{t('domain.field.name.required')}</p>}
+              </div>
+              <div className="s2-field">
+                <label className="s2-field-label" htmlFor="domain-field-bizname">{t('domain.field.bizName')}</label>
+                <input
+                  id="domain-field-bizname"
+                  className="s2-input"
+                  type="text"
+                  placeholder={t('domain.field.bizName.placeholder')}
+                  data-testid="domain-field-bizname"
+                  value={draft.bizName}
+                  onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
+                />
+                {draftErrors.bizName && <p className="s2-field-error">{t('domain.field.bizName.required')}</p>}
+              </div>
+              <div className="s2-field">
+                <label className="s2-field-label" htmlFor="domain-field-description">{t('domain.field.description')}</label>
+                <input
+                  id="domain-field-description"
+                  className="s2-input"
+                  type="text"
+                  placeholder={t('domain.field.description.placeholder')}
+                  data-testid="domain-field-description"
+                  value={draft.description}
+                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                />
+              </div>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="domain-modal-submit"
+                  disabled={modalSaving}
+                  onClick={() => void submitDomainModal()}
+                >
+                  {modal.mode === 'create' ? t('domain.modal.submit.create') : t('domain.modal.submit.save')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="domain-modal-cancel"
+                  disabled={modalSaving}
+                  onClick={() => setModal(null)}
+                >
+                  {t('database.action.cancel')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="s2-modal-mask" data-testid="domain-delete-modal">
+          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.delete.title')}>
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('domain.delete.title')}</p>
+              <p className="s2-json-hint">
+                {t('domain.delete.body').replace('{name}', deleteTarget.name ?? '')}
+              </p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="domain-delete-cancel"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  {t('database.action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="domain-delete-confirm"
+                  disabled={deleting}
+                  onClick={() => void onDeleteDomainConfirm()}
+                >
+                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingNav && (
+        <div className="s2-modal-mask" data-testid="domain-leave-modal">
+          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.leave.title')}>
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('domain.leave.title')}</p>
+              <p className="s2-json-hint">{t('domain.leave.body')}</p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="domain-leave-discard"
+                  onClick={() => {
+                    const next = pendingNav;
+                    setPendingNav(null);
+                    // 丢弃草稿=回到当前行基线(切域后由 [selected] effect 以新行基线重置)
+                    setPermDraft((prev) => (prev && selected ? permDraftFromRow(selected) : prev));
+                    next();
+                  }}
+                >
+                  {t('domain.leave.discard')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="domain-leave-stay"
+                  onClick={() => setPendingNav(null)}
+                >
+                  {t('domain.leave.stay')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// React.lazy 边界约定 default 导出;测试用具名导出。
+export default DomainListPage;

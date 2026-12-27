@@ -1319,3 +1319,179 @@ body {
   border: 1px solid var(--s2-color-border);
   border-radius: var(--s2-radius-card);
 }
+
+/* ---- p4a-1:语义建模·主题域目录(布局/目录树/数据集卡/术语快速添加/权限双卡) ---- */
+.s2-domain-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--s2-space-page);
+  align-items: start;
+}
+
+.s2-domain-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-domain-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.s2-domain-tree-title {
+  font-weight: 600;
+}
+
+.s2-domain-tree-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.s2-domain-node {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-domain-node:hover {
+  background: var(--s2-color-bg-page);
+}
+
+.s2-domain-node-active,
+.s2-domain-node-active:hover {
+  background: var(--s2-color-bg-page);
+  font-weight: 600;
+}
+
+.s2-domain-fold {
+  flex: none;
+  width: 14px;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--s2-color-text-secondary);
+  text-align: center;
+  background: none;
+  border: none;
+}
+
+.s2-domain-node-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s2-domain-node-actions {
+  flex: none;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.s2-domain-child-tag {
+  margin-left: 4px;
+}
+
+.s2-domain-workspace {
+  min-width: 0;
+}
+
+.s2-domain-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.s2-ds-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.s2-ds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-ds-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.s2-ds-card-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s2-ds-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.s2-term-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-term-quick .s2-input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.s2-perm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.s2-perm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-col-check {
+  width: 36px;
+}
+
+.s2-domain-head-top {
+  margin-bottom: var(--s2-space-page);
+}

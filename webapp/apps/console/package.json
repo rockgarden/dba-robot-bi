@@ -128,6 +128,12 @@
       "path": "dist/assets/plugin-list-page-*.js",
       "gzip": true,
       "limit": "16 KB"
+    },
+    {
+      "name": "语义建模页 chunk（懒加载,目录+页签区）",
+      "path": "dist/assets/domain-list-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
     }
   ],
   "dependencies": {
