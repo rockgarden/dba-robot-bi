@@ -6,7 +6,10 @@ stages:
   - probe
   - verify
 
-# 首跑环境探测:确认 executor 类型与工具链版本,决定后续 job 是否需要 image:
+# 环境探测 v2:首跑(流水线 #2741)证实 runner 仅 JDK 8(java 1.8.0_452),mvn 依赖解析
+# 1m37s 全过但编译死于 "invalid flag: --release"(JDK 9+ 才有;项目 maven.compiler.release=21)。
+# 本轮探明:宿主机 JDK 家底(/usr/lib/jvm、rpm 包、alternatives)、Maven settings 镜像、
+# 外网出口(决定能否在 job 内下载 temurin 21 tarball,还是必须让管理员装包)。
 env-probe:
   stage: probe
   tags:
@@ -14,13 +17,26 @@ env-probe:
     - safe
     - test
   script:
-    - echo "=== executor/env probe ==="
+    - echo "=== executor/env probe v2 ==="
     - uname -a
+    - echo "--- JDKs in /usr/lib/jvm ---"
+    - ls -la /usr/lib/jvm/ 2>/dev/null || echo "no /usr/lib/jvm"
+    - echo "--- java rpm packages ---"
+    - rpm -qa 2>/dev/null | grep -i -E 'jdk|java' | head -10 || true
+    - echo "--- alternatives ---"
+    - alternatives --list 2>/dev/null | grep -i java || echo "no java alternatives"
+    - which -a java 2>/dev/null || true
     - java -version 2>&1 | head -2
+    - echo "--- maven ---"
     - mvn -version 2>&1 | head -3
+    - ls ~/.m2/repository 2>/dev/null | wc -l
+    - grep -A2 '<mirror>\|<url>' ~/.m2/settings.xml 2>/dev/null | head -20 || echo "no settings.xml mirrors"
+    - echo "--- egress(超时 8s) ---"
+    - curl -sI --max-time 8 -o /dev/null -w 'tsinghua-mirror %{http_code}\n' https://mirrors.tuna.tsinghua.edu.cn/ || echo "tsinghua unreachable"
+    - curl -sI --max-time 8 -o /dev/null -w 'github %{http_code}\n' https://github.com/ || echo "github unreachable"
+    - echo "--- node/git ---"
     - node --version 2>&1 || echo "node MISSING"
     - git --version
-    - curl --version 2>&1 | head -1
 
 # 契约漂移门禁(springdoc-pipeline.md §3):起 standalone 抓 /v3/api-docs,
 # 与入库 openapi.json 经 scripts/check-contract-drift.mjs 键排序归一化比对;
@@ -40,6 +56,15 @@ contract-drift:
     paths:
       - .m2/repository
   script:
+    # 首跑教训(#2741):runner 默认 PATH 是 JDK 8,--release 21 直接 fatal error。
+    # fail-fast:没有 JDK 21 就秒退并打印家底,不烧 1m37s 的依赖解析
+    - J21="$(ls -d /usr/lib/jvm/java-21* /usr/lib/jvm/jdk-21* /usr/lib/jvm/*jdk-21* 2>/dev/null | head -1 || true)"
+    - if [ -z "$J21" ]; then echo "::error::runner 无 JDK 21(项目 maven.compiler.release=21),需管理员安装 java-21-openjdk-devel 或在 job 内下载 temurin tarball"; ls /usr/lib/jvm/ 2>/dev/null || true; exit 1; fi
+    - export JAVA_HOME="$J21"
+    - export PATH="$JAVA_HOME/bin:$PATH"
+    - if [ ! -x "$JAVA_HOME/bin/javac" ]; then echo "::error::$J21 缺 javac(只有 JRE?)"; ls "$JAVA_HOME/bin" | head -20; exit 1; fi
+    - echo "JAVA_HOME=$JAVA_HOME"
+    - javac --version
     - mvn -B -pl launchers/standalone -am package -DskipTests
     - cd launchers/standalone/target
     - mkdir -p dist-run
