@@ -94,6 +94,6 @@ P3 四刀至此全部完工(P3-1 列表/P3-2 版本化/P3-3 工具记忆权限�
 6. **agent api 接线**:getPluginList 增可选 filter 参,agent-detail-page 显式 `() => getPluginList()` 防 QueryFunctionContext 误入筛选体;PluginOption/getPluginList 自 plugin 域 re-export,工具页签 import 路径零变更。
 7. **i18n 懒注册第二刀**(zh-CN-plugin.ts,~50 key):新 key 零首屏增量(总账 269.25→269.33,+0.08 为 router 懒 import 行),270 红线未动——P3-3 机制复用顺畅。
 
-**真机验收记录**(9080 standalone,P3-4 dist + 重启,logs-p34-boot.log):深链 `/webapp/plugin` Spring 分流新控制台;列表真实渲染 S2VisitsDemo 演示插件(dataSetList=[-1]→「默认」标签);编辑台新建态只渲染不保存;回归 `/webapp/agent/1` 工具页签在场;网络审计非 GET 仅 login/telemetry/**plugin query(只读语义查询 POST)**;零写端点、种子零接触。
+**真机验收记录**(9080 standalone,P3-4 dist + 重启,logs-p34-boot.log):深链 `/webapp/plugin` Spring 分流新控制台;列表真实渲染 S2VisitsDemo 演示插件(dataSetList=[-1]→「默认」标签);编辑台新建态只渲染不保存;回归 `/webapp/agent/1` 工具页签在场;网络审计非 GET 仅 login/telemetry/**plugin query(只读语义查询 POST)**;零写端点、种子零接触。**用户浏览器目验通过(2026-12-27)——P3 四刀闭环签收。**
 
 **遗留挂账**(均 §8 后端侧,不阻塞):插件 query authCheck 空壳(PluginServiceImpl:174)、DELETE 无鉴权且不级联 agent toolConfig 悬空引用、dataSet like 逗号串粗糙匹配。**P3 四刀至此全部完工**;console-gates CI 首跑仍待用户推送。
