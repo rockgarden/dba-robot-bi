@@ -52,7 +52,7 @@
 | 模型关系 | `createOrUpdateModelRela` :298、`deleteModelRela` :305、`getModelRelaList` :314 | 已有 | 概览画布只读 + 关系表单编辑够用；节点/边数量上限 → §8 确认 |
 | 数据集(view) | `createOrUpdateViewInfo` :321、`getViewInfoList` :328、`deleteViewInfo` :334 | 已有 | 关闭公开后按组织/个人授权的字段载体 → 确认 |
 | 领域 schema | `getDomainSchemaRela` :346 | 已有 | |
-| 数据库连接 | `getDatabaseList` :364、`deleteDatabase` :370、`saveDatabase` :376、`testDatabaseConnect` :383、`executeSql` :397、`getCatalogs` :402 | **现状问题（后端脱敏整改项）** | 代审（§7）：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 `AESEncryptionUtil`——「任何情况下不返回明文密钥」现状不满足；SQL 编辑入口的执行权限另确认 |
+| 数据库连接 | `getDatabaseList` :364、`deleteDatabase` :370、`saveDatabase` :376、`testDatabaseConnect` :383、`executeSql` :397、`getCatalogs` :402 | **整改完成（2026-12-27，切片 p2-fix-secrets-masking）** | 原「现状问题」已修：REST 返回点 password 统一脱敏为 "******"（DatabaseController 三出口），内部 SqlUtils 链保持真实密文；写路径补沿用语义（编辑留空/占位 → 沿用库内密文，新建空密码拒）。SQL 编辑入口的执行权限另确认（仍开放） |
 | 术语/标签对象管理 | 前端组件存在（`components/Term/`、DomainManagerTab.tsx:65,71），**service 函数未在 grep 中出现** | **缺口/待补** | AI 下一步从组件内 fetch 调用处补齐（对照表 #4c/4d） |
 
 ## 4. 系统与账户域（P5）

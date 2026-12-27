@@ -1,6 +1,6 @@
 # 切片任务包:P2 收尾整改——后端密钥脱敏(secretKey / DatabaseResp.password)+ 单条写路径沿用语义修复
 
-- 状态:**AI 初稿待签字**(2026-12-27;源自能力矩阵 §8 整改清单 + P2-3 实施期新发现缺陷)
+- 状态:**完工**(2026-12-27;§4 四处签字点全过;§9 实施注记 + 真机验收记录已回填)
 - 计划归属:P2 收尾(非新功能;契约行为变更,需签字后开工) | 模板:`docs/plans/templates/slice.md`
 
 ## 0. 摸底事实链(2026-12-27 源码定案,均给出处)
@@ -41,6 +41,8 @@
 
 ## 4. 签字点(四处)
 
+> **已签字(2026-12-27 对话内「确认」)**:1/2/3/4 全部通过。
+
 1. **P2-3 缺陷修正纳入本切片**(单条写路径 keep-old + 新增拒占位)——必修项,确认。
 2. **secretKey 语义全链对齐 apiKey**(读 mask/写沿用/debug 沿用)——确认。
 3. **getChatModels 一并脱敏**(旧 LlmSettingModal 显示占位符的行为变化)——确认。
@@ -60,3 +62,23 @@
 ## 6. DoD
 
 后端 mvn 编译 + 相关单测全绿;console 六门禁全绿;真机验收通过(含 P2-3 保存补课);任务包 §9 实施注记回填;能力矩阵 §8 两项整改标记完成。
+
+## 9. 实施注记(2026-12-27 回填)
+
+1. **mask 收口**:`ChatModelConfig.maskSecrets()`(apiKey+secretKey,blank 跳过);`getChatModels`/`getChatModelJsonConfig` 统一 `.peek(this::maskSecrets)`,原 `maskApiKey` 删除。
+2. **单条写路径**:`updateChatModel` 先 `getById` 旧 DO 经 `inheritSecretKeysFromExisting` 合并;`createChatModel` 对 apiKey/secretKey 占位拒(`rejectSecretPlaceholderOnCreate`);JSON 批量路径改用同一 `inheritSecretKeys`——**语义微加强:blank 输入从「原样写库」变为「沿用旧值」**(console 永不发 blank,仅影响直接 API 调用,方向更安全)。
+3. **debugConnection 连带坑(实施中发现)**:getChatModels 脱敏后,`ChatModelDebugController.resolveDebugConfig` 从列表拿到的 saved.config 已是占位符,沿用会把 "******" 当真钥——改两步取数:列表趟只做可见性判定,通过后 `getChatModel(id)` 取原始 config(不新增暴露面);secretKey 按同款继承+跨源拒+新增占位拒。
+4. **Database 分层**:`DatabaseConverter.maskPassword` 只在 `DatabaseController` 三个对外返回点(getDatabase/getDatabaseList/createOrUpdateDatabase)套用;service/convert 层保持真实密文,SqlUtils JDBC 链零影响。
+5. **Database 写沿用**:`testConnect`(带 id 时)与 `createOrUpdateDatabase`(编辑分支)对 password 为 blank/"******" 时取 `storedPassword`(DO.config ConnectInfo JSON);**新建空密码直接拒**;`DemoSupport` 种子链自加密真值、`addChatModelIfNotExist` 仅按名字查存在性——均不受影响(已核)。
+6. **前端 database 编辑台**:留空回传 `PASSWORD_MASK`(新叶子 `features/database/constants.ts`,同 llm 约定);**新建态密码必填**(联动后端新建拒空);不再持有旧密文(oldCipher 状态删除);llm 编辑台仅改注释(内存沿用对 masked 值天然幂等)。
+7. **真机验收方法(可复用)**:debugConnection 基线对比 + 本地回显服务器捕 `Authorization` 头——PUT 占位沿用后 debug 仍以真钥出网,是比 GET 读回更强的「真钥未损」证据;Database 用 executeSql 前后对比;全程一次性数据(p2fix-*),种子零接触,DELETE 清理。
+8. **探针坑**:SqlExecuteReq.sqlVariables 是 List(发 `{}` 直接 500 JSON parse,根本没到业务);登录密文用仓内 crypto-js 复算(`Utf8.parse('supersonic@2024')` 15 字节 key + ECB)。
+9. **DoD「两项整改」实际落地**:矩阵「数据库连接」行(现状问题)标记完成;矩阵「访问令牌」行不在本切片范围仍开放。种子 debug 基线:EN LLM 打通真实端点(httpStatus 200),Local LLM CONNECTION_REFUSED(端点已停,基线即如此)。
+10. **发布顺序铁律不变:必须后端先发**(前端先行会提交 "******" 被旧后端写库)。
+
+### 真机验收记录(2026-12-27)
+
+- 后端:全量重打包(dist-p2fix 新目录解包 + console dist 覆盖 conf/webapp-next),30s 起服。
+- API 级:getDatabaseList 密码="******"、getChatModelJsonConfig apiKey/secretKey="******";一次性 ChatModel(debug 回显服务器证 PUT "******" 后 Authorization 仍真钥)、一次性 Database(testConnect/executeSql 占位沿用前后全通);种子库 executeSql 零接触回归通过;一次性数据全清理。
+- UI 级:/webapp/llm 深链渲染种子 2 模型;EN LLM 编辑台留空保存 → PUT body `config.apiKey="******"`(fetch 钩子捕获 wire 证据)→ **debugConnection 仍 success:true/httpStatus:200 打通真实端点(P2-3 缺陷修复真机实证)**;/webapp/database 列表+种子编辑台密码框空+占位文案+DOM 零密钥零密文。
+- telemetry:routing decision=new(rolloutPercent 100)、vitals 落盘、`action llm.save success 19ms`、无任何敏感字段。
