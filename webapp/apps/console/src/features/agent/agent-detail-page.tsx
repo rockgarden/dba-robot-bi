@@ -163,7 +163,8 @@ export function AgentDetailPage() {
   });
   const pluginQuery = useQuery({
     queryKey: ['agent', 'plugins'],
-    queryFn: getPluginList,
+    // p3-4:getPluginList 带 filter 参数,此处显式空参避免 QueryFunctionContext 误入筛选体
+    queryFn: () => getPluginList(),
     enabled: !invalid,
   });
   const usersQuery = useQuery({

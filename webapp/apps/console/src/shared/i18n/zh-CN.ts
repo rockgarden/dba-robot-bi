@@ -1,7 +1,9 @@
 // 文案 key 化（计划 §3.2 i18n 行）：新壳从第一天用 key 化文案，默认只交付 zh-CN（§11 D3 默认假设）。
 // P1 的 i18n ADR 若引入 react-i18next，本文件的 key 结构保持不变。
 // p3-3:工具/记忆/权限页签文案在 zh-CN-agent.ts 懒注册;此处仅类型侧合并其 key,运行时不进首屏 bundle。
+// p3-4:插件管理文案同机制,懒注册字典为 zh-CN-plugin.ts。
 import type { zhCNAgent } from './zh-CN-agent';
+import type { zhCNPlugin } from './zh-CN-plugin';
 
 export const zhCN = {
   'console.title': 'SuperSonic 控制台',
@@ -316,4 +318,4 @@ export const zhCN = {
   'editor-spike.cm6.label': 'CodeMirror 6（codemirror + @codemirror/lang-sql，懒加载独立 chunk）',
 } as const;
 
-export type MessageKey = keyof typeof zhCN | keyof typeof zhCNAgent;
+export type MessageKey = keyof typeof zhCN | keyof typeof zhCNAgent | keyof typeof zhCNPlugin;

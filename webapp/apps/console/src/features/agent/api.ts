@@ -204,12 +204,13 @@ export function getDomainDataSetTree(): Promise<DataSetTreeNode[]> {
   return request<DataSetTreeNode[]>('/api/chat/conf/getDomainDataSetTree');
 }
 
-/** 插件选项(POST /api/chat/plugin/query body {};UI 仅消费 id+name)。 */
-export type PluginOption = { id?: number; name?: string };
-
-export function getPluginList(): Promise<PluginOption[]> {
-  return request<PluginOption[]>('/api/chat/plugin/query', { method: 'POST', body: JSON.stringify({}) });
-}
+/**
+ * 插件接口自 P3-4 起归 features/plugin 域(p3-4 任务包 §5 定案),此处 re-export
+ * 维持工具页签既有 import 路径;getPluginList 现返回全行(PluginRow),工具页签仅消费
+ * id+name 子集不受影响。
+ */
+export { getPluginList } from '../plugin/api';
+export type { PluginOption } from '../plugin/api';
 
 // ---------------------------------------------------------------------------
 // 记忆管理(切片 p3-3;MemoryController/ChatMemory* 契约;四接口仅登录态,无 agent 级

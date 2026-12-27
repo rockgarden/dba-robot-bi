@@ -122,6 +122,12 @@
       "path": "dist/assets/agent-detail-page-*.js",
       "gzip": true,
       "limit": "30 KB"
+    },
+    {
+      "name": "插件管理 chunk（懒加载,列表+行内编辑台）",
+      "path": "dist/assets/plugin-list-page-*.js",
+      "gzip": true,
+      "limit": "16 KB"
     }
   ],
   "dependencies": {

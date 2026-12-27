@@ -17,6 +17,8 @@ const LlmListPage = lazy(() => import('../features/llm/llm-list-page'));
 // 子路由各自 lazy 独立 chunk(任务包 §7 size 预算按列表/详情两 chunk 记账)。
 const AgentListPage = lazy(() => import('../features/agent/agent-list-page'));
 const AgentDetailPage = lazy(() => import('../features/agent/agent-detail-page'));
+// P3-4 插件管理(功能对照表 #3)
+const PluginListPage = lazy(() => import('../features/plugin/plugin-list-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -76,6 +78,14 @@ const routes: RouteObject[] = [
         ),
       },
     ],
+  },
+  {
+    path: '/plugin',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <PluginListPage />
+      </Suspense>
+    ),
   },
 ];
 

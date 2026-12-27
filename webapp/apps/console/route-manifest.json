@@ -6,6 +6,7 @@
     "/console-spike/editor",
     "/database",
     "/llm",
-    "/agent"
+    "/agent",
+    "/plugin"
   ]
 }

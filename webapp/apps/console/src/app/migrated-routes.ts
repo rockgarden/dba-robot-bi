@@ -22,4 +22,6 @@ export const MIGRATED_ROUTES: readonly string[] = [
   // 不进本清单（Spring 不消费参数形态）。注意：本文件的注释不要用 ASCII 单引号——
   // 生成器按引号提取路由串，会误收注释里的字符串字面量。
   '/agent',
+  // P3-4 插件管理（功能对照表 #3，2026-12-27 签字迁移）；Spring 前缀匹配覆盖 /plugin 深链。
+  '/plugin',
 ];
