@@ -212,6 +212,18 @@
       "path": "dist/assets/pad-pkcs7-*.js",
       "gzip": true,
       "limit": "10 KB"
+    },
+    {
+      "name": "登录页 chunk（懒加载,P5-3,表单+ECB 接线）",
+      "path": "dist/assets/login-page-*.js",
+      "gzip": true,
+      "limit": "10 KB"
+    },
+    {
+      "name": "系统设置 chunk（懒加载,P5-3,依赖引擎+七类字段渲染+i18n 切片）",
+      "path": "dist/assets/system-page-*.js",
+      "gzip": true,
+      "limit": "15 KB"
     }
   ],
   "dependencies": {

@@ -15,6 +15,8 @@ import type { zhCNDimension } from './zh-CN-dimension';
 import type { zhCNMarket } from './zh-CN-market';
 // p5-2:应用壳/账户模态文案同机制,懒注册字典为 zh-CN-shell-account.ts。
 import type { zhCNShellAccount } from './zh-CN-shell-account';
+// p5-3:登录/系统设置文案同机制,懒注册字典为 zh-CN-login-system.ts。
+import type { zhCNLoginSystem } from './zh-CN-login-system';
 
 export const zhCN = {
   'console.title': 'SuperSonic 控制台',
@@ -338,4 +340,5 @@ export type MessageKey =
   | keyof typeof zhCNMetric
   | keyof typeof zhCNDimension
   | keyof typeof zhCNMarket
-  | keyof typeof zhCNShellAccount;
+  | keyof typeof zhCNShellAccount
+  | keyof typeof zhCNLoginSystem;

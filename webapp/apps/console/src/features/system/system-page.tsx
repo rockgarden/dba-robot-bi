@@ -1,0 +1,458 @@
+// 系统设置页(切片 p5-3;功能对照表 #17 本体;legacy 真源 pages/System/index.tsx)。
+// superAdmin 门控在 router loader(非超管抛 401 → 壳 errorElement 401 分流,任务包签字点 5)。
+// 组件零 antd(原生控件+手写 s2-system-*);message 走 App.useApp。
+// 真机红线:/system 只开不提交——保存按钮在 standalone 上 0 点击(任务包 §5)。
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { App } from 'antd';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { registerMessages, t } from '../../shared/i18n';
+import { zhCNLoginSystem } from '../../shared/i18n/zh-CN-login-system';
+import { ApiError } from '../../shared/api/client';
+import { getUserList } from '../shell/api';
+import { reportAction } from '../telemetry/telemetry';
+import { getSystemConfig, saveSystemConfig } from './api';
+import type { ConfigParameter } from './api';
+import {
+  buildSaveBody,
+  cascadedDefaults,
+  groupByModule,
+  initFormState,
+  isLegacyNotRecommended,
+  isVisible,
+  listOptions,
+  showSelfConsistencyTip,
+  sliderBounds,
+  validateRequired,
+} from './system-logic';
+
+registerMessages(zhCNLoginSystem);
+
+export default function SystemPage() {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const configQuery = useQuery({ queryKey: ['system', 'config'], queryFn: getSystemConfig });
+  const config = configQuery.data;
+
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  // 回填一次(legacy setInitData);保存后 invalidate 重拉不改写已 hydrated 表单
+  useEffect(() => {
+    if (config && !hydrated) {
+      const state = initFormState(config);
+      setValues(state.values);
+      setAdmins(state.admins);
+      setHydrated(true);
+    }
+  }, [config, hydrated]);
+
+  const groups = useMemo(
+    () => (config ? groupByModule(config.parameters ?? []) : []),
+    [config],
+  );
+
+  const setValue = (name: string, value: string) => {
+    setValues((prev) => {
+      const next = { ...prev, [name]: value };
+      // 级联默认值(legacy onValuesChange → excuteDepConfig,仅用户变更时写入)
+      return { ...next, ...cascadedDefaults(name, config?.parameters ?? [], next) };
+    });
+  };
+
+  const onSave = async () => {
+    if (!config) {
+      return;
+    }
+    const errors = validateRequired(config.parameters ?? [], values);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      message.error(t('system.save.invalid'));
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveSystemConfig(buildSaveBody(config, values, admins));
+      reportAction('system.save', 'success');
+      message.success(t('system.save.success'));
+      await queryClient.invalidateQueries({ queryKey: ['system', 'config'] });
+    } catch (error) {
+      reportAction('system.save', 'fail');
+      message.error(error instanceof ApiError ? error.message : t('system.save.fail'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (configQuery.isLoading) {
+    return (
+      <div className="s2-system">
+        <p className="s2-system-state">{t('system.loading')}</p>
+      </div>
+    );
+  }
+  if (!config) {
+    return (
+      <div className="s2-system">
+        <p className="s2-system-state s2-system-state-error">{t('system.load.fail')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="s2-system">
+      <div className="s2-system-main">
+        <section className="s2-system-card">
+          <header className="s2-system-head">
+            <h2 className="s2-system-title">{t('system.title')}</h2>
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="system-save"
+              disabled={saving}
+              onClick={() => void onSave()}
+            >
+              {t('system.save')}
+            </button>
+          </header>
+          <div className="s2-system-form">
+            <AdminsField value={admins} onChange={setAdmins} />
+            {groups.map((group) => (
+              <section
+                key={group.module}
+                className="s2-system-group"
+                id={`system-module-${group.module}`}
+                data-testid="system-group"
+              >
+                <h3 className="s2-system-group-title">{group.module}</h3>
+                {group.items
+                  .filter((item) => isVisible(item, values))
+                  .map((item) => (
+                    <SystemField
+                      key={item.name}
+                      item={item}
+                      value={values[item.name] ?? ''}
+                      error={fieldErrors[item.name]}
+                      onChange={setValue}
+                    />
+                  ))}
+              </section>
+            ))}
+          </div>
+        </section>
+      </div>
+      <aside className="s2-system-anchor" data-testid="system-anchor" aria-label={t('system.title')}>
+        {groups.map((group) => (
+          <a
+            key={group.module}
+            href={`#system-module-${group.module}`}
+            className="s2-system-anchor-link"
+            onClick={(event) => {
+              event.preventDefault();
+              document
+                .getElementById(`system-module-${group.module}`)
+                ?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          >
+            {group.module}
+          </a>
+        ))}
+      </aside>
+    </div>
+  );
+}
+
+/** 管理员多选(legacy SelectTMEPerson 等价:数据源 getUserList,搜索+复选+已选 chips 可移除)。 */
+function AdminsField({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const usersQuery = useQuery({ queryKey: ['shell', 'userList', ''], queryFn: () => getUserList() });
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const users = usersQuery.data ?? [];
+  const keyword = search.trim();
+  const filtered = keyword
+    ? users.filter(
+        (user) => user.name.includes(keyword) || (user.displayName ?? '').includes(keyword),
+      )
+    : users;
+  const selectedSet = new Set(value);
+
+  return (
+    <div className="s2-field s2-system-field" ref={wrapRef}>
+      <label className="s2-field-label">{t('system.admins')}</label>
+      <div className="s2-system-admins" data-testid="system-admins">
+        <button
+          type="button"
+          className="s2-system-admins-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          data-testid="system-admins-trigger"
+          onClick={() => setOpen((prev) => !prev)}
+        >
+          {value.length === 0 ? (
+            <span className="s2-system-admins-placeholder">{t('system.admins.placeholder')}</span>
+          ) : (
+            <span className="s2-system-admins-chips">
+              {value.map((name) => (
+                <span key={name} className="s2-system-chip">
+                  {name}
+                  <button
+                    type="button"
+                    className="s2-system-chip-x"
+                    aria-label={`${t('system.admins.remove')} ${name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onChange(value.filter((item) => item !== name));
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </span>
+          )}
+          <span className="s2-system-admins-caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+        {open && (
+          <div className="s2-system-admins-panel" role="listbox" data-testid="system-admins-panel">
+            <input
+              className="s2-input s2-system-admins-search"
+              type="text"
+              value={search}
+              placeholder={t('system.admins.search')}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <div className="s2-system-admins-list">
+              {filtered.map((user) => (
+                <button
+                  type="button"
+                  key={user.id}
+                  role="option"
+                  aria-selected={selectedSet.has(user.name)}
+                  className={`s2-system-admins-option${selectedSet.has(user.name) ? ' s2-system-admins-option-on' : ''}`}
+                  onClick={() =>
+                    onChange(
+                      selectedSet.has(user.name)
+                        ? value.filter((item) => item !== user.name)
+                        : [...value, user.name],
+                    )
+                  }
+                >
+                  <span className="s2-system-admins-check" aria-hidden="true">
+                    {selectedSet.has(user.name) ? '✓' : ''}
+                  </span>
+                  {user.name}
+                  {user.displayName ? `（${user.displayName}）` : ''}
+                </button>
+              ))}
+              {filtered.length === 0 && (
+                <p className="s2-system-admins-empty">{t('system.admins.empty')}</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 单参数字段渲染(genneratorFormItemList 七类 dataType 等价;label=comment,description 挂 title)。 */
+function SystemField({
+  item,
+  value,
+  error,
+  onChange,
+}: {
+  item: ConfigParameter;
+  value: string;
+  error?: string;
+  onChange: (name: string, value: string) => void;
+}) {
+  const [reveal, setReveal] = useState(false);
+  const testid = `system-field-${item.name}`;
+  const placeholder = item.placeholder || undefined;
+
+  let control: ReactElement;
+  switch (item.dataType) {
+    case 'string':
+      control = (
+        <input
+          className="s2-input"
+          type={item.name === 'password' ? 'password' : 'text'}
+          value={value}
+          placeholder={placeholder}
+          data-testid={testid}
+          onChange={(event) => onChange(item.name, event.target.value)}
+        />
+      );
+      break;
+    case 'password': {
+      // legacy visibilityToggle 除 apiKey 外可切换
+      const toggleable = item.name !== 'apiKey';
+      control = (
+        <span className="s2-system-password">
+          <input
+            className="s2-input"
+            type={reveal && toggleable ? 'text' : 'password'}
+            value={value}
+            placeholder={placeholder}
+            data-testid={testid}
+            onChange={(event) => onChange(item.name, event.target.value)}
+          />
+          {toggleable && (
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary s2-system-password-toggle"
+              data-testid={`${testid}-toggle`}
+              onClick={() => setReveal((prev) => !prev)}
+            >
+              {reveal ? t('system.password.hide') : t('system.password.show')}
+            </button>
+          )}
+        </span>
+      );
+      break;
+    }
+    case 'longText':
+      control = (
+        <textarea
+          className="s2-textarea"
+          rows={4}
+          value={value}
+          placeholder={placeholder}
+          data-testid={testid}
+          onChange={(event) => onChange(item.name, event.target.value)}
+        />
+      );
+      break;
+    case 'number':
+      // DisabledWheelNumberInput 等价:滚轮失焦防误滚
+      control = (
+        <input
+          className="s2-input"
+          type="number"
+          step="1"
+          value={value}
+          placeholder={placeholder}
+          data-testid={testid}
+          onWheel={(event) => event.currentTarget.blur()}
+          onChange={(event) => onChange(item.name, event.target.value)}
+        />
+      );
+      break;
+    case 'slider': {
+      const bounds = sliderBounds(item);
+      control = (
+        <span className="s2-system-slider">
+          <input
+            type="range"
+            min={bounds.min}
+            max={bounds.max}
+            step={bounds.step}
+            value={Number(value) || bounds.min}
+            data-testid={testid}
+            onChange={(event) => onChange(item.name, event.target.value)}
+          />
+          <span className="s2-system-slider-marks" aria-hidden="true">
+            <span>{item.sliderConfig?.start?.text || t('system.slider.low')}</span>
+            <span>{item.sliderConfig?.end?.text || t('system.slider.high')}</span>
+          </span>
+        </span>
+      );
+      break;
+    }
+    case 'bool':
+      // wire 值恒字符串 'true'/'false'(legacy getValueFromEvent/getValueProps 映射)
+      control = (
+        <label className="s2-system-switch">
+          <input
+            type="checkbox"
+            checked={value === 'true'}
+            data-testid={testid}
+            onChange={(event) => onChange(item.name, event.target.checked ? 'true' : 'false')}
+          />
+          <span className="s2-system-switch-track" aria-hidden="true">
+            <span className="s2-system-switch-thumb" />
+          </span>
+        </label>
+      );
+      break;
+    case 'list':
+      control = (
+        <select
+          className="s2-input s2-select"
+          value={value}
+          data-testid={testid}
+          onChange={(event) => onChange(item.name, event.target.value)}
+        >
+          {listOptions(item).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      );
+      break;
+    default:
+      control = (
+        <input
+          className="s2-input"
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          data-testid={testid}
+          onChange={(event) => onChange(item.name, event.target.value)}
+        />
+      );
+  }
+
+  return (
+    <div className="s2-field s2-system-field">
+      <label className="s2-field-label" title={item.description || undefined}>
+        {item.comment}
+        {item.require ? (
+          <span className="s2-field-required" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+        {isLegacyNotRecommended(item.name) ? (
+          <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
+        ) : null}
+      </label>
+      {control}
+      {showSelfConsistencyTip(item, value) && (
+        <p className="s2-system-tip" data-testid="system-self-consistency-tip">
+          {t('system.selfConsistency.tip', { count: String(Number(value)) })}
+        </p>
+      )}
+      {error && <p className="s2-field-error">{t('system.field.required', { comment: error })}</p>}
+    </div>
+  );
+}

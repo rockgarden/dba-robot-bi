@@ -1,8 +1,8 @@
 // 单一 HTTP client（计划 §3.2）。类型约定：接口层只使用 packages/contracts 生成类型（P1 接入 springdoc 后）。
 // 兼容旧后端 Result 信封：{ code, msg | message, data }。
-// 401 与 403 分开（计划 §3.3）：401 → 跳旧登录页；403 → 抛 ApiError 由页面呈现无权限态，不跳登录。
+// 401 与 403 分开（计划 §3.3）：401 → 跳登录页（P5-3 起为新控制台 /login）；403 → 抛 ApiError 由页面呈现无权限态，不跳登录。
 
-import { getToken, redirectToLegacyLogin } from '../../app/auth';
+import { getToken, redirectToLogin } from '../../app/auth';
 
 const SUCCESS_CODES = new Set([200, 0]);
 
@@ -58,7 +58,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   });
 
   if (response.status === 401) {
-    redirectToLegacyLogin();
+    redirectToLogin();
     throw new ApiError({ status: 401, message: '登录已失效' });
   }
 
@@ -71,7 +71,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (!SUCCESS_CODES.has(envelope.code)) {
     if (envelope.code === 401) {
-      redirectToLegacyLogin();
+      redirectToLogin();
       throw new ApiError({ status: response.status, code: envelope.code, message: '登录已失效' });
     }
     // 403 不跳登录页；错误信息留给调用方落到页面/表单

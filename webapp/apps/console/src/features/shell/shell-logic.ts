@@ -2,7 +2,7 @@
 import type { MessageKey } from '../../shared/i18n';
 import type { MyDataItem, UserItem } from './api';
 
-/** 导航项(mockup Global Top Toolbar 七项;/system 项 P5-3 放开——enabled=false 渲染禁用)。 */
+/** 导航项(mockup Global Top Toolbar 七项;P5-3 起 system 项放开,非超管由壳层隐藏)。 */
 export type ShellNavItem = {
   key: string;
   labelKey: MessageKey;
@@ -19,7 +19,7 @@ export const SHELL_NAV_ITEMS: ShellNavItem[] = [
   { key: 'metric', labelKey: 'shell.nav.metric', href: '/metric', enabled: true },
   { key: 'database', labelKey: 'shell.nav.database', href: '/database', enabled: true },
   { key: 'llm', labelKey: 'shell.nav.llm', href: '/llm', enabled: true },
-  { key: 'system', labelKey: 'shell.nav.system', href: '/system', enabled: false },
+  { key: 'system', labelKey: 'shell.nav.system', href: '/system', enabled: true },
 ];
 
 /** 当前导航项:路径前缀最长匹配(/model/metric 命中语义建模而非指标管理——前缀含段边界)。 */

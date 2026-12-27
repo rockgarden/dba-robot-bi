@@ -38,6 +38,10 @@ const MetricExplorePage = lazy(() => import('../features/metric/metric-explore-p
 const AppShell = lazy(() => import('../features/shell/app-shell'));
 // P5-2 根错误呈现页(功能对照表 #19;errorElement 挂壳层,404/401 分流)
 const NotFoundPage = lazy(() => import('../features/shell/not-found-page'));
+// P5-3 系统设置页(功能对照表 #17 本体;superAdmin 门控在路由 loader)
+const SystemPage = lazy(() => import('../features/system/system-page'));
+// P5-3 登录页(功能对照表 #14;legacy layout:false——独立页不挂壳顶栏)
+const LoginPage = lazy(() => import('../features/login/login-page'));
 
 const withSuspense = (page: React.ReactNode) => <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{page}</Suspense>;
 
@@ -133,9 +137,31 @@ const businessRoutes: RouteObject[] = [
       },
     ],
   },
+  {
+    // P5-3 系统设置(功能对照表 #17 本体):loader 校验 superAdmin(legacy access=SYSTEM_ADMIN),
+    // 非超管抛 401 → 壳 errorElement 401 分流。getCurrentUser 动态 import,
+    // 避免 agent/api 静态进首屏 chunk。
+    path: '/system',
+    loader: async () => {
+      const { getCurrentUser } = await import('../features/agent/api');
+      const user = await getCurrentUser();
+      if (user?.superAdmin !== true) {
+        throw new Response('', { status: 401 });
+      }
+      return null;
+    },
+    element: withSuspense(<SystemPage />),
+  },
 ];
 
 const routes: RouteObject[] = [
+  {
+    // P5-3 登录页:壳外独立页(legacy layout:false),无顶栏;errorElement 复用兜异常呈现。
+    // 401 改向 redirectToLogin 落此路由(redirect 参数存 SPA 路径,登录成功 navigate 直达)。
+    path: '/login',
+    element: withSuspense(<LoginPage />),
+    errorElement: withSuspense(<NotFoundPage />),
+  },
   {
     // 壳布局路由:顶栏常驻,errorElement 捕 404(未知路径)/401(loader 权限错)呈现。
     path: '/',

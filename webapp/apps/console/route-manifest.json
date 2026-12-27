@@ -9,6 +9,9 @@
     "/agent",
     "/plugin",
     "/model",
-    "/metric"
+    "/metric",
+    "/system",
+    "/login",
+    "/"
   ]
 }

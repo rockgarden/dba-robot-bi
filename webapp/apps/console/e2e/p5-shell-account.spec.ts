@@ -147,8 +147,8 @@ async function openAccountMenu(page: Page) {
 }
 
 test.describe('P5-2 应用壳与账户模态组', () => {
-  // 用例 1:顶栏渲染——logo+导航七项(system 禁用)+主题钮+账户触发器
-  test('顶栏渲染导航七项 system 禁用', async ({ page }) => {
+  // 用例 1:顶栏渲染——logo+导航七项(P5-3 起 system 可用)+主题钮+账户触发器
+  test('顶栏渲染导航七项 system 可用', async ({ page }) => {
     await installShellRoutes(page);
     await page.goto('/model');
 
@@ -156,7 +156,7 @@ test.describe('P5-2 应用壳与账户模态组', () => {
     for (const key of ['agent', 'plugin', 'model', 'metric', 'database', 'llm', 'system']) {
       await expect(page.getByTestId(`shell-nav-${key}`)).toBeVisible();
     }
-    await expect(page.getByTestId('shell-nav-system')).toHaveClass(/s2-shell-nav-disabled/);
+    await expect(page.getByTestId('shell-nav-system')).toHaveClass(/s2-shell-nav-item/);
     await expect(page.getByTestId('shell-theme-toggle')).toBeVisible();
     // 主导航文案照抄 i18n(全角口径)
     await expect(page.getByTestId('shell-nav-model')).toHaveText('语义建模');
@@ -200,8 +200,8 @@ test.describe('P5-2 应用壳与账户模态组', () => {
     await expect(page.getByTestId('shell-account-menu')).toHaveCount(0);
   });
 
-  // 用例 4b:非 superAdmin 无用户管理项
-  test('非 superAdmin 无用户管理项', async ({ page }) => {
+  // 用例 4b:非 superAdmin 无用户管理项,系统设置导航项隐藏(P5-3 legacy 菜单过滤语义)
+  test('非 superAdmin 无用户管理项与系统设置导航', async ({ page }) => {
     await installShellRoutes(page, { superAdmin: false });
     await page.goto('/model');
 
@@ -209,6 +209,7 @@ test.describe('P5-2 应用壳与账户模态组', () => {
     await expect(page.getByTestId('shell-menu-userManagement')).toHaveCount(0);
     await expect(page.getByTestId('shell-menu-myData')).toBeVisible();
     await expect(page.getByTestId('shell-menu-logout')).toBeVisible();
+    await expect(page.getByTestId('shell-nav-system')).toHaveCount(0);
   });
 
   // 用例 5:用户管理列表+后端搜索(name query)+新增表单 register 体形态

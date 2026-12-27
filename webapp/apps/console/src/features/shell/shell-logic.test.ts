@@ -47,9 +47,9 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/nomatch')).toBe(null);
   });
 
-  it('导航七项且 system 为禁用项', () => {
+  it('导航七项且 system 项 P5-3 起放开', () => {
     expect(SHELL_NAV_ITEMS).toHaveLength(7);
-    expect(SHELL_NAV_ITEMS.find((item) => item.key === 'system')?.enabled).toBe(false);
+    expect(SHELL_NAV_ITEMS.find((item) => item.key === 'system')?.enabled).toBe(true);
   });
 });
 

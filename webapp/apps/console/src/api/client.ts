@@ -1,7 +1,7 @@
 // API 客户端基础层（P2-1 首刀建立，templates/slice 引用）。
 // 后端统一 ResultData 信封 {code,msg,data}（ResponseAdvice 包装，见 springdoc-pipeline.md）；
 // 鉴权与旧壳双头兼容（legacy 证据：supersonic-fe/src/services/request.ts:27-28）。
-import { getToken, redirectToLegacyLogin } from '../app/auth';
+import { getToken, redirectToLogin } from '../app/auth';
 
 export class ApiError extends Error {
   constructor(
@@ -30,7 +30,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const response = await fetch(path, { ...init, headers });
   if (response.status === 401) {
-    redirectToLegacyLogin();
+    redirectToLogin();
     throw new ApiError(401, '未登录或会话失效', 401);
   }
   let body: Envelope<T>;

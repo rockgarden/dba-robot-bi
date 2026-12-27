@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { getCurrentUser } from '../agent/api';
 import { reportAction } from '../telemetry/telemetry';
-import { TOKEN_KEY, redirectToLegacyLogin } from '../../app/auth';
+import { TOKEN_KEY, redirectToLogin } from '../../app/auth';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNShellAccount } from '../../shared/i18n/zh-CN-shell-account';
 import { useTheme } from '../../app/theme';
@@ -69,7 +69,7 @@ export default function AppShell() {
     if (key === 'logout') {
       reportAction('shell.logout', 'success');
       localStorage.removeItem(TOKEN_KEY);
-      redirectToLegacyLogin();
+      redirectToLogin();
       return;
     }
     setActiveModal(key);
@@ -92,28 +92,17 @@ export default function AppShell() {
             </span>
             <span className="s2-shell-divider" aria-hidden="true" />
             <nav className="s2-shell-nav" aria-label={t('shell.account.menu')}>
-              {SHELL_NAV_ITEMS.map((item) =>
-                item.enabled ? (
-                  <NavLink
-                    key={item.key}
-                    to={item.href}
-                    className={`s2-shell-nav-item${activeKey === item.key ? ' s2-shell-nav-active' : ''}`}
-                    data-testid={`shell-nav-${item.key}`}
-                  >
-                    {t(item.labelKey)}
-                  </NavLink>
-                ) : (
-                  <span
-                    key={item.key}
-                    className="s2-shell-nav-item s2-shell-nav-disabled"
-                    title={t('shell.nav.system.disabledTitle')}
-                    aria-disabled="true"
-                    data-testid={`shell-nav-${item.key}`}
-                  >
-                    {t(item.labelKey)}
-                  </span>
-                ),
-              )}
+              {/* P5-3:system 项放开;非超管隐藏(legacy access=SYSTEM_ADMIN 菜单过滤语义) */}
+              {SHELL_NAV_ITEMS.filter((item) => item.key !== 'system' || isSuperAdmin).map((item) => (
+                <NavLink
+                  key={item.key}
+                  to={item.href}
+                  className={`s2-shell-nav-item${activeKey === item.key ? ' s2-shell-nav-active' : ''}`}
+                  data-testid={`shell-nav-${item.key}`}
+                >
+                  {t(item.labelKey)}
+                </NavLink>
+              ))}
             </nav>
           </div>
           <div className="s2-shell-right">

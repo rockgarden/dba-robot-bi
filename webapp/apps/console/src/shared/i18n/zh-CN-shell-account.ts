@@ -8,7 +8,6 @@ export const zhCNShellAccount = {
   'shell.nav.database': '数源配置',
   'shell.nav.llm': '模型配置',
   'shell.nav.system': '系统设置',
-  'shell.nav.system.disabledTitle': '即将上线',
   'shell.logo.title': 'SuperSonic R 版（重构版本）',
   'shell.theme.toggle': '切换主题',
   'shell.account.trigger': '账户菜单',

@@ -29,4 +29,12 @@ export const MIGRATED_ROUTES: readonly string[] = [
   // P5-1 指标市场+探索（功能对照表 #11/#12，2026-12-27 签字迁移）；Spring 前缀匹配覆盖
   // /metric/detail/:metricId 探索与 /metric/detail/edit/:metricId 编辑别名深链。
   '/metric',
+  // P5-3 系统设置（功能对照表 #17 本体，2026-12-28 签字迁移）；superAdmin loader 门控。
+  '/system',
+  // P5-3 登录页（功能对照表 #14，2026-12-28 签字迁移）；401 改向落地新控制台。
+  '/login',
+  // P5-3 根切换点（2026-12-28）：根路径接管进新控制台。Java 前缀匹配下本条目只
+  // equals 命中 /webapp 根自身，不吞未迁移子路径（chat 等 P6 路径仍走旧应用）；
+  // 应急回退 = cookie s2_console=legacy 或本文件回退重部署。
+  '/',
 ];
