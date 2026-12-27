@@ -221,3 +221,25 @@ mockup 将 Chat 建模为「Copilot Dialog Modal（方案 B 改版设计·全响
 **e2e 勘误**：①legacy 展开语义=depth<1 或 FAILED 默认展开，depth=1 的 SUCCESS 节点（p1-1）需点击行展开再断言其 artifact；②METRIC 模式渲染 metric-card 非 table（Ⓨ 用例回归断言错挂）；③legend 第二段是 70ms(47%) 非 80ms（costMs 直读）；④无遮罩断言用 `.cu-dbg-mask` 专属类（`[class*="mask"]` 宽匹配会误中既有元素）；⑤真机单助理形态：AgentTip 卡直接呈现激活态、不渲染 agent-item 列表——真机断言用 chat-agent-examples testid（e2e 与真机断言口径分离）。
 
 **真机只读轻量验收 7/7 ALL_PASS**（standalone 9080，conf/webapp-next 部署 128 资产）：登录/chat 根挂载/助理激活（AgentTip 卡）/debugTrace GET 语义（无 token HTTP 200+业务 403=鉴权在位）/零 JS 错误/写端点白名单外=0/懒块产物部署记录。**debug 面板渲染面真机不可达**（种子 s2_chat 缺失→无消息卡→trigger 不在场，P6-2 定性沿用）——渲染面由 e2e p6-chat-debug 六例 fixture 覆盖。debugTrace 端点 GET 只读（不属写端点红线范围）。停服确认 9080 无 LISTEN。
+
+---
+
+## §10 实施注记（P6-4 完工，2026-12-28，P6 四刀全闭环）
+
+**门禁**：typecheck / lint 0 err / vitest 434 / build 无循环警告 / size / e2e 149（143+6 p6-4-copilot）六绿。**size 总账（P6 收口）**：首屏 **270.52 ≤ 272**（Copilot 挂壳**零首屏增量**实证——AppShell `lazy(() => import('@supersonic/chat-ui/copilot'))` Suspense fallback null）；chat-copilot 独立懒块 **998B（1.00 gzip）≤ 8**；chat-ui 38.94 ≤ 40（余量 1.06）；chat-debug 12.95（5 gzip）≤ 30；chat-echarts 176.74 ≤ 180；chat-markdown 47.5 ≤ 50。
+
+**copilot 懒块口径**：chat-ui package.json exports 子路径 `"./copilot"`（源码 ts 直引，D5 免构建产物口径）+ AppShell lazy import；vite manualChunks `packages/chat-ui/src/copilot` 规则**先于 chat-ui 通配**（否则被通配吞进主懒块，P6-2 同款顺序坑）。Copilot 壳=悬浮球（48px 圆钮 fixed right/bottom z-1100，最小化态 hover 恢复 legacy 同款）+弹窗壳（mask 38% 黑 z-1090+popover 560px 右侧+header 品牌/esc-hint/『在新页面打开』navigate `/chat?agentId=`/关闭）内嵌 `<Chat isCopilot>`；sendCopilotMsg 命令式 API 透传（ChatHandle useImperativeHandle P6-1 已就位，无 agentId 时 setMessageList 清空+initialSendMsgParams 随助理切换注入=legacy 同款）。
+
+**footer『智能助理』按钮 legacy 语义实锤修正**：P6-1 迁移时按桌面形态写成 `!isMobile` 恒显（保守子集），本刀对 legacy ChatFooter:338 实锤=`agentList?.length > 1`（**多助理才显示**，无 isMobile 条件；desktop 点击 toggle 侧栏 / mobile 点击开底部抽屉）——修正为 `agentList.length > 1 &&`，MobileAgents 底部抽屉（legacy antd Drawer bottom 85% → 手写 cu-mob-agents-*，open 才渲染+emoji avatar）补齐移动端形态。
+
+**mobile UA /openapi 前缀真机定性（签字点 4 遗留核验项闭环）**：standalone 实测 `GET /openapi/chat/agent/getAgentList` **无 token → HTTP 200 + code 200 + `data:[]` 空列表**（非 403/404——openapi 端点无鉴权放行业务空态），带 token → 200 + 真实助理列表；mobile UA 真机 /chat/mobile 渲染真机助理欢迎卡（超音数分析助手），getAgentList+getAll+pageQueryInfo 全走 /openapi 且全 200。**结论：openapi 前缀在位且可用，不收紧为 /api**（legacy 同前缀契约外形态保留）。e2e 验证法= openapi 专属 route 返回不同助理名（占位OpenApi助理）+ LIFO 后挂先命中，渲染该名即证明前缀。
+
+**cpDebugView 形态等价呈报（mockup 视图切换不另实现）**：debug 面板 z-index 1200 > Copilot 弹窗 1090——Copilot 窗口内触发调试=固定右滑面板覆盖弹窗，视觉等价「窗口内视图切换」，Ⓨ 无第二层遮罩门槛保持；mockup cpDebugView 同名切换属演示编排形态，嵌入式视图不另实现（红线 1）。
+
+**导出面收口核销（任务包 P6-4 项）**：P6-2 已统一——Tools onExportData→handleExportData→exportQueryExcel blob 下载+MIME 识别，legacy 双调用方语义等价，本刀零新增。
+
+**Conversation 固有 save 时机实锤（真机勘误）**：桌面 Copilot 开窗后 Chat 挂载→Conversation 拉空列表→**自建会话**（POST save?chatName=新问答）→会话选中后才渲染 chat-input——首版真机断言在 chat-root 可见后立即断 chat-input 时机过早（固有 save 白名单定性沿用 P6-1，非验收动作引入）。
+
+**真机只读轻量验收 9/9 ALL_PASS**（standalone 9080，conf/webapp-next 部署 130 资产）：登录/悬浮球挂壳 /webapp/model/开窗渲染（popover+chat-root+chat-input）/ESC 收窗//chat/external 无悬浮球无壳顶栏/mobile UA /openapi 前缀+真机助理渲染/零 pageerror/写审计 12 条 POST 全白名单（telemetry+固有 save+pageQueryInfo 只读；mobile 上下文同三端点走 /openapi 同白名单）。未发真提问（签字点 6）✓。停服确认 9080 无 LISTEN。
+
+**任务包收口项落盘**：parity #1 完工标注随本刀回填 functional-parity-table.md（#1 行 P6-4 标注=P6 四刀全闭环）；矩阵 §5「全链路调试 trace」行勘误已于摸底签字落盘（capability-matrix.md §5 状态=已有+§7 签字行），本刀对账核销；**legacy chat-sdk 冻结注记（D5 决策落地固化）**：旧应用迁移期继续用旧 chat-sdk 但即日冻结——新增 Chat 需求只进 chat-ui、零反向同步（chat-sdk 与 chat-ui 现零共享代码，chat-app-pipeline 三副本各自持有），P7 随旧应用一并删除。
