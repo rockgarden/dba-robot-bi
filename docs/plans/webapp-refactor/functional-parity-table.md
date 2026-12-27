@@ -12,12 +12,12 @@
 | 1 | `/chat`、`/chat/mobile`、`/chat/external` | Chat 问答（桌面/移动/外链三种入口，同一组件） | `./ChatPage`（routes.ts:9–31，`layout:false`，env=`chat`） | 经 chat-sdk 内部请求（另见 P6 调试字段矩阵） | P6 | 待定 |
 | 2 | `/agent` | 助理管理：列表、AgentForm（2094 行）、版本、工具、记忆 | `./Agent`（routes.ts:38–43） | `Agent/service.ts:4–190`（列表/保存/版本 5 接口/记忆 4 接口/工具类型） | P3 | 保留(P3 第一刀起迁移;任务包 slices/p3-1-agent-list.md,2026-12-27 签;四刀:P3-1 列表/详情骨架→P3-2 版本化→P3-3 工具/记忆/权限/预览→P3-4 插件;P3-1 已完工 2026-12-27;P3-2 问答配置流水线与整包版本化已完工 2026-12-27;P3-3 工具配置转正+记忆管理+权限管理+用户端预览已完工 2026-12-27;P3-4 插件管理已完工 2026-12-27,P3 四刀全闭环) |
 | 3 | `/plugin` | 插件管理：列表、编辑 | `./ChatPlugin`（routes.ts:44–49） | `ChatPlugin/service.ts:4–30`（save/list/delete/modelList/dataSetSchema） | P3 | 保留(P3-4 插件管理已完工 2026-12-27;任务包 slices/p3-4-plugin-management.md;筛修正 model 死参→dataSet/行内编辑台/保存体恰 ParamOption+PluginParseConfig 契约) |
-| 4 | `/model` → `/model/domain` | 主题域目录 + 领域工作台 | `OverviewContainer.tsx` → `DomainManager.tsx`（routes.ts:57–92） | `SemanticModel/service.ts:6–30`（domain CRUD） | P4a | 待定 |
-| 4a | ↳ 页签 overview | 领域概览 | `components/DomainManagerTab.tsx:41` | — | P4a | 待定 |
+| 4 | `/model` → `/model/domain` | 主题域目录 + 领域工作台 | `OverviewContainer.tsx` → `DomainManager.tsx`（routes.ts:57–92） | `SemanticModel/service.ts:6–30`（domain CRUD） | P4a | 保留(P4a 两刀:P4a-1 目录+数据集列表+术语+权限→P4a-2 数据集全页编辑台;P4a-1 2026-12-27 签,任务包 slices/p4a-1-domain-directory.md;getDomainList 平铺客户端建树) |
+| 4a | ↳ 页签 overview | 领域概览（勘误:实为数据集管理页签,constant.ts:101 children=View） | `components/DomainManagerTab.tsx:41` | — | P4a | 保留(P4a-1 数据集管理页签:搜索+状态筛选+卡片/列表双视图+启停+删除两步;新建/编辑入口 P4a-2) |
 | 4b | ↳ 页签 modelManage | 模型列表/模型工作台入口 | `DomainManagerTab.tsx:47` → `ModelManager.tsx`（routes.ts:82–90） | `service.ts:285–346`（datasourceRela/modelRela/viewInfo） | P4b | 待定 |
 | 4c | ↳ 页签 tagObjectManage | 标签对象管理 | `DomainManagerTab.tsx:65` | `service.ts`（tag 相关待补） | P4a（对照 Mockup 确认是否保留） | **下线**（2026-12-26 已签） |
-| 4d | ↳ 页签 termManage | 术语管理 | `DomainManagerTab.tsx:71`（`components/Term/`） | `service.ts`（term 相关待补） | P4a | 待定 |
-| 4e | ↳ 页签 permissonSetting | 领域权限（按组织/个人授权） | `DomainManagerTab.tsx:77`（`components/Permission/`） | `service.ts:236–262`（getGroupAuthInfo/create/update/remove） | P4a | 待定 |
+| 4d | ↳ 页签 termManage | 术语管理 | `DomainManagerTab.tsx:71`（`components/Term/`） | `service.ts:844–863`（getTermList/saveOrUpdate/deleteBatch;`/api/semantic/term`） | P4a | 保留(P4a-1:快速添加+编辑模态 name/alias/description 恰五键+批量删除两步;relatedMetrics/relateDimensions 旧版 UI 未暴露不写) |
+| 4e | ↳ 页签 permissonSetting | 领域权限（按组织/个人授权） | `DomainManagerTab.tsx:77`（`components/Permission/`） | `service.ts:236–262`（权限实际走 DomainReq 内联字段 updateDomain;group 四接口 AuthGroup 属模型权限 P4b） | P4a | 保留(P4a-1 双卡+显式保存修正 onValuesChange 即改即存+全量 spread 缺陷;hasEditPermission 门控) |
 | 5 | ↳ 模型工作台 页签 metric | 模型内指标管理 | `components/ModelManagerTab.tsx:28–29` | `service.ts:116–208`（metric CRUD/批量状态/批量下载/别名 mock） | P4b→P5 复用 `features/metric/form` | 待定 |
 | 6 | ↳ 模型工作台 页签 dimension | 模型内维度管理 | `ModelManagerTab.tsx:43–44` | `service.ts:52–110`（dimension CRUD/别名 mock/dictData） | P4b | 待定 |
 | 7 | ↳ 模型工作台 页签 permissonSetting | 模型权限 | `ModelManagerTab.tsx:49–50` | `service.ts:236–262` | P4a | 待定 |
