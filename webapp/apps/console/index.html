@@ -2,10 +2,15 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- #21 与 legacy document.ejs 口径对齐:no-cache 三 meta+favicon+title=SuperSonic -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SuperSonic 控制台</title>
+    <title>SuperSonic</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
     <script>
-      // 首屏不闪错主题（计划 §4.1）：仅依据已持久化的用户偏好设定，默认 light。
+      // 首屏不闪错主题(计划 §4.1):仅依据已持久化的用户偏好设定,默认 light。
       try {
         if (localStorage.getItem('s2-console-theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark';

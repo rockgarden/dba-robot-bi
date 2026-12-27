@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
 import { Spin } from 'antd';
 import HomePage from '../pages/home';
 import { t } from '../shared/i18n';
@@ -34,127 +34,83 @@ const DimensionEditorPage = lazy(() => import('../features/dimension/dimension-e
 const MetricMarketPage = lazy(() => import('../features/metric/metric-market-page'));
 // P5-1 指标探索(功能对照表 #12;/metric/detail/:metricId,定义信息+探索查询)
 const MetricExplorePage = lazy(() => import('../features/metric/metric-explore-page'));
+// P5-2 应用壳(功能对照表 #20;sticky 52px 顶栏+账户菜单,layout 层不产生新顶级业务路径)
+const AppShell = lazy(() => import('../features/shell/app-shell'));
+// P5-2 根错误呈现页(功能对照表 #19;errorElement 挂壳层,404/401 分流)
+const NotFoundPage = lazy(() => import('../features/shell/not-found-page'));
+
+const withSuspense = (page: React.ReactNode) => <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{page}</Suspense>;
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
-const routes: RouteObject[] = [
+// P5-2 起业务路由收编进壳 children(顶栏+Outlet);壳 '/' 是布局层,不进路由清单——
+// ConsoleRouteService 前缀匹配会把未迁移路径一起吞进新控制台,破坏旧应用共存(§10 勘误)。
+const businessRoutes: RouteObject[] = [
   {
     path: '/console-spike',
-    element: <HomePage />,
+    element: withSuspense(<HomePage />),
   },
   {
     path: '/console-spike/graph',
-    element: (
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-        <GraphSpikePage />
-      </Suspense>
-    ),
+    element: withSuspense(<GraphSpikePage />),
   },
   {
     path: '/console-spike/editor',
-    element: (
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-        <EditorSpikePage />
-      </Suspense>
-    ),
+    element: withSuspense(<EditorSpikePage />),
   },
   {
     path: '/database',
-    element: (
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-        <DatabaseListPage />
-      </Suspense>
-    ),
+    element: withSuspense(<DatabaseListPage />),
   },
   {
     path: '/llm',
-    element: (
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-        <LlmListPage />
-      </Suspense>
-    ),
+    element: withSuspense(<LlmListPage />),
   },
   {
     path: '/agent',
     children: [
       {
         index: true,
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <AgentListPage />
-          </Suspense>
-        ),
+        element: withSuspense(<AgentListPage />),
       },
       {
         path: ':agentId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <AgentDetailPage />
-          </Suspense>
-        ),
+        element: withSuspense(<AgentDetailPage />),
       },
     ],
   },
   {
     path: '/plugin',
-    element: (
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-        <PluginListPage />
-      </Suspense>
-    ),
+    element: withSuspense(<PluginListPage />),
   },
   {
     path: '/model',
     children: [
       {
         index: true,
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <DomainListPage />
-          </Suspense>
-        ),
+        element: withSuspense(<DomainListPage />),
       },
       {
         path: 'dataset/:domainId/:datasetId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <DatasetEditorPage />
-          </Suspense>
-        ),
+        element: withSuspense(<DatasetEditorPage />),
       },
       {
         path: 'model/:domainId/:modelId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <ModelDetailPage />
-          </Suspense>
-        ),
+        element: withSuspense(<ModelDetailPage />),
       },
       {
         // P5-1 别名深链(功能对照表 #9 收口;legacy routes.ts:50-56 /model/metric/edit/:metricId,
         // 无 domainId/modelId 段——MetricEditorPage 以 getMetric 基线行 domainId/modelId 归位,
         // legacy Edit.tsx:86-87 语义)。静态段 'edit' 排名高于 :domainId 动态段,无冲突。
         path: 'metric/edit/:metricId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <MetricEditorPage />
-          </Suspense>
-        ),
+        element: withSuspense(<MetricEditorPage />),
       },
       {
         path: 'metric/:domainId/:modelId/:metricId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <MetricEditorPage />
-          </Suspense>
-        ),
+        element: withSuspense(<MetricEditorPage />),
       },
       {
         path: 'dimension/:domainId/:modelId/:dimensionId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <DimensionEditorPage />
-          </Suspense>
-        ),
+        element: withSuspense(<DimensionEditorPage />),
       },
     ],
   },
@@ -165,35 +121,38 @@ const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <MetricMarketPage />
-          </Suspense>
-        ),
+        element: withSuspense(<MetricMarketPage />),
       },
       {
         path: 'detail/:metricId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <MetricExplorePage />
-          </Suspense>
-        ),
+        element: withSuspense(<MetricExplorePage />),
       },
       {
         path: 'detail/edit/:metricId',
-        element: (
-          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
-            <MetricEditorPage />
-          </Suspense>
-        ),
+        element: withSuspense(<MetricEditorPage />),
       },
     ],
   },
 ];
 
-// 路由清单单一来源（计划 §5.1）：router 内的顶级路径必须登记在 migrated-routes.ts，
+const routes: RouteObject[] = [
+  {
+    // 壳布局路由:顶栏常驻,errorElement 捕 404(未知路径)/401(loader 权限错)呈现。
+    path: '/',
+    element: withSuspense(<AppShell />),
+    errorElement: withSuspense(<NotFoundPage />),
+    children: [
+      // #18 根重定向:进入 / 直接归位语义建模列表(legacy 首页语义)。
+      { index: true, element: <Navigate to="/model" replace /> },
+      ...businessRoutes,
+    ],
+  },
+];
+
+// 路由清单单一来源（计划 §5.1）：壳 children 内的顶级路径必须登记在 migrated-routes.ts，
 // 否则 Spring 不会把它 forward 到新控制台，用户会在旧壳里看到 404。
-for (const route of routes) {
+// 壳 '/' 本身不登记(前缀匹配会吞掉未迁移路径);index 重定向与 :param 子路由同理。
+for (const route of businessRoutes) {
   if (typeof route.path === 'string' && !MIGRATED_ROUTES.includes(route.path)) {
     throw new Error(`顶级路由 ${route.path} 未登记到 src/app/migrated-routes.ts（路由清单单一来源，计划 §5.1）`);
   }

@@ -1,0 +1,117 @@
+// 修改密码模态(切片 p5-2;legacy ChangePasswordModal.tsx 120 行等价:三字段全 ECB→
+// POST user/resetPassword {newPassword,password};新密码 6-10 字符+两次一致)。
+// 手写提交态(红线:console 新代码禁 @tanstack/react-query useMutation)。
+import { useState } from 'react';
+import { App } from 'antd';
+import { reportAction } from '../telemetry/telemetry';
+import { t } from '../../shared/i18n';
+import { resetPassword } from './api';
+import { encryptLoginPassword } from './crypto';
+import { isSamePassword, validatePasswordRule } from './shell-logic';
+
+type Props = { onClose: () => void };
+
+export function ChangePasswordModal({ onClose }: Props) {
+  const { message } = App.useApp();
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async () => {
+    if (!oldPassword) {
+      setError(t('password.old.required'));
+      return;
+    }
+    const lengthError = validatePasswordRule(newPassword);
+    if (lengthError) {
+      setError(t('password.new.length'));
+      return;
+    }
+    if (!confirm) {
+      setError(t('password.confirm.required'));
+      return;
+    }
+    if (!isSamePassword(newPassword, confirm)) {
+      setError(t('password.confirm.mismatch'));
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    try {
+      // 体键=legacy changePassword 包装:password=旧密码密文,newPassword=新密码密文
+      await resetPassword({
+        password: encryptLoginPassword(oldPassword),
+        newPassword: encryptLoginPassword(newPassword),
+      });
+      reportAction('shell.changePassword', 'success');
+      message.success(t('password.success'));
+      onClose();
+    } catch (err) {
+      reportAction('shell.changePassword', 'fail');
+      setError(String(err instanceof Error ? err.message : err) || t('userMgmt.save.fail'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="s2-modal-mask" data-testid="shell-password-modal">
+      <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('password.title')}>
+        <div className="s2-modal-body">
+          <p className="s2-sql-title">{t('password.title')}</p>
+          <label className="s2-field">
+            <span className="s2-field-label">{t('password.old')}</span>
+            <input
+              type="password"
+              className="s2-input"
+              data-testid="shell-password-old"
+              value={oldPassword}
+              onChange={(event) => setOldPassword(event.target.value)}
+            />
+          </label>
+          <label className="s2-field">
+            <span className="s2-field-label">{t('password.new')}</span>
+            <input
+              type="password"
+              className="s2-input"
+              data-testid="shell-password-new"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+            />
+          </label>
+          <label className="s2-field">
+            <span className="s2-field-label">{t('password.confirm')}</span>
+            <input
+              type="password"
+              className="s2-input"
+              data-testid="shell-password-confirm"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+            />
+          </label>
+          {error && (
+            <p className="s2-field-error" data-testid="shell-password-error">
+              {error}
+            </p>
+          )}
+          <div className="s2-editor-foot">
+            <button type="button" className="s2-btn s2-btn-secondary" onClick={onClose}>
+              {t('password.cancel')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="shell-password-submit"
+              disabled={submitting}
+              onClick={() => void submit()}
+            >
+              {t('password.submit')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -200,6 +200,18 @@
       "path": "dist/assets/metric-explore-page-*.js",
       "gzip": true,
       "limit": "20 KB"
+    },
+    {
+      "name": "应用壳 chunk（懒加载,顶栏+账户四模态+i18n 切片）",
+      "path": "dist/assets/app-shell-*.js",
+      "gzip": true,
+      "limit": "10 KB"
+    },
+    {
+      "name": "crypto-js 共享 chunk（懒加载,壳改密/新增用户与数源编辑台共用）",
+      "path": "dist/assets/pad-pkcs7-*.js",
+      "gzip": true,
+      "limit": "10 KB"
     }
   ],
   "dependencies": {
