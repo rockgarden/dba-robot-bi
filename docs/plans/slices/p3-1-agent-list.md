@@ -1,6 +1,6 @@
 # 切片任务包:P3-1 助理列表与详情骨架(`/agent` 列表 + `/agent/:agentId` 详情骨架 + 基本信息页签)
 
-- 状态:**已签字,开工**(2026-12-27 用户对话内「确认」——六签字点全过;签字即锁定 §5/§6;实施注记见 §9)
+- 状态:**完工**(2026-12-27;签字与实施注记见 §9;六门禁 + e2e 13/13 全绿 + 真机验收)
 - 日期:2026-12-27 | 计划归属:P3 助理与插件(第一刀/最小可发布竖切) | 模板:`docs/plans/templates/slice.md` | 参考:计划 §5.2 P3 行、§6.2、§7.1;首刀参照 `p2-1-database-list.md`
 
 ## 0.b 开工前摸底结论(2026-12-27,源码定案;含能力矩阵 §1 修订依据)
@@ -112,3 +112,18 @@
 2. **P3-3 工具/记忆/权限/预览**:工具页签(ToolModal→编辑台)、记忆页签(pageMemories 服务端分页+审核)、权限页签(admins/adminOrgs/viewers/viewOrgs/isOpen 显式保存)、用户端预览(Ⓛ)、纯逻辑第二批。
 3. **P3-4 插件管理**:`/plugin` 列表(改发 `dataSet` 筛选,§0.b-8)+ 行内编辑台(⓷);parity #3 处置列随签。
 4. 遗留挂账:deleteAgent/deletePlugin 鉴权与级联整改、插件 authCheck、createVersion 期望版本校验(后端评审清单,P3-2 前逐项给结论)。
+
+## 9. 实施注记(2026-12-27 完工回填)
+
+**验证结果**:六门禁全绿(typecheck app+e2e 双 tsconfig / eslint+stylelint / vitest 84 测含 agent 域 24 / build 双 target(`tsc -b` app+node 工程引用 + vite build)/ size-limit / manifest 漂移仅预期 `/agent` 新增);Playwright e2e 13/13(agent 用例 1/3/4/6/7 + database 回归 4 条 + llm 回归 4 条,dev server 8794 由 webServer 自动起)。
+
+**实施 delta 与发现**:
+
+1. **详情路由实现(e2e 抓出的坑)**:顶层 `/agent` 声明式嵌套 `index`+`:agentId` 子路由(router.tsx),**不用**组件内 `<Routes>` 二次嵌套——初版做法中外层 `/agent` 是叶子路由,深链 `/agent/2` 在外层就匹配不到,react-router 直接抛 404(Unexpected Application Error),内层 Routes 根本没机会挂载。清单仍只登记 `/agent`(5→6,与签字一致);模式串 `:agentId` 只存在于 router children,Spring 不消费。
+2. **entry 预算子项调整(有意识决策,总账不动,§7 预案兑现)**:agent 域 60 条 i18n key 进共享词典 zh-CN.ts(进 entry chunk),entry 实测 gzip 7.39 KB,超 7 KB 子项 389 B → 上调至 8 KB(P2-3 同款先例);首屏合计 267.86 KB / 270 KB 内。新 chunk 实测 gzip:列表 1.98 / 详情 3.04 / 路由壳(agent-routes 已并入 router,最终产物无此 chunk)——列表/详情独立 chunk 成立。
+3. **删除确认「行内两步」→「模态两步」**:级联确认文案(版本记录+记忆保留)需要展示空间,表格操作列放不下;两步确认语义不变(无意外单击删除)。单测与 e2e 均断言文案含「版本记录」「记忆数据保留」。
+4. **fixture 3 条 → 4 条**:FORBIDDEN_ID(=4)需要「启发式通过但后端 403」独立占位,与非 admin 行(id 3,操作列禁用)分开——权限启发式四象限全覆盖:admins 成员(id 1)/创建人(id 2)/无权限禁用(id 3)/403 兜底真实报错(id 4)。
+5. **MSW 请求体捕获坑**:`server.events.on('request:match')` 在本版 msw 不触发,用 `'request:start'` + `request.clone().json()`;有状态副本跨用例残留维持 P2-3 已知约束——失败档用例排在成功档(变更副本)之前。
+6. **行为修正落地**:列表/详情启停均走 `updateNonVersionedFields` 仅 `{id,status}`(单测断言请求体键集恰为 id+status);保存体八键契约(无 promptProfile/chatAppConfig 泄入)单测+e2e 双断言;新建模板 prompt 全空串(fixture 静态断言+请求体断言,红线)。
+
+**真机验收记录(2026-12-27)**:dist → `dist-run/.../conf/webapp-next`(classpath 首位覆盖,同 P2-3)→ 9080 起服 ~40s;IAB 登录态(legacy 登录页 AES-ECB 链路,admin JWT)。`/webapp/agent` 深链:Spring 分流进新控制台(routing decision=new),真实种子 3 条(超音数/企业/艺人分析助手,createdBy=admin,开关可操作);`/webapp/agent/2` 详情:标题/头部启停开关/五页签壳(问答/工具/记忆/权限禁用+迁移中 tooltip)/名称描述输入联想调试信息 4 条真实示例问题全回填/promptProfile 禁用占位(P3-2 启用)/保存禁用(干净基线);telemetry.jsonl 32 事件(routing new ×2 + `agent.page_view` + ttfb/fcp vitals,payload 无表单内容);种子零变更(本会话零写调用,列表 updatedAt 为启动种子同步时间戳)。
