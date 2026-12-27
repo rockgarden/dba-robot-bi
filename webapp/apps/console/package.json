@@ -242,6 +242,12 @@
       "path": "dist/assets/chat-markdown-*.js",
       "gzip": true,
       "limit": "50 KB"
+    },
+    {
+      "name": "chat 调试面板懒块（懒加载,P6-3,PipelineDebugPanel 等价+EXACT_NODE_META 映射表）",
+      "path": "dist/assets/chat-debug-*.js",
+      "gzip": true,
+      "limit": "30 KB"
     }
   ],
   "dependencies": {

@@ -3,7 +3,7 @@
 // 主链 + 伪流式轮询 + 历史消息回放（initChatItem）。
 // P6-2 补：Tools 行（评分/导出/重查 deleteQuery）、SimilarQuestionItem、queryData 刷新、
 // FilterSection（维度/筛选/日期/实体切换）。P6-3 补：PipelineDebugPanel。
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import type { ECharts } from 'echarts/core';
 import {
@@ -49,6 +49,10 @@ import { ExecuteItem } from './components/execute-item';
 import { DecompositionResults } from './components/decomposition-results';
 import { Tools } from './components/tools';
 import { ChartItemContext, type ChartRegistry } from './chat-item-context';
+
+// 调试面板独立懒块（chat-debug，manualChunks msg-debug-panel 规则）——
+// EXACT_NODE_META 静态映射表较大，不进 chat-ui 主懒 chunk（40KB 限额零余量）。
+const DebugPanelLazy = lazy(() => import('./components/debug-panel'));
 
 type Props = {
   msg: string;
@@ -522,6 +526,9 @@ export function ChatItem({
   const showTools =
     (executeTip !== '' || (executeMode && !executeLoading)) && parseInfo?.queryMode !== 'PLAIN_TEXT';
 
+  // 调试面板触发 id（legacy ChatItem effectiveQueryId 同源：解析 id 优先，执行 id 与消息 id 兜底）
+  const effectiveQueryId = parseInfo?.queryId || data?.queryId || questionId;
+
   return (
     <ChartItemContext.Provider value={chartContextValue}>
     <div className="cu-item" data-testid="chat-item">
@@ -610,6 +617,19 @@ export function ChatItem({
             </div>
           )}
         </div>
+        {isDeveloper && isDebugMode && !isSimpleMode && Boolean(effectiveQueryId) && (
+          <Suspense fallback={null}>
+            <DebugPanelLazy
+              queryId={effectiveQueryId}
+              agentId={agentId}
+              question={msg}
+              parseTimeMs={parseTimeCost?.parseTime}
+              queryTimeMs={data?.queryTimeCost}
+              interpretStreaming={Boolean(data?.interpretStreaming)}
+              chatAppConfig={currentAgent?.chatAppConfig}
+            />
+          </Suspense>
+        )}
         {showTools && (
           <Tools
             isLastMessage={Boolean(isLastMessage)}

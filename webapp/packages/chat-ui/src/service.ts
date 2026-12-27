@@ -3,6 +3,7 @@
 // P6-2 追加：queryData/exportQueryExcel/deleteQuery/getChatQuery/debugTrace 在对应刀位补。
 import { axiosInstance } from './http/client';
 import { prefixFor } from './chat-logic';
+import type { ChatAppRuntimeMeta } from './utils/chat-app-pipeline';
 import type {
   AgentType,
   ApiResult,
@@ -11,6 +12,7 @@ import type {
   HistoryType,
   MsgDataType,
   ParseDataType,
+  QueryDebugTraceRespType,
   SearchRecommendItem,
 } from './types';
 
@@ -190,5 +192,21 @@ export function exportQueryExcel(queryId: number, parseId?: number): Promise<Blo
   return axiosInstance.get<Blob, Blob>(
     `${prefix}/chat/query/export/${queryId}${parseId != null ? `?parseId=${parseId}` : ''}`,
     { responseType: 'blob', timeout: EXPORT_TIMEOUT_MS },
+  );
+}
+
+// ---- P6-3：调试瀑布 ----
+
+/** 全链路流水线调试 trace（GET，只读） */
+export function getDebugTrace(queryId: number) {
+  return axiosInstance.get<QueryDebugTraceRespType, ApiResult<QueryDebugTraceRespType>>(
+    `${prefix}/chat/query/${queryId}/debugTrace`,
+  );
+}
+
+/** 后端 ChatApp 注册名（问答配置场景名，getChatAppList 缓存合并用；GET，只读） */
+export function getChatAppList() {
+  return axiosInstance.get<Record<string, ChatAppRuntimeMeta>, ApiResult<Record<string, ChatAppRuntimeMeta>>>(
+    `${prefix}/chat/model/getModelAppList`,
   );
 }

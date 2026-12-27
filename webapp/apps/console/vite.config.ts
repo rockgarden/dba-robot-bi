@@ -44,6 +44,11 @@ export default defineConfig(({ command }) => ({
           if (id.includes('packages/chat-ui/src/components/msg-markdown')) {
             return 'chat-markdown';
           }
+          // P6-3:调试面板独立懒块(chat-item React.lazy 动态引)——debug-panel 内含
+          // EXACT_NODE_META 静态映射大表,挤进 chat-ui 主懒块会顶爆 40KB 限额。
+          if (id.includes('packages/chat-ui/src/components/debug-panel')) {
+            return 'chat-debug';
+          }
           if (
             id.includes('packages/chat-ui/src')
             || /node_modules\/(.pnpm\/)?(axios|dayjs)@/.test(id)
