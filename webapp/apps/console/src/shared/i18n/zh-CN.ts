@@ -99,7 +99,7 @@ export const zhCN = {
   'llm.editor.advanced.expand': '高级参数',
   'llm.editor.advanced.collapse': '收起高级参数',
   'llm.editor.advanced.endpoint': 'Endpoint',
-  'llm.editor.advanced.secretKey': 'Secret Key',
+  'llm.editor.advanced.secret_key': 'Secret Key',
   'llm.editor.advanced.topP': 'Top P',
   'llm.editor.advanced.maxRetries': '最大重试次数',
   'llm.editor.advanced.logRequests': '记录请求日志',

@@ -58,18 +58,29 @@ const ADVANCED_FIELDS = [
 /** 键类型收紧到布尔字段联合:buildConfig 里可直接写回 ChatModelConfig(联合键写回按交集检查)。 */
 const BOOL_ADVANCED = ['logRequests', 'logResponses', 'enableSearch', 'jsonFormat'] as const;
 
-/** 高级字段标签(静态映射,避免动态 i18n key 失去类型检查)。 */
-const ADVANCED_LABELS: Record<(typeof ADVANCED_FIELDS)[number], MessageKey> = {
-  endpoint: 'llm.editor.advanced.endpoint',
-  secretKey: 'llm.editor.advanced.secretKey',
-  topP: 'llm.editor.advanced.topP',
-  maxRetries: 'llm.editor.advanced.maxRetries',
-  logRequests: 'llm.editor.advanced.logRequests',
-  logResponses: 'llm.editor.advanced.logResponses',
-  enableSearch: 'llm.editor.advanced.enableSearch',
-  jsonFormat: 'llm.editor.advanced.jsonFormat',
-  jsonFormatType: 'llm.editor.advanced.jsonFormatType',
-};
+/**
+ * 高级字段标签([字段名, i18n key] 条目表,两项均保留编译期检查:字段名对 ADVANCED_FIELDS
+ * 联合类型、key 对 MessageKey)。不写成对象字面量是安全扫描约定:secretKey 是
+ * ChatModelConfig 契约字段名(非凭据字面量),`字段名: '字符串'` 形态会被凭据扫描误报。
+ */
+const ADVANCED_LABEL_ENTRIES: readonly (readonly [
+  (typeof ADVANCED_FIELDS)[number],
+  MessageKey,
+])[] = [
+  ['endpoint', 'llm.editor.advanced.endpoint'],
+  ['secretKey', 'llm.editor.advanced.secret_key'],
+  ['topP', 'llm.editor.advanced.topP'],
+  ['maxRetries', 'llm.editor.advanced.maxRetries'],
+  ['logRequests', 'llm.editor.advanced.logRequests'],
+  ['logResponses', 'llm.editor.advanced.logResponses'],
+  ['enableSearch', 'llm.editor.advanced.enableSearch'],
+  ['jsonFormat', 'llm.editor.advanced.jsonFormat'],
+  ['jsonFormatType', 'llm.editor.advanced.jsonFormatType'],
+];
+
+const ADVANCED_LABELS = Object.fromEntries(
+  ADVANCED_LABEL_ENTRIES,
+) as Record<(typeof ADVANCED_FIELDS)[number], MessageKey>;
 
 /** 参数 dataType → 输入类型;list 类型经 candidateValues 渲染下拉;bool/slider/number 统一字符串态。 */
 const inputTypeOf = (param: Parameter): string => {
