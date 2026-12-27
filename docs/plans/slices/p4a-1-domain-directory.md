@@ -1,6 +1,6 @@
 # 切片任务包:P4a-1 语义建模·主题域目录(`/model` 目录树+数据集管理+术语+权限,功能对照表 #4/4a/4d/4e;P4a 第一刀)
 
-- 状态:**已签字**(2026-12-27,用户「确认」六签字点全过;签字即锁定 §1/§5/§6;实施注记见 §9)
+- 状态:**已完工**(2026-12-27 签字当日实施闭环:六门禁+e2e 8/8+回归 42/42+真机只读验收通过;实施注记与勘误见 §9)
 
 ## 0.b 开工前摸底结论(2026-12-27,源码定案)
 
@@ -92,7 +92,19 @@
 
 ## 8. 后续
 
-P4a-2 数据集全页编辑台(摸底项:保存端点归属 createOrUpdateViewInfo vs PUT dataSet、DataSetReq queryConfig 查询设置结构、责任人 owner 字段、描述锁定 datasetDescriptionSync 真实语义、AI 智能填充 mock 端点红线定案、字段池转移 ViewModelConfigTransfer、明细展示字段);P4b 模型与画布+modelManage 页签;P5 指标/系统/登录。后端挂账移交:主题域删除无级联预检。
+P4a-2 数据集全页编辑台(摸底项:保存端点归属 createOrUpdateViewInfo vs PUT dataSet、DataSetReq queryConfig 查询设置结构、责任人 owner 字段、描述锁定 datasetDescriptionSync 真实语义、AI 智能填充 mock 端点红线定案、字段池转移 ViewModelConfigTransfer、明细展示字段);P4b 模型与画布+modelManage 页签;P5 指标/系统/登录。后端挂账移交:主题域删除无级联预检(实况勘误见 §9-1:模型预检存在,数据集/术语不级联)。
+
+## 9. 实施注记(2026-12-27 完工回填)
+
+1. **勘误(任务包初稿两处,签字前摸底已自纠、随签生效)**:①deleteDomain 后端**存在模型预检**(DomainServiceImpl 抛「该主题域下还存在模型， 暂不能删除」),初稿误记无预检;数据集与术语仍不级联清理,确认文案如实告知并挂账。②StatusEnum=ONLINE 1/OFFLINE 2/DELETED 3(初稿 §2 误写 1|0);启停仅 1|2 可切,3 终态禁用。
+2. **useMutation 禁用惯例(新坑)**:本刀首用 @tanstack/react-query useMutation,把 mutationObserver+useMutation 两模块首次拉入 vendor-query(+2.7KB raw)→首屏 270.33/270、vendor-query 12.25/12 双红;改用 P3-3/P3-4 手写提交态(状态变量+try/finally)后回基线 269.71/270、11.63/12(vendor-query hash 与 HEAD 一致)。**后续切片一律手写提交态,不引 useMutation。**
+3. **e2e route glob 补坑(P3-4 之延续)**:Playwright glob `*` 不跨 `/`——deleteDomain 双段尾 `/deleteDomain/{id}` 须 `**/api/semantic/domain/**`;getDataSetList/saveOrUpdate 尾段路由须通配+精确两条拆分(GET 根路径带查询串用 `term*` 收尾、POST 子路径用 `term/*`),与 P3-4「无尾段根路径不匹配带尾段 glob」合成完整坑册。
+4. **权限草稿与 TanStack structural sharing**:permDraft effect 依赖 [selected 行引用]——React Query 内容不变引用不变,未保存草稿不被列表 refetch 打断;保存成功 invalidate 后行=草稿,dirty 徽标自动消失,无需手动复位。
+5. **编辑域防覆盖策略**:updateDomain 为 DomainReq 整对象覆盖,编辑模态保存体=permissionBody(行基线十键)+基础三键,权限草稿不在编辑模态内联(两态互不串)。
+6. **树搜索语义**:命中自身保留整棵子树(antd 搜索体感),否则仅保留命中路径;孤儿域(parentId 指向不存在)按顶层兜底。
+7. **域新建仅顶层**(parentId=0,mockup 树头「＋ 新建」入口;旧版亦无子域创建 UI);数据集卡片不做「关联模型」列(DataSetResp 不内联模型关联,parity #4 摸底注记兑现)。
+8. **真机只读验收记录(2026-12-27,logs-p4a1-boot.log)**:dist+--dist manifest→`dist-run/.../conf/webapp-next`(classpath 首位覆盖)→9080 起服 27s;API 直发登录(name+AES-ECB 密文)token 写 SUPERSONIC_TOKEN;深链 `/webapp/model` Spring 分流进新控制台——真实种子**共 4 个主题域/树 12 节点两级/默认选中「产品数据域」(supersonic 演示域,1 数据集)/术语 2 行/权限双卡 1/1+保存键在场无 dirty(只读查看不点保存)**;回归 `/webapp/agent/1`(testid 10 命中)与 `/webapp/plugin`(2 行)正常;网络审计非 GET 共 11=telemetry 9+plugin query 2(只读语义查询 POST,P3-4 白名单同款),**写端点 0、种子零接触**;遥测载荷无敏感串(grep password/token/appKey/sk-/Bearer/prompt=0)。验收脚本仓库外临时件用后即删。
+9. **交付总账**:domain feature 11 文件(api/逻辑/组件六件/单测/i18n);vitest 217=195+22;e2e 42=34+8;manifest 7→8;size-limit 新 chunk 9.32/20KB,首屏 269.71/270;route-manifest/size-limit/manifest 门禁全绿。
 
 ## 六项签字点(呈报,确认前不动工)
 
