@@ -88,6 +88,12 @@
       "limit": "3 KB"
     },
     {
+      "name": "数据集编辑台 chunk（懒加载,目录树工作台深链）",
+      "path": "dist/assets/dataset-editor-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
       "name": "大模型列表 chunk（懒加载）",
       "path": "dist/assets/llm-list-page-*.js",
       "gzip": true,

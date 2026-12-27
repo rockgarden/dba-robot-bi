@@ -167,3 +167,62 @@ export function updateDataSet(row: DataSetRow): Promise<boolean> {
 export function deleteDataSet(viewId: number): Promise<boolean> {
   return request<boolean>(`/api/semantic/dataSet/${encodeURIComponent(viewId)}`, { method: 'DELETE' });
 }
+
+// ---- 数据集编辑台(切片 p4a-2;契约:POST/PUT /dataSet 同端点、GET /dataSet/{id} 回填、
+// mockDataSetDescription 名带 mock 系历史遗留实为 LLM 生成(摸底 §0-6)——
+// legacy createView/updateView 函数名误导,实际就走 POST/PUT dataSet(service.ts:697-708)) ----
+
+/** 关联模型行(GET /api/semantic/model/getAllModelByDomainId?domainId;编辑台只消费 id/name/description)。 */
+export type ModelLite = { id?: number; name?: string; description?: string } & Record<string, unknown>;
+
+/** 字段行(dimension/queryDimension 与 metric/queryMetric;编辑台只消费 id/name/bizName/modelId)。 */
+export type FieldItem = { id?: number; name?: string; bizName?: string; modelId?: number } & Record<string, unknown>;
+
+/** 数据集详情(GET /api/semantic/dataSet/{id};整行作编辑台保存基线)。 */
+export function getDataSetDetail(id: number): Promise<DataSetRow> {
+  return request<DataSetRow>(`/api/semantic/dataSet/${encodeURIComponent(id)}`);
+}
+
+/** 新建数据集(POST /api/semantic/dataSet;返回 DataSetResp 含 id)。 */
+export function createDataSet(body: DataSetRow): Promise<DataSetRow> {
+  return request<DataSetRow>('/api/semantic/dataSet', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** AI 智能填充描述(POST /api/semantic/dataSet/mockDataSetDescription;返回生成文本)。 */
+export function mockDataSetDescription(body: Record<string, unknown>): Promise<string> {
+  return request<string>('/api/semantic/dataSet/mockDataSetDescription', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 域下全部模型(GET /api/semantic/model/getAllModelByDomainId;legacy Detail 同源)。 */
+export function getAllModelByDomainId(domainId: number): Promise<ModelLite[]> {
+  return request<ModelLite[]>(`/api/semantic/model/getAllModelByDomainId?domainId=${encodeURIComponent(domainId)}`);
+}
+
+/** 模型维度列表(POST /api/semantic/dimension/queryDimension;modelId 时 legacy modelId+modelIds 双键,ids 时按 id 批量回填名称)。 */
+export function queryDimensionList(modelId?: number, ids?: number[]): Promise<{ list?: FieldItem[] }> {
+  return request<{ list?: FieldItem[] }>('/api/semantic/dimension/queryDimension', {
+    method: 'POST',
+    body: JSON.stringify({
+      current: 1,
+      pageSize: 999999,
+      ...(modelId != null ? { modelId, modelIds: [modelId] } : {}),
+      ...(ids && ids.length > 0 ? { ids } : {}),
+    }),
+  });
+}
+
+/** 模型指标列表(POST /api/semantic/metric/queryMetric;参数语义同 queryDimensionList)。 */
+export function queryMetricList(modelId?: number, ids?: number[]): Promise<{ list?: FieldItem[] }> {
+  return request<{ list?: FieldItem[] }>('/api/semantic/metric/queryMetric', {
+    method: 'POST',
+    body: JSON.stringify({
+      current: 1,
+      pageSize: 999999,
+      ...(modelId != null ? { modelId, modelIds: [modelId] } : {}),
+      ...(ids && ids.length > 0 ? { ids } : {}),
+    }),
+  });
+}

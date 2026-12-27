@@ -226,3 +226,227 @@ export function dataSetStatusKey(status: number | undefined): '' | 'online' | 'o
   }
   return '';
 }
+
+// ---- 数据集编辑台(P4a-2;契约:DataSetReq 整对象覆盖,保存体=GET 行基线 spread+可编辑键)----
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+const asNumberArray = (value: unknown): number[] =>
+  Array.isArray(value) ? value.filter((item): item is number => typeof item === 'number') : [];
+
+/** 关联模型字段配置(契约 DataSetModelConfig:id=模型 id;编辑器从不写 includesAll,GET 存量透传)。 */
+export type DataSetModelConfig = {
+  id: number;
+  includesAll: boolean;
+  metrics: number[];
+  dimensions: number[];
+};
+
+/** 查询设置草稿(真实载体=queryConfig.aggregateTypeDefaultConfig;摸底 §0-8)。 */
+export type AggregateDraft = { timeMode: string; unit: number; period: string; limit: number };
+
+/** 编辑台草稿(admins=责任人;lock=ext.manualDescription 描述锁定)。 */
+export type DataSetEditorDraft = {
+  name: string;
+  bizName: string;
+  description: string;
+  admins: string[];
+  aggregate: AggregateDraft;
+  lock: boolean;
+  configs: DataSetModelConfig[];
+};
+
+/** 行→configs 归一(剔除无 id 项;数组新实例)。 */
+export function configsFromRow(row: DataSetRow): DataSetModelConfig[] {
+  const detail = asRecord(row.dataSetDetail);
+  const raw = Array.isArray(detail.dataSetModelConfigs) ? detail.dataSetModelConfigs : [];
+  return raw
+    .map((item) => {
+      const record = asRecord(item);
+      const id = record.id;
+      return {
+        id: typeof id === 'number' ? id : -1,
+        includesAll: record.includesAll === true,
+        metrics: asNumberArray(record.metrics),
+        dimensions: asNumberArray(record.dimensions),
+      };
+    })
+    .filter((item) => item.id >= 0);
+}
+
+const AGG_DEFAULTS: AggregateDraft = { timeMode: 'RECENT', unit: 7, period: 'DAY', limit: 2000 };
+
+/** 行→查询设置草稿(aggregateTypeDefaultConfig.timeDefaultConfig;缺省用后端默认 RECENT/7/DAY)。 */
+export function aggregateFromRow(row: DataSetRow): AggregateDraft {
+  const queryConfig = asRecord(row.queryConfig);
+  const agg = asRecord(queryConfig.aggregateTypeDefaultConfig);
+  const time = asRecord(agg.timeDefaultConfig);
+  const unit = typeof time.unit === 'number' ? time.unit : AGG_DEFAULTS.unit;
+  const limit = typeof agg.limit === 'number' ? agg.limit : AGG_DEFAULTS.limit;
+  return {
+    timeMode: typeof time.timeMode === 'string' && time.timeMode ? time.timeMode : AGG_DEFAULTS.timeMode,
+    unit,
+    period: typeof time.period === 'string' && time.period ? time.period : AGG_DEFAULTS.period,
+    limit,
+  };
+}
+
+/** 描述锁定初值(dataSetDetail.ext.manualDescription;legacy ManualCorrectionLock 同键)。 */
+export function lockFromRow(row: DataSetRow): boolean {
+  const detail = asRecord(row.dataSetDetail);
+  return asRecord(detail.ext).manualDescription === true;
+}
+
+/** 行→编辑台草稿基线。 */
+export function editorDraftFromRow(row: DataSetRow): DataSetEditorDraft {
+  return {
+    name: row.name ?? '',
+    bizName: row.bizName ?? '',
+    description: row.description ?? '',
+    admins: [...(Array.isArray(row.admins) ? row.admins.filter((a): a is string => typeof a === 'string') : [])],
+    aggregate: aggregateFromRow(row),
+    lock: lockFromRow(row),
+    configs: configsFromRow(row),
+  };
+}
+
+/** 空草稿(create 模式;查询设置给后端默认,configs 空)。 */
+export function emptyEditorDraft(): DataSetEditorDraft {
+  return {
+    name: '',
+    bizName: '',
+    description: '',
+    admins: [],
+    aggregate: { ...AGG_DEFAULTS },
+    lock: false,
+    configs: [],
+  };
+}
+
+/** 校验编辑台草稿(name/bizName 双必填,legacy DatasetCreateForm 同)。 */
+export function validateDataSetEditorDraft(draft: { name: string; bizName: string }): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!draft.name.trim()) {
+    errors.name = 'required';
+  }
+  if (!draft.bizName.trim()) {
+    errors.bizName = 'required';
+  }
+  return errors;
+}
+
+/** configs 归一输出(恰四键,includesAll 布尔化;顺序保持)。 */
+function normalizeConfigs(configs: DataSetModelConfig[]): DataSetModelConfig[] {
+  return configs.map((config) => ({
+    id: config.id,
+    includesAll: config.includesAll === true,
+    metrics: [...config.metrics],
+    dimensions: [...config.dimensions],
+  }));
+}
+
+/**
+ * 保存体(GET 行基线 spread+可编辑键——整对象覆盖防清空:
+ * dataSetDetail.ext/alias/sensitiveLevel/queryConfig.detailTypeDefaultConfig/includesAll 原样透传;
+ * ext.manualDescription 写当前锁定态)。
+ */
+export function buildDataSetSaveBody(base: DataSetRow, draft: DataSetEditorDraft): DataSetRow {
+  const queryConfig = asRecord(base.queryConfig);
+  const detail = asRecord(base.dataSetDetail);
+  return {
+    ...base,
+    name: draft.name.trim(),
+    bizName: draft.bizName.trim(),
+    description: draft.description.trim(),
+    admins: draft.admins,
+    dataSetDetail: {
+      ...detail,
+      ext: { ...asRecord(detail.ext), manualDescription: draft.lock === true },
+      dataSetModelConfigs: normalizeConfigs(draft.configs),
+    },
+    queryConfig: {
+      ...queryConfig,
+      aggregateTypeDefaultConfig: {
+        ...asRecord(queryConfig.aggregateTypeDefaultConfig),
+        timeDefaultConfig: {
+          ...asRecord(asRecord(queryConfig.aggregateTypeDefaultConfig).timeDefaultConfig),
+          timeMode: draft.aggregate.timeMode,
+          unit: draft.aggregate.unit,
+          period: draft.aggregate.period,
+        },
+        limit: draft.aggregate.limit,
+      },
+    },
+  };
+}
+
+/** 智能填充请求体(契约 DataSetDescMockReq:name/bizName/description/dataSetDetail——不带行基线)。 */
+export function buildMockDescBody(
+  draft: Pick<DataSetEditorDraft, 'name' | 'bizName' | 'description' | 'configs'>,
+): Record<string, unknown> {
+  return {
+    name: draft.name.trim(),
+    bizName: draft.bizName.trim(),
+    description: draft.description.trim(),
+    dataSetDetail: { dataSetModelConfigs: normalizeConfigs(draft.configs) },
+  };
+}
+
+/** configs 签名(dirty 比较用;顺序敏感——与后端数组语义一致)。 */
+export function configsSignature(configs: DataSetModelConfig[]): string {
+  return configs
+    .map(
+      (config) =>
+        `${config.id}:${config.includesAll ? 1 : 0}:${config.metrics.join(',')}|${config.dimensions.join(',')}`,
+    )
+    .join(';');
+}
+
+/** 编辑台 dirty(草稿 vs 行基线逐键)。 */
+export function editorDiffers(base: DataSetRow, draft: DataSetEditorDraft): boolean {
+  const baseline = editorDraftFromRow(base);
+  return (
+    baseline.name !== draft.name ||
+    baseline.bizName !== draft.bizName ||
+    baseline.description !== draft.description ||
+    baseline.admins.join('\u0001') !== draft.admins.join('\u0001') ||
+    baseline.lock !== draft.lock ||
+    baseline.aggregate.timeMode !== draft.aggregate.timeMode ||
+    baseline.aggregate.unit !== draft.aggregate.unit ||
+    baseline.aggregate.period !== draft.aggregate.period ||
+    baseline.aggregate.limit !== draft.aggregate.limit ||
+    configsSignature(baseline.configs) !== configsSignature(draft.configs)
+  );
+}
+
+/** 勾选/取消字段:维护按模型键 configs(无则插序尾;取消后空组剔除)。 */
+export function toggleField(
+  configs: DataSetModelConfig[],
+  modelId: number,
+  fieldId: number,
+  kind: 'metrics' | 'dimensions',
+  checked: boolean,
+): DataSetModelConfig[] {
+  const next = configs.map((config) => ({ ...config }));
+  let entry = next.find((config) => config.id === modelId);
+  if (!entry) {
+    if (!checked) {
+      return next;
+    }
+    entry = { id: modelId, includesAll: false, metrics: [], dimensions: [] };
+    next.push(entry);
+  }
+  const list = [...entry[kind]];
+  const index = list.indexOf(fieldId);
+  if (checked && index < 0) {
+    list.push(fieldId);
+  }
+  if (!checked && index >= 0) {
+    list.splice(index, 1);
+  }
+  entry[kind] = list;
+  return next.filter(
+    (config) => config.metrics.length > 0 || config.dimensions.length > 0 || config.includesAll,
+  );
+}

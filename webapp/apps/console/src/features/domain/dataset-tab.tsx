@@ -3,6 +3,7 @@
 // 状态值契约 ONLINE=1/OFFLINE=2 见 domain-logic)。
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
+import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -26,6 +27,7 @@ export type DataSetTabProps = {
 
 export function DataSetTab({ domainId, editable }: DataSetTabProps) {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
@@ -123,6 +125,15 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
             {row.status === DATA_SET_STATUS_ONLINE ? t('domain.ds.action.disable') : t('domain.ds.action.enable')}
           </button>
         )}
+        {/* 新建/编辑入口(P4a-2 签字点 1:编辑走全页编辑台,legacy 三步模态不迁) */}
+        <button
+          type="button"
+          className="s2-link"
+          data-testid={`dataset-edit-${row.id}`}
+          onClick={() => row.id != null && navigate(`/model/dataset/${domainId}/${row.id}`)}
+        >
+          {t('domain.node.edit')}
+        </button>
         <button
           type="button"
           className="s2-link s2-link-danger"
@@ -176,6 +187,16 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
               {t('domain.ds.view.table')}
             </button>
           </span>
+          {editable && (
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="dataset-create"
+              onClick={() => navigate(`/model/dataset/${domainId}/new`)}
+            >
+              {t('domain.dse.entry.create')}
+            </button>
+          )}
         </div>
       </div>
 

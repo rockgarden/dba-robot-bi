@@ -32,8 +32,8 @@ function flattenOrgTree(nodes: Organization[], depth = 0): { id: number; name: s
   return out;
 }
 
-/** 人员多选(getUserList 本地过滤:name/displayName 包含关键字;P3-3 同款)。 */
-function PersonPicker(props: {
+/** 人员多选(getUserList 本地过滤:name/displayName 包含关键字;P3-3 同款;P4a-2 编辑台复用)。 */
+export function PersonPicker(props: {
   label: string;
   users: UserItem[];
   selected: string[];

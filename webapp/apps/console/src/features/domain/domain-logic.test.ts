@@ -1,25 +1,38 @@
-// 主题域目录纯逻辑单测(p4a-1 任务包 §1):建树/过滤/白名单恰键/alias 拆拼/数据集筛选。
+// 主题域目录纯逻辑单测(p4a-1 任务包 §1;p4a-2 追加数据集编辑台段):
+// 建树/过滤/白名单恰键/alias 拆拼/数据集筛选/编辑台草稿与保存体防覆盖。
 // 红线:fixture 占位串,零真实业务内容(超音数/歌手等不进)。
 import { describe, expect, it } from 'vitest';
 import {
+  aggregateFromRow,
   aliasToText,
+  buildDataSetSaveBody,
   buildDomainTree,
+  buildMockDescBody,
   collectTermIds,
+  configsFromRow,
+  configsSignature,
   dataSetStatusKey,
   dataSetWithStatus,
   domainSaveBody,
+  editorDiffers,
+  editorDraftFromRow,
+  emptyEditorDraft,
   filterDataSets,
   filterDomainTree,
   formatUpdatedAt,
   isToggleable,
+  lockFromRow,
   parseAliasInput,
   permissionBody,
   permissionDiffers,
   permDraftFromRow,
   termSaveBody,
+  toggleField,
+  validateDataSetEditorDraft,
   validateDomainDraft,
   validateTermDraft,
 } from './domain-logic';
+import type { DataSetEditorDraft, DataSetModelConfig } from './domain-logic';
 import type { DataSetRow, DomainRow, TermRow } from './api';
 
 const domain = (overrides: Partial<DomainRow>): DomainRow => ({
@@ -231,5 +244,181 @@ describe('formatUpdatedAt', () => {
   it('ISO 串按本地 YYYY-MM-DD HH:mm 输出', () => {
     const date = new Date(2026, 11, 27, 9, 5);
     expect(formatUpdatedAt(date.toISOString())).toBe('2026-12-27 09:05');
+  });
+});
+
+// ---- 数据集编辑台纯逻辑(P4a-2)----
+
+/** unknown 对象兜底(测试侧断言辅助,与 domain-logic asRecord 同语义)。 */
+const rec = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+/** 编辑台 GET 行基线 fixture:detail limit 6666 与 aggregate 四键并存,防覆盖断言的对照基线。 */
+const dsRow = (overrides: Partial<DataSetRow> = {}): DataSetRow => ({
+  id: 31,
+  domainId: 1,
+  name: '占位数据集',
+  bizName: 'placeholder_dataset',
+  alias: 'alias_a',
+  description: '占位数据集描述',
+  status: 1,
+  sensitiveLevel: 2,
+  admins: ['占位人甲'],
+  createdBy: '占位人甲',
+  dataSetDetail: {
+    dataSetModelConfigs: [{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }],
+    ext: { descModelSnapshots: { '11': '占位快照' } },
+  },
+  queryConfig: {
+    detailTypeDefaultConfig: { timeDefaultConfig: { timeMode: 'LAST', unit: 1, period: 'DAY' }, limit: 6666 },
+    aggregateTypeDefaultConfig: { timeDefaultConfig: { timeMode: 'RECENT', unit: 7, period: 'DAY' }, limit: 2000 },
+  },
+  ...overrides,
+});
+
+describe('编辑台行→草稿', () => {
+  it('editorDraftFromRow 读行值:admins 过滤非串,configs 归一恰四键', () => {
+    const draft = editorDraftFromRow(dsRow());
+    expect(draft.name).toBe('占位数据集');
+    expect(draft.admins).toEqual(['占位人甲']);
+    expect(draft.aggregate).toEqual({ timeMode: 'RECENT', unit: 7, period: 'DAY', limit: 2000 });
+    expect(draft.lock).toBe(false);
+    expect(draft.configs).toEqual([{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }]);
+  });
+
+  it('aggregateFromRow/lockFromRow 缺省回后端默认 RECENT/7/DAY/2000,锁定读 ext.manualDescription', () => {
+    const sparse = dsRow({ dataSetDetail: { dataSetModelConfigs: [], ext: { manualDescription: true } }, queryConfig: {} });
+    expect(aggregateFromRow(sparse)).toEqual({ timeMode: 'RECENT', unit: 7, period: 'DAY', limit: 2000 });
+    expect(lockFromRow(sparse)).toBe(true);
+    expect(lockFromRow(dsRow())).toBe(false);
+  });
+
+  it('configsFromRow 剔除无 id 项并过滤非数字字段', () => {
+    const dirty = dsRow({
+      dataSetDetail: {
+        dataSetModelConfigs: [
+          { id: 11, metrics: [201, 'x'], dimensions: ['y'], includesAll: 'no' },
+          { metrics: [1] },
+        ],
+        ext: {},
+      },
+    });
+    expect(configsFromRow(dirty)).toEqual([{ id: 11, includesAll: false, metrics: [201], dimensions: [] }]);
+  });
+
+  it('emptyEditorDraft 给后端默认查询设置且 configs 为空', () => {
+    expect(emptyEditorDraft()).toEqual({
+      name: '',
+      bizName: '',
+      description: '',
+      admins: [],
+      aggregate: { timeMode: 'RECENT', unit: 7, period: 'DAY', limit: 2000 },
+      lock: false,
+      configs: [],
+    });
+  });
+});
+
+describe('validateDataSetEditorDraft', () => {
+  it('name/bizName 双必填', () => {
+    expect(validateDataSetEditorDraft({ name: '', bizName: ' ' })).toEqual({ name: 'required', bizName: 'required' });
+    expect(validateDataSetEditorDraft({ name: '名', bizName: 'biz' })).toEqual({});
+  });
+});
+
+describe('buildDataSetSaveBody', () => {
+  it('行基线 spread 防覆盖:alias/sensitiveLevel/ext/detail limit 原样,lock 写 manualDescription', () => {
+    const base = dsRow();
+    const draft: DataSetEditorDraft = { ...editorDraftFromRow(base), name: ' 新名称 ', admins: ['占位人乙'], lock: true };
+    const body = buildDataSetSaveBody(base, draft);
+    expect(body.alias).toBe('alias_a');
+    expect(body.sensitiveLevel).toBe(2);
+    expect(body.name).toBe('新名称');
+    expect(body.admins).toEqual(['占位人乙']);
+    const detail = rec(body.dataSetDetail);
+    const ext = rec(detail.ext);
+    expect(Object.keys(ext).sort()).toEqual(['descModelSnapshots', 'manualDescription']);
+    expect(ext.descModelSnapshots).toEqual({ '11': '占位快照' });
+    expect(ext.manualDescription).toBe(true);
+    expect(detail.dataSetModelConfigs).toEqual([{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }]);
+    const queryConfig = rec(body.queryConfig);
+    expect(rec(rec(queryConfig.detailTypeDefaultConfig)).limit).toBe(6666);
+  });
+
+  it('查询设置四键写入 aggregateTypeDefaultConfig,detailTypeDefaultConfig 不受影响', () => {
+    const base = dsRow();
+    const draft: DataSetEditorDraft = {
+      ...editorDraftFromRow(base),
+      aggregate: { timeMode: 'CURRENT', unit: 1, period: 'MONTH', limit: 500 },
+    };
+    const body = buildDataSetSaveBody(base, draft);
+    const queryConfig = rec(body.queryConfig);
+    const agg = rec(queryConfig.aggregateTypeDefaultConfig);
+    expect(agg.limit).toBe(500);
+    expect(rec(agg.timeDefaultConfig)).toEqual({ timeMode: 'CURRENT', unit: 1, period: 'MONTH' });
+    expect(rec(queryConfig.detailTypeDefaultConfig)).toEqual({
+      timeDefaultConfig: { timeMode: 'LAST', unit: 1, period: 'DAY' },
+      limit: 6666,
+    });
+  });
+});
+
+describe('buildMockDescBody', () => {
+  it('恰四键,dataSetDetail 只带 dataSetModelConfigs', () => {
+    const body = buildMockDescBody({
+      name: ' 名 ',
+      bizName: 'biz',
+      description: ' 描述 ',
+      configs: [{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }],
+    });
+    expect(Object.keys(body).sort()).toEqual(['bizName', 'dataSetDetail', 'description', 'name']);
+    expect(body.name).toBe('名');
+    expect(body.description).toBe('描述');
+    expect(rec(body.dataSetDetail)).toEqual({
+      dataSetModelConfigs: [{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }],
+    });
+  });
+});
+
+describe('configsSignature 与 editorDiffers', () => {
+  it('configsSignature 内容等价同串,顺序敏感', () => {
+    const a: DataSetModelConfig[] = [{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }];
+    expect(configsSignature(a)).toBe(configsSignature(a.map((config) => ({ ...config }))));
+    expect(configsSignature(a)).not.toBe(configsSignature([{ ...must(a[0]), metrics: [202] }]));
+    expect(configsSignature([{ ...must(a[0]), metrics: [201, 202] }])).not.toBe(
+      configsSignature([{ ...must(a[0]), metrics: [202, 201] }]),
+    );
+  });
+
+  it('editorDiffers 基线 false,逐键敏感,configs 比较与引用无关', () => {
+    const base = dsRow();
+    const draft = editorDraftFromRow(base);
+    expect(editorDiffers(base, draft)).toBe(false);
+    expect(editorDiffers(base, { ...draft, name: '改名' })).toBe(true);
+    expect(editorDiffers(base, { ...draft, lock: true })).toBe(true);
+    expect(editorDiffers(base, { ...draft, admins: ['占位人乙'] })).toBe(true);
+    expect(editorDiffers(base, { ...draft, aggregate: { ...draft.aggregate, limit: 999 } })).toBe(true);
+    expect(
+      editorDiffers(base, { ...draft, configs: draft.configs.map((config) => ({ ...config, metrics: [...config.metrics] })) }),
+    ).toBe(false);
+    expect(editorDiffers(base, { ...draft, configs: [{ id: 12, includesAll: false, metrics: [], dimensions: [102] }] })).toBe(true);
+  });
+});
+
+describe('toggleField', () => {
+  it('勾选建组、取消清组剔除,includesAll 组保留,不改入参', () => {
+    const start: DataSetModelConfig[] = [];
+    expect(toggleField(start, 11, 101, 'dimensions', false)).toEqual([]);
+    const added = toggleField(start, 11, 101, 'dimensions', true);
+    expect(added).toEqual([{ id: 11, includesAll: false, metrics: [], dimensions: [101] }]);
+    const both = toggleField(added, 11, 201, 'metrics', true);
+    expect(both).toEqual([{ id: 11, includesAll: false, metrics: [201], dimensions: [101] }]);
+    expect(toggleField(both, 11, 201, 'metrics', false)).toEqual([
+      { id: 11, includesAll: false, metrics: [], dimensions: [101] },
+    ]);
+    expect(toggleField(added, 11, 101, 'dimensions', false)).toEqual([]);
+    const keepAll: DataSetModelConfig[] = [{ id: 12, includesAll: true, metrics: [], dimensions: [] }];
+    expect(toggleField(keepAll, 12, 999, 'metrics', false)).toEqual([{ id: 12, includesAll: true, metrics: [], dimensions: [] }]);
+    expect(start).toEqual([]);
   });
 });
