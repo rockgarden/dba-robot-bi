@@ -37,6 +37,13 @@ import {
   validateDataSetEditorDraft,
 } from './domain-logic';
 import type { DataSetEditorDraft } from './domain-logic';
+import {
+  DATASET_DESC_MODEL_SNAPSHOTS_KEY,
+  buildModelDescriptionSnapshots,
+  detectStaleModelDescriptions,
+  getActiveAssociatedModelIds,
+  resolveSnapshotsForSave,
+} from './dataset-snapshot-logic';
 
 // 编辑台可经深链直达,文案注册不依赖 /model 先行(registerMessages 幂等合并)。
 registerMessages(zhCNDomain);
@@ -50,6 +57,13 @@ const timeModeLabel = (mode: string) =>
   t(`domain.dse.time.${mode.toLowerCase()}` as 'domain.dse.time.last');
 const periodLabel = (period: string) =>
   t(`domain.dse.period.${period.toLowerCase()}` as 'domain.dse.period.day');
+
+/** 数据集 dataSetDetail.ext Record 化(读取 descModelSnapshots 快照)。 */
+const asRecordExt = (row: DataSetRow): Record<string, unknown> => {
+  const detail = row.dataSetDetail as Record<string, unknown> | undefined;
+  const ext = detail?.ext as Record<string, unknown> | undefined;
+  return ext && typeof ext === 'object' && !Array.isArray(ext) ? ext : {};
+};
 
 export function DatasetEditorPage() {
   const { message } = App.useApp();
@@ -176,6 +190,41 @@ export function DatasetEditorPage() {
     enabled: selectedMetricIds.length > 0,
   });
 
+  // ---- 关联模型描述快照(切片 p4b-3 回填 P4a-2 顺延项;legacy DatasetCreateForm:
+  // syncedSnapshots 从 dataSetDetail.ext.descModelSnapshots 带出,stale 提醒条+
+  // AI 生成成功后 acknowledge+保存时 resolveSnapshotsForSave 保留未确认差异)----
+  const [syncedSnapshots, setSyncedSnapshots] = useState<Record<string, string> | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (mode === 'edit' && detailQuery.data) {
+      const ext = asRecordExt(detailQuery.data);
+      setSyncedSnapshots(
+        ext[DATASET_DESC_MODEL_SNAPSHOTS_KEY] as Record<string, string> | undefined,
+      );
+    }
+  }, [mode, detailQuery.data]);
+
+  const modelList = useMemo(() => models, [models]);
+  const activeModelIds = useMemo(
+    () => getActiveAssociatedModelIds(draft?.configs ?? []),
+    [draft?.configs],
+  );
+  const staleInfo = useMemo(
+    () =>
+      detectStaleModelDescriptions({
+        datasetUpdatedAt: baseRow.updatedAt as string | number | undefined,
+        activeModelConfigs: draft?.configs ?? [],
+        modelList,
+        currentSnapshots: syncedSnapshots,
+      }),
+    [baseRow.updatedAt, draft?.configs, modelList, syncedSnapshots],
+  );
+  /** 忽略提醒/已知晓:把当前模型描述写入快照,stale 提醒随之消失(legacy acknowledge 同义)。 */
+  const acknowledgeLatestModelSnapshots = () => {
+    setSyncedSnapshots(buildModelDescriptionSnapshots(activeModelIds, modelList));
+  };
+
   const [fieldSearch, setFieldSearch] = useState('');
   const dimList = useMemo(() => dimQuery.data?.list ?? [], [dimQuery.data]);
   const metricList = useMemo(() => metricQuery.data?.list ?? [], [metricQuery.data]);
@@ -223,6 +272,29 @@ export function DatasetEditorPage() {
     setSubmitting(true);
     try {
       const body = buildDataSetSaveBody(baseRow, draft);
+      // 快照持久化(legacy resolveSnapshotsForSave):新建/描述变更/非 stale 写最新快照,
+      // stale 且未碰描述保留未确认差异;后处理写入 dataSetDetail.ext,不动 domain-logic 恰键
+      const descriptionChanged =
+        (draft.description || '').trim() !== (baseRow.description || '').trim();
+      const nextSnapshots = resolveSnapshotsForSave({
+        isCreate: mode === 'create',
+        descriptionChanged,
+        staleResult: staleInfo,
+        existingSnapshots: syncedSnapshots,
+        activeModelIds,
+        modelList,
+      });
+      const detailOut = (body.dataSetDetail ?? {}) as Record<string, unknown>;
+      // 无既有基线且本次也无快照可写(空 map):不落 ext 键——新建空配置保存体零噪声,
+      // 对齐 P4a-2 契约(P4b-3 e2e 回归发现:空 map 落键改变了原保存体形态)
+      if (Object.keys(nextSnapshots).length > 0 || syncedSnapshots !== undefined) {
+        detailOut.ext = {
+          ...((detailOut.ext as Record<string, unknown>) || {}),
+          [DATASET_DESC_MODEL_SNAPSHOTS_KEY]: nextSnapshots,
+        };
+      }
+      body.dataSetDetail = detailOut;
+      setSyncedSnapshots(nextSnapshots);
       let savedId: number | undefined;
       if (mode === 'edit') {
         await updateDataSet(body);
@@ -252,6 +324,8 @@ export function DatasetEditorPage() {
     try {
       const text = await mockDataSetDescription(buildMockDescBody(draft));
       setDraft((prev) => (prev ? { ...prev, description: String(text ?? '').trim() } : prev));
+      // AI 重新生成成功即视为已核对最新模型描述(legacy generatorDataSetDescription onSuccess)
+      acknowledgeLatestModelSnapshots();
       reportAction('domain.dataset.ai', 'success');
     } catch (error) {
       reportAction('domain.dataset.ai', 'fail');
@@ -448,6 +522,40 @@ export function DatasetEditorPage() {
 
             <div className="s2-dse-col">
               <div className="s2-field">
+                {staleInfo.isStale && (
+                  <div className="s2-alert-warn" data-testid="dse-stale-alert" role="alert">
+                    <span>
+                      {t(
+                        draft.lock
+                          ? 'domain.dse.snapshot.stale.locked'
+                          : 'domain.dse.snapshot.stale',
+                      ).replace('{models}', staleInfo.changedModels.map((item) => item.name).join('、'))}
+                    </span>
+                    <span className="s2-dse-stale-actions">
+                      {!draft.lock && (
+                        <button
+                          type="button"
+                          className="s2-link"
+                          data-testid="dse-stale-regenerate"
+                          disabled={aiLoading}
+                          onClick={() => void doAiFill()}
+                        >
+                          {aiLoading
+                            ? t('domain.dse.ai.filling')
+                            : t('domain.dse.snapshot.regenerate')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="s2-link"
+                        data-testid="dse-stale-ack"
+                        onClick={acknowledgeLatestModelSnapshots}
+                      >
+                        {draft.lock ? t('domain.dse.snapshot.ack') : t('domain.dse.snapshot.ignore')}
+                      </button>
+                    </span>
+                  </div>
+                )}
                 <div className="s2-dse-desc-head">
                   <label className="s2-field-label" htmlFor="dse-description">{t('domain.dse.field.description')}</label>
                   <span className="s2-dse-desc-actions">

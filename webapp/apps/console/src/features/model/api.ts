@@ -259,3 +259,58 @@ export function deleteModelRela(id: number): Promise<boolean> {
     method: 'DELETE',
   });
 }
+
+// ---- 模型权限组(切片 p4b-3;AUTH_API_BASE_URL=/api/auth/(legacy config.ts:22),
+// 四接口 legacy service.ts:236-262 getGroupAuthInfo/createGroupAuth/updateGroupAuth/removeGroupAuth)----
+
+/** 权限组行(legacy queryGroup data;authRules[0] 消费 dimensions/metrics bizName 数组)。 */
+export type AuthGroupRow = {
+  groupId?: number;
+  modelId?: number;
+  name?: string;
+  authorizedUsers?: string[];
+  authorizedDepartmentIds?: string[];
+  /** 行权限 SQL 表达式(legacy 数组包裹单条)。 */
+  dimensionFilters?: string[];
+  dimensionFilterDescription?: string;
+  authRules?: (
+    {
+      dimensions?: string[];
+      metrics?: string[];
+    } & Record<string, unknown>
+  )[];
+} & Record<string, unknown>;
+
+/** 权限组列表(GET /api/auth/queryGroup?modelId=;legacy method GET params)。 */
+export function queryGroupList(modelId: number): Promise<AuthGroupRow[]> {
+  return request<AuthGroupRow[]>(
+    `/api/auth/queryGroup?modelId=${encodeURIComponent(modelId)}`,
+  );
+}
+
+/** 权限组保存体(结构由 permission-tab 构建;create|update 按 groupId)。 */
+export type AuthGroupSaveBody = Record<string, unknown>;
+
+/** 新建权限组(POST /api/auth/createGroup)。 */
+export function createGroupAuth(body: AuthGroupSaveBody): Promise<boolean> {
+  return request<boolean>('/api/auth/createGroup', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 更新权限组(POST /api/auth/updateGroup)。 */
+export function updateGroupAuth(body: AuthGroupSaveBody): Promise<boolean> {
+  return request<boolean>('/api/auth/updateGroup', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 删除权限组(POST /api/auth/removeGroup {modelId,groupId})。 */
+export function removeGroupAuth(body: { modelId: number; groupId: number }): Promise<boolean> {
+  return request<boolean>('/api/auth/removeGroup', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

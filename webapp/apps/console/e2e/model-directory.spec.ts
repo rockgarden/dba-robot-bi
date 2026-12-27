@@ -275,6 +275,36 @@ async function installModelRoutes(page: Page): Promise<Capture> {
     return route.fallback();
   });
 
+  // p4b-3:维度页签已转正——详情页切 dimension 页签会真实挂载 DimensionListTab,
+  // 补一条分页 mock(占位串 fixture),供用例 9 断言真实页签渲染。
+  await page.route('**/api/semantic/dimension/queryDimension', (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.fallback();
+    }
+    return route.fulfill({
+      json: envelope({
+        list: [
+          {
+            id: 51,
+            name: '占位维度甲',
+            bizName: 'dim_placeholder_a',
+            description: '占位描述',
+            sensitiveLevel: 0,
+            status: 1,
+            alias: '',
+            type: 'categorical',
+            expr: 'field_alpha',
+            modelId: 11,
+            domainId: 1,
+          },
+        ],
+        pageSize: 20,
+        pageNum: 1,
+        total: 1,
+      }),
+    });
+  });
+
   await page.route('**/api/semantic/domain/getDomainList', (route) =>
     route.fulfill({
       json: envelope([
@@ -516,8 +546,8 @@ test.describe('语义建模 /model 模型管理', () => {
     await expect(page.getByTestId('model-relation-drawer')).toHaveCount(0);
   });
 
-  // 用例 9:详情骨架深链(头部回填+三页签壳+tab search params;metric 页签已随 p4b-2
-  // 转正为 MetricListTab——列表细节在 metric-editor.spec 细测,此处只断言占位已移除)
+  // 用例 9:详情骨架深链(头部回填+三页签壳+tab search params;metric 随 p4b-2、
+  // dimension 随 p4b-3 转正为真实页签——列表细节各自 spec 细测,此处只断言占位已移除)
   test('详情骨架深链', async ({ page }) => {
     await installModelRoutes(page);
     await openModelTab(page, 1);
@@ -534,7 +564,9 @@ test.describe('语义建模 /model 模型管理', () => {
 
     await page.getByTestId('model-detail-tab-dimension').click();
     await expect.poll(() => page.url()).toContain('tab=dimension');
-    await expect(page.getByTestId('model-detail-soon-dimension')).toBeVisible();
+    await expect(page.getByTestId('dimension-tab')).toBeVisible();
+    await expect(page.getByTestId('dimension-row-51')).toContainText('占位维度甲');
+    await expect(page.getByTestId('model-detail-soon-dimension')).toHaveCount(0);
 
     await page.getByTestId('model-detail-back').click();
     await expect.poll(() => page.url()).toContain('tab=modelManage');

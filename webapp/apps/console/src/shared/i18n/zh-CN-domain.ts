@@ -193,4 +193,11 @@ export const zhCNDomain = {
   'domain.dse.error.load': '数据集详情加载失败',
   'domain.dse.leave.title': '未保存的数据集修改',
   'domain.dse.leave.body': '当前数据集有未保存修改,离开将丢弃这些修改。',
+
+  // ---- 关联模型描述快照(切片 p4b-3 回填 P4a-2 顺延项;dataset-snapshot-logic) ----
+  'domain.dse.snapshot.stale': '关联模型({models})的描述已更新,建议重新生成或核对数据集描述。',
+  'domain.dse.snapshot.stale.locked': '关联模型({models})的描述已更新;当前数据集描述已人工锁定,请按需核对或解锁后重新生成。',
+  'domain.dse.snapshot.regenerate': '立即重新生成',
+  'domain.dse.snapshot.ignore': '忽略提醒',
+  'domain.dse.snapshot.ack': '已知晓',
 } as const;

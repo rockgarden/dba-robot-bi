@@ -27,6 +27,9 @@ const DatasetEditorPage = lazy(() => import('../features/domain/dataset-editor-p
 const ModelDetailPage = lazy(() => import('../features/model/model-detail-page'));
 // P4b-2 指标编辑整页(功能对照表 #5/#9;/model/metric/:domainId/:modelId/:metricId,'new' 为新建)
 const MetricEditorPage = lazy(() => import('../features/metric/metric-editor-page'));
+// P4b-3 维度编辑整页(功能对照表 #6/#10;/model/dimension/:domainId/:modelId/:dimensionId,
+// 纯 edit 模式——创建入口=无,任务包签字点 2)
+const DimensionEditorPage = lazy(() => import('../features/dimension/dimension-editor-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -127,6 +130,14 @@ const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
             <MetricEditorPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'dimension/:domainId/:modelId/:dimensionId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <DimensionEditorPage />
           </Suspense>
         ),
       },

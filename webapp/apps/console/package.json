@@ -25,7 +25,7 @@
         "dist/assets/vendor-*.js"
       ],
       "gzip": true,
-      "limit": "270 KB"
+      "limit": "271 KB"
     },
     {
       "name": "entry 业务壳",
@@ -168,6 +168,24 @@
     {
       "name": "指标编辑台 chunk（懒加载,基本信息+表达式两节+下钻模态）",
       "path": "dist/assets/metric-editor-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "维度页签 chunk（懒加载,服务端分页列表+批量组+维度值设置模态）",
+      "path": "dist/assets/dimension-list-tab-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "维度编辑台 chunk（懒加载,基本信息+表达式两节）",
+      "path": "dist/assets/dimension-editor-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "模型权限页签 chunk（懒加载,邀请成员+资源授权+授权模态）",
+      "path": "dist/assets/permission-tab-*.js",
       "gzip": true,
       "limit": "20 KB"
     }

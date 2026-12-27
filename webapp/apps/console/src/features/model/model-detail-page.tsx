@@ -1,7 +1,8 @@
-// 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正;/model/model/:domainId/:modelId;
+// 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正+p4b-3 维度/权限页签转正;/model/model/:domainId/:modelId;
 // router children 三段深链不进 route-manifest(children 前缀由 ConsoleRouteFilter 覆盖——P4a-2 同款);
 // metric 页签=features/metric MetricListTab(服务端分页+批量组)+头部创建主按钮(mockup smModelDetail
-// 锚点);dimension/permission 仍占位随 P4b-3;页签态走 search params(P4a-1 同款)。
+// 锚点);dimension 页签=features/dimension DimensionListTab(服务端分页+批量组+维度值设置);
+// permission 页签=features/model ModelPermissionTab(邀请成员+资源授权);页签态走 search params(P4a-1 同款)。
 import { Suspense, lazy, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +15,10 @@ import { modelStatusKey } from './model-logic';
 
 // 指标页签列表独立 chunk(切片 p4b-2;size-limit metric-list-tab 条目)
 const MetricListTab = lazy(() => import('../metric/metric-list-tab'));
+// 维度页签列表独立 chunk(切片 p4b-3;含维度值设置模态)
+const DimensionListTab = lazy(() => import('../dimension/dimension-list-tab'));
+// 模型权限页签独立 chunk(切片 p4b-3;邀请成员+资源授权)
+const ModelPermissionTab = lazy(() => import('./permission-tab'));
 
 type DetailTab = 'metric' | 'dimension' | 'permission';
 const DETAIL_TABS: DetailTab[] = ['metric', 'dimension', 'permission'];
@@ -126,7 +131,7 @@ export function ModelDetailPage() {
               </button>
             ))}
           </div>
-          {tab === 'metric' ? (
+          {tab === 'metric' && (
             <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
               <MetricListTab
                 domainId={domainId}
@@ -134,10 +139,20 @@ export function ModelDetailPage() {
                 editable={editable}
               />
             </Suspense>
-          ) : (
-            <p className="s2-empty" data-testid={`model-detail-soon-${tab}`}>
-              {t(`model.detail.tab.soon.${tab}` as 'model.detail.tab.soon.metric')}
-            </p>
+          )}
+          {tab === 'dimension' && (
+            <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
+              <DimensionListTab
+                domainId={domainId}
+                modelId={modelId}
+                editable={editable}
+              />
+            </Suspense>
+          )}
+          {tab === 'permission' && (
+            <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
+              <ModelPermissionTab modelId={modelId} editable={editable} />
+            </Suspense>
           )}
         </>
       )}

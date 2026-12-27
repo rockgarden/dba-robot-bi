@@ -1845,6 +1845,35 @@ body {
   background: var(--s2-color-bg-text-hover, rgb(0 0 0 / 4%));
 }
 
+/* p4b-3:快照 stale 提醒条(dataset-editor)+维度值行内别名编辑(值模态) */
+.s2-alert-warn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--s2-warning-border, var(--s2-border));
+  border-radius: 8px;
+  background: var(--s2-warning-bg, var(--s2-surface));
+  color: var(--s2-text);
+  font-size: 12px;
+}
+
+.s2-dse-stale-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-value-alias-edit {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 @media (width <= 960px) {
   .s2-model-type-cards,
   .s2-model-cascade {
