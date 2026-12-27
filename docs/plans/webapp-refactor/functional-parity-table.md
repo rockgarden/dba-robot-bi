@@ -21,7 +21,7 @@
 | 5 | ↳ 模型工作台 页签 metric | 模型内指标管理 | `components/ModelManagerTab.tsx:28–29` | `service.ts:116–208`（metric CRUD/批量状态/批量下载/别名 mock） | P4b→P5 复用 `features/metric/form` | 待定 |
 | 6 | ↳ 模型工作台 页签 dimension | 模型内维度管理 | `ModelManagerTab.tsx:43–44` | `service.ts:52–110`（dimension CRUD/别名 mock/dictData） | P4b | 待定 |
 | 7 | ↳ 模型工作台 页签 permissonSetting | 模型权限 | `ModelManagerTab.tsx:49–50` | `service.ts:236–262` | P4a | 待定 |
-| 8 | `/model/dataset/:domainId/:datasetId[/:menuKey]` | 数据集详情（全宽编辑） | `View/components/Detail`（routes.ts:93–103） | `service.ts:321–344`（createOrUpdateViewInfo/getViewInfoList/delete） | P4a | 待定 |
+| 8 | `/model/dataset/:domainId/:datasetId[/:menuKey]` | 数据集详情（全宽编辑） | `View/components/Detail`（routes.ts:93–103） | `service.ts:321–344`（createOrUpdateViewInfo/getViewInfoList/delete）+`697–708`（createView/updateView 名带 View 实走 POST/PUT /dataSet,摸底勘误） | P4a | 保留(P4a-2 已完工 2026-12-27:数据集全页编辑台单卡分节单页,任务包 slices/p4a-2-dataset-editor.md;create|edit 双模式 `/model/dataset/:domainId/:datasetId`,new=新建保存 replace;保存体=GET 行基线 spread 防覆盖;智能填充+ext.manualDescription 锁定,快照 stale 顺延 P4b;menuKey 页签不迁——单页无页签,viewInfo 仅画布 P4b) |
 | 9 | `/model/metric/:domainId/:modelId/:metricId`、`/model/metric/edit/:metricId`、`/metric/detail/edit/:metricId` | 指标编辑（三个路由共用同一组件） | `SemanticModel/Metric/Edit`（routes.ts:50–56、104–114、152–158） | `service.ts:116–142`（create/update） | P5 | 待定（合并为一个编辑整页） |
 | 10 | `/model/dimension/:domainId/:modelId/:dimensionId` | 维度详情 | `SemanticModel/Dimension/Detail`（routes.ts:115–126） | `service.ts:52–110` | P4b | 待定 |
 | 11 | `/metric` → `/metric/market` | 指标市场（搜索/筛选/批量） | `SemanticModel/Metric/Market`（routes.ts:129–144） | `service.ts:116–163`（queryMetric/batchUpdateMetricStatus/batchDownloadMetric） | P5 | 待定 |
