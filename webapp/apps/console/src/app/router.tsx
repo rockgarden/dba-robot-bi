@@ -12,6 +12,11 @@ const EditorSpikePage = lazy(() => import('../pages/editor-spike'));
 const DatabaseListPage = lazy(() => import('../features/database/database-list-page'));
 // P2-3 大模型连接台
 const LlmListPage = lazy(() => import('../features/llm/llm-list-page'));
+// P3-1 助理列表与详情骨架:嵌套子路由(index 列表 + :agentId 详情/新建),
+// 顶层 path 仍为 /agent(路由清单自检只看顶级路径;Spring 前缀匹配覆盖深链)。
+// 子路由各自 lazy 独立 chunk(任务包 §7 size 预算按列表/详情两 chunk 记账)。
+const AgentListPage = lazy(() => import('../features/agent/agent-list-page'));
+const AgentDetailPage = lazy(() => import('../features/agent/agent-detail-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -50,6 +55,27 @@ const routes: RouteObject[] = [
         <LlmListPage />
       </Suspense>
     ),
+  },
+  {
+    path: '/agent',
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <AgentListPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: ':agentId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <AgentDetailPage />
+          </Suspense>
+        ),
+      },
+    ],
   },
 ];
 

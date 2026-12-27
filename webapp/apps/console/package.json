@@ -31,7 +31,7 @@
       "name": "entry 业务壳",
       "path": "dist/assets/index-*.js",
       "gzip": true,
-      "limit": "7 KB"
+      "limit": "8 KB"
     },
     {
       "name": "vendor-react",
@@ -110,6 +110,18 @@
       "path": "dist/assets/llm-json-modal-*.js",
       "gzip": true,
       "limit": "4 KB"
+    },
+    {
+      "name": "助理列表 chunk（懒加载）",
+      "path": "dist/assets/agent-list-page-*.js",
+      "gzip": true,
+      "limit": "12 KB"
+    },
+    {
+      "name": "助理详情 chunk（懒加载）",
+      "path": "dist/assets/agent-detail-page-*.js",
+      "gzip": true,
+      "limit": "12 KB"
     }
   ],
   "dependencies": {

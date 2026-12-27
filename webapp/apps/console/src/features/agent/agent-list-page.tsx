@@ -1,0 +1,267 @@
+// 助理列表页(切片 p3-1;Mockup §1.5 Ⓧ 表格视图,旧版证据 AgentsSection.tsx)。
+// 组件选型:延续 P2 决策——不引入新 antd 组件(保 vendor-antd 155KB 预算),原生元素+token 样式。
+// 行为修正(任务包 §0.b-6):行内启停走 updateNonVersionedFields 仅 {id,status},
+// 不走旧 saveAgent(PUT 整体会触发版本同步+示例 LLM 执行副作用)。
+import { useEffect, useMemo, useState } from 'react';
+import { App } from 'antd';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
+import { t } from '../../shared/i18n';
+import { reportAction } from '../telemetry/telemetry';
+import { AGENT_STATUS_DISABLED, AGENT_STATUS_ENABLED } from './constants';
+import { canEditAgent } from './permission';
+import { deleteAgent, getCurrentUser, getAgentList, updateAgentNonVersionedFields } from './api';
+import type { Agent } from './api';
+import { formatUpdatedAt } from './format';
+
+export function AgentListPage() {
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [keyword, setKeyword] = useState('');
+  /** 两步删除确认:第一步点「删除」弹级联确认层(文案如实告知级联范围),第二步确认。 */
+  const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  /** 启停中的行(防重复提交)。 */
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  const listQuery = useQuery({ queryKey: ['agent', 'list'], queryFn: getAgentList });
+  const userQuery = useQuery({ queryKey: ['agent', 'currentUser'], queryFn: getCurrentUser });
+  const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+
+  useEffect(() => {
+    reportAction('agent.page_view', 'success');
+  }, []);
+
+  useEffect(() => {
+    if (listQuery.isError) {
+      reportAction('agent.load', 'fail');
+    }
+  }, [listQuery.isError]);
+
+  const visibleRows = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return rows.filter(
+      (row) =>
+        !kw ||
+        row.name?.toLowerCase().includes(kw) ||
+        row.description?.toLowerCase().includes(kw),
+    );
+  }, [rows, keyword]);
+
+  const onToggle = async (row: Agent, next: boolean) => {
+    if (row.id === undefined || togglingId !== null) {
+      return;
+    }
+    setTogglingId(row.id);
+    const start = Date.now();
+    try {
+      const ok = await updateAgentNonVersionedFields({
+        id: row.id,
+        status: next ? AGENT_STATUS_ENABLED : AGENT_STATUS_DISABLED,
+      });
+      if (!ok) {
+        throw new Error(t('agent.toggle.fail'));
+      }
+      reportAction('agent.toggle', 'success', Date.now() - start);
+      await queryClient.refetchQueries({ queryKey: ['agent', 'list'] });
+    } catch (error) {
+      // 开关为受控渲染:失败不 refetch,DOM 回滚到服务端旧值
+      reportAction('agent.toggle', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('agent.toggle.fail'));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const onDelete = async () => {
+    const target = deleteTarget;
+    if (!target || target.id === undefined || deletingId !== null) {
+      return;
+    }
+    setDeletingId(target.id);
+    const start = Date.now();
+    try {
+      const ok = await deleteAgent(target.id);
+      if (!ok) {
+        throw new Error(t('agent.delete.fail'));
+      }
+      reportAction('agent.delete', 'success', Date.now() - start);
+      void message.success(t('agent.delete.success'));
+      setDeleteTarget(null);
+      await queryClient.refetchQueries({ queryKey: ['agent', 'list'] });
+    } catch (error) {
+      reportAction('agent.delete', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('agent.delete.fail'));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="s2-db-page">
+      <header className="s2-db-toolbar">
+        <div>
+          <h1 className="s2-db-title">{t('agent.title')}</h1>
+          {listQuery.isSuccess && (
+            <span className="s2-badge">{t('agent.count', { n: rows.length })}</span>
+          )}
+        </div>
+        <div className="s2-db-filters">
+          <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
+            {t('agent.action.create')}
+          </button>
+          <input
+            className="s2-input"
+            placeholder={t('agent.search.placeholder')}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            aria-label={t('agent.search.placeholder')}
+          />
+        </div>
+      </header>
+
+      {listQuery.isPending && (
+        <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="s2-skeleton-row" />
+          ))}
+        </div>
+      )}
+
+      {listQuery.isError && (
+        <div className="s2-card s2-error-state" role="alert">
+          <p>{t('agent.load.error')}</p>
+          <button type="button" className="s2-btn" onClick={() => void listQuery.refetch()}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
+      {listQuery.isSuccess && (
+        <div className="s2-db-body">
+          <div className="s2-card s2-table-wrap">
+            {visibleRows.length === 0 ? (
+              <div className="s2-empty">
+                <p>{t('agent.empty')}</p>
+                <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
+                  {t('agent.action.create')}
+                </button>
+              </div>
+            ) : (
+              <table className="s2-table">
+                <thead>
+                  <tr>
+                    <th className="s2-col-id">ID</th>
+                    <th>{t('agent.col.name')}</th>
+                    <th>{t('agent.col.description')}</th>
+                    <th>{t('agent.col.status')}</th>
+                    <th>{t('agent.col.updatedBy')}</th>
+                    <th>{t('agent.col.updatedAt')}</th>
+                    <th className="s2-col-action">{t('agent.col.action')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => {
+                    const editable = canEditAgent(row, userQuery.data);
+                    const enabled = row.status === AGENT_STATUS_ENABLED;
+                    return (
+                      <tr
+                        key={row.id}
+                        className="s2-row-clickable"
+                        onClick={() => {
+                          if (row.id !== undefined) {
+                            navigate(`/agent/${row.id}`);
+                          }
+                        }}
+                      >
+                        <td className="s2-col-id">{row.id}</td>
+                        <td>{row.name}</td>
+                        <td className="s2-col-desc">{row.description}</td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            className="s2-toggle"
+                            role="switch"
+                            aria-label={t('agent.toggle.aria', { name: row.name ?? '' })}
+                            title={editable ? undefined : t('agent.toggle.noPerm')}
+                            checked={enabled}
+                            disabled={togglingId === row.id || !editable}
+                            onChange={(event) => void onToggle(row, event.target.checked)}
+                          />
+                          <span className="s2-status-text">
+                            {enabled ? t('agent.status.enabled') : t('agent.status.disabled')}
+                          </span>
+                        </td>
+                        <td>{row.updatedBy ?? '-'}</td>
+                        <td>{formatUpdatedAt(row.updatedAt)}</td>
+                        <td className="s2-col-action">
+                          <button
+                            type="button"
+                            className="s2-link s2-link-danger"
+                            title={editable ? undefined : t('agent.toggle.noPerm')}
+                            disabled={!editable || deletingId === row.id}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleteTarget(row);
+                            }}
+                          >
+                            {t('agent.delete.label')}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.delete.title')}>
+          <div className="s2-modal" data-testid="agent-delete-modal">
+            <header className="s2-sql-head">
+              <h2 className="s2-sql-title">{t('agent.delete.title')}</h2>
+              <button
+                type="button"
+                className="s2-link"
+                onClick={() => setDeleteTarget(null)}
+                aria-label={t('database.action.cancel')}
+              >
+                ✕
+              </button>
+            </header>
+            <div className="s2-modal-body">
+              <p className="s2-json-hint">
+                {t('agent.delete.cascade', { name: deleteTarget.name ?? '' })}
+              </p>
+            </div>
+            <footer className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                disabled={deletingId !== null}
+                onClick={() => void onDelete()}
+              >
+                {deletingId !== null ? t('agent.delete.doing') : t('agent.delete.confirm')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                disabled={deletingId !== null}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// React.lazy 边界约定 default 导出(router.tsx);测试用具名导出。
+export default AgentListPage;

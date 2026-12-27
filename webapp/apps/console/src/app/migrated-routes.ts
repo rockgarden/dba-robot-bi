@@ -16,4 +16,10 @@ export const MIGRATED_ROUTES: readonly string[] = [
   '/database',
   // P2-3 大模型连接台（功能对照表 #16，2026-12-27 签字迁移）
   '/llm',
+  // P3-1 助理列表与详情骨架（功能对照表 #2，2026-12-27 签字迁移）。
+  // Spring 前缀匹配（ConsoleRouteService.java:68 equals/startsWith 语义）使本条目覆盖
+  // /agent/123、/agent/new 深链；详情模式串 :agentId 只在 router.tsx 的嵌套子路由中，
+  // 不进本清单（Spring 不消费参数形态）。注意：本文件的注释不要用 ASCII 单引号——
+  // 生成器按引号提取路由串，会误收注释里的字符串字面量。
+  '/agent',
 ];

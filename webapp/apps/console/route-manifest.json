@@ -5,6 +5,7 @@
     "/console-spike/graph",
     "/console-spike/editor",
     "/database",
-    "/llm"
+    "/llm",
+    "/agent"
   ]
 }

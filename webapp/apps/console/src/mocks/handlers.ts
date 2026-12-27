@@ -18,7 +18,15 @@ import {
   llmUsagesFixture,
   TEST_CONN_FAIL_NAME,
 } from './llm-fixtures';
+import {
+  agentFixtures,
+  CURRENT_USER_NAME,
+  currentUserFixture,
+  modelAppListFixture,
+} from './agent-fixtures';
+import { AGENT_FORBIDDEN_ID } from '../features/agent/constants';
 import type { ChatModel } from '../features/llm/api';
+import type { Agent } from '../features/agent/api';
 
 const envelope = (data: unknown, code = 200, msg = 'success') => ({
   code,
@@ -154,4 +162,49 @@ export const llmHandlers = [
     }
     return HttpResponse.json(envelope(true));
   }),
+];
+
+/** 有状态副本:助理(p3-1;同 database/llm rows 模式)。 */
+const agentRows = agentFixtures.map((row) => ({ ...row })) as Agent[];
+
+/** 助理处理器(p3-1 §4):失败档=AGENT_FORBIDDEN_ID 的写路径 403(验兜底真实呈现)。 */
+export const agentHandlers = [
+  http.get('/api/chat/agent/getAgentList', () => HttpResponse.json(envelope(agentRows))),
+  http.get('/api/auth/user/getCurrentUser', () => HttpResponse.json(envelope(currentUserFixture))),
+  http.get('/api/chat/model/getModelAppList', () => HttpResponse.json(envelope(modelAppListFixture))),
+  http.post('/api/chat/agent', async ({ request }) => {
+    const body = (await request.json()) as Agent;
+    const nextId = Math.max(...agentRows.map((row) => row.id ?? 0), 0) + 1;
+    agentRows.push({
+      ...body,
+      id: nextId,
+      status: 1,
+      configVersion: 1,
+      createdBy: CURRENT_USER_NAME,
+    });
+    return HttpResponse.json(envelope({ ...body, id: nextId, status: 1, configVersion: 1 }));
+  }),
+  http.post('/api/chat/agent/updateNonVersionedFields', async ({ request }) => {
+    const body = (await request.json()) as Partial<Agent>;
+    if (body.id === AGENT_FORBIDDEN_ID) {
+      return HttpResponse.json(envelope(null, 403, '无操作权限(fixture 模拟)'));
+    }
+    const index = agentRows.findIndex((row) => row.id === body.id);
+    if (index >= 0) {
+      agentRows[index] = { ...agentRows[index], ...body };
+    }
+    return HttpResponse.json(envelope(true));
+  }),
+  http.delete('/api/chat/agent/:id', ({ params }) => {
+    const id = Number(params.id);
+    if (id === AGENT_FORBIDDEN_ID) {
+      return HttpResponse.json(envelope(null, 403, '无操作权限(fixture 模拟)'));
+    }
+    const index = agentRows.findIndex((row) => row.id === id);
+    if (index >= 0) {
+      agentRows.splice(index, 1);
+    }
+    return HttpResponse.json(envelope(true));
+  }),
+  http.post('/api/telemetry/events', () => HttpResponse.json(envelope(null))),
 ];
