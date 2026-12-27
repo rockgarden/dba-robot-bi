@@ -10,7 +10,7 @@
 | # | 旧路由 | 功能 | 旧组件（证据位置） | service 证据 | 计划归属 | 处置（待签） |
 |---|---|---|---|---|---|---|
 | 1 | `/chat`、`/chat/mobile`、`/chat/external` | Chat 问答（桌面/移动/外链三种入口，同一组件） | `./ChatPage`（routes.ts:9–31，`layout:false`，env=`chat`） | 经 chat-sdk 内部请求（另见 P6 调试字段矩阵） | P6 | 待定 |
-| 2 | `/agent` | 助理管理：列表、AgentForm（2094 行）、版本、工具、记忆 | `./Agent`（routes.ts:38–43） | `Agent/service.ts:4–190`（列表/保存/版本 5 接口/记忆 4 接口/工具类型） | P3 | 保留(P3 第一刀起迁移;任务包 slices/p3-1-agent-list.md,2026-12-27 签;四刀:P3-1 列表/详情骨架→P3-2 版本化→P3-3 工具/记忆/权限/预览→P3-4 插件;P3-1 已完工 2026-12-27;P3-2 问答配置流水线与整包版本化已完工 2026-12-27) |
+| 2 | `/agent` | 助理管理：列表、AgentForm（2094 行）、版本、工具、记忆 | `./Agent`（routes.ts:38–43） | `Agent/service.ts:4–190`（列表/保存/版本 5 接口/记忆 4 接口/工具类型） | P3 | 保留(P3 第一刀起迁移;任务包 slices/p3-1-agent-list.md,2026-12-27 签;四刀:P3-1 列表/详情骨架→P3-2 版本化→P3-3 工具/记忆/权限/预览→P3-4 插件;P3-1 已完工 2026-12-27;P3-2 问答配置流水线与整包版本化已完工 2026-12-27;P3-3 工具配置转正+记忆管理+权限管理+用户端预览已完工 2026-12-27) |
 | 3 | `/plugin` | 插件管理：列表、编辑 | `./ChatPlugin`（routes.ts:44–49） | `ChatPlugin/service.ts:4–30`（save/list/delete/modelList/dataSetSchema） | P3 | 待定 |
 | 4 | `/model` → `/model/domain` | 主题域目录 + 领域工作台 | `OverviewContainer.tsx` → `DomainManager.tsx`（routes.ts:57–92） | `SemanticModel/service.ts:6–30`（domain CRUD） | P4a | 待定 |
 | 4a | ↳ 页签 overview | 领域概览 | `components/DomainManagerTab.tsx:41` | — | P4a | 待定 |

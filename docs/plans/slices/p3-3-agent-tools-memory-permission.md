@@ -1,6 +1,6 @@
 # 切片任务包:P3-3 工具配置转正 + 记忆管理 + 权限管理 + 用户端预览(`/agent/:agentId` 工具/记忆/权限三页签 + Ⓛ预览 + Ⓚ摘要 + 纯逻辑第二批)
 
-- 状态:**已签字,开工**(2026-12-27 用户对话内「同意执行」——六签字点全过,同会话确认 `.mimosa/` 入 .gitignore 不清空;签字即锁定 §5/§6;实施注记见 §9)
+- 状态:**完工**(2026-12-27;六门禁 + e2e 19/19(三 spec 27/27)+ 真机只读验收全过;签字即锁定 §5/§6;实施注记见 §9)
 
 ## 0.b 开工前摸底结论(2026-12-27,源码定案)
 
@@ -91,6 +91,21 @@
 1. **P3-4 插件管理**:`/plugin` 列表(改发 `dataSet` 筛选)+行内编辑台;parity #3 处置列随签。
 2. 遗留挂账(后端评审):deleteAgent/deletePlugin 鉴权与级联、插件 authCheck、createVersion 期望版本校验、记忆接口 agent 级鉴权缺失(本刀摸底新发现,挂账不改)。
 
-## 9. 实施注记(完工后回填)
+## 9. 实施注记(2026-12-27 完工回填)
 
-(未开工)
+**验证结果**:六门禁全绿(typecheck app+e2e 双 tsconfig / eslint 全量+stylelint / vitest 183/183(22 文件,新增 tools-logic 13、constants 2、tools-tab 10、memory-tab 9、perm-tab+ⓁⓀ 8)/ build 双 target(`tsc -b` + vite + manifest 6 条)/ size-limit 全子项达标 / manifest 零漂移(路由未变,git 无 diff));Playwright e2e 全量 27/27(agent 19 条:回归用例 1/3/4/6/7 + p3-2 用例 4-10/12 + 本刀用例 13(工具页签渲染与 dirty 计数)/14(工具+qa 合并计数与 toolConfig 白名单序列化)/15(记忆分页筛选/行编辑恰可编键/ENABLED 锁定/批量删除两步/无版本条)/16(isOpen 联动/权限保存体恰六键/Ⓚ摘要卡切页签/dirty 离开守卫)/17(Ⓛ预览实时同步)/18(非 admin 三页签只读降级))+ database/llm 回归 8;dev server 8794 由 webServer 自动起)。
+
+**预算实测(签字点 6,总账 270KB 未动)**:首屏合计 269.25/270 KB、entry 9.4/11 KB、助理详情 chunk(懒加载,含工具/记忆/权限三页签)20.24/30 KB。detail 兜底预案(记忆表格拆独立懒 chunk)未触发。
+
+**实施 delta 与发现**:
+
+1. **i18n 懒注册机制(本刀新基建)**:p3-3 域 ~92 条 key 曾把首屏合计顶到 270.62 KB(超总账 617 B;entry 子项 10.77/11 未超、合计先爆)。处置:新建 `src/shared/i18n/zh-CN-agent.ts` 懒注册字典——`index.ts` 增 `registerMessages()` + `t()` 二段查找(全未命中回退 key 本身,懒注册缺失会在断言文案的测试中显形);`MessageKey` 类型侧合并 `keyof typeof zhCNAgent`(zh-CN.ts 仅 `import type`,运行时零字节);四个 p3-3 组件模块顶层 `registerMessages(zhCNAgent)`,详情页经 import 传递注册,e2e 与真机均验证生产 chunk 渲染正常。教训:**子项预算全绿不代表总账绿,合计断言必须在场**。
+2. **真数据丢失路径修复(摸底发现,签字点 2 前置)**:`buildNonVersionedPayload` 原把 toolConfig 重写为 `{simpleMode,debugMode}`,P3-1 起潜伏——基本信息保存会静默丢整份 tools。修复:raw tools 原样透传(`parseToolConfig().tools`,连未知历史类型都不动);白名单归整只在工具页签版本管道(`serializeTools`,根恰 `{tools}`、剥 simpleMode/debugMode——`visualConfig` 才是显示旗标载体,后端优先读)与新建体(`buildCreateAgentPayload` 第 4 参)施加。基本信息与工具页签双消费者共存。
+3. **`toolsEqual` 基线侧语义**:详情页持有已解析基线(数组对数组),避免「基线白名单剥离未知类型→假 dirty」;dataSetIds/plugins 集合语义(排序去重)、exampleQuestions 保序(展示顺序有意义)、名称 trim、工具重排不误报。
+4. **e2e 三个 strict 撞名/定位坑(同 p3-2 §9-6 一族)**:①记忆编辑模态头部 ✕ 的 aria-label 与 footer 按钮都叫「取消」→ `button.s2-btn-secondary` 样式定位;②「未保存」徽标头部 banner 与页签内各一个 → 限定 `agent-permission-tab` testid;③PENDING 筛选后 `编辑` nth(0) 不再是 ENABLED 行 → 锁定断言先于筛选做、筛选后断言计数再复原。另:getByLabelText 是 testing-library API,Playwright 用 getByLabel。
+5. **installAgentRoutes 扩容**:补 9 端点(工具三源 getToolTypes/getDomainDataSetTree/plugin/query + 记忆四接口有状态副本与 MSW 同语义 + getUserList/getOrganizationTree);getToolTypes 路径命中 `'**/api/chat/agent/*'` fallback 路由,必须注册在后(LIFO)才接管。用例 5(p3-2)断言随 fixture 演进加 `toolConfig` 键(未 dirty 只读透传)。
+6. **权限页签 = 旧版缺陷修正落地(签字点 4)**:旧版 onValuesChange 即改即存(误触即写库),新版显式「保存权限」+ dirty 徽标 + 离开守卫;保存体恰六键 `{id,admins,adminOrgs,viewers,viewOrgs,isOpen}`(updateAgentNonVersionedFields patch,null 跳过→空数组显式传)。
+
+**真机验收记录(2026-12-27,9080)**:停 P3-2 后端 → dist 部署 `dist-run/.../conf/webapp-next`(classpath 首位覆盖,同 P2-3/P3-1/P3-2)→ 重启起服 ~60s;Playwright(HeadlessChrome)直连(临时脚本在仓库外 temp,不入库),全程 `page.on('request')` 网络审计。legacy 登录 AES-ECB 链路(admin,种子密码 123456,data-h2.sql:2)。**深链前缀定案:`/webapp/agent/1` 分流新控制台;`/supersonic/webapp/*` 走旧版 umi**(与 p3-2 记录一致,本刀再证)。工具页签(agent 1 超音数分析助手):真实 toolConfig 解析 1 卡(Text2SQL数据集/绑定「超音数数据集」/名称空→未命名回退/示例 0 条)+ 版本条 v1 + 编辑台空态 + 类型 chips + 新增按钮(admin);记忆页签:真实空态(第 1/1 页,共 0 条;四筛选+分页器+批量按钮 0 选中置灰);权限页签:真实 admins/viewers 勾选回填(admins=tom、viewers=jack/alice)+ 真实人员五人(admin/jack/tom/lucy/alice)+ 真实组织树 SuperSonic→Hr/Sales/Marketing + isOpen 关→使用者区块可见联动 + 未 dirty 保存置灰;ⓁⓀ 卡渲染;懒注册 i18n 生产 chunk 全部可见。**零触碰**:除 login/telemetry 与只读查询 POST(`plugin/query`、`memory/pageMemories`——后端查询契约即 POST,与旧版同构)外零非 GET 请求,零写端点,种子零变更。验收断言 23/24(唯一 FAIL 为审计脚本白名单未列只读查询 POST,人工复核为预期,非产品缺陷)。
+
+**遗留挂账(不变,§8-3)**:记忆接口 agent 级鉴权缺失(§0.b-4,UI 只读降级兜底);deleteAgent/deletePlugin 鉴权与级联、插件 authCheck、createVersion 期望版本校验(本刀未涉及)。
