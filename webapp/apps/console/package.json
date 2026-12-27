@@ -248,6 +248,12 @@
       "path": "dist/assets/chat-debug-*.js",
       "gzip": true,
       "limit": "30 KB"
+    },
+    {
+      "name": "Copilot 悬浮球壳懒块（懒加载,P6-4,悬浮球+弹窗壳,Chat 共享 chat-ui 块）",
+      "path": "dist/assets/chat-copilot-*.js",
+      "gzip": true,
+      "limit": "8 KB"
     }
   ],
   "dependencies": {

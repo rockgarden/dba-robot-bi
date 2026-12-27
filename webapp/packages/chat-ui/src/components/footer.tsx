@@ -221,8 +221,8 @@ export function Footer({
             历史对话
           </button>
         )}
-        {/* 移动端「智能助理」抽屉（MobileAgents）随 P6-4 收口补 */}
-        {!isMobile && (
+        {/* legacy 语义:多助理(agentList.length>1)才显示,桌面开合侧栏/移动端开底部抽屉 */}
+        {agentList.length > 1 && (
           <button type="button" className="cu-tool" data-testid="chat-agents-toggle" onClick={onOpenAgents}>
             智能助理
           </button>

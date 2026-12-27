@@ -15,6 +15,7 @@ import 'dayjs/locale/zh-cn';
 import './chat.css';
 import { MessageContainer } from './components/message-container';
 import { Footer } from './components/footer';
+import MobileAgents from './components/mobile-agents';
 import { Conversation, type ConversationHandle } from './components/conversation';
 import { AgentList } from './components/agent-list';
 import { queryAgentList, getHistoryMsg } from './service';
@@ -92,6 +93,8 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
   const [historyVisible, setHistoryVisible] = useState(!MOBILE);
   const [agentList, setAgentList] = useState<AgentType[]>([]);
   const [agentListLoading, setAgentListLoading] = useState(false);
+  // 移动端「智能助理」底部抽屉（legacy Chat mobileAgentsVisible 同源；P6-4 收口补）
+  const [mobileAgentsVisible, setMobileAgentsVisible] = useState(false);
   const [currentAgent, setCurrentAgent] = useState<AgentType>();
   const [agentListShown, setAgentListShown] = useState(true);
   const [isSimpleMode, setIsSimpleMode] = useState(false);
@@ -414,7 +417,9 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                     onSendMsg={sendMsg}
                     onAddConversation={onAddConversation}
                     onSelectAgent={onSelectAgent}
-                    onOpenAgents={() => setAgentListShown((prev) => !prev)}
+                    onOpenAgents={() =>
+                      MOBILE ? setMobileAgentsVisible(true) : setAgentListShown((prev) => !prev)
+                    }
                     inputRef={footerInputRef}
                   />
                 )}
@@ -431,7 +436,13 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
           onCloseConversation={() => setHistoryVisible(false)}
         />
       </div>
-      {/* MobileAgents 移动端助理抽屉属 P6-4 收口 */}
+      <MobileAgents
+        open={mobileAgentsVisible}
+        agentList={agentList}
+        currentAgent={currentAgent}
+        onSelectAgent={onSelectAgent}
+        onClose={() => setMobileAgentsVisible(false)}
+      />
     </div>
   );
 });

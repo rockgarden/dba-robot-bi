@@ -49,6 +49,12 @@ export default defineConfig(({ command }) => ({
           if (id.includes('packages/chat-ui/src/components/debug-panel')) {
             return 'chat-debug';
           }
+          // P6-4:Copilot 悬浮球壳独立懒块(AppShell 动态 import exports 子路径
+          // "@supersonic/chat-ui/copilot")——壳代码不挤 chat-ui 主懒块;其内部静态引
+          // Chat 共享 chat-ui chunk。
+          if (id.includes('packages/chat-ui/src/copilot')) {
+            return 'chat-copilot';
+          }
           if (
             id.includes('packages/chat-ui/src')
             || /node_modules\/(.pnpm\/)?(axios|dayjs)@/.test(id)

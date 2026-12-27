@@ -5,7 +5,8 @@
   "type": "module",
   "//": "P6 任务包（slices/p6-recon-slicing.md 签字点 2A）：内部源码直引包——无构建产物，消费方（apps/console）经 vite/vitest/tsc bundler 解析直接吃 src。请求层自有薄 axios（不依赖 chat-sdk）；ui 零 antd（App.useApp 也不动用）：首屏 271KB 门禁零余量，antd 新组件面会顶爆 vendor-antd——所有控件手写 cu-* CSS（var(--s2-color-*) token）。硬编码 zh-CN（签字点 3A），不走 console i18n 懒注册。",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./copilot": "./src/copilot.tsx"
   },
   "dependencies": {
     "axios": "1.7.9",

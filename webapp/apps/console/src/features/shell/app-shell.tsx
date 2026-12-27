@@ -2,11 +2,11 @@
 // sticky 52px=logo+主导航七项+主题切换+账户菜单)。平台层独占,样式 s2-shell-* 不入业务 feature。
 // legacy 真源=Umi layout+AvatarDropdown.tsx(五项菜单,superAdmin 才有用户管理)。
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { getCurrentUser } from '../agent/api';
 import { reportAction } from '../telemetry/telemetry';
-import { TOKEN_KEY, redirectToLogin } from '../../app/auth';
+import { TOKEN_KEY, getToken, redirectToLogin } from '../../app/auth';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNShellAccount } from '../../shared/i18n/zh-CN-shell-account';
 import { useTheme } from '../../app/theme';
@@ -16,6 +16,10 @@ import { MyDataModal } from './my-data-modal';
 import { UserManagementModal } from './user-management-modal';
 import { SHELL_NAV_ITEMS, activeNavKey } from './shell-logic';
 
+// P6-4：Copilot 悬浮球挂壳（legacy 全布局常驻语义；exports 子路径动态 import 独立懒块
+// chat-copilot，内部 Chat 共享 chat-ui chunk——不进首屏 size 门禁）。
+const Copilot = lazy(() => import('@supersonic/chat-ui/copilot'));
+
 registerMessages(zhCNShellAccount);
 
 type MenuKey = 'userManagement' | 'myData' | 'accessToken' | 'changePassword' | 'logout';
@@ -23,6 +27,7 @@ type MenuKey = 'userManagement' | 'myData' | 'accessToken' | 'changePassword' | 
 /** 壳布局:顶栏全局常驻,业务页经 Outlet 挂载;401/404 呈现页与根重定向由 router 配置。 */
 export default function AppShell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<MenuKey | null>(null);
@@ -199,6 +204,13 @@ export default function AppShell() {
       {activeModal === 'myData' && <MyDataModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'accessToken' && <AccessTokensModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'changePassword' && <ChangePasswordModal onClose={() => setActiveModal(null)} />}
+      <Suspense fallback={null}>
+        <Copilot
+          token={getToken() ?? ''}
+          isDeveloper={Boolean(user?.superAdmin)}
+          onOpenChatPage={(agentId) => navigate(agentId ? `/chat?agentId=${agentId}` : '/chat')}
+        />
+      </Suspense>
     </div>
   );
 }

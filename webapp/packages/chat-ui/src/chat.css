@@ -1767,3 +1767,261 @@
   gap: 6px;
   padding: 4px 8px 0;
 }
+
+/* ===== P6-4 Copilot 浮窗（cu-copilot-*）===== */
+.cu-copilot-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 28px;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--s2-color-primary);
+  color: var(--s2-color-bg-container);
+  font-size: 22px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+}
+
+.cu-copilot-fab:hover {
+  filter: brightness(1.08);
+}
+
+.cu-copilot-fab-min .cu-copilot-fab-icon {
+  opacity: 0.35;
+}
+
+.cu-copilot-fab-minimize {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 22%);
+}
+
+.cu-copilot-fab:hover .cu-copilot-fab-minimize {
+  display: flex;
+}
+
+.cu-copilot-content {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+}
+
+.cu-copilot-mask {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 38%);
+}
+
+.cu-copilot-popover {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-width: calc(100vw - 48px);
+  overflow: hidden;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 26%);
+  background: var(--s2-color-bg-container);
+}
+
+.cu-copilot-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--s2-color-border);
+}
+
+.cu-copilot-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--s2-color-primary);
+  color: var(--s2-color-bg-container);
+  font-size: 12px;
+}
+
+.cu-copilot-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cu-copilot-ai-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  color: var(--s2-color-primary);
+  font-size: 10px;
+  line-height: 16px;
+  background: color-mix(in srgb, var(--s2-color-primary) 12%, var(--s2-color-bg-container));
+}
+
+.cu-copilot-esc-hint {
+  margin-left: auto;
+  color: var(--s2-color-text-secondary);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.cu-copilot-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cu-copilot-action:hover {
+  background: color-mix(in srgb, var(--s2-color-text-secondary) 10%, var(--s2-color-bg-container));
+  color: var(--s2-color-text-primary);
+}
+
+.cu-copilot-chat {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.cu-copilot-chat > div {
+  min-height: 0;
+  width: 100%;
+}
+
+/* ===== P6-4 移动端「智能助理」底部抽屉（cu-mob-agents-*）===== */
+.cu-mob-agents {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+}
+
+.cu-mob-agents-mask {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 38%);
+}
+
+.cu-mob-agents-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: 85%;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  background: var(--s2-color-bg-container);
+}
+
+.cu-mob-agents-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--s2-color-border);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cu-mob-agents-close {
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: var(--s2-color-text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cu-mob-agents-list {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.cu-mob-agents-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 6px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 10px;
+  background: var(--s2-color-bg-container);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cu-mob-agents-item-active {
+  border-color: var(--s2-color-primary);
+  background: color-mix(in srgb, var(--s2-color-primary) 8%, var(--s2-color-bg-container));
+}
+
+.cu-mob-agents-avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--s2-color-primary) 12%, var(--s2-color-bg-container));
+  font-size: 16px;
+}
+
+.cu-mob-agents-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cu-mob-agents-name {
+  overflow: hidden;
+  color: var(--s2-color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cu-mob-agents-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
