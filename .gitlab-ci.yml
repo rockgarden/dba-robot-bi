@@ -1,0 +1,55 @@
+# GitLab CI(egitlab 实例;实例 runner #2 在线,标签 anolis/safe/test,项目已启用实例 Runners)。
+# 背景:.github/workflows/*.yml 是 GitHub Actions 格式,GitLab CE 不执行(2026-12-27 实测:
+# 推送曾零流水线,项目流水线历史仅 1 条 11 个月前 Auto DevOps 失败记录)。P1-4 契约漂移
+# 门禁先行移植;console 六门禁 job 待 runner 工具链探明(见 env-probe 输出)后补充。
+stages:
+  - probe
+  - verify
+
+# 首跑环境探测:确认 executor 类型与工具链版本,决定后续 job 是否需要 image:
+env-probe:
+  stage: probe
+  tags:
+    - anolis
+    - safe
+    - test
+  script:
+    - echo "=== executor/env probe ==="
+    - uname -a
+    - java -version 2>&1 | head -2
+    - mvn -version 2>&1 | head -3
+    - node --version 2>&1 || echo "node: MISSING"
+    - git --version
+    - curl --version 2>&1 | head -1
+
+# 契约漂移门禁(springdoc-pipeline.md §3):起 standalone 抓 /v3/api-docs,
+# 与入库 openapi.json 经 scripts/check-contract-drift.mjs 键排序归一化比对;
+# 后端接口变更未同步契约产物时失败。
+contract-drift:
+  stage: verify
+  tags:
+    - anolis
+    - safe
+    - test
+  variables:
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B -pl launchers/standalone -am package -DskipTests
+    - cd launchers/standalone/target
+    - mkdir -p dist-run
+    - tar -xzf launchers-standalone-1.0.0-SNAPSHOT-bin.tar.gz -C dist-run
+    - DIST="$PWD/dist-run/launchers-standalone-1.0.0-SNAPSHOT"
+    - mkdir -p "$DIST/logs"
+    - cd "$DIST"
+    - nohup java -Dfile.encoding=UTF-8 -Xmx1024m -cp "conf:$CI_PROJECT_DIR/launchers/common/target/classes:$CI_PROJECT_DIR/launchers/standalone/target/classes:lib/*" com.tencent.supersonic.StandaloneLauncher > logs/boot.log 2>&1 &
+    - code=000
+    - for i in $(seq 1 90); do sleep 5; code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:9080/v3/api-docs || true); if [ "$code" = "200" ]; then break; fi; done
+    - if [ "$code" != "200" ]; then echo "::error::standalone 未在 450s 内就绪(HTTP $code)"; tail -100 logs/boot.log; exit 1; fi
+    - curl -s http://127.0.0.1:9080/v3/api-docs -o /tmp/openapi-fetched.json
+    - node webapp/apps/console/scripts/check-contract-drift.mjs /tmp/openapi-fetched.json webapp/apps/console/openapi/openapi.json
