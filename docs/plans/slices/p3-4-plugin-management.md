@@ -1,6 +1,6 @@
 # 切片任务包:P3-4 插件管理(`/plugin` 列表 + 行内编辑台,功能对照表 #3;P3 最后一刀)
 
-- 状态:**已签开工**(2026-12-27 用户对话内「确认」,六签字点全过锁定 §1/§5/§6;§9 实施注记完工回填)
+- 状态:**完工**(2026-12-27;六门禁 + e2e plugin 7/7(四 spec 34/34)+ 真机只读验收 18/18;签字即锁定 §1/§5/§6;实施注记见 §9)
 
 ## 0.b 开工前摸底结论(2026-12-27,源码定案)
 
@@ -80,6 +80,20 @@
 
 P3 四刀至此全部完工(P3-1 列表/P3-2 版本化/P3-3 工具记忆权限预览/P3-4 插件);`/agent`+`/plugin` 之外剩 P4a/P4b(语义建模)/P5(指标/登录/系统设置)/P6(Chat)。后端挂账移交:插件 authCheck 空壳、DELETE 鉴权与 toolConfig 悬空级联、dataSet like 粗糙匹配——均记 parity/挂账,不在前端切片修。
 
-## 9. 实施注记(完工回填)
+## 9. 实施注记(2026-12-27 完工回填)
 
-(待实施后回填)
+**验证结果**:六门禁全绿(typecheck app+e2e / eslint / stylelint / vitest **195=183+12**(新增 plugin-logic 12)/ build+manifest 漂移零(**7 条已迁移路由**)/ size-limit 首屏合计 **269.33/270**、**插件 chunk 6.1/16KB**);e2e **plugin.spec 7/7 + 回归四 spec 34/34**;真机只读验收 **18/18 PASS**。
+
+**实施 delta(与初稿差异与坑)**:
+
+1. **任务包 §2 勘误**:getDataSetSchema 直接返回 `DataSetSchema{dimensions}`(ChatConfigController.java:75-78),非 ItemResp 包装——旧版读 `data.dimensions` 本就正确,实施按源码,fixture 同构。
+2. **e2e 用例 6→7**:空态拆「列表空态/筛选无结果」两条;组件以 filterActive 区分「暂无插件」与「无匹配插件」两种空态文案。
+3. **真机预期修正(摸底漏项)**:H2 种子非零插件——`S2VisitsDemo.addPlugin()` 启动时**程序化**种 1 条演示插件(data-h2.sql 确无插件 INSERT,演示数据走代码路径);验收改断言「共 1 个插件 + 默认绑定透出」,名称不进断言。
+4. **e2e 三坑**:①占位符 div 忘挂 `plugin-editor` testid——保存完成、占位符已渲染但断言指向不存在元素(首跑 3 挂主因,快照末行见占位符即应意识到是定位器问题);②`[data-testid^="plugin-row-"]` 前缀选择器误中 name 单元格 testid(真机 17/18 主因,限定 `tr` 修复);③Playwright glob `**/api/chat/plugin/*` **不匹配无尾段的 POST /api/chat/plugin**,create/update 须独立精确路由,通配 DELETE 先注册保持 LIFO 最低优先级。
+5. **保存后回选择态**:草稿清空、列表刷新为准确来源(与 mockup「保存后保持选中」微差,避免旧草稿漂移);切行丢弃语义(签字点 4)不变。
+6. **agent api 接线**:getPluginList 增可选 filter 参,agent-detail-page 显式 `() => getPluginList()` 防 QueryFunctionContext 误入筛选体;PluginOption/getPluginList 自 plugin 域 re-export,工具页签 import 路径零变更。
+7. **i18n 懒注册第二刀**(zh-CN-plugin.ts,~50 key):新 key 零首屏增量(总账 269.25→269.33,+0.08 为 router 懒 import 行),270 红线未动——P3-3 机制复用顺畅。
+
+**真机验收记录**(9080 standalone,P3-4 dist + 重启,logs-p34-boot.log):深链 `/webapp/plugin` Spring 分流新控制台;列表真实渲染 S2VisitsDemo 演示插件(dataSetList=[-1]→「默认」标签);编辑台新建态只渲染不保存;回归 `/webapp/agent/1` 工具页签在场;网络审计非 GET 仅 login/telemetry/**plugin query(只读语义查询 POST)**;零写端点、种子零接触。
+
+**遗留挂账**(均 §8 后端侧,不阻塞):插件 query authCheck 空壳(PluginServiceImpl:174)、DELETE 无鉴权且不级联 agent toolConfig 悬空引用、dataSet like 逗号串粗糙匹配。**P3 四刀至此全部完工**;console-gates CI 首跑仍待用户推送。
