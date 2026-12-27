@@ -177,3 +177,25 @@ mockup 将 Chat 建模为「Copilot Dialog Modal（方案 B 改版设计·全响
 **签字点 2 偏差呈报（保守子集）**：签字允许 chat-ui 用 antd 6，实际实现为**零 antd 组件**（全手写 cu-* + 复用 --s2-color-* token），低于授权上限合规；P6-2 渲染器全家（MarkDown/表格/echarts 卡）如需复杂组件可回到授权内使用。
 
 **后端挂账（沿签字点 5，随本刀入账）**：SwitchEntity 灰置待后端补 switchQuery；recommend 三端点与 conf/modelList/dataSet、chatQuery 前端不迁。
+
+---
+
+## §10 实施注记（P6-2 完工，2026-12-28）
+
+**门禁**：typecheck / lint 0 err / vitest 422（+8 format）/ build 无循环警告 / size / e2e 137（127+10 p6-chat-render）六绿。size：首屏 **270.52 ≤ 272**；chat-echarts **176.74 ≤ 180**、chat-markdown 47.5 ≤ 50、chat-ui 34.69 ≤ 40、vendor-antd 147.48 ≤ 155。
+
+**echarts 体积勘误（本刀最大偏差）**：签字预估 50KB 严重失真——按需 core+Bar/Line/Pie+Grid/Tooltip/Legend+Canvas 实测 **176.74KB gzip**（echarts 166 模块+zrender 79+tslib 1，sourcemap sources 对账实锤构成干净、无重复拷贝）。原 vite.config 注释「P6-2 echarts 另归 graph-canvas」勘误：graph-canvas 现有 444.6/460 限额放不下 177KB，echarts+zrender 独立归 `chat-echarts` 组；size-limit 两新条目按实测定限 180/50（注释留痕「实测实锤构成后定限」）。
+
+**循环 chunk 勘误**：首版 build 报 chat-ui→chat-markdown→chat-ui 循环——msg-markdown-lazy 静态引包内 Spinner（chat-ui 块）+主块动态 import 懒块成回边。修法=懒容器 Suspense fallback **内联文字占位**（不引包内共享组件）。manualChunks 顺序：chat-echarts（msg-charts-bundle+echarts|zrender@）与 chat-markdown（msg-markdown）规则须**先于 chat-ui 通配**，否则源文件被通配先吞。
+
+**chat-logic 勘误链**：①`hasDataResponse` 补 `|| data.textResult`——legacy 文本态消息 queryColumns 为空时仅靠 textResult 承载正文，缺之则误入 SEARCH_EXCEPTION_TIP 且不渲染（P6-1 e2e 空 SUCCESS 分支 fixture 不受影响）；②TEXT/MARKDOWN 内容形态在 dataSource 为空时仍须渲染——空态「暂无数据」分支豁免此两形态；③message-container isLastMessage 在 P6-1 已存在，重复注入报 TS17001。
+
+**isSimpleMode 两处断链**：chat-item destructure 漏收 + ExecuteItem 调用点漏传，简单模式 MARKDOWN 不渲染——逐层补齐（destructure→props→调用点三段链完整才可达）。
+
+**legacy 语义三实锤（断言修预期，实现原为正确）**：①指标卡 ≥10000 走 getFormattedValue 缩写（1234567.89→**123.5万**，非千分位）；②toFixed 去尾零（12.30%→**12.3%**）；③getChartLightenColor 提亮 +80 **不夹取 255**（68+80+80=335，rgba 串非法但浏览器解析时截断）——单测 8 例对照实锤后固化。
+
+**rehype-highlight 不迁偏差（parity 表留痕）**：legacy MarkDown 组件仅 26 行且无代码高亮，mockup 高亮为规划态；react-markdown9+remark-gfm4 已顶 chat-markdown 47.5KB，highlight.js 体积会破 50 限额，不迁。
+
+**e2e 勘误**：①page.route **LIFO**（后注册先命中）——通用 fulfill 先挂、用例专属捕获 handler 必须后挂，趋势周切换 queryData 捕获首轮全空即此坑（P4b-2 同款再现）；②th 元素 ARIA 角色=**columnheader**（非 cell）；③MISMATCH 撞名——主渲染同为表格，断言限定 `chat-execute-mismatch` 内收窄；④p6-chat-render 独立 describe 的 CONVERSATION fixture 必须在场，否则空会话列表页面无 chat-input 态全挂。
+
+**真机只读验收 8/8 ALL_PASS**（standalone H2 9080，P6-1 配方复用）：登录/chat 根挂载/助理激活/会话侧栏/历史条渲染/渲染器触点盘点/零 JS 错误/写端点白名单外=0。**种子 s2_chat 未随 H2 灌入定性**（后端行为非前端缺陷）：getAll 实测仅含本次验收固有新建空会话（H2 启动 SQL 未含 chat 种子+agentId 列过滤），历史渲染断言降级记录项——渲染面由 e2e 10 例（复刻 legacy 真实响应结构 fixture）覆盖。写端点审计沿用 P6-1 定性（login+telemetry+固有 save/pageQueryInfo），未发真提问（签字点 6）✓。
