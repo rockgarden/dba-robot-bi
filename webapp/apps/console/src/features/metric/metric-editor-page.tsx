@@ -82,6 +82,20 @@ export function MetricEditorPage() {
   const [baseRow, setBaseRow] = useState<MetricRow | null>(null);
   const [baseSnapshot, setBaseSnapshot] = useState('');
 
+  // 别名深链兜底(P5-1 /model/metric/edit/:metricId、/metric/detail/edit/:metricId 无 domainId/
+  // modelId 段):getMetric 详情行自带 domainId/modelId,legacy Edit.tsx:86-87 metircData?.modelId
+  // || modelId 语义——params 缺失时以基线行归位。
+  const effectiveModelId =
+    validModelId ??
+    (baseRow?.modelId != null && Number.isFinite(Number(baseRow.modelId))
+      ? Number(baseRow.modelId)
+      : undefined);
+  const effectiveDomainId =
+    validDomainId ??
+    (baseRow?.domainId != null && Number.isFinite(Number(baseRow.domainId))
+      ? Number(baseRow.domainId)
+      : undefined);
+
   useEffect(() => {
     if (mode === 'create') {
       const fresh = emptyDraft();
@@ -111,9 +125,9 @@ export function MetricEditorPage() {
 
   // ---- 清单源(modelDetail 复用 model 域缓存;measures 后端返回但 model api 类型未列,Record 兜底)----
   const modelQuery = useQuery({
-    queryKey: ['model', 'detail', validModelId],
-    queryFn: () => getModel(validModelId as number),
-    enabled: validModelId != null,
+    queryKey: ['model', 'detail', effectiveModelId],
+    queryFn: () => getModel(effectiveModelId as number),
+    enabled: effectiveModelId != null,
   });
   const modelDetail = modelQuery.data?.modelDetail;
   const measureList = useMemo(
@@ -131,9 +145,9 @@ export function MetricEditorPage() {
     [modelDetail],
   );
   const deriveMetricsQuery = useQuery({
-    queryKey: ['metric', 'createNewList', validModelId],
-    queryFn: () => getMetricsToCreateNewMetric(validModelId as number),
-    enabled: validModelId != null,
+    queryKey: ['metric', 'createNewList', effectiveModelId],
+    queryFn: () => getMetricsToCreateNewMetric(effectiveModelId as number),
+    enabled: effectiveModelId != null,
   });
   const deriveMetricList = useMemo(
     () => (deriveMetricsQuery.data ?? []) as MetricDefineParamsItem[],
@@ -141,9 +155,9 @@ export function MetricEditorPage() {
   );
   // 下钻维度源(复用 domain 域 queryDimensionList)
   const dimensionQuery = useQuery({
-    queryKey: ['dimension', 'list', validModelId],
-    queryFn: () => queryDimensionList(validModelId as number),
-    enabled: validModelId != null,
+    queryKey: ['dimension', 'list', effectiveModelId],
+    queryFn: () => queryDimensionList(effectiveModelId as number),
+    enabled: effectiveModelId != null,
   });
   const dimensionOptions = dimensionQuery.data?.list ?? [];
 
@@ -151,7 +165,7 @@ export function MetricEditorPage() {
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
   const [activeSection, setActiveSection] = useState<'basic' | 'expr'>('basic');
   const backToList = () =>
-    navigate(`/model/model/${validDomainId ?? ''}/${validModelId ?? ''}?tab=metric`);
+    navigate(`/model/model/${effectiveDomainId ?? ''}/${effectiveModelId ?? ''}?tab=metric`);
   const guarded = (next: () => void) => {
     if (dirty) {
       setPendingNav(() => next);
@@ -165,7 +179,7 @@ export function MetricEditorPage() {
   const [errors, setErrors] = useState<EditorErrors>(null);
 
   const doSave = async () => {
-    if (!draft || submitting || validModelId == null) {
+    if (!draft || submitting || effectiveModelId == null) {
       return;
     }
     const invalid = validateMetricDraft(draft);
@@ -179,7 +193,7 @@ export function MetricEditorPage() {
       const body = buildMetricSaveBody({
         draft,
         baseRow: mode === 'edit' ? baseRow : null,
-        modelId: validModelId,
+        modelId: effectiveModelId,
         metricId,
       });
       if (mode === 'edit') {
@@ -238,7 +252,7 @@ export function MetricEditorPage() {
     try {
       // 新建态 baseRow 为 null,buildMetricDescBody 内基线 spread 走空对象(legacy metricItem 空同形态)
       const desc = await mockMetricDescription(
-        buildMetricDescBody({ draft, baseRow: baseRow || ({} as MetricRow), modelId: validModelId as number }),
+        buildMetricDescBody({ draft, baseRow: baseRow || ({} as MetricRow), modelId: effectiveModelId as number }),
       );
       if (typeof desc === 'string' && desc.trim()) {
         setDraft({ ...draft, description: desc });
@@ -386,7 +400,7 @@ export function MetricEditorPage() {
       </div>
     );
   }
-  if (!draft || validDomainId == null || validModelId == null) {
+  if (!draft || effectiveModelId == null) {
     return (
       <div className="s2-db-page" data-testid="metric-editor-page">
         <p className="s2-empty">{t('metric.load.error')}</p>

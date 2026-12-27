@@ -238,3 +238,155 @@ export function getDrillDownDimension(metricId: number): Promise<DrillDownDimens
     `/api/semantic/metric/getDrillDownDimension?metricId=${encodeURIComponent(metricId)}`,
   );
 }
+
+// ---------------------------------------------------------------------------
+// P5-1 指标市场 + 指标探索(legacy Metric/Market.tsx + Detail.tsx/MetricTrendSection)
+// ---------------------------------------------------------------------------
+
+/** 市场查询体(legacy Market.tsx:服务端分页+筛选;isPublish:1 恒在=市场只看已发布)。 */
+export type MetricMarketQuery = {
+  current: number;
+  pageSize: number;
+  key?: string;
+  sensitiveLevel?: number;
+  domainIds?: number[];
+  /** onlyShowMe 映射:createdBy=当前用户名(legacy Market.tsx queryMetricList)。 */
+  createdBy?: string;
+  /** 我收藏的筛选载体(后端生效性真机核验项,任务包 §0.A.7)。 */
+  hasCollect?: boolean;
+  isPublish: number;
+};
+
+/** 市场列表(POST /metric/queryMetric;与 queryMetricPage 同端点不同收窄参数族)。 */
+export function queryMetricMarket(body: MetricMarketQuery): Promise<MetricPageResp> {
+  return request<MetricPageResp>('/api/semantic/metric/queryMetric', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 分类清单(GET /metric/getMetricClassifications;批量分类模态候选项)。 */
+export function getMetricClassifications(): Promise<string[]> {
+  return request<string[]>('/api/semantic/metric/getMetricClassifications');
+}
+
+/** 批量分类(POST /metric/batchUpdateClassifications {ids,classifications};legacy MetricAddClass)。 */
+export function batchUpdateClassifications(ids: number[], classifications: string[]): Promise<boolean> {
+  return request<boolean>('/api/semantic/metric/batchUpdateClassifications', {
+    method: 'POST',
+    body: JSON.stringify({ ids, classifications }),
+  });
+}
+
+/**
+ * 收藏/取消收藏(legacy indicatorStarState:state=true 走 create、false 走 delete,
+ * 两端点均 POST {collectId,type};type 恒 'metric',契约 StarType)。
+ */
+export function setIndicatorStar(id: number, type: string, state: boolean): Promise<boolean> {
+  return request<boolean>(
+    `/api/semantic/collect/${state ? 'createCollectionIndicators' : 'deleteCollectionIndicators'}`,
+    { method: 'POST', body: JSON.stringify({ collectId: id, type }) },
+  );
+}
+
+/** 结构化筛选条件(legacy TrendFilter 产物 {bizName,value,operator};operator ∈ =/IN/LIKE)。 */
+export type StructFilter = {
+  bizName: string;
+  value: string | string[];
+  operator: string;
+} & Record<string, unknown>;
+
+/** 探索查询体(legacy service.ts queryStruct 逐键等价;text:'null' 为 legacy 保留键)。 */
+export type MetricStructQuery = {
+  domainId: number;
+  metricIds: number[];
+  dimensionIds: number[];
+  filters: StructFilter[];
+  orders: { column: string; direction: string }[];
+  params: unknown[];
+  dateInfo: {
+    dateMode: 'BETWEEN';
+    startDate: string;
+    endDate: string;
+    dateList: unknown[];
+    unit: number;
+    groupByDate: boolean;
+    period: string;
+    text: string;
+  };
+  limit: number;
+  nativeQuery: boolean;
+  isTransform: boolean;
+} & Record<string, unknown>;
+
+/** 结果列(legacy ISemantic.IMetricTrendColumn:nameEn 行键、dataFormat 决定百分比渲染)。 */
+export type StructColumn = {
+  name?: string;
+  nameEn?: string;
+  type?: string;
+  /** 真机(H2)展示类型判别:日期列 showType='DATE' 而 type='CHARACTER VARYING'(勘误 §10)。 */
+  showType?: string;
+  bizName?: string;
+  unit?: string;
+  dataFormatType?: string;
+  dataFormat?: DataFormat;
+} & Record<string, unknown>;
+
+/** 探索响应(legacy {resultList,columns,queryAuthorization};queryAuthorization.message=权限提示)。 */
+export type MetricStructResp = {
+  resultList?: Record<string, unknown>[];
+  columns?: StructColumn[];
+  queryAuthorization?: { message?: string } & Record<string, unknown>;
+} & Record<string, unknown>;
+
+/** 探索查询(POST /api/semantic/query/metric;limit 2000 服务端截断,§4.1 服务端承载)。 */
+export function queryMetricStruct(body: MetricStructQuery): Promise<MetricStructResp> {
+  return request<MetricStructResp>('/api/semantic/query/metric', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 探索下载(POST /query/download/metric,blob 同 batchDownloadMetric 先例)。 */
+export async function downloadMetricStruct(body: MetricStructQuery): Promise<void> {
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const token = getToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+    headers.set('auth', `Bearer ${token}`);
+  }
+  const response = await fetch('/api/semantic/query/download/metric', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'metric-detail.xlsx';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** 维度值远程搜索体(legacy TrendFilter loadSiteName;dateInfo 随当前查询区间携带)。 */
+export type DimValueQuery = {
+  dimensionBizName: string;
+  value: string;
+  modelId: number;
+  limit: number;
+  dateInfo?: { dateMode: 'BETWEEN'; startDate: string; endDate: string };
+};
+
+/** 维度值候选(POST /dimension/queryDimValue→data.resultList 行按 bizName 取值)。 */
+export function queryDimValue(body: DimValueQuery): Promise<{ resultList?: Record<string, unknown>[] }> {
+  return request<{ resultList?: Record<string, unknown>[] }>(
+    '/api/semantic/dimension/queryDimValue',
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+}

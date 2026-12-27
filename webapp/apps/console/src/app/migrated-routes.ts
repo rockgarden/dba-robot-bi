@@ -26,4 +26,7 @@ export const MIGRATED_ROUTES: readonly string[] = [
   '/plugin',
   // P4a-1 语义建模·主题域目录（功能对照表 #4，2026-12-27 签字迁移）；Spring 前缀匹配覆盖 /model 深链。
   '/model',
+  // P5-1 指标市场+探索（功能对照表 #11/#12，2026-12-27 签字迁移）；Spring 前缀匹配覆盖
+  // /metric/detail/:metricId 探索与 /metric/detail/edit/:metricId 编辑别名深链。
+  '/metric',
 ];

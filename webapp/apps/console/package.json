@@ -188,6 +188,18 @@
       "path": "dist/assets/permission-tab-*.js",
       "gzip": true,
       "limit": "20 KB"
+    },
+    {
+      "name": "指标市场 chunk（懒加载,服务端分页+筛选+批量条+卡片视图）",
+      "path": "dist/assets/metric-market-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "指标探索 chunk（懒加载,定义信息+SVG 折线+筛选+明细表+下钻模态）",
+      "path": "dist/assets/metric-explore-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
     }
   ],
   "dependencies": {

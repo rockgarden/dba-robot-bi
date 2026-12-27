@@ -8,6 +8,7 @@
     "/llm",
     "/agent",
     "/plugin",
-    "/model"
+    "/model",
+    "/metric"
   ]
 }

@@ -30,6 +30,10 @@ const MetricEditorPage = lazy(() => import('../features/metric/metric-editor-pag
 // P4b-3 维度编辑整页(功能对照表 #6/#10;/model/dimension/:domainId/:modelId/:dimensionId,
 // 纯 edit 模式——创建入口=无,任务包签字点 2)
 const DimensionEditorPage = lazy(() => import('../features/dimension/dimension-editor-page'));
+// P5-1 指标市场(功能对照表 #11;/metric 顶级,index 列表+detail/:metricId 探索子路由)
+const MetricMarketPage = lazy(() => import('../features/metric/metric-market-page'));
+// P5-1 指标探索(功能对照表 #12;/metric/detail/:metricId,定义信息+探索查询)
+const MetricExplorePage = lazy(() => import('../features/metric/metric-explore-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -126,6 +130,17 @@ const routes: RouteObject[] = [
         ),
       },
       {
+        // P5-1 别名深链(功能对照表 #9 收口;legacy routes.ts:50-56 /model/metric/edit/:metricId,
+        // 无 domainId/modelId 段——MetricEditorPage 以 getMetric 基线行 domainId/modelId 归位,
+        // legacy Edit.tsx:86-87 语义)。静态段 'edit' 排名高于 :domainId 动态段,无冲突。
+        path: 'metric/edit/:metricId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <MetricEditorPage />
+          </Suspense>
+        ),
+      },
+      {
         path: 'metric/:domainId/:modelId/:metricId',
         element: (
           <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
@@ -138,6 +153,37 @@ const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
             <DimensionEditorPage />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    // P5-1 指标市场顶级(功能对照表 #11;index=市场列表,detail/:metricId=探索,
+    // detail/edit/:metricId=编辑别名 legacy routes.ts:152-158)。Spring 前缀匹配覆盖深链。
+    path: '/metric',
+    children: [
+      {
+        index: true,
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <MetricMarketPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'detail/:metricId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <MetricExplorePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'detail/edit/:metricId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <MetricEditorPage />
           </Suspense>
         ),
       },
