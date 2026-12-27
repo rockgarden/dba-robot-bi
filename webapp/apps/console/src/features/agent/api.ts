@@ -1,8 +1,10 @@
-// 助理管理 API(切片 p3-1/p3-2;契约证据:openapi/openapi.json /api/chat/agent/*、
+// 助理管理 API(切片 p3-1/p3-2/p3-3;契约证据:openapi/openapi.json /api/chat/agent/*、
 // /api/chat/agent/versions*、/api/chat/model/getModelAppList、/api/chat/model/json、
-// /api/auth/user/getCurrentUser)。
+// /api/auth/user/getCurrentUser;p3-3 增记忆四接口/工具三数据源/权限两选择器源——
+// MemoryController/ChatMemoryController、ItemResp、UserAdaptor/UserService 链)。
 // 红线:Agent/ChatApp 结构不含密钥字段,无脱敏面;prompt 内容只进编辑器 DOM 与保存请求体,
-// 不进遥测/fixture(任务包 p3-2 §2 安全注记);LLM 下拉走 /json 脱敏源(p2-3 定案)。
+// 不进遥测/fixture(任务包 p3-2 §2 安全注记);LLM 下拉走 /json 脱敏源(p2-3 定案);
+// 记忆 question/dbSchema/s2sql 内容只进表格 DOM 与保存请求体,不进遥测/fixture 断言(p3-3 §2)。
 import type { components } from '../../api/schema/openapi';
 import { request } from '../../api/client';
 
@@ -176,4 +178,147 @@ export type AgentLlmOption = { id?: number; name?: string };
 
 export function getLlmOptions(): Promise<AgentLlmOption[]> {
   return request<AgentLlmOption[]>('/api/chat/model/json');
+}
+
+// ---------------------------------------------------------------------------
+// 工具配置数据源(切片 p3-3;getToolTypes 两键 Map、getDomainDataSetTree ItemResp 树、
+// plugin/query 插件列表——类型不硬编码,契约为准,任务包 §2)。
+// ---------------------------------------------------------------------------
+
+/** 工具类型选项(GET getToolTypes;后端 Map{DATASET:"Text2SQL数据集",PLUGIN:"第三方插件"})。 */
+export function getToolTypes(): Promise<Record<string, string>> {
+  return request<Record<string, string>>('/api/chat/agent/getToolTypes');
+}
+
+/** 数据集树节点(契约 ItemResp;type=DOMAIN|DATASET,children 递归)。 */
+export type DataSetTreeNode = {
+  id: number;
+  parentId?: number | null;
+  name: string;
+  type?: string;
+  children?: DataSetTreeNode[];
+};
+
+/** 数据集树(GET /api/chat/conf/getDomainDataSetTree;「默认 -1」伪节点由 UI 置顶补齐)。 */
+export function getDomainDataSetTree(): Promise<DataSetTreeNode[]> {
+  return request<DataSetTreeNode[]>('/api/chat/conf/getDomainDataSetTree');
+}
+
+/** 插件选项(POST /api/chat/plugin/query body {};UI 仅消费 id+name)。 */
+export type PluginOption = { id?: number; name?: string };
+
+export function getPluginList(): Promise<PluginOption[]> {
+  return request<PluginOption[]>('/api/chat/plugin/query', { method: 'POST', body: JSON.stringify({}) });
+}
+
+// ---------------------------------------------------------------------------
+// 记忆管理(切片 p3-3;MemoryController/ChatMemory* 契约;四接口仅登录态,无 agent 级
+// 鉴权——后端现状挂账,任务包 §0.b-4/§8;内容字段只进 DOM 与请求体)。
+// ---------------------------------------------------------------------------
+
+/** 记忆行(契约 ChatMemory;评估结果枚举 POSITIVE|NEGATIVE,状态见 constants.ts)。 */
+export type ChatMemory = {
+  id?: number;
+  agentId?: number;
+  question?: string;
+  dbSchema?: string;
+  s2sql?: string;
+  llmReviewCmt?: string;
+  llmReviewRet?: string;
+  humanReviewCmt?: string;
+  humanReviewRet?: string;
+  status?: string;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+/** 分页请求体(PageMemoryReq;pageSize 上限 100=PageBaseReq.MAX_PAGESIZE)。 */
+export type MemoryPageReq = {
+  current: number;
+  pageSize: number;
+  sort?: string;
+  orderCondition?: string;
+  chatMemoryFilter: {
+    agentId?: number;
+    question?: string;
+    status?: string;
+    llmReviewRet?: string;
+    humanReviewRet?: string;
+  };
+};
+
+/** 分页响应(PageInfo 收窄;list/total 必有)。 */
+export type MemoryPage = {
+  list: ChatMemory[];
+  total: number;
+  pageNum?: number;
+  pageSize?: number;
+};
+
+/** 记忆分页(POST pageMemories;筛选/截断语义在后端,MSW fixture 如实模拟)。 */
+export function pageMemories(body: MemoryPageReq): Promise<MemoryPage> {
+  return request<MemoryPage>('/api/chat/memory/pageMemories', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 记忆行更新(POST updateMemory;**部分更新:null 字段不动**——仅传可编字段
+ * {id,status,humanReviewRet,humanReviewCmt,dbSchema,s2sql};ENABLED 写入向量库由后端语义)。
+ */
+export function updateMemory(body: Partial<ChatMemory>): Promise<ChatMemory> {
+  return request<ChatMemory>('/api/chat/memory/updateMemory', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** 批量删除(POST batchDelete;body 恰 {ids})。 */
+export function batchDeleteMemory(ids: number[]): Promise<boolean> {
+  return request<boolean>('/api/chat/memory/batchDelete', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+}
+
+/** 记忆新增(POST createMemory;humanReviewRet 后端硬置 POSITIVE,前端不传)。 */
+export function createMemory(body: {
+  agentId: number;
+  question: string;
+  dbSchema: string;
+  s2sql: string;
+  status: string;
+}): Promise<ChatMemory> {
+  return request<ChatMemory>('/api/chat/memory/createMemory', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 权限选择器数据源(切片 p3-3;人员=UserService.getUserList,组织树=UserAdaptor)。
+// ---------------------------------------------------------------------------
+
+/** 人员项(契约 UserItem;UI 消费 name 唯一键+displayName 展示)。 */
+export type UserItem = { id?: number; name?: string; displayName?: string; email?: string };
+
+/** 人员列表(GET /api/auth/user/getUserList;多选本地过滤)。 */
+export function getUserList(): Promise<UserItem[]> {
+  return request<UserItem[]>('/api/auth/user/getUserList');
+}
+
+/** 组织节点(契约 Organization;subOrganizations 递归)。 */
+export type Organization = {
+  id?: number;
+  name?: string;
+  fullName?: string;
+  subOrganizations?: Organization[];
+};
+
+/** 组织树(GET /api/auth/user/getOrganizationTree;standalone 静态 SuperSonic 四节点)。 */
+export function getOrganizationTree(): Promise<Organization[]> {
+  return request<Organization[]>('/api/auth/user/getOrganizationTree');
 }

@@ -31,7 +31,7 @@
       "name": "entry 业务壳",
       "path": "dist/assets/index-*.js",
       "gzip": true,
-      "limit": "10 KB"
+      "limit": "11 KB"
     },
     {
       "name": "vendor-react",
@@ -118,10 +118,10 @@
       "limit": "12 KB"
     },
     {
-      "name": "助理详情 chunk（懒加载）",
+      "name": "助理详情 chunk（懒加载,含工具/记忆/权限三页签）",
       "path": "dist/assets/agent-detail-page-*.js",
       "gzip": true,
-      "limit": "20 KB"
+      "limit": "30 KB"
     }
   ],
   "dependencies": {

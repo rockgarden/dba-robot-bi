@@ -1,5 +1,8 @@
 // 文案 key 化（计划 §3.2 i18n 行）：新壳从第一天用 key 化文案，默认只交付 zh-CN（§11 D3 默认假设）。
 // P1 的 i18n ADR 若引入 react-i18next，本文件的 key 结构保持不变。
+// p3-3:工具/记忆/权限页签文案在 zh-CN-agent.ts 懒注册;此处仅类型侧合并其 key,运行时不进首屏 bundle。
+import type { zhCNAgent } from './zh-CN-agent';
+
 export const zhCN = {
   'console.title': 'SuperSonic 控制台',
   'home.heading': '新控制台（空壳）',
@@ -302,6 +305,7 @@ export const zhCN = {
   'agent.qa.drawer.activate.done': 'v{version} 已设为生效',
   'agent.qa.drawer.fail': '版本操作失败',
   'agent.qa.diff.version': 'v{version}',
+  // ---- 工具/记忆/权限页签与预览卡文案(p3-3)已迁 zh-CN-agent.ts:仅懒加载详情 chunk 消费,经 registerMessages 注册,不占首屏预算 ----
   'graph-spike.heading': 'G6 4.8 封装 spike（只读概览画布）',
   'graph-spike.description':
     '验证 G6 4.8 在新栈（Vite 6 / React 19 / 严格 TS）下可封装、可懒加载为独立 chunk；自定义节点与 dagre 布局可用。结论见 ADR-0002。',
@@ -312,4 +316,4 @@ export const zhCN = {
   'editor-spike.cm6.label': 'CodeMirror 6（codemirror + @codemirror/lang-sql，懒加载独立 chunk）',
 } as const;
 
-export type MessageKey = keyof typeof zhCN;
+export type MessageKey = keyof typeof zhCN | keyof typeof zhCNAgent;

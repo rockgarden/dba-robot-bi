@@ -5,6 +5,8 @@
 // promptProfile 为版本化字段(updateNonVersionedFields 不持久化),一律不进保存体——防假保存。
 import type { Agent, ChatApp, ModelAppConfig } from './api';
 import type { QaDraft } from './version-logic';
+import { toolsToPayloads } from './tools-logic';
+import type { ToolDraft } from './tools-logic';
 
 /** 基本信息页签可编辑字段(全部非版本化;示例为行内编辑的字符串数组)。 */
 export type BasicFields = {
@@ -96,7 +98,14 @@ export function buildNonVersionedPayload(
       enableSimpleMode: flags.simpleMode,
       showDebugInfo: flags.debugMode,
     },
-    toolConfig: JSON.stringify({ simpleMode: flags.simpleMode, debugMode: flags.debugMode }),
+    // p3-3:tools 原样保留(parseToolConfig 的 raw 数组透传,未知类型也不动)——本页签不编辑
+    // 工具,防 P3-2 时代「重写 toolConfig 丢 tools」的静默数据丢失;白名单归整只发生在工具页签
+    // 的版本管道(serializeTools)。
+    toolConfig: JSON.stringify({
+      tools: parseToolConfig(agent.toolConfig).tools,
+      simpleMode: flags.simpleMode,
+      debugMode: flags.debugMode,
+    }),
     examples: current.examples.filter((question) => question.trim().length > 0),
   };
 }
@@ -105,12 +114,14 @@ export function buildNonVersionedPayload(
  * 新建 body(签字点 4,P3-2 扩展):与旧 handleCreateNewAgent(AgentForm.tsx:707-745)等价——
  * getModelAppList 场景模板合并;prompt 一律置空(红线:模板 prompt 不自动采集,qa 页签
  * 用户显式编辑/载入才写入);qaDraft 提供时(P3-2 新建态 qa 页签可编辑)以草稿为准;
- * toolConfig 带空 tools 列表;isOpen=0(默认私有,权限管理 P3-3 承载)。
+ * toolsDraft 提供时经 toolsToPayloads 白名单入体(p3-3 新建态工具页签可编辑),否则空 tools;
+ * isOpen=0(默认私有,权限管理 P3-3 承载)。
  */
 export function buildCreateAgentPayload(
   form: BasicFields,
   modelAppList: Record<string, ModelAppConfig>,
   qaDraft?: QaDraft,
+  toolsDraft?: ToolDraft[],
 ): Agent {
   const flags = resolveDisplayFlags(form.simpleMode, form.debugMode);
   // 草稿字段含 null(继承语义),与 openapi ChatApp 可选字段不重合,经 unknown 断言;
@@ -149,7 +160,11 @@ export function buildCreateAgentPayload(
     enableSearch: form.enableSearch ? 1 : 0,
     enableFeedback: 0,
     examples: form.examples.filter((question) => question.trim().length > 0),
-    toolConfig: JSON.stringify({ tools: [], simpleMode: flags.simpleMode, debugMode: flags.debugMode }),
+    toolConfig: JSON.stringify({
+      tools: toolsDraft ? toolsToPayloads(toolsDraft) : [],
+      simpleMode: flags.simpleMode,
+      debugMode: flags.debugMode,
+    }),
     visualConfig: {
       enableSimpleMode: flags.simpleMode,
       showDebugInfo: flags.debugMode,

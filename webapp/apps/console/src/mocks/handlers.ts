@@ -22,13 +22,18 @@ import {
   agentFixtures,
   CURRENT_USER_NAME,
   currentUserFixture,
+  dataSetTreeFixture,
+  memoryRowsFixture,
   modelAppListFixture,
+  orgTreeFixture,
+  pluginListFixture,
+  userListFixture,
   versionDetailFixture,
   versionDiffFixture,
   versionRowsFixture,
 } from './agent-fixtures';
 import { AGENT_FORBIDDEN_ID } from '../features/agent/constants';
-import type { Agent, AgentVersion } from '../features/agent/api';
+import type { Agent, AgentVersion, ChatMemory } from '../features/agent/api';
 import type { ChatModel } from '../features/llm/api';
 
 const envelope = (data: unknown, code = 200, msg = 'success') => ({
@@ -179,6 +184,15 @@ export function resetVersionRows(): void {
   versionRows.push(...(versionRowsFixture.map((row) => ({ ...row })) as AgentVersion[]));
 }
 
+/** 有状态副本:记忆行(p3-3 §4;update/create/batchDelete 在副本上维护)。 */
+const memoryRows = memoryRowsFixture.map((row) => ({ ...row })) as ChatMemory[];
+
+/** 测试辅助:重置记忆副本(p3-3;与 resetVersionRows 同约定)。 */
+export function resetMemoryRows(): void {
+  memoryRows.length = 0;
+  memoryRows.push(...(memoryRowsFixture.map((row) => ({ ...row })) as ChatMemory[]));
+}
+
 /** 助理处理器(p3-1 §4 + p3-2 §4):失败档=AGENT_FORBIDDEN_ID 的写路径 403(验兜底真实呈现);
  * 版本五接口同样对该 id 403(requireAdmin 语义,任务包 p3-2 §0.b-9)。 */
 export const agentHandlers = [
@@ -299,5 +313,91 @@ export const agentHandlers = [
     }
     return HttpResponse.json(envelope(true));
   }),
+  // ---- p3-3:工具三数据源 + 记忆四接口 + 权限两选择器(任务包 §2;记忆接口无 agent 级
+  // 鉴权=后端现状,handler 如实不拦截) ----
+  http.get('/api/chat/agent/getToolTypes', () =>
+    HttpResponse.json(envelope({ DATASET: 'Text2SQL数据集', PLUGIN: '第三方插件' })),
+  ),
+  http.get('/api/chat/conf/getDomainDataSetTree', () => HttpResponse.json(envelope(dataSetTreeFixture))),
+  http.post('/api/chat/plugin/query', () => HttpResponse.json(envelope(pluginListFixture))),
+  http.post('/api/chat/memory/pageMemories', async ({ request }) => {
+    const body = (await request.json()) as {
+      current?: number;
+      pageSize?: number;
+      chatMemoryFilter?: {
+        agentId?: number;
+        question?: string;
+        status?: string;
+        llmReviewRet?: string;
+        humanReviewRet?: string;
+      };
+    };
+    const filter = body.chatMemoryFilter ?? {};
+    const matched = memoryRows
+      .filter((row) => (filter.agentId === undefined ? true : row.agentId === filter.agentId))
+      .filter((row) => (filter.question ? (row.question ?? '').includes(filter.question) : true))
+      .filter((row) => (filter.status ? row.status === filter.status : true))
+      .filter((row) => (filter.llmReviewRet ? row.llmReviewRet === filter.llmReviewRet : true))
+      .filter((row) => (filter.humanReviewRet ? row.humanReviewRet === filter.humanReviewRet : true))
+      .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')));
+    const current = body.current ?? 1;
+    const pageSize = Math.min(body.pageSize ?? 10, 100);
+    const start = (current - 1) * pageSize;
+    return HttpResponse.json(
+      envelope({
+        list: matched.slice(start, start + pageSize),
+        total: matched.length,
+        pageNum: current,
+        pageSize,
+      }),
+    );
+  }),
+  http.post('/api/chat/memory/updateMemory', async ({ request }) => {
+    const body = (await request.json()) as Partial<ChatMemory>;
+    if (!body.id) {
+      return HttpResponse.json(envelope(null, 500, '缺少 id(fixture 模拟)'));
+    }
+    const index = memoryRows.findIndex((row) => row.id === body.id);
+    if (index < 0) {
+      return HttpResponse.json(envelope(null, 404, '记忆不存在(fixture 模拟)'));
+    }
+    // 部分更新语义:null/undefined 字段不动(契约 ChatMemoryUpdateReq,任务包 §0.b-4)
+    memoryRows[index] = { ...memoryRows[index]!, ...Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined)) };
+    return HttpResponse.json(envelope(memoryRows[index]));
+  }),
+  http.post('/api/chat/memory/batchDelete', async ({ request }) => {
+    const body = (await request.json()) as { ids?: number[] };
+    for (const id of body.ids ?? []) {
+      const index = memoryRows.findIndex((row) => row.id === id);
+      if (index >= 0) {
+        memoryRows.splice(index, 1);
+      }
+    }
+    return HttpResponse.json(envelope(true));
+  }),
+  http.post('/api/chat/memory/createMemory', async ({ request }) => {
+    const body = (await request.json()) as {
+      agentId: number;
+      question: string;
+      dbSchema: string;
+      s2sql: string;
+      status: string;
+    };
+    const nextId = Math.max(...memoryRows.map((row) => row.id ?? 0), 0) + 1;
+    const created: ChatMemory = {
+      ...body,
+      id: nextId,
+      // 后端硬置 humanReviewRet=POSITIVE(契约 ChatMemoryCreateReq,任务包 §0.b-4)
+      humanReviewRet: 'POSITIVE',
+      createdBy: CURRENT_USER_NAME,
+      updatedBy: CURRENT_USER_NAME,
+      createdAt: '2026-12-27T12:00:00',
+      updatedAt: '2026-12-27T12:00:00',
+    };
+    memoryRows.push(created);
+    return HttpResponse.json(envelope(created));
+  }),
+  http.get('/api/auth/user/getUserList', () => HttpResponse.json(envelope(userListFixture))),
+  http.get('/api/auth/user/getOrganizationTree', () => HttpResponse.json(envelope(orgTreeFixture))),
   http.post('/api/telemetry/events', () => HttpResponse.json(envelope(null))),
 ];

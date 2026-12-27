@@ -2,8 +2,12 @@
 // 全部纯函数——单测 version-logic.test.ts 锁行为(计划 §0.c 纯逻辑抽测第一批)。
 // 语义来源:旧 AgentForm.tsx normalizeChatAppForCompare(:155-172)/sanitizeChatAppPayload(:174-208)/
 // 版本化 dirty 三路(:302-330)/formatDiffValue(:1035-1061)/handleSave 创建版本体(:855-861)。
-// toolConfig 为版本化整包成员但工具页签属 P3-3——保存时只读透传 agent.toolConfig,dirty 不计入(签字点 1)。
+// toolConfig 为版本化整包成员;p3-3 起工具页签转正——options.toolsDraft 提供时以
+// serializeTools 白名单序列化(根恰 {tools};未知类型/多余键剥离,签字点 2),未提供时
+// 只读透传 agent.toolConfig(基本信息等页签保存不携带工具草稿,同 qa 草稿不随 basic 走)。
 import type { Agent, AgentVersionCreateBody, ModelAppConfig } from './api';
+import { serializeTools } from './tools-logic';
+import type { ToolDraft } from './tools-logic';
 
 /** 场景草稿(保存体 9 键白名单,sanitizeChatAppPayload 同构)。 */
 export type ChatAppDraft = {
@@ -133,7 +137,7 @@ export function snapshotToQaDraft(
   return { promptProfile: snapshot.promptProfile ?? '', chatAppConfig };
 }
 
-/** 场景级 dirty 键集 + promptProfile dirty + 未保存计数(tools 属 P3-3,不计入)。 */
+/** 场景级 dirty 键集 + promptProfile dirty + 未保存计数(tools dirty 由 buildToolsDirty 单独算,详情页合并)。 */
 export function computeQaDirty(
   baseline: QaBaseline,
   current: QaDraft,
@@ -154,14 +158,16 @@ export function computeQaDirty(
 
 /**
  * 整包版本保存体(POST /api/chat/agent/versions;契约 AgentVersionCreateReq):
- * chatAppConfig 场景对象按 9 键白名单输出;toolConfig 只读透传当前值(P3-3 转正编辑);
+ * chatAppConfig 场景对象按 9 键白名单输出;toolsDraft 提供时 toolConfig=serializeTools 白名单
+ * 串(根恰 {tools};simpleMode/debugMode 展示旗标由 visualConfig 承载,后端 Agent.java 优先读
+ * visualConfig,legacy toolConfig.debugMode 仅 fallback,可安全剥离),否则只读透传当前值;
  * remark undefined 时不带键(后端 ≤500 字,前端输入限 200)。
  */
 export function buildCreateVersionPayload(
   agentId: number,
   agent: Agent,
   draft: QaDraft,
-  options: { remark?: string; activate: boolean },
+  options: { remark?: string; activate: boolean; toolsDraft?: ToolDraft[] },
 ): AgentVersionCreateBody {
   const chatAppConfig = Object.fromEntries(
     Object.entries(draft.chatAppConfig).map(([key, app]) => {
@@ -185,7 +191,7 @@ export function buildCreateVersionPayload(
   const payload: AgentVersionCreateBody = {
     agentId,
     promptProfile: draft.promptProfile,
-    toolConfig: agent.toolConfig ?? undefined,
+    toolConfig: options.toolsDraft ? serializeTools(options.toolsDraft) : (agent.toolConfig ?? undefined),
     chatAppConfig,
     activate: options.activate,
   };

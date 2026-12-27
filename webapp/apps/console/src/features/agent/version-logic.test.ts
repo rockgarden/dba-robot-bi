@@ -161,6 +161,39 @@ describe('buildCreateVersionPayload(9 键白名单/透传/备注)', () => {
     });
     expect(payload).not.toHaveProperty('remark');
   });
+
+  it('p3-3:toolsDraft 提供时 toolConfig=白名单序列化(根恰 {tools};未知类型剥离)', () => {
+    const agent = {
+      ...agentWith({}, ''),
+      toolConfig: '{"tools":[{"id":"old","name":"旧","type":"NL2SQL_RULE"}],"simpleMode":true}',
+    };
+    const payload = buildCreateVersionPayload(7, agent, emptyQaDraft(templates), {
+      activate: true,
+      toolsDraft: [
+        { id: 't1', name: ' 问答 ', type: 'DATASET', dataSetIds: [3, 1], exampleQuestions: [' a ', ''] },
+        { id: 't2', name: '插件', type: 'PLUGIN', plugins: [7] },
+      ],
+    });
+    expect(JSON.parse(payload.toolConfig ?? '{}')).toEqual({
+      tools: [
+        { id: 't1', name: '问答', type: 'DATASET', dataSetIds: [3, 1], exampleQuestions: ['a'] },
+        { id: 't2', name: '插件', type: 'PLUGIN', plugins: [7] },
+      ],
+    });
+  });
+
+  it('p3-3:toolsDraft 未提供时保持只读透传(未知历史类型不动)', () => {
+    const raw = '{"tools":[{"id":"old","name":"旧","type":"NL2SQL_RULE"}],"simpleMode":true}';
+    const payload = buildCreateVersionPayload(
+      7,
+      { ...agentWith({}, ''), toolConfig: raw },
+      emptyQaDraft(templates),
+      {
+        activate: true,
+      },
+    );
+    expect(payload.toolConfig).toBe(raw);
+  });
 });
 
 describe('resolveCreateVersionOutcome(四分支归一)', () => {

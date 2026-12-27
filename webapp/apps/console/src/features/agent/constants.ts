@@ -10,3 +10,21 @@ export const AGENT_STATUS_DISABLED = 0;
  * (模拟「前端启发式通过但后端拒绝」——验 403 兜底真实呈现,任务包 §0.b-7)。
  */
 export const AGENT_FORBIDDEN_ID = 4;
+
+/** ChatMemory.status 语义(chat/common/ChatMemory.java):PENDING=待评估;ENABLED=已启用(入向量库召回);DISABLED=已禁用。 */
+export const MEMORY_STATUS_PENDING = 'PENDING';
+export const MEMORY_STATUS_ENABLED = 'ENABLED';
+export const MEMORY_STATUS_DISABLED = 'DISABLED';
+export type MemoryStatus = 'PENDING' | 'ENABLED' | 'DISABLED';
+
+/** 记忆评估结果(POSITIVE=通过,NEGATIVE=不通过;后端 createMemory 硬置 humanReviewRet=POSITIVE)。 */
+export const MEMORY_REVIEW_POSITIVE = 'POSITIVE';
+export const MEMORY_REVIEW_NEGATIVE = 'NEGATIVE';
+export type MemoryReviewResult = 'POSITIVE' | 'NEGATIVE';
+
+/** 记忆状态 → i18n key 尾段映射(徽标;任务包签字用例 3;字面量联合供模板键类型收窄)。 */
+export const MEMORY_STATUS_LABEL_KEYS: Record<MemoryStatus, 'pending' | 'enabled' | 'disabled'> = {
+  PENDING: 'pending',
+  ENABLED: 'enabled',
+  DISABLED: 'disabled',
+};

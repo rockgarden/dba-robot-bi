@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { agentHandlers, resetVersionRows } from '../../mocks/handlers';
-import { nonAdminUserFixture } from '../../mocks/agent-fixtures';
+import { agentFixtures, nonAdminUserFixture } from '../../mocks/agent-fixtures';
 import AgentDetailPage from './agent-detail-page';
 import AgentListPage from './agent-list-page';
 
@@ -43,14 +43,13 @@ function renderAt(path: string) {
   );
 }
 
-describe('助理详情骨架(p3-2:qa 页签启用)', () => {
-  it('五页签壳:基本信息/问答可用,工具/记忆/权限禁用占位;promptProfile 转正为下拉;版本条可见', async () => {
+describe('助理详情骨架(p3-2 qa 页签启用;p3-3 五页签全启用)', () => {
+  it('五页签壳:基本信息/问答/工具/记忆/权限全可用;promptProfile 转正为下拉;版本条可见', async () => {
     renderAt('/agent/2');
     expect(await screen.findByRole('tab', { name: '基本信息' })).toBeEnabled();
+    // p3-3:工具/记忆/权限三页签启用(非新建态);qa 页签启用断言置版本条就绪之后(竞态)
     for (const name of ['工具配置', '记忆管理', '权限管理']) {
-      const tab = screen.getByRole('tab', { name });
-      expect(tab).toBeDisabled();
-      expect(tab).toHaveAttribute('title', '后续切片迁移中');
+      expect(screen.getByRole('tab', { name })).toBeEnabled();
     }
     // promptProfile:版本化字段转正(编辑态下拉,默认跟随系统全局)
     const promptProfile = await screen.findByTestId('agent-prompt-profile');
@@ -242,7 +241,8 @@ describe('p3-2 版本闭环(变更型用例,置后)', () => {
     expect(body.activate).toBe(true);
     expect(body.promptProfile).toBe('');
     // fixture 助理 1 无 toolConfig 字段 → 透传为 undefined(只读透传语义)
-    expect(body.toolConfig).toBeUndefined();
+    // p3-3:工具未 dirty → toolConfig 只读透传助理 1 当前串(未知历史类型一并保留)
+    expect(body.toolConfig).toBe(agentFixtures[0]!.toolConfig);
     const app = (body.chatAppConfig as Record<string, Record<string, unknown>>).DATA_INTERPRETER!;
     expect(Object.keys(app).sort()).toEqual(
       ['name', 'description', 'prompt', 'enable', 'chatModelId', 'intercept', 'resultCorrectionEnabled', 'temperature', 'selfConsistencyNumber'].sort(),

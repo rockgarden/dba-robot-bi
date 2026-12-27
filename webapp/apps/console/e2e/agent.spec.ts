@@ -1,13 +1,20 @@
-// 助理管理 GWT 用例(p3-1 §6 + p3-2 §6:CI 用例 4/5/6/7/8/10;单测覆盖同一状态机,
+// 助理管理 GWT 用例(p3-1/p3-2/p3-3 §6:CI 用例 4/5/6/7/8/10/13-18;单测覆盖同一状态机,
 // 此处验真实浏览器渲染链路)。API 用 page.route 拦截(LIFO 注册序),fixture 与 vitest 共用。
-// 红线:断言不含 prompt 值(保存体仅校验结构与空串/非空,不比对内容);新建合并 prompt 置空。
+// 红线:断言不含 prompt 值(保存体仅校验结构与空串/非空,不比对内容);新建合并 prompt 置空;
+// p3-3 起记忆 question/dbSchema/s2sql 内容不进断言(仅结构与键集)。
 import { expect, type Page, test } from '@playwright/test';
 import { AGENT_FORBIDDEN_ID } from '../src/features/agent/constants';
+import type { ChatMemory } from '../src/features/agent/api';
 import {
   agentFixtures,
   currentUserFixture,
+  dataSetTreeFixture,
+  memoryRowsFixture,
   modelAppListFixture,
   nonAdminUserFixture,
+  orgTreeFixture,
+  pluginListFixture,
+  userListFixture,
   versionDetailFixture,
   versionDiffFixture,
   versionRowsFixture,
@@ -153,6 +160,103 @@ async function installAgentRoutes(page: Page) {
       json: envelope(versionRows.filter((row) => row.agentId === agentId)),
     });
   });
+
+  // ---- p3-3 工具/记忆/权限三页签数据源(注册在后=优先级高;getToolTypes 命中
+  // '**/api/chat/agent/*' fallback 的路径须由此处接管)----
+  await page.route('**/api/chat/agent/getToolTypes', (route) =>
+    route.fulfill({ json: envelope({ DATASET: 'Text2SQL数据集', PLUGIN: '第三方插件' }) }),
+  );
+  await page.route('**/api/chat/conf/getDomainDataSetTree', (route) =>
+    route.fulfill({ json: envelope(dataSetTreeFixture) }),
+  );
+  await page.route('**/api/chat/plugin/query', (route) =>
+    route.fulfill({ json: envelope(pluginListFixture) }),
+  );
+  await page.route('**/api/auth/user/getUserList', (route) =>
+    route.fulfill({ json: envelope(userListFixture) }),
+  );
+  await page.route('**/api/auth/user/getOrganizationTree', (route) =>
+    route.fulfill({ json: envelope(orgTreeFixture) }),
+  );
+
+  // 记忆四接口(有状态副本,语义与 src/mocks/handlers.ts 一致:服务端过滤/分页/
+  // 部分更新 null 不动/batchDelete 恰 {ids}/createMemory 硬置 POSITIVE)
+  const memoryRows: ChatMemory[] = memoryRowsFixture.map((row) => ({ ...row }));
+  await page.route('**/api/chat/memory/pageMemories', (route) => {
+    const body = route.request().postDataJSON() as {
+      current?: number;
+      pageSize?: number;
+      chatMemoryFilter?: {
+        agentId?: number;
+        question?: string;
+        status?: string;
+        llmReviewRet?: string;
+        humanReviewRet?: string;
+      };
+    };
+    const filter = body.chatMemoryFilter ?? {};
+    const pageSize = Math.min(Math.max(body.pageSize ?? 5, 1), 100);
+    const current = Math.max(body.current ?? 1, 1);
+    const filtered = memoryRows
+      .filter(
+        (row) =>
+          (filter.agentId == null || row.agentId === filter.agentId) &&
+          (!filter.status || row.status === filter.status) &&
+          (!filter.question || (row.question ?? '').includes(filter.question)) &&
+          (!filter.llmReviewRet || row.llmReviewRet === filter.llmReviewRet) &&
+          (!filter.humanReviewRet || row.humanReviewRet === filter.humanReviewRet),
+      )
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+    return route.fulfill({
+      json: envelope({
+        list: filtered.slice((current - 1) * pageSize, current * pageSize),
+        total: filtered.length,
+        pageNum: current,
+        pageSize,
+      }),
+    });
+  });
+  await page.route('**/api/chat/memory/updateMemory', (route) => {
+    const body = route.request().postDataJSON() as Partial<ChatMemory>;
+    const index = memoryRows.findIndex((row) => row.id === body.id);
+    if (index >= 0) {
+      memoryRows[index] = {
+        ...memoryRows[index],
+        ...Object.fromEntries(Object.entries(body).filter(([, value]) => value != null)),
+      };
+    }
+    return route.fulfill({ json: envelope(index >= 0 ? memoryRows[index] : body) });
+  });
+  await page.route('**/api/chat/memory/batchDelete', (route) => {
+    const body = route.request().postDataJSON() as { ids?: number[] };
+    for (const id of body.ids ?? []) {
+      const index = memoryRows.findIndex((row) => row.id === id);
+      if (index >= 0) {
+        memoryRows.splice(index, 1);
+      }
+    }
+    return route.fulfill({ json: envelope(true) });
+  });
+  await page.route('**/api/chat/memory/createMemory', (route) => {
+    const body = route.request().postDataJSON() as Partial<ChatMemory>;
+    const created: ChatMemory = {
+      id: Math.max(...memoryRows.map((row) => row.id ?? 0), 0) + 1,
+      agentId: body.agentId,
+      question: body.question ?? '',
+      dbSchema: body.dbSchema ?? '',
+      s2sql: body.s2sql ?? '',
+      status: body.status ?? 'PENDING',
+      // 后端硬置 humanReviewRet=POSITIVE(前端不传)
+      llmReviewRet: 'POSITIVE',
+      humanReviewRet: 'POSITIVE',
+      createdBy: 'jack',
+      updatedBy: 'jack',
+      createdAt: '2026-12-27T12:00:00',
+      updatedAt: '2026-12-27T12:00:00',
+    };
+    memoryRows.push(created);
+    return route.fulfill({ json: envelope(created) });
+  });
 }
 
 /** 进入助理 1 的 qa 页签(已有整包配置的 fixture 行)。 */
@@ -161,6 +265,14 @@ async function openQaTab(page: Page) {
   await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('tab', { name: /问答配置/ }).click();
   await expect(page.getByTestId('agent-qa-tab')).toBeVisible({ timeout: 15_000 });
+}
+
+/** 进入助理 1 的指定页签(p3-3 工具/记忆/权限用例通用)。 */
+async function openAgentTab(page: Page, tabName: RegExp, testid: string) {
+  await page.goto('/agent/1');
+  await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('tab', { name: tabName }).click();
+  await expect(page.getByTestId(testid)).toBeVisible({ timeout: 15_000 });
 }
 
 test('用例 1(p3-1):/agent 渲染 4 行、徽标计数;搜索本地过滤;非 admin 行禁用', async ({ page }) => {
@@ -340,8 +452,11 @@ test('用例 5(p3-2):改场景 prompt → 保存并生效 → 整包契约+成�
   expect(versionBodies).toHaveLength(1);
   const body = versionBodies[0]!;
   expect(body).toMatchObject({ agentId: 1, activate: true });
-  // wire 序列化后 undefined 键被丢弃:toolConfig(fixture 助理 1 无值)与 remark(未填)不入体
-  expect(Object.keys(body).sort()).toEqual(['activate', 'agentId', 'chatAppConfig', 'promptProfile'].sort());
+  // wire 序列化后 undefined 键被丢弃:remark(未填)不入体;toolConfig 未 dirty 时只读透传
+  // (p3-3:fixture 助理 1 已有 toolConfig,含历史未知类型原样保留)
+  expect(Object.keys(body).sort()).toEqual(
+    ['activate', 'agentId', 'chatAppConfig', 'promptProfile', 'toolConfig'].sort(),
+  );
   // 场景对象 9 键白名单;prompt 仅校验非空字符串(红线:不比对内容)
   const app = (body.chatAppConfig as Record<string, Record<string, unknown>>).S2SQL_PARSER!;
   expect(Object.keys(app).sort()).toEqual(
@@ -490,4 +605,208 @@ test('用例 12(p3-2):卡片视图——切换渲染卡片、点击进详情;对
   await page.getByTestId('agent-card-1').click();
   await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('助理名称')).toHaveValue('数据分析师');
+});
+
+// ---- p3-3 用例 13-18(§6:工具转正/记忆/权限/预览)----
+
+test('用例 13(p3-3):工具页签——卡片透出;编辑台选中回填;工具 dirty 计数进版本条', async ({ page }) => {
+  await installAgentRoutes(page);
+  await openAgentTab(page, /工具配置/, 'agent-tools-tab');
+  // 卡片:类型 label/名称/绑定数据集名/示例数;历史未知类型透传原 type 与只读标记
+  const dsCard = page.getByTestId('agent-tools-card-tool-ds-1');
+  await expect(dsCard).toContainText('Text2SQL数据集');
+  await expect(dsCard).toContainText('销售数据问答');
+  await expect(dsCard).toContainText('销售数据集、客服数据集');
+  await expect(dsCard).toContainText('示例 2 条');
+  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('NL2SQL_RULE');
+  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('历史类型,不提供编辑');
+  // 版本条在 tools 页签可见;无改动保存禁用
+  await expect(page.getByTestId('agent-qa-versionbar')).toContainText('当前生效 v1');
+  await expect(page.getByTestId('agent-qa-save-activate')).toBeDisabled();
+  // 选中回填:编辑台名称与数据集勾选态
+  await dsCard.click();
+  await expect(page.getByLabel('工具名称')).toHaveValue('销售数据问答');
+  await expect(page.getByLabel('销售数据集')).toBeChecked();
+  await expect(page.getByLabel('客服数据集')).toBeChecked();
+  // 取消勾选 → 工具 dirty 计 1(qa 无改动)
+  await page.getByLabel('客服数据集').uncheck();
+  await expect(page.getByTestId('agent-qa-save-activate')).toHaveText(/保存并生效\(1\)/);
+});
+
+test('用例 14(p3-3):工具+qa 同 dirty 计数合并;保存并生效→body.toolConfig 白名单序列化', async ({ page }) => {
+  await installAgentRoutes(page);
+  const versionBodies: Record<string, unknown>[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/chat/agent/versions') {
+      versionBodies.push(request.postDataJSON());
+    }
+  });
+  await openAgentTab(page, /工具配置/, 'agent-tools-tab');
+  await page.getByTestId('agent-tools-card-tool-ds-1').click();
+  await page.getByLabel('客服数据集').uncheck();
+  await expect(page.getByTestId('agent-qa-save-activate')).toHaveText(/保存并生效\(1\)/);
+  // qa 同步 dirty → 计数合并为 2
+  await page.getByRole('tab', { name: /问答配置/ }).click();
+  await page.getByTestId('agent-qa-scene-DATA_INTERPRETER').click();
+  await page.getByLabel('结果数据解读 启用开关').click();
+  await expect(page.getByTestId('agent-qa-save-activate')).toHaveText(/保存并生效\(2\)/);
+  await page.getByTestId('agent-qa-save-activate').click();
+  await expect(page.getByText('已保存并生效')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('agent-qa-versionbar')).toContainText('当前生效 v4');
+  expect(versionBodies).toHaveLength(1);
+  const body = versionBodies[0]!;
+  expect(body).toMatchObject({ agentId: 1, activate: true });
+  // qa 变更在位:场景 enable 已翻转(只看布尔,不看 prompt 内容)
+  expect((body.chatAppConfig as Record<string, { enable?: boolean }>).DATA_INTERPRETER!.enable).toBe(false);
+  // toolConfig 白名单序列化:根恰 {tools};未知历史类型剥离;DatasetTool 键集恰五键
+  const toolConfig = JSON.parse(body.toolConfig as string) as { tools: Array<Record<string, unknown>> };
+  expect(Object.keys(toolConfig)).toEqual(['tools']);
+  expect(toolConfig.tools).toHaveLength(2);
+  expect(toolConfig.tools.map((tool) => tool.type)).toEqual(['DATASET', 'PLUGIN']);
+  expect(Object.keys(toolConfig.tools[0]!).sort()).toEqual(['dataSetIds', 'exampleQuestions', 'id', 'name', 'type']);
+  expect(toolConfig.tools[0]!.dataSetIds).not.toContain(12);
+  expect(Object.keys(toolConfig.tools[1]!).sort()).toEqual(['id', 'name', 'plugins', 'type']);
+});
+
+test('用例 15(p3-3):记忆页签——分页/筛选/行编辑恰可编键/ENABLED 锁定/批量删除两步/无版本条', async ({ page }) => {
+  await installAgentRoutes(page);
+  const updateBodies: Record<string, unknown>[] = [];
+  const deleteBodies: Array<{ ids?: number[] }> = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'POST') {
+      return;
+    }
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === '/api/chat/memory/updateMemory') {
+      updateBodies.push(request.postDataJSON() as Record<string, unknown>);
+    }
+    if (pathname === '/api/chat/memory/batchDelete') {
+      deleteBodies.push(request.postDataJSON() as { ids?: number[] });
+    }
+  });
+  await openAgentTab(page, /记忆管理/, 'agent-memory-tab');
+  // 无版本条(记忆非版本化);默认 pageSize=5 服务端分页
+  await expect(page.getByTestId('agent-qa-versionbar')).toHaveCount(0);
+  await expect(page.getByText('第 1/2 页,共 7 条')).toBeVisible();
+  // ENABLED 行(倒序首行)锁定:保存禁用
+  await page.getByRole('button', { name: '编辑' }).nth(0).click();
+  await expect(page.getByTestId('agent-memory-edit-save')).toBeDisabled();
+  // 模态头部 ✕ 的 aria-label 也是「取消」,按 footer 次级按钮样式唯一定位
+  await page.getByTestId('agent-memory-edit-modal').locator('button.s2-btn-secondary').click();
+  // 行编辑(未筛选态第二行=可编):保存体恰可编键(无 question 键;内容零断言)
+  await page.getByRole('button', { name: '编辑' }).nth(1).click();
+  const modal = page.getByTestId('agent-memory-edit-modal');
+  await expect(modal).toBeVisible();
+  await page.getByTestId('agent-memory-edit-save').click();
+  await expect(page.getByText('记忆已更新')).toBeVisible({ timeout: 15_000 });
+  expect(updateBodies).toHaveLength(1);
+  expect(Object.keys(updateBodies[0]!).sort()).toEqual(
+    ['dbSchema', 'humanReviewCmt', 'humanReviewRet', 'id', 's2sql', 'status'].sort(),
+  );
+  expect('question' in updateBodies[0]!).toBe(false);
+  // 状态筛选(服务端过滤,重置回第 1 页)
+  await page.getByLabel('按状态筛选').selectOption('PENDING');
+  await expect(page.getByText('第 1/1 页,共 3 条')).toBeVisible();
+  await page.getByLabel('按状态筛选').selectOption('');
+  await expect(page.getByText('第 1/2 页,共 7 条')).toBeVisible();
+  // 批量删除两步:勾选 2 行 → 确认模态 → body 恰 {ids} 且 2 个
+  const checkboxes = await page.getByLabel(/选择记忆/).all();
+  await checkboxes[0]!.check();
+  await checkboxes[1]!.check();
+  await page.getByTestId('agent-memory-batch-delete').click();
+  const deleteModal = page.getByTestId('agent-memory-delete-modal');
+  await expect(deleteModal).toContainText('将删除选中的 2 条记忆');
+  await page.getByTestId('agent-memory-delete-confirm').click();
+  await expect(page.getByText('已删除 2 条记忆')).toBeVisible({ timeout: 15_000 });
+  expect(deleteBodies).toHaveLength(1);
+  expect(deleteBodies[0]!.ids).toHaveLength(2);
+  await expect(page.getByText('第 1/1 页,共 5 条')).toBeVisible();
+});
+
+test('用例 16(p3-3):权限页签——isOpen 联动隐藏;保存体恰六键;Ⓚ摘要卡切页签;dirty 触发离开守卫', async ({ page }) => {
+  await installAgentRoutes(page);
+  const permBodies: Record<string, unknown>[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('updateNonVersionedFields')) {
+      permBodies.push(request.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  await openAgentTab(page, /权限管理/, 'agent-permission-tab');
+  // fixture 助理 1 isOpen=1:使用者区块隐藏
+  await expect(page.getByTestId('agent-perm-viewers')).toHaveCount(0);
+  // Ⓚ 摘要卡:全员公开 → 前往按钮切回权限页签
+  await page.getByRole('tab', { name: '基本信息' }).click();
+  const summary = page.getByTestId('agent-perm-summary-card');
+  await expect(summary).toContainText('全员公开');
+  await page.getByTestId('agent-perm-summary-goto').click();
+  await expect(page.getByTestId('agent-permission-tab')).toBeVisible({ timeout: 15_000 });
+  // 关闭公开 → 使用者区块出现;显式保存 → 保存体恰六键
+  await page.getByTestId('agent-perm-open').click();
+  await expect(page.getByTestId('agent-perm-viewers')).toBeVisible();
+  await page.getByTestId('agent-perm-save').click();
+  await expect(page.getByText('权限已保存')).toBeVisible({ timeout: 15_000 });
+  expect(permBodies).toHaveLength(1);
+  expect(Object.keys(permBodies[0]!).sort()).toEqual(
+    ['admins', 'adminOrgs', 'id', 'isOpen', 'viewOrgs', 'viewers'].sort(),
+  );
+  expect(permBodies[0]!.isOpen).toBe(0);
+  // 权限 dirty → 返回触发离开守卫;留在当前页(头部 banner 与页签各有「未保存」徽标,限定页签)
+  await page.getByTestId('agent-perm-viewers').getByLabel('Tom').check();
+  await expect(page.getByTestId('agent-permission-tab').getByText('未保存')).toBeVisible();
+  await page.getByRole('button', { name: '返回' }).click();
+  const leave = page.getByTestId('agent-leave-modal');
+  await expect(leave).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: '留在当前页' }).click();
+  await expect(leave).toHaveCount(0);
+});
+
+test('用例 17(p3-3):Ⓛ 预览卡随基本信息实时同步;标签按开关渲染', async ({ page }) => {
+  await installAgentRoutes(page);
+  await page.goto('/agent/1');
+  await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
+  const preview = page.getByTestId('agent-preview-card');
+  await expect(preview).toContainText('数据分析师');
+  await expect(preview).toContainText('面向业务用户的数据问答与分析');
+  await expect(preview).toContainText('上月销售额是多少');
+  await expect(preview.getByText('开', { exact: true })).toBeVisible();
+  // visualConfig.showDebugInfo=true 且非精简模式:模式标签三元互斥,显示「显示调试信息」
+  await expect(preview.getByText('显示调试信息')).toBeVisible();
+  await expect(preview.getByText('精简模式')).toHaveCount(0);
+  await expect(preview.getByText('标准模式')).toHaveCount(0);
+  // 实时同步:名称/示例/联想开关
+  await page.getByLabel('助理名称').fill('数据分析师x');
+  await expect(preview).toContainText('数据分析师x');
+  await page.getByRole('button', { name: '添加示例' }).click();
+  await page.getByLabel('示例问题 1').fill('占位e2e示例');
+  await expect(preview).toContainText('占位e2e示例');
+  await page.getByLabel('开启输入联想').uncheck();
+  await expect(preview.getByText('关', { exact: true })).toBeVisible();
+});
+
+test('用例 18(p3-3):非 admin 三页签只读降级——编辑台禁用/无操作列/权限禁用/无版本条', async ({ page }) => {
+  await installAgentRoutes(page);
+  await page.route('**/api/auth/user/getCurrentUser', (route) =>
+    route.fulfill({ json: envelope(nonAdminUserFixture) }),
+  );
+  await page.goto('/agent/1');
+  await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('agent-qa-versionbar')).toHaveCount(0);
+  // 工具页签:无新增/删除,编辑台输入禁用
+  await page.getByRole('tab', { name: /工具配置/ }).click();
+  await expect(page.getByTestId('agent-tools-tab')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: '新增工具' })).toHaveCount(0);
+  await page.getByTestId('agent-tools-card-tool-ds-1').click();
+  await expect(page.getByLabel('工具名称')).toBeDisabled();
+  // 记忆页签:无操作列/新增/批量删除/勾选列
+  await page.getByRole('tab', { name: /记忆管理/ }).click();
+  await expect(page.getByTestId('agent-memory-table')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: '编辑' })).toHaveCount(0);
+  await expect(page.getByTestId('agent-memory-create')).toHaveCount(0);
+  await expect(page.getByTestId('agent-memory-batch-delete')).toHaveCount(0);
+  await expect(page.getByLabel(/选择记忆/)).toHaveCount(0);
+  // 权限页签:无保存按钮,开关禁用
+  await page.getByRole('tab', { name: /权限管理/ }).click();
+  await expect(page.getByTestId('agent-permission-tab')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('agent-perm-save')).toHaveCount(0);
+  await expect(page.getByTestId('agent-perm-open')).toBeDisabled();
 });

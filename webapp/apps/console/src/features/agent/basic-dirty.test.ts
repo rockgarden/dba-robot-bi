@@ -101,7 +101,12 @@ describe('buildNonVersionedPayload', () => {
       enableSimpleMode: false,
       showDebugInfo: true,
     });
-    expect(JSON.parse(payload.toolConfig as string)).toEqual({ simpleMode: false, debugMode: true });
+    // p3-3:tools 原样保留(raw 透传,未知类型 timeRangeCalculate 不丢)
+    expect(JSON.parse(payload.toolConfig as string)).toEqual({
+      tools: [{ type: 'timeRangeCalculate' }],
+      simpleMode: false,
+      debugMode: true,
+    });
     // 空白示例被过滤;enableFeedback 本页签不编辑,回传原值
     expect(payload.examples).toEqual(['问题1']);
     expect(payload.enableFeedback).toBe(0);
@@ -110,8 +115,22 @@ describe('buildNonVersionedPayload', () => {
   it('精简模式联动:保存体 debugMode 强制 false(与表单隐藏一致)', () => {
     const current = { ...emptyBasicFields(), simpleMode: true };
     const payload = buildNonVersionedPayload(1, agentFixture, current) as Record<string, unknown>;
-    expect(JSON.parse(payload.toolConfig as string)).toEqual({ simpleMode: true, debugMode: false });
+    expect(JSON.parse(payload.toolConfig as string)).toEqual({
+      tools: [{ type: 'timeRangeCalculate' }],
+      simpleMode: true,
+      debugMode: false,
+    });
     expect(payload.visualConfig).toEqual({ enableSimpleMode: true, showDebugInfo: false });
+  });
+
+  it('p3-3:无 toolConfig 的助理保存后 tools 为空数组(不写 undefined)', () => {
+    const bare = { ...agentFixture, toolConfig: undefined } as Agent;
+    const payload = buildNonVersionedPayload(2, bare, emptyBasicFields()) as Record<string, unknown>;
+    expect(JSON.parse(payload.toolConfig as string)).toEqual({
+      tools: [],
+      simpleMode: false,
+      debugMode: true,
+    });
   });
 });
 
@@ -142,5 +161,18 @@ describe('buildCreateAgentPayload', () => {
     expect(Object.values(payload.chatAppConfig ?? {}).every((app) => app.prompt === '')).toBe(true);
     expect(JSON.stringify(payload)).not.toContain('SHOULD_NOT_LEAK');
     expect(JSON.stringify(payload)).not.toContain('LEAK_TOO');
+  });
+
+  it('p3-3:toolsDraft 提供时经白名单入体(未知类型剥离);缺省空 tools', () => {
+    const form = { ...emptyBasicFields(), name: '新助理' };
+    const payload = buildCreateAgentPayload(form, {}, undefined, [
+      { id: 't1', name: ' 问答 ', type: 'DATASET', dataSetIds: [3, 3], exampleQuestions: [' q '] },
+      { id: 't2', name: '旧工具', type: 'NL2SQL_RULE', unknown: true },
+    ]);
+    expect(JSON.parse(payload.toolConfig ?? '{}')).toEqual({
+      tools: [{ id: 't1', name: '问答', type: 'DATASET', dataSetIds: [3], exampleQuestions: ['q'] }],
+      simpleMode: false,
+      debugMode: true,
+    });
   });
 });

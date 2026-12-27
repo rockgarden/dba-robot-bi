@@ -4,7 +4,19 @@
 // id 4=启发式通过但后端 403(AGENT_FORBIDDEN_ID)。p3-2:场景键换真实 UPPER_CASE
 // (ChatAppManager 一致,任务包 p3-2 §0.b-1);P3-1 的小写键 fixture 随新建流程废弃,不保留。
 import { AGENT_FORBIDDEN_ID } from '../features/agent/constants';
-import type { Agent, AgentVersion, AgentVersionDiff, AgentVersionDetail, ModelAppConfig, User } from '../features/agent/api';
+import type {
+  Agent,
+  AgentVersion,
+  AgentVersionDiff,
+  AgentVersionDetail,
+  ChatMemory,
+  DataSetTreeNode,
+  ModelAppConfig,
+  Organization,
+  PluginOption,
+  User,
+  UserItem,
+} from '../features/agent/api';
 
 /** fixture 侧「当前登录用户」;getCurrentUser 与 agents 的 admins/createdBy 都围绕它设计。 */
 export const CURRENT_USER_NAME = 'jack';
@@ -68,6 +80,15 @@ export const agentFixtures: Agent[] = [
     debugEnabled: false,
     chatAppConfig: agent1ChatAppConfig,
     visualConfig: { enableSimpleMode: false, showDebugInfo: true, promptProfile: '' },
+    // p3-3:工具卡列表/未知类型只读透传(死类型 NL2SQL_RULE 历史脏数据,序列化剥离)与
+    // 数据集/插件绑定全占位(红线:零真实 SQL/业务值)。
+    toolConfig: JSON.stringify({
+      tools: [
+        { id: 'tool-ds-1', name: '销售数据问答', type: 'DATASET', dataSetIds: [11, 12], exampleQuestions: ['占位示例一', '占位示例二'] },
+        { id: 'tool-pl-1', name: '占位插件A', type: 'PLUGIN', plugins: [7] },
+        { id: 'tool-legacy-1', name: '旧版死类型工具', type: 'NL2SQL_RULE' },
+      ],
+    }),
   },
   {
     id: 2,
@@ -187,3 +208,68 @@ export const versionDiffFixture: AgentVersionDiff = {
     },
   },
 };
+
+// ---------------------------------------------------------------------------
+// p3-3 fixture:记忆/工具数据源/权限选择器(任务包 §4;内容字段全占位串,
+// 红线:零真实 SQL/零业务数据值/零 prompt)。
+// ---------------------------------------------------------------------------
+
+/** 记忆行基准(agentId=1 七行覆盖三状态×两评估组合+分页余量;agentId=2 一行验隔离)。 */
+export const memoryRowsFixture: ChatMemory[] = [
+  { id: 501, agentId: 1, question: '占位问题一', dbSchema: '占位 schema(含字段: 占位字段A、占位字段B)', s2sql: 'SELECT 占位字段A FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'POSITIVE', status: 'ENABLED', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T09:00:00', updatedAt: '2026-12-21T09:00:00' },
+  { id: 502, agentId: 1, question: '占位问题二', dbSchema: '占位 schema(含字段: 占位字段C)', s2sql: 'SELECT 占位字段C FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'NEGATIVE', humanReviewCmt: '占位不通过意见', status: 'PENDING', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T09:10:00', updatedAt: '2026-12-21T09:10:00' },
+  { id: 503, agentId: 1, question: '占位问题三', dbSchema: '占位 schema(含字段: 占位字段D)', s2sql: 'SELECT 占位字段D FROM 占位表', llmReviewRet: 'NEGATIVE', llmReviewCmt: '占位评估意见', status: 'PENDING', createdBy: 'jack', updatedBy: 'jack', createdAt: '2026-12-20T09:20:00', updatedAt: '2026-12-21T09:20:00' },
+  { id: 504, agentId: 1, question: '占位问题四', dbSchema: '占位 schema(含字段: 占位字段E)', s2sql: 'SELECT 占位字段E FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'POSITIVE', status: 'DISABLED', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T09:30:00', updatedAt: '2026-12-21T09:30:00' },
+  { id: 505, agentId: 1, question: '占位问题五', dbSchema: '占位 schema(含字段: 占位字段F)', s2sql: 'SELECT 占位字段F FROM 占位表', llmReviewRet: 'NEGATIVE', llmReviewCmt: '占位评估意见', humanReviewRet: 'POSITIVE', status: 'ENABLED', createdBy: 'jack', updatedBy: 'jack', createdAt: '2026-12-20T09:40:00', updatedAt: '2026-12-21T09:40:00' },
+  { id: 506, agentId: 1, question: '占位问题六', dbSchema: '占位 schema(含字段: 占位字段G)', s2sql: 'SELECT 占位字段G FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'POSITIVE', status: 'PENDING', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T09:50:00', updatedAt: '2026-12-21T09:50:00' },
+  { id: 507, agentId: 1, question: '占位问题七', dbSchema: '占位 schema(含字段: 占位字段H)', s2sql: 'SELECT 占位字段H FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'POSITIVE', status: 'ENABLED', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T10:00:00', updatedAt: '2026-12-21T10:00:00' },
+  { id: 508, agentId: 2, question: '占位问题他助理', dbSchema: '占位 schema(含字段: 占位字段I)', s2sql: 'SELECT 占位字段I FROM 占位表', llmReviewRet: 'POSITIVE', humanReviewRet: 'POSITIVE', status: 'PENDING', createdBy: 'admin', updatedBy: 'admin', createdAt: '2026-12-20T10:10:00', updatedAt: '2026-12-21T10:10:00' },
+];
+
+/** 数据集树(1 DOMAIN 2 DATASET + 第二主题域;「默认 -1」伪节点由 UI 置顶补齐)。 */
+export const dataSetTreeFixture: DataSetTreeNode[] = [
+  {
+    id: 1,
+    parentId: null,
+    name: '主题域一',
+    type: 'DOMAIN',
+    children: [
+      { id: 11, parentId: 1, name: '销售数据集', type: 'DATASET' },
+      { id: 12, parentId: 1, name: '客服数据集', type: 'DATASET' },
+    ],
+  },
+  {
+    id: 2,
+    parentId: null,
+    name: '主题域二',
+    type: 'DOMAIN',
+    children: [{ id: 21, parentId: 2, name: '运营数据集', type: 'DATASET' }],
+  },
+];
+
+/** 插件列表(工具编辑台 PLUGIN 单选;名称与 agent1.toolConfig 的 tool-pl-1 对齐)。 */
+export const pluginListFixture: PluginOption[] = [
+  { id: 7, name: '占位插件A' },
+  { id: 8, name: '占位插件B' },
+];
+
+/** 人员列表(权限页签多选;displayName 与 CURRENT_USER_NAME=jack 对齐)。 */
+export const userListFixture: UserItem[] = [
+  { id: 1, name: 'admin', displayName: '管理员' },
+  { id: 3, name: 'jack', displayName: 'Jack' },
+  { id: 5, name: 'tom', displayName: 'Tom' },
+];
+
+/** 组织树(与 DefaultUserAdaptor 静态四节点同构:SuperSonic/Hr/Sales/Marketing)。 */
+export const orgTreeFixture: Organization[] = [
+  {
+    id: 1,
+    name: 'SuperSonic',
+    fullName: 'SuperSonic',
+    subOrganizations: [
+      { id: 11, name: 'Hr', fullName: 'SuperSonic/Hr', subOrganizations: [] },
+      { id: 12, name: 'Sales', fullName: 'SuperSonic/Sales', subOrganizations: [] },
+      { id: 13, name: 'Marketing', fullName: 'SuperSonic/Marketing', subOrganizations: [] },
+    ],
+  },
+];

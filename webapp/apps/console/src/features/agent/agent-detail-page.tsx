@@ -1,9 +1,10 @@
-// 助理详情页(切片 p3-1/p3-2):五页签壳 + 基本信息页签(非版本化字段)+ 问答配置页签
-// (版本化整包:流水线/场景编辑/批量模型/依赖提示,签字点 1)+ 版本条(存候选/保存并生效/
-// 版本管理抽屉)+ 并发乐观检查(保存前 refetch 版本,生效版本被推进则确认覆盖,签字点 2)
-// + 非 admin 只读降级(版本五接口 requireAdmin,qa 页签仅读列表数据,签字点 3)。
+// 助理详情页(切片 p3-1/p3-2/p3-3):五页签壳 + 基本信息页签(非版本化字段,右侧 ⓁⓀ 收口卡)
+// + 问答配置页签(版本化整包:流水线/场景编辑/批量模型/依赖提示)+ 工具配置页签(ⓃⓄ 行内编辑,
+// dirty 并入整包版本管道,签字点 2)+ 记忆管理页签(服务端分页+行编辑,无版本条)+ 权限管理页签
+// (显式保存修正旧版自动保存缺陷,签字点 4)+ 版本条(存候选/保存并生效/版本管理抽屉,按页签显隐:
+// basic/qa/tools 显示、memory/perm 隐藏)+ 并发乐观检查 + 非 admin 只读降级。
 // promptProfile 转正为可编辑下拉:版本化字段,随整包版本保存,不进非版本化保存体。
-// 新建态 qa 页签可编辑,P3-1 POST 路径在 qa 有改动时携带草稿(buildCreateAgentPayload)。
+// 新建态 qa/工具页签可编辑,POST 路径携带草稿(buildCreateAgentPayload);记忆/权限页签新建态禁用。
 // 「对话测试」不渲染(P6 前);Mockup「待发布草稿/发布新版本」不实现(签字点 1:草稿不存在)。
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
@@ -20,14 +21,33 @@ import {
 } from './basic-dirty';
 import type { BasicFields } from './basic-dirty';
 import { AGENT_STATUS_DISABLED, AGENT_STATUS_ENABLED } from './constants';
-import { canEditAgent } from './permission';
+import {
+  buildPermPayload,
+  buildPermSummary,
+  canEditAgent,
+  isPermDirty,
+  toPermDraft,
+} from './permission';
+import type { PermDraft } from './permission';
+import { newToolId, parseTools, toolsEqual } from './tools-logic';
+import type { ToolDraft } from './tools-logic';
+import type { ToolPatch } from './agent-tools-tab';
+import { AgentToolsTab } from './agent-tools-tab';
+import { AgentMemoryTab } from './agent-memory-tab';
+import { AgentPermissionTab } from './agent-permission-tab';
+import { AgentPreviewCard } from './agent-preview-card';
 import {
   createAgent,
   createAgentVersion,
+  getDomainDataSetTree,
   getLlmOptions,
   getAgentList,
   getCurrentUser,
   getModelAppList,
+  getOrganizationTree,
+  getPluginList,
+  getToolTypes,
+  getUserList,
   listAgentVersions,
   updateAgentNonVersionedFields,
 } from './api';
@@ -105,6 +125,15 @@ export function AgentDetailPage() {
   /** 并发冲突弹窗:记录服务端最新生效版本(非空即弹)。 */
   const [conflictActive, setConflictActive] = useState<number | null>(null);
 
+  // ---- 工具配置版本化状态(p3-3;与 qa 同管道:草稿/基线/选中卡)----
+  const [toolsDraft, setToolsDraft] = useState<ToolDraft[] | null>(null);
+  const [toolsBaseline, setToolsBaseline] = useState<ToolDraft[] | null>(null);
+  const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  // ---- 权限页签状态(p3-3;显式保存,签字点 4)----
+  const [permDraft, setPermDraft] = useState<PermDraft | null>(null);
+  const [permBaseline, setPermBaseline] = useState<PermDraft | null>(null);
+  const [permSaving, setPermSaving] = useState(false);
+
   const listQuery = useQuery({
     queryKey: ['agent', 'list'],
     queryFn: getAgentList,
@@ -119,6 +148,32 @@ export function AgentDetailPage() {
   const llmQuery = useQuery({
     queryKey: ['agent', 'llmOptions'],
     queryFn: getLlmOptions,
+    enabled: !invalid,
+  });
+  // p3-3 数据源:工具三源 + 权限两选择器(均为只读契约数据,UI 不硬编码类型键)
+  const toolTypesQuery = useQuery({
+    queryKey: ['agent', 'toolTypes'],
+    queryFn: getToolTypes,
+    enabled: !invalid,
+  });
+  const dataSetTreeQuery = useQuery({
+    queryKey: ['agent', 'dataSetTree'],
+    queryFn: getDomainDataSetTree,
+    enabled: !invalid,
+  });
+  const pluginQuery = useQuery({
+    queryKey: ['agent', 'plugins'],
+    queryFn: getPluginList,
+    enabled: !invalid,
+  });
+  const usersQuery = useQuery({
+    queryKey: ['agent', 'users'],
+    queryFn: getUserList,
+    enabled: !invalid,
+  });
+  const orgTreeQuery = useQuery({
+    queryKey: ['agent', 'orgTree'],
+    queryFn: getOrganizationTree,
     enabled: !invalid,
   });
   const agent = useMemo<Agent | undefined>(
@@ -181,6 +236,29 @@ export function AgentDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 同上,收窄到助理标识与模板就绪
   }, [isCreate, agentKey, listQuery.isSuccess, modelAppListQuery.isSuccess]);
 
+  // 工具/权限草稿初始化(p3-3):编辑态=解析 agent.toolConfig/toPermDraft;新建态=空草稿
+  // (工具页签新建态可编辑,POST 时并入;权限新建态页签禁用,POST 固定 isOpen=0)。
+  // 依赖刻意收窄:仅助理切换/首载时重置,后续 refetch/编辑不重置
+  useEffect(() => {
+    setSelectedToolId(null);
+    if (isCreate) {
+      setToolsBaseline([]);
+      setToolsDraft([]);
+      return;
+    }
+    const fresh = listQuery.data?.find((row) => row.id === agentId);
+    if (!fresh) {
+      return;
+    }
+    const tools = parseTools(fresh.toolConfig);
+    const perm = toPermDraft(fresh);
+    setToolsBaseline(tools);
+    setToolsDraft(tools);
+    setPermBaseline(perm);
+    setPermDraft(perm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 同上,收窄到助理标识
+  }, [isCreate, agentKey, listQuery.isSuccess]);
+
   // 本地基线生效版本:版本列表首载时快照一次(prev ?? active,自身激活后手动推进)
   useEffect(() => {
     const active = versionsQuery.data?.find((row) => row.status === 'active')?.version;
@@ -194,7 +272,17 @@ export function AgentDetailPage() {
     () => (qaDraft && qaBaseline ? computeQaDirty(qaBaseline, qaDraft) : null),
     [qaDraft, qaBaseline],
   );
-  const anyDirty = dirty || (qaDirty?.count ?? 0) > 0;
+  const toolsDirty = useMemo(
+    () => Boolean(toolsDraft && toolsBaseline && !toolsEqual(toolsBaseline, toolsDraft)),
+    [toolsDraft, toolsBaseline],
+  );
+  const permDirty = useMemo(
+    () => Boolean(permDraft && permBaseline && isPermDirty(permBaseline, permDraft)),
+    [permDraft, permBaseline],
+  );
+  /** 版本化未保存计数(qa 场景数 + 工具并 1;签字点 2:工具并入整包版本管道)。 */
+  const versionedDirtyCount = (qaDirty?.count ?? 0) + (toolsDirty ? 1 : 0);
+  const anyDirty = dirty || versionedDirtyCount > 0 || permDirty;
 
   const patchForm = (patch: Partial<BasicFields>) => {
     setForm((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -225,6 +313,43 @@ export function AgentDetailPage() {
           }
         : prev,
     );
+  };
+
+  /** 工具草稿补丁(p3-3;类型切换时组件已随补丁重置另一类型专属字段)。 */
+  const patchTools = (id: string, patch: ToolPatch) => {
+    setToolsDraft((prev) =>
+      prev
+        ? prev.map((tool) =>
+            tool.id === id && !('unknown' in tool) ? ({ ...tool, ...patch } as ToolDraft) : tool,
+          )
+        : prev,
+    );
+  };
+
+  /** 权限显式保存(签字点 4:修正旧版 onValuesChange 自动保存;保存体恰六键,空数组显式传)。 */
+  const onSavePerm = async () => {
+    if (!agent?.id || !permDraft || permSaving) {
+      return;
+    }
+    setPermSaving(true);
+    const start = Date.now();
+    try {
+      const ok = await updateAgentNonVersionedFields(
+        buildPermPayload(agent.id, permDraft) as Partial<Agent>,
+      );
+      if (!ok) {
+        throw new Error(t('agent.perm.save.fail'));
+      }
+      reportAction('agent.perm_save', 'success', Date.now() - start);
+      void message.success(t('agent.perm.save.success'));
+      setPermBaseline(permDraft);
+      await queryClient.refetchQueries({ queryKey: ['agent', 'list'] });
+    } catch (error) {
+      reportAction('agent.perm_save', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('agent.perm.save.fail'));
+    } finally {
+      setPermSaving(false);
+    }
   };
 
   const onBatchApply = (modelId: number, scope: 'enabled' | 'all') => {
@@ -264,8 +389,8 @@ export function AgentDetailPage() {
     }
   };
 
-  /** 版本快照回填编辑器(载入编辑/激活后);基线同步重置,撤销锚点记录载入前状态。 */
-  const refillFromSnapshot = (snapshot: { promptProfile?: string; chatAppConfig?: Record<string, unknown> }, version: number, keepLoadedMark: boolean) => {
+  /** 版本快照回填编辑器(载入编辑/激活后);qa 与工具(p3-3)草稿/基线同步重置。 */
+  const refillFromSnapshot = (snapshot: { promptProfile?: string; chatAppConfig?: Record<string, unknown>; toolConfig?: string }, version: number, keepLoadedMark: boolean) => {
     const modelAppList = modelAppListQuery.data ?? {};
     const draft = snapshotToQaDraft(snapshot, modelAppList);
     setQaUndo((prev) =>
@@ -273,6 +398,9 @@ export function AgentDetailPage() {
     );
     setQaDraft(draft);
     setQaBaseline(draft);
+    const tools = parseTools(snapshot.toolConfig);
+    setToolsDraft(tools);
+    setToolsBaseline(tools);
     setLoadedFromVersion(keepLoadedMark ? version : undefined);
   };
 
@@ -334,13 +462,14 @@ export function AgentDetailPage() {
     const start = Date.now();
     try {
       if (isCreate) {
-        // 新建:先取场景模板(getModelAppList)合并再 POST;qa 页签有改动时携带草稿
+        // 新建:先取场景模板(getModelAppList)合并再 POST;qa/工具页签有改动时携带草稿
         const modelAppList = await queryClient.fetchQuery({
           queryKey: ['agent', 'modelAppList'],
           queryFn: getModelAppList,
         });
         const withQaDraft = qaDraft && qaBaseline && (qaDirty?.count ?? 0) > 0 ? qaDraft : undefined;
-        const created = await createAgent(buildCreateAgentPayload(form, modelAppList, withQaDraft ?? undefined));
+        const withTools = toolsDraft && toolsBaseline && !toolsEqual(toolsBaseline, toolsDraft) ? toolsDraft : undefined;
+        const created = await createAgent(buildCreateAgentPayload(form, modelAppList, withQaDraft ?? undefined, withTools));
         if (created.id === undefined) {
           throw new Error(t('agent.create.fail'));
         }
@@ -395,6 +524,8 @@ export function AgentDetailPage() {
       const payload = buildCreateVersionPayload(agent.id, agent, qaDraft, {
         remark: remark.trim() ? remark.trim() : undefined,
         activate,
+        // 工具 dirty 时以草稿经白名单序列化入体;否则透传 agent.toolConfig(不动未知历史类型)
+        toolsDraft: toolsDraft && toolsDirty ? toolsDraft : undefined,
       });
       const created = await createAgentVersion(payload);
       const outcome = resolveCreateVersionOutcome(created.created, activate, created.version ?? 0, prevActive);
@@ -433,7 +564,8 @@ export function AgentDetailPage() {
   const qaReady = qaDraft !== null && qaBaseline !== null;
   const activeVersionShown = baselineActiveVersion ?? versionsQuery.data?.find((row) => row.status === 'active')?.version;
   const qaSavingInFlight = qaSaving || saving;
-  const versionBarEnabled = versionEditable && qaReady && (activeTab === 'basic' || activeTab === 'qa');
+  // 版本条按页签显隐(basic/qa/tools 显示;memory/perm 非版本化,旧版同款,任务包 §0.b-2)
+  const versionBarEnabled = versionEditable && qaReady && (activeTab === 'basic' || activeTab === 'qa' || activeTab === 'tools');
 
   return (
     <div className="s2-db-page">
@@ -470,7 +602,9 @@ export function AgentDetailPage() {
 
       <nav className="s2-tabs" role="tablist" aria-label={t('agent.detail.tabs')}>
         {TAB_KEYS.map((key) => {
-          const disabled = key === 'qa' ? !qaReady : key !== 'basic';
+          // p3-3:五页签全启用;qa 未就绪禁用,记忆/权限新建态禁用(需既有 agentId)
+          const disabled =
+            key === 'qa' ? !qaReady : key === 'tools' ? false : key === 'basic' ? false : isCreate;
           return (
             <button
               key={key}
@@ -479,13 +613,15 @@ export function AgentDetailPage() {
               className={key === activeTab ? 's2-tab s2-tab-active' : 's2-tab'}
               aria-selected={key === activeTab}
               disabled={disabled}
-              title={disabled ? t('agent.tab.migrating') : undefined}
+              title={disabled ? (isCreate && key !== 'qa' ? t('agent.perm.create.hint') : t('agent.tab.migrating')) : undefined}
               onClick={() => setActiveTab(key)}
             >
               {t(TAB_LABEL[key])}
               {key === 'qa' && (qaDirty?.count ?? 0) > 0 && (
                 <span className="s2-qa-tab-count">{qaDirty!.count}</span>
               )}
+              {key === 'tools' && toolsDirty && <span className="s2-qa-tab-count">1</span>}
+              {key === 'perm' && permDirty && <span className="s2-qa-tab-count">1</span>}
             </button>
           );
         })}
@@ -526,7 +662,7 @@ export function AgentDetailPage() {
             type="button"
             className="s2-btn s2-btn-secondary"
             data-testid="agent-qa-save-candidate"
-            disabled={qaSavingInFlight || ((qaDirty?.count ?? 0) === 0 && !dirty)}
+            disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
             onClick={() => void onSaveQa(false)}
           >
             {t('agent.qa.versionbar.candidate')}
@@ -535,11 +671,11 @@ export function AgentDetailPage() {
             type="button"
             className="s2-btn"
             data-testid="agent-qa-save-activate"
-            disabled={qaSavingInFlight || ((qaDirty?.count ?? 0) === 0 && !dirty)}
+            disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
             onClick={() => void onSaveQa(true)}
           >
-            {(qaDirty?.count ?? 0) > 0
-              ? t('agent.qa.versionbar.activateCount', { count: qaDirty!.count })
+            {versionedDirtyCount > 0
+              ? t('agent.qa.versionbar.activateCount', { count: versionedDirtyCount })
               : t('agent.qa.versionbar.activate')}
           </button>
           <button
@@ -572,7 +708,54 @@ export function AgentDetailPage() {
         />
       )}
 
+      {activeTab === 'tools' && toolsDraft && toolsBaseline && (
+        <AgentToolsTab
+          editable={isCreate ? editable : versionEditable}
+          isCreate={isCreate}
+          saving={qaSavingInFlight}
+          tools={toolsDraft}
+          toolTypes={toolTypesQuery.data ?? {}}
+          dataSetNodes={dataSetTreeQuery.data ?? []}
+          plugins={pluginQuery.data ?? []}
+          selectedToolId={selectedToolId}
+          onSelectTool={setSelectedToolId}
+          onCreate={() => {
+            const id = newToolId();
+            setToolsDraft((prev) =>
+              prev
+                ? [...prev, { id, name: '', type: 'DATASET', dataSetIds: [], exampleQuestions: [] }]
+                : prev,
+            );
+            setSelectedToolId(id);
+          }}
+          onPatch={patchTools}
+          onDelete={(id) => {
+            setToolsDraft((prev) => (prev ? prev.filter((tool) => tool.id !== id) : prev));
+            setSelectedToolId((prev) => (prev === id ? null : prev));
+          }}
+          onSaveCreate={() => void onSave()}
+        />
+      )}
+
+      {activeTab === 'memory' && agentId !== undefined && (
+        <AgentMemoryTab agentId={agentId} editable={editable} />
+      )}
+
+      {activeTab === 'perm' && permDraft && permBaseline && (
+        <AgentPermissionTab
+          editable={editable}
+          saving={permSaving}
+          draft={permDraft}
+          users={usersQuery.data ?? []}
+          orgTree={orgTreeQuery.data ?? []}
+          dirty={permDirty}
+          onPatch={(patch) => setPermDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
+          onSave={() => void onSavePerm()}
+        />
+      )}
+
       {activeTab === 'basic' && form && (isCreate || agent) && (
+        <div className="s2-basic-layout">
         <div className="s2-card s2-editor" data-testid="agent-basic-form">
           {!editable && <p className="s2-hint">{t('agent.editor.noPerm')}</p>}
           <label className="s2-field">
@@ -705,6 +888,17 @@ export function AgentDetailPage() {
               {saving ? t('agent.editor.saving') : t('agent.editor.save')}
             </button>
           </div>
+        </div>
+        <AgentPreviewCard
+          name={form.name}
+          description={form.description}
+          examples={form.examples}
+          enableSearch={form.enableSearch}
+          simpleMode={form.simpleMode}
+          debugMode={form.debugMode}
+          summary={permDraft ? buildPermSummary(permDraft.isOpen, permDraft.admins, permDraft.viewers) : null}
+          onGotoPerm={() => setActiveTab('perm')}
+        />
         </div>
       )}
 
