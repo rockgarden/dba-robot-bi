@@ -12,23 +12,23 @@
 | 交互 | 接口（证据） | 状态 | 备注 |
 |---|---|---|---|
 | 助理列表 | `getAgentList` Agent/service.ts:4 | 已有 | 返回类型 `AgentType[]`，唯一有类型的列表接口 |
-| 助理保存 | `saveAgent` :17 | 已有待确认语义 | 代审（§7）：更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准 |
-| 版本列表/详情/diff | `listAgentVersions` :68、`getAgentVersionDetail` :74、`diffAgentVersions` :86 | 已有 | P3 版本化 UI 的基础 |
-| 创建版本/激活版本 | `createAgentVersion` :95、`activateAgentVersion` :102 | 已有待确认语义 | 回滚=激活旧版本？候选版本（实验备注）无字段载体 → 缺口 |
-| 非版本化字段更新 | `updateAgentNonVersionedFields` :112 | 已有 | |
-| 删除助理 | `deleteAgent` :119 | 已有；**确认流程缺口成立** | 代审（§7）：无引用检查的级联删除（AgentServiceImpl:257-264） |
+| 助理保存 | `saveAgent` :17 | 已有待确认语义 | 代审（§7）：更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准；**P3 摸底补充（2026-12-27）**：PUT 还连带 `executeAgentExamplesAsync` 示例 LLM 执行副作用（:272-277），启停类小改必须走 updateNonVersionedFields——P3-1 已签采纳 |
+| 版本列表/详情/diff | `listAgentVersions` :68、`getAgentVersionDetail` :74、`diffAgentVersions` :86 | 已有 | P3 版本化 UI 的基础；**P3 摸底（2026-12-27）**：版本五接口全部 requireAdmin（AgentVersionPermissionServiceImpl:29-35），非 admin 访问 403，P3-2 版本 UI 需呈现无权限态 |
+| 创建版本/激活版本 | `createAgentVersion` :95、`activateAgentVersion` :102 | 已有（2026-12-27 修订：候选版本备注载体成立） | `AgentVersionCreateReq.remark`（:23，实验备注）入库 ≤500 字（AgentVersionServiceImpl:387-397）；activate=false 存候选快照（:171-198）；整包不可变：快照内容永不更新、仅 status 翻转（promote/demote :247-269）；contentHash 去重+`created` 标志（:156-163）；并发创建 selectByIdForUpdate+DuplicateKey→409（:185-190）；回滚=激活旧版本（P3-2 定交互） |
+| 非版本化字段更新 | `updateAgentNonVersionedFields` :112 | 已有 | patch 语义：null 字段跳过（AgentServiceImpl:147-211），不持久化 promptProfile；带 requireAdmin；**P3-1 启停/基本信息保存走此接口（签字采纳）** |
+| 删除助理 | `deleteAgent` :119 | 已有；**确认流程缺口成立** | 代审（§7）：无引用检查的级联删除（AgentServiceImpl:257-264）；**P3 摸底补充（2026-12-27）：无权限校验（AgentController.java:45-49 无 UserHolder）且级联仅删 versions+chatAppConfig，`chat_memory` 成孤儿——记后端整改清单（鉴权+级联补记忆）** |
 | 模型/指标引用 | `getModelList` :125、`getMetricList` :134 | 已有 | |
 | 记忆列表/保存/删除/新建 | `getMemeoryList` :148、`saveMemory` :170、`batchDeleteMemory` :177、`createMemory` :190 | 已有 | Mockup「记忆审核」流程与此的映射待确认 |
 | 工具类型 | `getToolTypes` :184 | 已有待确认语义 | Mockup 工具面板所需元数据（§8：场景/工具清单不能前端写死） |
 | 问答流水线场景元数据/系统提示词/变量/依赖 | `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）、`getToolTypes` Agent/service.ts:184 | 已有，**前端未接入** | 代审（§7）修订：非后端缺口；P3 接入时确认超管专用语义与流水线需求的匹配 |
 | 评测对比 | — | 不做（D4 已决 2026-12-26） | 只做版本管理与实验备注存档 |
-| 并发编辑冲突/发布失败回滚 | — | **缺口** | 计划 §8 专项 |
+| 并发编辑冲突/发布失败回滚 | — | **缺口（范围收窄 2026-12-27）** | 版本创建并发已有 409；缺的是并发编辑期望版本校验（createVersion 无 baseVersion 参数，A/B 双开互覆盖）——P3-2 开工前定方案（计划 §8 专项） |
 
 ## 2. 插件域（P3）
 
 | 交互 | 接口（证据） | 状态 | 备注 |
 |---|---|---|---|
-| 插件列表 | `getPluginList` ChatPlugin/service.ts:11（`filters?: any`） | 已有待确认语义 | 筛选是否服务端计算？Mockup「单页不分页」是演示行为，不能全量拉取前端过滤 |
+| 插件列表 | `getPluginList` ChatPlugin/service.ts:11（`filters?: any`） | 已有待确认语义 | 筛选服务端承载（PluginServiceImpl.java:90-120 读 dataSet）；**P3 摸底（2026-12-27）：旧前端发 `model` 字段（ChatPlugin/index.tsx:32）后端读 `dataSet`（PluginQueryReq.java:14）——主题域筛选从未生效；query 无服务端分页（全量返回，小表）；`authCheck` 空壳（PluginServiceImpl.java:174-176）、`deletePlugin` 无鉴权（PluginController.java:46-50）——P3-4 修订项** |
 | 保存/删除 | `savePlugin` :4、`deletePlugin` :18 | 已有 | |
 | 模型列表/数据集 schema | `getModelList` :24、`getDataSetSchema` :30 | 已有 | |
 
@@ -95,3 +95,4 @@
 |---|---|---|---|
 | 2026-12-26 | AI 代审（后端视角，待人工签字） | 逐条对回代码后：4 处需修订——① §4 令牌「仅创建时返回一次」不成立，`getUserTokens`/`getUserToken` 均回传 token 值（DefaultUserAdaptor:312），应改为「后端脱敏整改项」；② §3 数据库连接密码是现状问题而非待确认：`DatabaseResp` 原样返回 config 中的密码（DatabaseConverter:59），AES 密钥/IV 硬编码于 AESEncryptionUtil；③ §1 提示词/场景元数据非缺口：后端已有 `/chat/prompt/catalog\|preview\|reload`（PromptController，超管专用）与 `getToolTypes`，应记「前端未接入」；④ §3 `getMetricData` 实为 `getMetric/{id}` 指标详情，非探索数据接口。另有补充结论：`saveAgent` 更新即自动同步激活版本（AgentServiceImpl:131-143），版本边界以后端 sync 为准；`deleteAgent` 为无引用检查的级联删除（AgentServiceImpl:257-264），确认流程缺口成立。 | 其余抽查与代码一致：版本五接口、记忆四接口、batchUpdateStatus、downloadBatch/metric、getDrillDownDimension、debugLLMConn（确为 c34c07ae6 新增）、TOKEN_KEY/登录证据 file:line 均无误 |
 | 2026-12-26 | Wang Kan（同意代审结论） | 四处修订（①②③④）与补充结论均采纳，状态列已同步修订 | 会话内确认；脱敏整改项（令牌回传、数据库密码明文）转入后端整改清单 |
+| 2026-12-27 | Wang Kan（同意 AI 摸底修订） | P3 摸底修订随 p3-1 签字采纳：①remark 即候选版本实验备注载体；②「批量设置模型」=客户端改包+一次 createAgentVersion（非批量接口）；③版本五接口全部 requireAdmin；④deleteAgent 无鉴权+级联不含记忆、插件 authCheck 空壳/deletePlugin 无鉴权、createVersion 无期望版本校验——转后端整改/评审清单；⑤旧插件主题域筛选字段不匹配（model vs dataSet）从未生效 | P3-1 任务包（slices/p3-1-agent-list.md）对话内「确认」 |

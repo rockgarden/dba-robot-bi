@@ -10,7 +10,7 @@
 | # | 旧路由 | 功能 | 旧组件（证据位置） | service 证据 | 计划归属 | 处置（待签） |
 |---|---|---|---|---|---|---|
 | 1 | `/chat`、`/chat/mobile`、`/chat/external` | Chat 问答（桌面/移动/外链三种入口，同一组件） | `./ChatPage`（routes.ts:9–31，`layout:false`，env=`chat`） | 经 chat-sdk 内部请求（另见 P6 调试字段矩阵） | P6 | 待定 |
-| 2 | `/agent` | 助理管理：列表、AgentForm（2094 行）、版本、工具、记忆 | `./Agent`（routes.ts:38–43） | `Agent/service.ts:4–190`（列表/保存/版本 5 接口/记忆 4 接口/工具类型） | P3 | 待定 |
+| 2 | `/agent` | 助理管理：列表、AgentForm（2094 行）、版本、工具、记忆 | `./Agent`（routes.ts:38–43） | `Agent/service.ts:4–190`（列表/保存/版本 5 接口/记忆 4 接口/工具类型） | P3 | 保留(P3 第一刀起迁移;任务包 slices/p3-1-agent-list.md,2026-12-27 签;四刀:P3-1 列表/详情骨架→P3-2 版本化→P3-3 工具/记忆/权限/预览→P3-4 插件) |
 | 3 | `/plugin` | 插件管理：列表、编辑 | `./ChatPlugin`（routes.ts:44–49） | `ChatPlugin/service.ts:4–30`（save/list/delete/modelList/dataSetSchema） | P3 | 待定 |
 | 4 | `/model` → `/model/domain` | 主题域目录 + 领域工作台 | `OverviewContainer.tsx` → `DomainManager.tsx`（routes.ts:57–92） | `SemanticModel/service.ts:6–30`（domain CRUD） | P4a | 待定 |
 | 4a | ↳ 页签 overview | 领域概览 | `components/DomainManagerTab.tsx:41` | — | P4a | 待定 |
@@ -57,3 +57,4 @@
 |---|---|---|---|
 | 2026-12-26 | Wang Kan | 全表处置列：#13 `/tag` 与 #4c tagObjectManage 下线；其余行按计划 §4 归属迁移（保留/合并）；§3 死代码（Flows 目录 + 空服务文件）删除 | 会话内确认（4 项均选推荐项） |
 | 2026-12-27 | Wang Kan | #16 `/llm` 处置列：保留(P2 试点)，JSON 文本模式保留并升级 CM6，LlmSettingModal 不迁移；同表 #15 处置列补记为已签（与 2026-12-26 全表签字及 P2-1/P2-2 已完工事实对齐） | P2-3 任务包（slices/p2-3-llm.md）对话内「确认」 |
+| 2026-12-27 | Wang Kan | #2 `/agent` 处置列：保留(P3 第一刀起迁移)；P3 四刀划分与 P3-1 范围/新建语义( getModelAppList 合并)/启停修正(updateNonVersionedFields)/Mockup 演示排除、状态与用例共六签字点全过 | P3-1 任务包（slices/p3-1-agent-list.md）对话内「确认」 |
