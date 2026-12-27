@@ -91,7 +91,7 @@
 ## 8. 后续
 
 - §8 整改推进:后端 DatabaseResp.password / ChatModel secretKey 两项脱敏(P2 收尾清单)。
-- console 六门禁 GitLab job 移植(contract-drift 五关经验直接复用,见记忆 egitlab-ci-environment)。
+- ~~console 六门禁 GitLab job 移植~~ **已移植(2026-12-27,bd1f57802)**:`console-gates` job——防御式 node 自举(npmmirror tarball,不依赖 probe 结论)+ corepack pnpm@12.30.1 + .pnpm-store 缓存;e2e 不进门禁(本地 8/8 已过);首跑待用户推送后真 CI 验证(contract-drift 同款迭代方式)。
 - P3 候选:agent 授权编辑、provider 动态枚举(后端补端点后)。
 
 ## 9. 实施注记(2026-12-27 完工回填)
