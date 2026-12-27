@@ -108,3 +108,5 @@
    - label 全角括号:i18n「测试 Prompt（可选）」为全角,spec 初稿半角定位失败——与单测全角逗号同类,e2e 文案一律从 i18n 源复制。
 4. **MSW 有状态副本顺序敏感**维持既知约束:列表页单测搜索用例须排在删除用例前(副本被删会影响后续断言)。
 5. 单测用例 4 新增校验断言文案与 i18n 全角逗号/括号一致(`新增连接不能使用 "******" 占位符，请填写真实 API Key`)。
+
+**真机验收记录(2026-12-27)**:dist→`dist-run/.../conf/webapp-next`(classpath 首位覆盖 jar 内资源,免重打包——比 P2-2 的 classes/webapp-next+重打 jar 换 lib 更快,resource 解析取 classpath 第一命中)→9080 起服 ~30s。IAB 登录态(admin JWT,legacy AES-ECB 'supersonic@2024' 登录链路):`/webapp/llm` 深链分流渲染新控制台(telemetry routing decision=new 佐证),真实种子 2 条(EN LLM/Local LLM,均 OPEN_AI);编辑台真实回填(BaseUrl 192.168.x/ModelName Qwen4-35B)+apiKey/SecretKey 盲输入(type=password、空值、占位文案)+动态参数来自真实 getModelParameters(接口协议 candidateValues 含 "--" 默认项、Temperature/超时 spinbutton、Thinking checkbox、reasoningEffort);JSON 模态 CM6 渲染真实数据、apiKey "******" 占位入 DOM(JSON 模式预期形态)、无原始密钥;全文档扫描:编辑态无 "******"/sk-/Bearer,JSON 态仅占位符;后端 /json 实测 apiKey 已 mask、种子 secretKey 字段存在但空串(不脱敏整改项维持);telemetry.jsonl 25 事件(/webapp/llm vitals ttfb 15.4ms/fcp 676ms + routing new),全文无敏感字段;种子零变更(未保存未删除)。
