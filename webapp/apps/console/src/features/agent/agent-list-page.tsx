@@ -1,7 +1,8 @@
-// 助理列表页(切片 p3-1;Mockup §1.5 Ⓧ 表格视图,旧版证据 AgentsSection.tsx)。
+// 助理列表页(切片 p3-1/p3-2;Mockup §1.5 Ⓧ 表格 + Ⓥ 卡片视图,旧版证据 AgentsSection.tsx)。
 // 组件选型:延续 P2 决策——不引入新 antd 组件(保 vendor-antd 155KB 预算),原生元素+token 样式。
 // 行为修正(任务包 §0.b-6):行内启停走 updateNonVersionedFields 仅 {id,status},
 // 不走旧 saveAgent(PUT 整体会触发版本同步+示例 LLM 执行副作用)。
+// 卡片视图:名称/描述/状态/更新时间,点击进详情;「对话测试」入口不渲染(P6 前)。
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +20,8 @@ export function AgentListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
+  /** 视图切换(Ⓥ):表格/卡片,默认表格。 */
+  const [view, setView] = useState<'table' | 'cards'>('table');
   /** 两步删除确认:第一步点「删除」弹级联确认层(文案如实告知级联范围),第二步确认。 */
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -118,6 +121,26 @@ export function AgentListPage() {
             onChange={(event) => setKeyword(event.target.value)}
             aria-label={t('agent.search.placeholder')}
           />
+          <div className="s2-view-toggle" role="group" aria-label={t('agent.view.toggle')}>
+            <button
+              type="button"
+              className={view === 'table' ? 's2-btn s2-view-btn-active' : 's2-btn'}
+              data-testid="agent-view-table"
+              aria-pressed={view === 'table'}
+              onClick={() => setView('table')}
+            >
+              {t('agent.view.table')}
+            </button>
+            <button
+              type="button"
+              className={view === 'cards' ? 's2-btn s2-view-btn-active' : 's2-btn'}
+              data-testid="agent-view-cards"
+              aria-pressed={view === 'cards'}
+              onClick={() => setView('cards')}
+            >
+              {t('agent.view.cards')}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -147,6 +170,66 @@ export function AgentListPage() {
                 <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
                   {t('agent.action.create')}
                 </button>
+              </div>
+            ) : view === 'cards' ? (
+              <div className="s2-agent-cards" data-testid="agent-cards">
+                {visibleRows.map((row) => {
+                  const editable = canEditAgent(row, userQuery.data);
+                  const enabled = row.status === AGENT_STATUS_ENABLED;
+                  return (
+                    <div
+                      key={row.id}
+                      className="s2-agent-card"
+                      data-testid={`agent-card-${row.id}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        if (row.id !== undefined) {
+                          navigate(`/agent/${row.id}`);
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if ((event.key === 'Enter' || event.key === ' ') && row.id !== undefined) {
+                          navigate(`/agent/${row.id}`);
+                        }
+                      }}
+                    >
+                      <div className="s2-agent-card-head">
+                        <strong>{row.name}</strong>
+                        <input
+                          type="checkbox"
+                          className="s2-toggle"
+                          role="switch"
+                          aria-label={t('agent.toggle.aria', { name: row.name ?? '' })}
+                          title={editable ? undefined : t('agent.toggle.noPerm')}
+                          checked={enabled}
+                          disabled={togglingId === row.id || !editable}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={(event) => void onToggle(row, event.target.checked)}
+                        />
+                      </div>
+                      <p className="s2-agent-card-desc">{row.description}</p>
+                      <div className="s2-agent-card-foot">
+                        <span className="s2-status-text">
+                          {enabled ? t('agent.status.enabled') : t('agent.status.disabled')}
+                        </span>
+                        <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
+                        <button
+                          type="button"
+                          className="s2-link s2-link-danger"
+                          title={editable ? undefined : t('agent.toggle.noPerm')}
+                          disabled={!editable || deletingId === row.id}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setDeleteTarget(row);
+                          }}
+                        >
+                          {t('agent.delete.label')}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <table className="s2-table">
@@ -187,6 +270,7 @@ export function AgentListPage() {
                             title={editable ? undefined : t('agent.toggle.noPerm')}
                             checked={enabled}
                             disabled={togglingId === row.id || !editable}
+                            onClick={(event) => event.stopPropagation()}
                             onChange={(event) => void onToggle(row, event.target.checked)}
                           />
                           <span className="s2-status-text">

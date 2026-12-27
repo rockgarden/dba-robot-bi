@@ -4,6 +4,7 @@
 // 旧前端 AgentForm.tsx saveNonVersionedBasicFields / handleCreateNewAgent。
 // promptProfile 为版本化字段(updateNonVersionedFields 不持久化),一律不进保存体——防假保存。
 import type { Agent, ChatApp, ModelAppConfig } from './api';
+import type { QaDraft } from './version-logic';
 
 /** 基本信息页签可编辑字段(全部非版本化;示例为行内编辑的字符串数组)。 */
 export type BasicFields = {
@@ -101,26 +102,47 @@ export function buildNonVersionedPayload(
 }
 
 /**
- * 新建 body(签字点 4):与旧 handleCreateNewAgent(AgentForm.tsx:707-745)等价——
- * getModelAppList 场景模板合并;prompt 一律置空(红线:P3-1 不采集模板 prompt 内容);
+ * 新建 body(签字点 4,P3-2 扩展):与旧 handleCreateNewAgent(AgentForm.tsx:707-745)等价——
+ * getModelAppList 场景模板合并;prompt 一律置空(红线:模板 prompt 不自动采集,qa 页签
+ * 用户显式编辑/载入才写入);qaDraft 提供时(P3-2 新建态 qa 页签可编辑)以草稿为准;
  * toolConfig 带空 tools 列表;isOpen=0(默认私有,权限管理 P3-3 承载)。
  */
 export function buildCreateAgentPayload(
   form: BasicFields,
   modelAppList: Record<string, ModelAppConfig>,
+  qaDraft?: QaDraft,
 ): Agent {
   const flags = resolveDisplayFlags(form.simpleMode, form.debugMode);
-  const chatAppConfig: Record<string, ChatApp> = Object.fromEntries(
-    Object.entries(modelAppList).map(([appKey, template]) => [
-      appKey,
-      {
-        name: template.name,
-        description: template.description,
-        prompt: '',
-        enable: template.enable ?? true,
-      },
-    ]),
-  );
+  // 草稿字段含 null(继承语义),与 openapi ChatApp 可选字段不重合,经 unknown 断言;
+  // 后端 Jackson 对 null 字段按空处理,与旧版整包提交语义一致
+  const chatAppConfig: Record<string, ChatApp> = qaDraft
+    ? (Object.fromEntries(
+        Object.entries(qaDraft.chatAppConfig).map(([appKey, app]) => [
+          appKey,
+          {
+            name: app.name,
+            description: app.description,
+            prompt: app.prompt ?? '',
+            enable: Boolean(app.enable),
+            chatModelId: app.chatModelId,
+            intercept: app.intercept,
+            resultCorrectionEnabled: app.resultCorrectionEnabled,
+            temperature: app.temperature,
+            selfConsistencyNumber: app.selfConsistencyNumber,
+          },
+        ]),
+      ) as unknown as Record<string, ChatApp>)
+    : Object.fromEntries(
+        Object.entries(modelAppList).map(([appKey, template]) => [
+          appKey,
+          {
+            name: template.name,
+            description: template.description,
+            prompt: '',
+            enable: template.enable ?? true,
+          },
+        ]),
+      );
   return {
     name: form.name.trim(),
     description: form.description,
@@ -131,7 +153,7 @@ export function buildCreateAgentPayload(
     visualConfig: {
       enableSimpleMode: flags.simpleMode,
       showDebugInfo: flags.debugMode,
-      promptProfile: '',
+      promptProfile: qaDraft?.promptProfile ?? '',
     },
     chatAppConfig,
     isOpen: 0,

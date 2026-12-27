@@ -23,10 +23,13 @@ import {
   CURRENT_USER_NAME,
   currentUserFixture,
   modelAppListFixture,
+  versionDetailFixture,
+  versionDiffFixture,
+  versionRowsFixture,
 } from './agent-fixtures';
 import { AGENT_FORBIDDEN_ID } from '../features/agent/constants';
+import type { Agent, AgentVersion } from '../features/agent/api';
 import type { ChatModel } from '../features/llm/api';
-import type { Agent } from '../features/agent/api';
 
 const envelope = (data: unknown, code = 200, msg = 'success') => ({
   code,
@@ -167,11 +170,101 @@ export const llmHandlers = [
 /** 有状态副本:助理(p3-1;同 database/llm rows 模式)。 */
 const agentRows = agentFixtures.map((row) => ({ ...row })) as Agent[];
 
-/** 助理处理器(p3-1 §4):失败档=AGENT_FORBIDDEN_ID 的写路径 403(验兜底真实呈现)。 */
+/** 有状态副本:版本(p3-2 §4;create 追加/activate 翻转 status)。 */
+const versionRows = versionRowsFixture.map((row) => ({ ...row })) as AgentVersion[];
+
+/** 测试辅助:重置版本副本(有状态副本跨用例残留,p3-1 教训;每变更型用例 beforeEach 调用)。 */
+export function resetVersionRows(): void {
+  versionRows.length = 0;
+  versionRows.push(...(versionRowsFixture.map((row) => ({ ...row })) as AgentVersion[]));
+}
+
+/** 助理处理器(p3-1 §4 + p3-2 §4):失败档=AGENT_FORBIDDEN_ID 的写路径 403(验兜底真实呈现);
+ * 版本五接口同样对该 id 403(requireAdmin 语义,任务包 p3-2 §0.b-9)。 */
 export const agentHandlers = [
   http.get('/api/chat/agent/getAgentList', () => HttpResponse.json(envelope(agentRows))),
   http.get('/api/auth/user/getCurrentUser', () => HttpResponse.json(envelope(currentUserFixture))),
   http.get('/api/chat/model/getModelAppList', () => HttpResponse.json(envelope(modelAppListFixture))),
+  http.get('/api/chat/agent/versions', ({ request }) => {
+    const agentId = Number(new URL(request.url).searchParams.get('agentId'));
+    if (agentId === AGENT_FORBIDDEN_ID) {
+      return HttpResponse.json(envelope(null, 403, '无操作权限(fixture 模拟)'));
+    }
+    return HttpResponse.json(envelope(versionRows.filter((row) => row.agentId === agentId)));
+  }),
+  http.get('/api/chat/agent/versionDetail', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const key = `${params.get('agentId')}:${params.get('version')}`;
+    const detail = versionDetailFixture[key];
+    if (!detail) {
+      return HttpResponse.json(envelope(null, 404, '版本不存在(fixture 模拟)'));
+    }
+    return HttpResponse.json(envelope(detail));
+  }),
+  http.get('/api/chat/agent/versions/diff', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const base = Number(params.get('baseVersion'));
+    const target = Number(params.get('targetVersion'));
+    if (base === target) {
+      return HttpResponse.json(
+        envelope({ ...versionDiffFixture, hasChanges: false, chatAppDiffs: {}, promptProfileDiff: undefined }),
+      );
+    }
+    return HttpResponse.json(envelope(versionDiffFixture));
+  }),
+  http.post('/api/chat/agent/versions', async ({ request }) => {
+    const body = (await request.json()) as {
+      agentId: number;
+      promptProfile?: string;
+      toolConfig?: string;
+      chatAppConfig?: Record<string, unknown>;
+      remark?: string;
+      activate?: boolean;
+    };
+    if (body.agentId === AGENT_FORBIDDEN_ID) {
+      return HttpResponse.json(envelope(null, 403, '无操作权限(fixture 模拟)'));
+    }
+    const nextVersion =
+      Math.max(...versionRows.filter((row) => row.agentId === body.agentId).map((row) => row.version ?? 0), 0) + 1;
+    if (body.activate) {
+      for (const row of versionRows) {
+        if (row.agentId === body.agentId && row.status === 'active') {
+          row.status = 'snapshot';
+        }
+      }
+    }
+    const created: AgentVersion = {
+      id: 900 + nextVersion,
+      agentId: body.agentId,
+      version: nextVersion,
+      status: body.activate ? 'active' : 'snapshot',
+      remark: body.remark,
+      contentHash: `hash-${body.agentId}-v${nextVersion}`,
+      createdBy: CURRENT_USER_NAME,
+      createdAt: '2026-12-27T12:00:00',
+      created: false,
+    };
+    versionRows.push(created);
+    return HttpResponse.json(envelope(created));
+  }),
+  http.post('/api/chat/agent/versions/activate', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const agentId = Number(params.get('agentId'));
+    const version = Number(params.get('version'));
+    if (agentId === AGENT_FORBIDDEN_ID) {
+      return HttpResponse.json(envelope(null, 403, '无操作权限(fixture 模拟)'));
+    }
+    const target = versionRows.find((row) => row.agentId === agentId && row.version === version);
+    if (!target) {
+      return HttpResponse.json(envelope(null, 404, '版本不存在(fixture 模拟)'));
+    }
+    for (const row of versionRows) {
+      if (row.agentId === agentId) {
+        row.status = row.version === version ? 'active' : row.status === 'active' ? 'snapshot' : row.status;
+      }
+    }
+    return HttpResponse.json(envelope(target));
+  }),
   http.post('/api/chat/agent', async ({ request }) => {
     const body = (await request.json()) as Agent;
     const nextId = Math.max(...agentRows.map((row) => row.id ?? 0), 0) + 1;

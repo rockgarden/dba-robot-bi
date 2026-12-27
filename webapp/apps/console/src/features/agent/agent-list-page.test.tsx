@@ -4,14 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
 import { App as AntdApp } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { agentHandlers } from '../../mocks/handlers';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { agentHandlers, resetVersionRows } from '../../mocks/handlers';
 import { agentFixtures, modelAppListFixture } from '../../mocks/agent-fixtures';
+import AgentDetailPage from './agent-detail-page';
 import AgentListPage from './agent-list-page';
 
 const server = setupServer(...agentHandlers);
 beforeAll(() => server.listen());
+beforeEach(() => resetVersionRows());
 afterEach(() => {
   cleanup();
   server.resetHandlers();
@@ -25,8 +27,11 @@ function renderPage() {
   return render(
     <AntdApp>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <AgentListPage />
+        <MemoryRouter initialEntries={['/agent']}>
+          <Routes>
+            <Route path="/agent" element={<AgentListPage />} />
+            <Route path="/agent/:agentId" element={<AgentDetailPage />} />
+          </Routes>
         </MemoryRouter>
       </QueryClientProvider>
     </AntdApp>,
@@ -58,6 +63,19 @@ describe('助理列表', () => {
     await user.type(screen.getByLabelText('搜索助理名称或描述'), '客服');
     expect(screen.queryByText('数据分析师')).not.toBeInTheDocument();
     expect(screen.getByText('客服助手')).toBeInTheDocument();
+  });
+
+  it('p3-2 卡片视图(Ⓥ):切换后渲染卡片,点击进详情;置于变更型用例前(有状态副本)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('数据分析师');
+    await user.click(screen.getByTestId('agent-view-cards'));
+    const cards = await screen.findByTestId('agent-cards');
+    expect(cards.querySelectorAll('.s2-agent-card')).toHaveLength(4);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('agent-card-1'));
+    expect(await screen.findByTestId('agent-basic-form')).toBeInTheDocument();
+    expect((screen.getByLabelText('助理名称') as HTMLInputElement).value).toBe('数据分析师');
   });
 
   it('用例 2:启停请求体仅含 {id,status},成功后列表刷新', async () => {
