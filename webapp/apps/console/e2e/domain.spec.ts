@@ -506,13 +506,24 @@ test.describe('语义建模 /model', () => {
     expect(capture.updateBodies).toHaveLength(1);
   });
 
-  // 用例 7:子域空态(模型管理页签随 P4b)
-  test('子域空态', async ({ page }) => {
+  // 用例 7:子域工作台(p4b-1 变更:modelManage 页签无 parentId hidden 条件,子域可见
+  // 并渲染模型页签;其余页签仍 hidden——legacy DomainManagerTab 同语义)
+  test('子域工作台仅模型页签', async ({ page }) => {
     await installDomainRoutes(page);
+    await page.route('**/api/semantic/model/**', (route) => {
+      if (route.request().method() === 'GET' && new URL(route.request().url()).pathname.endsWith('/getModelList/4')) {
+        return route.fulfill({ json: envelope([]) });
+      }
+      return route.fallback();
+    });
     await page.goto('/model?domainId=4');
     await expect(page.getByTestId('domain-head')).toContainText('占位子域甲');
-    await expect(page.getByTestId('domain-child-empty')).toBeVisible();
-    await expect(page.getByTestId('domain-tabbar')).toHaveCount(0);
+    await expect(page.getByTestId('domain-tab-modelManage')).toBeVisible();
+    await expect(page.getByTestId('domain-tab-overview')).toHaveCount(0);
+    await expect(page.getByTestId('domain-tab-termManage')).toHaveCount(0);
+    await expect(page.getByTestId('domain-tab-permissonSetting')).toHaveCount(0);
+    await expect(page.getByTestId('model-tab')).toBeVisible();
+    await expect(page.getByTestId('model-empty')).toBeVisible();
   });
 
   // 用例 8:深链直落页签

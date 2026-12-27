@@ -20,6 +20,9 @@ export const zhCNDomain = {
   'domain.node.delete': '删除',
   // ---- 工作台页签 ----
   'domain.tab.overview': '数据集管理',
+  // p4b-1:modelManage 页签文案归属域工作台字典(页签栏由 domain chunk 渲染,
+  // 模型域字典 zh-CN-model 随懒 chunk 注册晚于页签渲染,放这里才不缺键)
+  'domain.tab.modelManage': '模型管理',
   'domain.tab.termManage': '术语管理',
   'domain.tab.permissonSetting': '权限管理',
   'domain.tab.datasets.badge': '{n}',

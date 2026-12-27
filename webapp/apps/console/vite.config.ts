@@ -45,7 +45,13 @@ export default defineConfig(({ command }) => ({
           if (/node_modules\/(@codemirror|@lezer|codemirror|crelt)(\/|\+|@)/.test(id)) {
             return 'codemirror-sql-editor';
           }
-          // 其余包（G6 等懒加载依赖）跟随导入方所在 chunk，不合并
+          // G6 归命名懒加载 chunk(p4b-1):语义画布接入后 G6 被 spike 页与模型页签两个
+          // 懒 chunk 共享,不归组会被 Rollup 提升进 index-*.js 首屏块击穿 270KB 门禁
+          // (codemirror 同款先例;canvas 2d 依赖的 @antv 子包一并归组)
+          if (/node_modules\/(@antv)(\/|\+|@)/.test(id)) {
+            return 'graph-canvas';
+          }
+          // 其余懒加载依赖跟随导入方所在 chunk，不合并
           return undefined;
         },
       },

@@ -1659,3 +1659,136 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- p4b-1 语义建模·模型管理页签(列表+只读画布+关系抽屉+向导) ---- */
+
+.s2-modal-wide {
+  width: min(860px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+
+.s2-model-type-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.s2-model-type-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+  cursor: pointer;
+}
+
+.s2-model-type-card:hover {
+  border-color: var(--s2-color-primary);
+}
+
+.s2-model-type-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-model-desc-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-model-desc-row .s2-input {
+  flex: 1;
+}
+
+.s2-model-cascade {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.s2-model-sql {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  resize: vertical;
+}
+
+.s2-model-sqlparams {
+  margin-bottom: 8px;
+}
+
+.s2-model-fields {
+  margin-top: 8px;
+}
+
+.s2-model-fields .s2-input {
+  min-width: 88px;
+}
+
+.s2-model-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.s2-model-canvas {
+  position: relative;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+  overflow: hidden;
+}
+
+.s2-model-node-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 240px;
+  padding: 12px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+
+.s2-model-detail-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 45%);
+}
+
+.s2-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(420px, 92vw);
+  height: 100%;
+  padding: 16px;
+  overflow: auto;
+  background: var(--s2-color-bg-container);
+  border-left: 1px solid var(--s2-color-border);
+}
+
+@media (width <= 960px) {
+  .s2-model-type-cards,
+  .s2-model-cascade {
+    grid-template-columns: 1fr;
+  }
+
+  .s2-model-desc-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

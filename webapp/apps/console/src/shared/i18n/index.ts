@@ -6,8 +6,11 @@ export type { MessageKey };
 // registerMessages 注册,避免整字典打进首屏 bundle(总账 270KB 红线)。
 let extraMessages: Readonly<Record<string, string>> = {};
 
+// 合并而非覆盖:p4b-1 起 /model 页内 domain 与 model 两个懒字典同屏并存
+// (modelManage 页签挂 DomainListPage 注册的 zh-CN-domain 与 ModelManageTab 注册的
+// zh-CN-model),单槽覆盖会把先注册字典整表清掉。同键仍以最后注册者为准。
 export function registerMessages(dict: Readonly<Record<string, string>>): void {
-  extraMessages = dict;
+  extraMessages = { ...extraMessages, ...dict };
 }
 
 /** 取文案；params 支持 {name} 占位插值（P2-1 起列表页计数徽标等需要）。 */

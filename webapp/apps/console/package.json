@@ -58,8 +58,8 @@
       "limit": "12 KB"
     },
     {
-      "name": "画布 chunk（懒加载）",
-      "path": "dist/assets/graph-spike-*.js",
+      "name": "G6 画布共享 chunk（懒加载,spike 页+模型页签共用）",
+      "path": "dist/assets/graph-canvas-*.js",
       "gzip": true,
       "limit": "460 KB"
     },
@@ -138,6 +138,24 @@
     {
       "name": "语义建模页 chunk（懒加载,目录+页签区）",
       "path": "dist/assets/domain-list-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "模型管理页签 chunk（懒加载,列表+只读画布封装+关系抽屉）",
+      "path": "dist/assets/model-manage-tab-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "模型向导 chunk（懒加载,类型卡+两步向导+字段配置）",
+      "path": "dist/assets/model-wizard-modal-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "模型详情骨架 chunk（懒加载,深链三页签壳）",
+      "path": "dist/assets/model-detail-page-*.js",
       "gzip": true,
       "limit": "20 KB"
     }

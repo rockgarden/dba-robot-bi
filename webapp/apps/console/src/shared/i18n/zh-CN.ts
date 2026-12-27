@@ -3,9 +3,11 @@
 // p3-3:工具/记忆/权限页签文案在 zh-CN-agent.ts 懒注册;此处仅类型侧合并其 key,运行时不进首屏 bundle。
 // p3-4:插件管理文案同机制,懒注册字典为 zh-CN-plugin.ts。
 // p4a-1:语义建模文案同机制,懒注册字典为 zh-CN-domain.ts。
+// p4b-1:模型目录/向导文案同机制,懒注册字典为 zh-CN-model.ts。
 import type { zhCNAgent } from './zh-CN-agent';
 import type { zhCNPlugin } from './zh-CN-plugin';
 import type { zhCNDomain } from './zh-CN-domain';
+import type { zhCNModel } from './zh-CN-model';
 
 export const zhCN = {
   'console.title': 'SuperSonic 控制台',
@@ -324,4 +326,5 @@ export type MessageKey =
   | keyof typeof zhCN
   | keyof typeof zhCNAgent
   | keyof typeof zhCNPlugin
-  | keyof typeof zhCNDomain;
+  | keyof typeof zhCNDomain
+  | keyof typeof zhCNModel;

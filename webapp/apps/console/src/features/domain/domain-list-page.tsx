@@ -2,7 +2,7 @@
 // 三页签工作台;路由态走 search params(domainId/tab)——签字点 2;子域工作台为空态说明
 // (模型管理页签随 P4b),数据集新建/编辑入口随 P4a-2——签字点 1/3;
 // 权限页签显式保存+dirty 离开守卫——签字点 4,守卫为页内拦截,P3-3 agent 同款无 router blocker)。
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +23,9 @@ import { DataSetTab } from './dataset-tab';
 import { TermTab } from './term-tab';
 import { DomainPermissionTab } from './permission-tab';
 import { DomainTree } from './domain-tree';
+// p4b-1 模型管理页签:独立懒 chunk(列表+只读画布+关系抽屉,size-limit model-manage-tab 条目);
+// 文案 zh-CN-model 随该模块加载时懒注册。
+const ModelManageTab = lazy(() => import('../model/model-manage-tab'));
 import {
   buildDomainTree,
   domainSaveBody,
@@ -36,8 +39,9 @@ import type { DomainPermDraft } from './domain-logic';
 // p4a-1:本页文案随懒加载 chunk 懒注册,不进首屏 bundle(总账 270KB 红线)。
 registerMessages(zhCNDomain);
 
-type TabKey = 'overview' | 'termManage' | 'permissonSetting';
-const TAB_KEYS: TabKey[] = ['overview', 'termManage', 'permissonSetting'];
+type TabKey = 'overview' | 'modelManage' | 'termManage' | 'permissonSetting';
+// p4b-1:增 modelManage 页签(legacy DomainManagerTab.tsx:47 同序)。
+const TAB_KEYS: TabKey[] = ['overview', 'modelManage', 'termManage', 'permissonSetting'];
 
 type DomainModalState =
   | { mode: 'create' }
@@ -236,9 +240,16 @@ export function DomainListPage() {
     }
   };
 
-  // 页签可见性:子域不渲染页签(空态说明);只读域隐藏权限页签(legacy 需 hasEditPermission)。
-  const visibleTabs: TabKey[] =
-    isChild ? [] : editable ? TAB_KEYS : TAB_KEYS.filter((key) => key !== 'permissonSetting');
+  // 页签可见性:子域仅渲染 modelManage(legacy DomainManagerTab 的 modelManage 页签无
+  // parentId hidden 条件,其余页签 hidden——摸底结论,p4b-1 同语义);
+  // 只读域隐藏权限页签(legacy 需 hasEditPermission)。
+  const visibleTabs: TabKey[] = isChild
+    ? ['modelManage']
+    : editable
+      ? TAB_KEYS
+      : TAB_KEYS.filter((key) => key !== 'permissonSetting');
+  // 子域选中时 search params 仍是 tab=overview(树选择固定回填),此时强制按 modelManage 渲染。
+  const effectiveTab: TabKey = isChild && !visibleTabs.includes(tab) ? 'modelManage' : tab;
 
   return (
     <div className="s2-db-page" data-testid="domain-page">
@@ -306,7 +317,7 @@ export function DomainListPage() {
                       <button
                         key={key}
                         type="button"
-                        className={`s2-tab${tab === key ? ' s2-tab-active' : ''}`}
+                        className={`s2-tab${effectiveTab === key ? ' s2-tab-active' : ''}`}
                         data-testid={`domain-tab-${key}`}
                         onClick={() => guarded(() => updateParams({ tab: key }))}
                       >
@@ -319,11 +330,15 @@ export function DomainListPage() {
                   </div>
                 )}
 
-                {isChild ? (
+                {effectiveTab === 'modelManage' ? (
+                  <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
+                    <ModelManageTab domainId={selectedId as number} editable={editable} />
+                  </Suspense>
+                ) : isChild ? (
                   <p className="s2-empty" data-testid="domain-child-empty">{t('domain.child.empty')}</p>
-                ) : tab === 'overview' ? (
+                ) : effectiveTab === 'overview' ? (
                   <DataSetTab domainId={selectedId as number} editable={editable} />
-                ) : tab === 'termManage' ? (
+                ) : effectiveTab === 'termManage' ? (
                   <TermTab domainId={selectedId as number} editable={editable} />
                 ) : (
                   <DomainPermissionTab
