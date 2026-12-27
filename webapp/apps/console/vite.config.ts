@@ -28,9 +28,22 @@ export default defineConfig(({ command }) => ({
           // 命名的 src-*.js 懒 chunk,size-limit 的 chat-ui 条目只剩 axios,契约失真)。
           // chat-ui 包源码+axios 归命名懒加载 chunk(P6-1):chat-page 与 agent 对话测试模态
           // 两个懒入口共享,不归组会被 Rollup 提升进 index-*.js 首屏块击穿 270KB 门禁
-          // (codemirror/graph-canvas 同款先例)。P6-2 echarts 另归 graph-canvas。
+          // (codemirror/graph-canvas 同款先例)。
+          // P6-2 勘误:echarts 不归 graph-canvas——该块现值 444.6/460KB 放不下(+50KB 必爆),
+          // 改与 react-markdown 各自成独立懒块,先于 chat-ui 通配命中:
+          //   chat-echarts=msg-charts-bundle(唯一 import echarts/zrender 处,生态包自然跟随该动态 chunk);
+          //   chat-markdown=msg-markdown(react-markdown 生态同上)。
           // dayjs 随包:业务唯一引用方是 chat-ui(时间格式化);不显式归组会被 Rollup
           // 提升进 vendor-antd 首屏(+3.2KB gzip,P6-1 实测),归 chat-ui 后零首屏增量。
+          if (id.includes('packages/chat-ui/src/components/msg-charts-bundle')) {
+            return 'chat-echarts';
+          }
+          if (/node_modules\/(.pnpm\/)?(echarts|zrender)@/.test(id)) {
+            return 'chat-echarts';
+          }
+          if (id.includes('packages/chat-ui/src/components/msg-markdown')) {
+            return 'chat-markdown';
+          }
           if (
             id.includes('packages/chat-ui/src')
             || /node_modules\/(.pnpm\/)?(axios|dayjs)@/.test(id)

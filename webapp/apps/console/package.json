@@ -230,6 +230,18 @@
       "path": "dist/assets/chat-ui-*.js",
       "gzip": true,
       "limit": "40 KB"
+    },
+    {
+      "name": "chat 图表懒块（懒加载,P6-2,echarts5.6 按需 core+Bar/Line/Pie+zrender,实测 177 实锤构成后定限）",
+      "path": "dist/assets/chat-echarts-*.js",
+      "gzip": true,
+      "limit": "180 KB"
+    },
+    {
+      "name": "chat markdown 懒块（懒加载,P6-2,react-markdown9+remark-gfm4）",
+      "path": "dist/assets/chat-markdown-*.js",
+      "gzip": true,
+      "limit": "50 KB"
     }
   ],
   "dependencies": {

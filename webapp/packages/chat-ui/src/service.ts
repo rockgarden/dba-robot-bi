@@ -147,3 +147,48 @@ export function getExecuteSummary(queryId: number) {
     { queryId },
   );
 }
+
+// ---- P6-2：渲染重查/筛选/评分/导出 ----
+
+/** 图表数据重查（下钻/换指标/日期聚合）——body 即 chatContext 展开合并值（legacy 另拼 parseId=chatContext.id） */
+export function queryData(chatContext: Partial<ChatContextType> & { parseId?: number }) {
+  return axiosInstance.post<MsgDataType, ApiResult<MsgDataType>>(
+    `${prefix}/chat/query/queryData`,
+    chatContext,
+  );
+}
+
+/** 维度值远程搜索（parse 筛选区的值联想） */
+export function queryDimensionValues(
+  modelId: number,
+  bizName: string,
+  agentId: number,
+  elementID: number,
+  value: string,
+) {
+  return axiosInstance.post<unknown[], ApiResult<unknown[]>>(
+    `${prefix}/chat/query/queryDimensionValue`,
+    { modelId, bizName, agentId, elementID, value },
+  );
+}
+
+/** 点赞/点踩评分（score: 5=赞 1=踩，feedback 固定空串） */
+export function updateQAFeedback(questionId: number, score: number) {
+  return axiosInstance.post<never, ApiResult<boolean>>(
+    `${prefix}/chat/manage/updateQAFeedback?id=${questionId}&score=${score}&feedback=`,
+  );
+}
+
+/**
+ * 导出查询结果 Excel（xlsx），responseType blob。
+ * 导出触发服务端重跑查询，超时放宽到 10 分钟（legacy EXPORT_TIMEOUT_MS 同源）；
+ * 后端出错时以 HTTP 200 + text/plain 返回错误，须按 MIME 识别。
+ */
+export const EXPORT_TIMEOUT_MS = 10 * 60 * 1000;
+
+export function exportQueryExcel(queryId: number, parseId?: number): Promise<Blob> {
+  return axiosInstance.get<Blob, Blob>(
+    `${prefix}/chat/query/export/${queryId}${parseId != null ? `?parseId=${parseId}` : ''}`,
+    { responseType: 'blob', timeout: EXPORT_TIMEOUT_MS },
+  );
+}

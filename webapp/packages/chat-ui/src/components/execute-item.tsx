@@ -1,9 +1,15 @@
-// 执行结果（P6-1 骨架）：加载态/错误提示/流式文本摘要/最小表格回显。
-// 图表全家（Bar/Pie/MetricCard/MetricTrend/WebPage/NoPermission）与列格式化属 P6-2；
-// 此处 queryColumns/queryResults 仅以纯文本最小表呈现，作为 P6-2 渲染器替换位。
-import type { MsgDataType } from '../types';
+// 执行结果区（P6-2 对齐 legacy ExecuteItem）：
+// 加载态/错误提示/无权限说明/WARNING/MISMATCH(可展开原始结果)/耗时 tip/图表↔表格切换 +
+// 分发：PLAIN_TEXT→Markdown、WEB_SERVICE→textResult、WEB_PAGE→iframe、其余→ChatMsg 渲染器分发。
+import { useState } from 'react';
+import { MsgContentTypeEnum } from '../constants';
 import { hasDataResponse } from '../chat-logic';
+import type { MsgDataType } from '../types';
 import { Spinner } from './spinner';
+import { ChatMsg } from './chat-msg';
+import { MsgTable } from './msg-table';
+import { MsgMarkDownLazy } from './msg-markdown-lazy';
+import { MsgWebPage } from './msg-web-page';
 
 export function ExecuteItem({
   executeLoading,
@@ -11,13 +17,29 @@ export function ExecuteItem({
   executeErrorMsg,
   data,
   interpretStreaming,
+  question = '',
+  chartIndex = 0,
+  triggerResize,
+  showTimeCost = false,
+  isSimpleMode,
+  onMsgContentTypeChange,
 }: {
   executeLoading: boolean;
   executeTip: string;
   executeErrorMsg: string;
   data: Partial<MsgDataType> | undefined;
   interpretStreaming: boolean;
+  question?: string;
+  chartIndex?: number;
+  triggerResize?: boolean;
+  showTimeCost?: boolean;
+  isSimpleMode?: boolean;
+  onMsgContentTypeChange?: (type: string) => void;
 }) {
+  const [contentType, setContentType] = useState<MsgContentTypeEnum>();
+  const [showTable, setShowTable] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
+
   if (executeLoading) {
     return (
       <div className="cu-execute" role="status">
@@ -26,53 +48,95 @@ export function ExecuteItem({
     );
   }
   const hasData = hasDataResponse(data);
-  if (!executeTip && !hasData && !data?.textSummary) {
+  if (!executeTip && !hasData && !data?.textSummary && !data?.textResult) {
     return null;
   }
+  const { queryMode, queryAuthorization, interpretStatus, interpretWarning } = data || {};
+  const isChartType =
+    contentType === MsgContentTypeEnum.METRIC_TREND ||
+    contentType === MsgContentTypeEnum.METRIC_BAR ||
+    contentType === MsgContentTypeEnum.METRIC_PIE;
+  const renderContent = () => {
+    if (queryMode === 'PLAIN_TEXT') {
+      return <MsgMarkDownLazy textResult={data?.textResult || ''} />;
+    }
+    if (queryMode === 'WEB_SERVICE') {
+      return <div className="cu-web-service">{data?.textResult}</div>;
+    }
+    if (queryMode === 'WEB_PAGE') {
+      return <MsgWebPage response={data?.response || ''} />;
+    }
+    // textResult-only(文本态/简单模式)也进 ChatMsg:列与行可为空数组,由决策链走 TEXT/MARKDOWN
+    if ((!hasData && !data?.textResult) || !data?.queryColumns || !data?.queryResults) {
+      return null;
+    }
+    return (
+      <ChatMsg
+        queryId={data?.queryId}
+        question={question || data?.question || ''}
+        data={{ ...data, queryColumns: data.queryColumns, queryResults: data.queryResults } as MsgDataType}
+        chartIndex={chartIndex}
+        triggerResize={triggerResize}
+        forceShowTable={showTable}
+        isSimpleMode={isSimpleMode}
+        onMsgContentTypeChange={(type) => {
+          setContentType(type);
+          onMsgContentTypeChange?.(type);
+        }}
+      />
+    );
+  };
   return (
     <div className="cu-execute" data-testid="chat-execute-item">
-      {executeTip && (
-        <div className="cu-execute-tip" role="alert">
+      {(executeTip || (showTimeCost && data?.queryTimeCost)) && (
+        <div className="cu-execute-tip" role="status">
           {executeTip}
+          {showTimeCost && data?.queryTimeCost ? ` 查询耗时 ${data.queryTimeCost}ms` : ''}
         </div>
       )}
       {executeErrorMsg && <div className="cu-execute-error">{executeErrorMsg}</div>}
+      {queryAuthorization?.message && (
+        <div className="cu-execute-auth-tip" data-testid="chat-auth-tip">
+          {queryAuthorization.message}
+        </div>
+      )}
+      {interpretStatus === 'WARNING' && (
+        <div className="cu-execute-warning" role="status" data-testid="chat-execute-warning">
+          {interpretWarning || '解析结果存在歧义，请确认'}
+        </div>
+      )}
+      {interpretStatus === 'MISMATCH' && (
+        <div className="cu-execute-warning cu-execute-mismatch" role="status" data-testid="chat-execute-mismatch">
+          <span>{interpretWarning || '解析结果与问题存在部分匹配'}</span>
+          <button type="button" className="cu-tool-btn" onClick={() => setShowRaw((v) => !v)}>
+            {showRaw ? '收起原始结果' : '展开原始结果'}
+          </button>
+          {showRaw && <MsgTable data={data as MsgDataType} />}
+        </div>
+      )}
       {interpretStreaming && (
         <div className="cu-execute-streaming">
           <Spinner /> <span>解读生成中…</span>
         </div>
       )}
-      {data?.interpretWarning && (
-        <div className="cu-execute-warning" role="status">
-          {data.interpretWarning}
+      {renderContent()}
+      {isChartType && (
+        <div className="cu-execute-chart-switch">
+          <button
+            type="button"
+            data-testid="chat-chart-switch"
+            className="cu-tool-btn"
+            onClick={() => setShowTable((v) => !v)}
+          >
+            {showTable ? '图表' : '表格'}
+          </button>
         </div>
       )}
-      {hasData && data?.queryColumns && (
-        <table className="cu-table" data-testid="chat-min-table">
-          <thead>
-            <tr>
-              {data.queryColumns.map((column) => (
-                <th key={column.bizName || column.nameEn}>{column.name || column.nameEn}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(data.queryResults ?? []).map((row, rowIndex) => (
-              <tr key={rowIndex}>
-                {data.queryColumns?.map((column) => {
-                  const value = row[column.nameEn];
-                  return (
-                    <td key={column.bizName || column.nameEn}>
-                      {value == null ? '-' : String(value)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {data?.textSummary && (
+        <div className="cu-execute-summary" data-testid="chat-execute-summary">
+          <MsgMarkDownLazy textResult={data.textSummary} />
+        </div>
       )}
-      {data?.textSummary && <div className="cu-execute-summary">{data.textSummary}</div>}
     </div>
   );
 }

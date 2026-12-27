@@ -772,3 +772,391 @@
 .cu-chat-mobile .cu-bubble {
   max-width: 86%;
 }
+
+/* ==== P6-2 结构化回答渲染器 ==== */
+
+.cu-chat-msg {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cu-chat-msg-empty {
+  padding: 24px 0;
+  color: var(--s2-color-text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.cu-chat-msg-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 文本结果 */
+.cu-msg-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cu-msg-text-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cu-msg-text-cell,
+.cu-msg-text-ref {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cu-msg-text-label {
+  flex-shrink: 0;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+}
+
+.cu-msg-text-value {
+  color: var(--s2-color-text-primary);
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.cu-msg-text-toggle {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--s2-color-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* 指标卡 */
+.cu-metric-card {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
+  padding: 16px 20px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+  background: var(--s2-color-bg-container);
+}
+
+.cu-metric-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cu-metric-card-name {
+  color: var(--s2-color-text-secondary);
+  font-size: 13px;
+}
+
+.cu-metric-card-date {
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+}
+
+.cu-metric-card-value {
+  color: var(--s2-color-primary);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cu-metric-card-compares {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.cu-metric-card-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cu-metric-card-compare-name {
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+}
+
+.cu-metric-card-compare-value {
+  color: var(--s2-color-text-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cu-metric-card-question {
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+}
+
+/* 表格 */
+.cu-msg-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cu-table-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.cu-table-sort-active {
+  color: var(--s2-color-primary);
+}
+
+.cu-table-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+}
+
+.cu-pager-btn {
+  padding: 2px 10px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 4px;
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cu-pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 无权限 */
+.cu-apply-auth {
+  color: var(--s2-color-primary);
+  font-size: 12px;
+  cursor: default;
+}
+
+.cu-no-permission {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 240px;
+  border: 1px dashed var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+  background: var(--s2-color-bg-page);
+}
+
+.cu-no-permission-title {
+  color: var(--s2-color-text-secondary);
+  font-size: 13px;
+}
+
+/* 图表 */
+.cu-chart-wrap {
+  min-width: 0;
+}
+
+.cu-chart-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cu-chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 160px;
+}
+
+.cu-date-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cu-options-label {
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  line-height: 24px;
+}
+
+.cu-options-chip {
+  padding: 2px 12px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 12px;
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cu-options-chip:hover {
+  border-color: var(--s2-color-primary);
+  color: var(--s2-color-primary);
+}
+
+.cu-options-chip-active {
+  border-color: var(--s2-color-primary);
+  background: var(--s2-color-primary);
+  color: var(--s2-color-bg-container);
+}
+
+.cu-options-more {
+  border-style: dashed;
+}
+
+.cu-metric-options,
+.cu-drill-down {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tools 工具行 */
+.cu-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.cu-tool-btn {
+  padding: 2px 8px;
+  border: none;
+  background: none;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cu-tool-btn:hover {
+  color: var(--s2-color-primary);
+}
+
+.cu-tool-btn-active {
+  color: var(--s2-color-primary);
+}
+
+.cu-tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Markdown */
+.cu-markdown {
+  color: var(--s2-color-text-primary);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.cu-markdown h1,
+.cu-markdown h2,
+.cu-markdown h3,
+.cu-markdown h4 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cu-markdown p {
+  margin: 6px 0;
+}
+
+.cu-markdown ul,
+.cu-markdown ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.cu-markdown table {
+  margin: 8px 0;
+  border-collapse: collapse;
+}
+
+.cu-markdown th,
+.cu-markdown td {
+  padding: 4px 10px;
+  border: 1px solid var(--s2-color-border);
+}
+
+.cu-markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--s2-color-bg-page);
+  font-size: 12px;
+}
+
+.cu-markdown pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--s2-color-bg-page);
+}
+
+.cu-markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.cu-markdown a {
+  color: var(--s2-color-primary);
+}
+
+.cu-markdown blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--s2-color-border);
+  color: var(--s2-color-text-secondary);
+}
+
+/* 网页插件 */
+.cu-web-page {
+  width: 100%;
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.cu-web-service {
+  color: var(--s2-color-text-primary);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+/* 执行区补充 */
+.cu-execute-auth-tip {
+  margin-bottom: 8px;
+  color: var(--s2-color-warning);
+  font-size: 12px;
+}
+
+.cu-execute-mismatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cu-execute-chart-switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}

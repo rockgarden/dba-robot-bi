@@ -40,3 +40,38 @@ export const SEARCH_DEBOUNCE_MS = 200;
 
 // 助理栏头像色板（AGENT_ICONS iconfont 不可移植，改用色块+首字；色值取 token 索引）
 export const AGENT_AVATAR_HUES = [212, 174, 26, 156, 6, 262, 190, 96, 336, 42, 232];
+
+// ---- P6-2 渲染器 ----
+
+// 消息内容形态（legacy MsgContentTypeEnum 同名同值）
+export enum MsgContentTypeEnum {
+  TEXT = 'TEXT',
+  METRIC_CARD = 'METRIC_CARD',
+  TABLE = 'TABLE',
+  METRIC_TREND = 'METRIC_TREND',
+  METRIC_BAR = 'METRIC_BAR',
+  METRIC_PIE = 'METRIC_PIE',
+  MARKDOWN = 'MARKDOWN',
+}
+
+// 日期聚合切换项（legacy DATE_TYPES：period → 选项组）
+export const DATE_TYPES: Record<string, Array<{ label: string; value: number }>> = {
+  DAY: [
+    { label: '日', value: 1 },
+    { label: '周', value: 2 },
+    { label: '月', value: 3 },
+    { label: '年', value: 4 },
+  ],
+  WEEK: [
+    { label: '周', value: 2 },
+    { label: '月', value: 3 },
+    { label: '年', value: 4 },
+  ],
+  MONTH: [
+    { label: '月', value: 3 },
+    { label: '年', value: 4 },
+  ],
+};
+
+// 图表色板（ts 常量，stylelint 禁 hex 只约束 css 文件）
+export const CHART_COLOR_SCALE = ['#446dff', '#2ec5c5', '#f7b500', '#ff7d4d', '#b37feb', '#5ad8a6'];

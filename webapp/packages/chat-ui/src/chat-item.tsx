@@ -3,13 +3,16 @@
 // 主链 + 伪流式轮询 + 历史消息回放（initChatItem）。
 // P6-2 补：Tools 行（评分/导出/重查 deleteQuery）、SimilarQuestionItem、queryData 刷新、
 // FilterSection（维度/筛选/日期/实体切换）。P6-3 补：PipelineDebugPanel。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import type { ECharts } from 'echarts/core';
 import {
   chatExecute,
   chatParse,
   executeDecomposed,
+  exportQueryExcel,
   getExecuteSummary,
+  updateQAFeedback,
 } from './service';
 import {
   buildParseInfos,
@@ -44,6 +47,8 @@ import { BotAvatar } from './components/avatar';
 import { ParseTip } from './components/parse-tip';
 import { ExecuteItem } from './components/execute-item';
 import { DecompositionResults } from './components/decomposition-results';
+import { Tools } from './components/tools';
+import { ChartItemContext, type ChartRegistry } from './chat-item-context';
 
 type Props = {
   msg: string;
@@ -56,6 +61,7 @@ type Props = {
   parseInfos?: ChatContextType[];
   parseTimeCostValue?: ParseTimeCostType;
   msgData?: MsgDataType;
+  chartIndex?: number;
   triggerResize?: boolean;
   isDeveloper?: boolean;
   isSimpleMode?: boolean;
@@ -75,6 +81,14 @@ export function ChatItem({
   parseInfos,
   parseTimeCostValue,
   msgData,
+  chartIndex = 0,
+  questionId,
+  score,
+  isDeveloper,
+  isDebugMode,
+  isLastMessage,
+  triggerResize,
+  isSimpleMode,
   currentAgent,
   onMsgDataLoaded,
   onSendMsg,
@@ -453,7 +467,63 @@ export function ChatItem({
     ? dayjs(parseTimeCost.parseStartTime).format('M月D日 HH:mm')
     : '';
 
+  // 图表实例注册（ChartItemContext）：Tools「导出图片」经 call('downloadChartAsImage') 取实例 getDataURL
+  const chartMapRef = useRef(new Map<number, ECharts>());
+  const [itemContentType, setItemContentType] = useState<string>();
+  const chartContextValue = useMemo<ChartRegistry>(
+    () => ({
+      register: (idx, chart) => {
+        if (chart) {
+          chartMapRef.current.set(idx, chart);
+        } else {
+          chartMapRef.current.delete(idx);
+        }
+      },
+      call: (type, param) => {
+        if (type === 'downloadChartAsImage') {
+          const chart = chartMapRef.current.get(param?.chartIndex ?? chartIndex);
+          if (chart) {
+            const link = document.createElement('a');
+            link.href = chart.getDataURL({ type: 'png', pixelRatio: 2 });
+            link.download = `chart-${msg.slice(0, 20)}.png`;
+            link.click();
+          }
+        }
+      },
+    }),
+    [chartIndex, msg],
+  );
+
+  // 导出 Excel（legacy Tools onExportData）：blob 下载；HTTP 200+text/plain 错误按 MIME 识别
+  const handleExportData = async () => {
+    const queryIdValue = data?.queryId;
+    if (!queryIdValue) {
+      return;
+    }
+    try {
+      const blob = await exportQueryExcel(queryIdValue, parseInfo?.id);
+      if (blob.type.includes('text/plain')) {
+        const errorText = (await blob.text()).slice(0, 120);
+        setExecuteErrorMsg(`导出失败：${errorText}`);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '查询结果.xlsx';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExecuteErrorMsg('导出失败，请稍后重试');
+    }
+  };
+
+  // legacy Tools 渲染条件：parseTip 非空或 execute 完成，且非纯文本问答
+  const showTools =
+    (executeTip !== '' || (executeMode && !executeLoading)) && parseInfo?.queryMode !== 'PLAIN_TEXT';
+
   return (
+    <ChartItemContext.Provider value={chartContextValue}>
     <div className="cu-item" data-testid="chat-item">
       <BotAvatar className="cu-item-avatar" />
       <div className="cu-item-body">
@@ -529,13 +599,40 @@ export function ChatItem({
                   executeErrorMsg={executeErrorMsg}
                   data={data}
                   interpretStreaming={Boolean(data?.interpretStreaming)}
+                  question={msg}
+                  chartIndex={chartIndex}
+                  triggerResize={triggerResize}
+                  showTimeCost={Boolean(isDeveloper && isDebugMode)}
+                  isSimpleMode={isSimpleMode}
+                  onMsgContentTypeChange={setItemContentType}
                 />
               )}
             </div>
           )}
         </div>
-        {/* Tools 行（评分/导出/重查/相似问题）P6-2；调试瀑布 P6-3 */}
+        {showTools && (
+          <Tools
+            isLastMessage={Boolean(isLastMessage)}
+            questionId={questionId ?? 0}
+            scoreValue={score}
+            isParserError={Boolean(data?.errorMsg)}
+            chartIndex={chartIndex}
+            hasChart={
+              itemContentType === 'METRIC_TREND' ||
+              itemContentType === 'METRIC_BAR' ||
+              itemContentType === 'METRIC_PIE'
+            }
+            onScoreChange={(qid, nextScore) => {
+              void updateQAFeedback(qid, nextScore);
+            }}
+            onExportData={() => {
+              void handleExportData();
+            }}
+            onReExecute={() => onSendMsg?.(msg)}
+          />
+        )}
       </div>
     </div>
+    </ChartItemContext.Provider>
   );
 }

@@ -264,7 +264,8 @@ export type ExecuteOutcome = {
   valid: boolean;
 };
 
-/** 有可渲染数据：列+结果 或 三种文本态（updateData:200-205）。 */
+/** 有可渲染数据：列+结果、三种文本态或 textResult 正文（updateData:200-205；P6-2 勘误补 textResult——
+ *  legacy 文本态消息 queryColumns 为空时仅靠 textResult 承载正文，漏判会误入 SEARCH_EXCEPTION_TIP 且不渲染）。 */
 export function hasDataResponse(data: Partial<MsgDataType> | null | undefined): boolean {
   if (!data) {
     return false;
@@ -273,7 +274,8 @@ export function hasDataResponse(data: Partial<MsgDataType> | null | undefined): 
     (data.queryColumns && data.queryColumns.length > 0 && data.queryResults) ||
       data.queryMode === 'WEB_PAGE' ||
       data.queryMode === 'WEB_SERVICE' ||
-      data.queryMode === 'PLAIN_TEXT',
+      data.queryMode === 'PLAIN_TEXT' ||
+      data.textResult,
   );
 }
 
