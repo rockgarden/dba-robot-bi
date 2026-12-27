@@ -10,6 +10,8 @@ const GraphSpikePage = lazy(() => import('../pages/graph-spike'));
 const EditorSpikePage = lazy(() => import('../pages/editor-spike'));
 // P2-1 数源连接列表（首个真实业务切片）
 const DatabaseListPage = lazy(() => import('../features/database/database-list-page'));
+// P2-3 大模型连接台
+const LlmListPage = lazy(() => import('../features/llm/llm-list-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -38,6 +40,14 @@ const routes: RouteObject[] = [
     element: (
       <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
         <DatabaseListPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/llm',
+    element: (
+      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+        <LlmListPage />
       </Suspense>
     ),
   },

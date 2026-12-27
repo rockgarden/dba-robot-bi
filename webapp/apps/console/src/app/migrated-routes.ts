@@ -14,4 +14,6 @@ export const MIGRATED_ROUTES: readonly string[] = [
   '/console-spike/editor',
   // P2-1 首个真实业务切片（功能对照表 #15，2026-12-27 签字迁移）
   '/database',
+  // P2-3 大模型连接台（功能对照表 #16，2026-12-27 签字迁移）
+  '/llm',
 ];

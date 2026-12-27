@@ -4,6 +4,7 @@
     "/console-spike",
     "/console-spike/graph",
     "/console-spike/editor",
-    "/database"
+    "/database",
+    "/llm"
   ]
 }

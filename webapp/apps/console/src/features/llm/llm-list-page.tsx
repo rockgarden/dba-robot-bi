@@ -1,0 +1,302 @@
+// 大模型连接列表页(切片 p2-3;Mockup §2.9 ⓺⓵⓺⓶,旧版证据 LlmTable.tsx)。
+// 组件选型:延续 P2-1/P2-2 决策——不引入新 antd 组件(保 vendor-antd 155KB 预算),
+// 表格/过滤为原生元素 + token 样式;message 走 App.useApp()。
+// p2-3:行点击 → 编辑台;删除走 usages 预检(有引用禁删并列 agents);调试/批量编辑入口。
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { App } from 'antd';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '../../shared/i18n';
+import { reportAction } from '../telemetry/telemetry';
+import { deleteChatModel, getModelUsages, getChatModelJsonConfig } from './api';
+import type { ChatModel } from './api';
+import type { EditorTarget } from './llm-editor-panel';
+
+const LlmEditorPanel = lazy(() => import('./llm-editor-panel'));
+const LlmDebugDrawer = lazy(() => import('./llm-debug-drawer'));
+const LlmJsonModal = lazy(() => import('./llm-json-modal'));
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** 与旧版 dayjs 格式对齐(database-list-page.formatUpdatedAt 同实现,feature 内自治不跨引)。 */
+export function formatUpdatedAt(value: string | number | null | undefined): string {
+  if (value === undefined || value === null || value === '') {
+    return '-';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '-';
+  }
+  return (
+    `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ` +
+    `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+  );
+}
+
+export function LlmListPage() {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [keyword, setKeyword] = useState('');
+  /** 两步删除确认(P2-1 行内确认模式);预检结果阻断时置 blockedReason。 */
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
+  /** 调试目标:null 关闭;{modelId} 走后端已存配置。 */
+  const [debugId, setDebugId] = useState<number | null>(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
+
+  const listQuery = useQuery({ queryKey: ['llm', 'list'], queryFn: getChatModelJsonConfig });
+  const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+
+  useEffect(() => {
+    if (listQuery.isError) {
+      reportAction('llm.load', 'fail');
+    }
+  }, [listQuery.isError]);
+
+  const visibleRows = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return rows.filter(
+      (row) =>
+        !kw ||
+        row.name?.toLowerCase().includes(kw) ||
+        row.description?.toLowerCase().includes(kw),
+    );
+  }, [rows, keyword]);
+
+  /** 删除预检:有 agent 引用 → 禁删并列引用(任务包 §0.b-7/用例 6);返回 null=允许。 */
+  const precheckDelete = async (row: ChatModel): Promise<string | null> => {
+    if (row.id === undefined) {
+      return null;
+    }
+    try {
+      const usages = await queryClient.fetchQuery({
+        queryKey: ['llm', 'usages'],
+        queryFn: getModelUsages,
+      });
+      const usage = usages[String(row.id)];
+      if (usage && (usage.agentCount ?? 0) > 0) {
+        const names = (usage.agents ?? [])
+          .map((agent) => agent.agentName ?? String(agent.agentId ?? ''))
+          .filter(Boolean)
+          .join('、');
+        return t('llm.delete.blocked', { count: usage.agentCount ?? 0, names });
+      }
+    } catch {
+      // 预检失败不阻断删除,仅埋点(删除本身有后端校验兜底)
+      reportAction('llm.usages.load', 'fail');
+    }
+    return null;
+  };
+
+  const onDeleteClick = async (row: ChatModel) => {
+    const blocked = await precheckDelete(row);
+    if (blocked) {
+      void message.warning(blocked);
+      return;
+    }
+    setConfirmId(row.id ?? null);
+  };
+
+  const onDelete = async (row: ChatModel) => {
+    if (row.id === undefined || deletingId !== null) {
+      return;
+    }
+    setDeletingId(row.id);
+    const start = Date.now();
+    try {
+      const ok = await deleteChatModel(row.id);
+      if (!ok) {
+        throw new Error(t('llm.delete.fail'));
+      }
+      reportAction('llm.delete', 'success', Date.now() - start);
+      void message.success(t('llm.delete.success'));
+      setConfirmId(null);
+      await queryClient.refetchQueries({ queryKey: ['llm', 'list'] });
+    } catch (error) {
+      reportAction('llm.delete', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('llm.delete.fail'));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="s2-db-page">
+      <header className="s2-db-toolbar">
+        <div>
+          <h1 className="s2-db-title">{t('llm.title')}</h1>
+          {listQuery.isSuccess && (
+            <span className="s2-badge">{t('llm.count', { n: rows.length })}</span>
+          )}
+        </div>
+        <div className="s2-db-filters">
+          <button
+            type="button"
+            className="s2-btn"
+            onClick={() => setEditorTarget({ mode: 'create' })}
+          >
+            {t('llm.action.create')}
+          </button>
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary"
+            disabled={rows.length === 0}
+            onClick={() => setJsonOpen(true)}
+          >
+            {t('llm.action.json')}
+          </button>
+          <input
+            className="s2-input"
+            placeholder={t('llm.search.placeholder')}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            aria-label={t('llm.search.placeholder')}
+          />
+        </div>
+      </header>
+
+      {listQuery.isPending && (
+        <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="s2-skeleton-row" />
+          ))}
+        </div>
+      )}
+
+      {listQuery.isError && (
+        <div className="s2-card s2-error-state" role="alert">
+          <p>{t('llm.load.error')}</p>
+          <button type="button" className="s2-btn" onClick={() => void listQuery.refetch()}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+
+      {listQuery.isSuccess && (
+        <div className="s2-db-body">
+          <div className="s2-card s2-table-wrap s2-db-main">
+            {visibleRows.length === 0 ? (
+              <div className="s2-empty">{t('llm.empty')}</div>
+            ) : (
+              <table className="s2-table">
+                <thead>
+                  <tr>
+                    <th className="s2-col-id">ID</th>
+                    <th>{t('llm.col.name')}</th>
+                    <th>{t('llm.col.provider')}</th>
+                    <th>{t('llm.col.description')}</th>
+                    <th>{t('llm.col.createdBy')}</th>
+                    <th>{t('llm.col.updatedAt')}</th>
+                    <th className="s2-col-action">{t('llm.col.action')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="s2-row-clickable"
+                      onClick={() => {
+                        if (row.id !== undefined) {
+                          setEditorTarget({ mode: 'edit', model: row });
+                        }
+                      }}
+                    >
+                      <td className="s2-col-id">{row.id}</td>
+                      <td>{row.name}</td>
+                      <td>{row.config?.provider ?? '-'}</td>
+                      <td className="s2-col-desc">{row.description}</td>
+                      <td>{row.createdBy}</td>
+                      <td>{formatUpdatedAt(row.updatedAt)}</td>
+                      <td className="s2-col-action">
+                        <button
+                          type="button"
+                          className="s2-link"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setDebugId(row.id ?? null);
+                          }}
+                        >
+                          {t('llm.debug.open')}
+                        </button>
+                        {confirmId === row.id ? (
+                          <>
+                            <button
+                              type="button"
+                              className="s2-btn"
+                              disabled={deletingId === row.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void onDelete(row);
+                              }}
+                            >
+                              {deletingId === row.id ? t('llm.action.deleting') : t('database.action.confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              className="s2-link"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setConfirmId(null);
+                              }}
+                            >
+                              {t('database.action.cancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="s2-link s2-link-danger"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void onDeleteClick(row);
+                            }}
+                          >
+                            {t('database.action.delete')}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {editorTarget && (
+            <Suspense
+              fallback={
+                <div className="s2-editor" aria-label={t('common.loading')}>
+                  <div className="s2-skeleton">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="s2-skeleton-row" />
+                    ))}
+                  </div>
+                </div>
+              }
+            >
+              <LlmEditorPanel
+                target={editorTarget}
+                onSaved={() => setEditorTarget(null)}
+                onClose={() => setEditorTarget(null)}
+              />
+            </Suspense>
+          )}
+        </div>
+      )}
+
+      {debugId !== null && (
+        <Suspense fallback={null}>
+          <LlmDebugDrawer request={{ modelId: debugId }} onClose={() => setDebugId(null)} />
+        </Suspense>
+      )}
+
+      {jsonOpen && (
+        <Suspense fallback={null}>
+          <LlmJsonModal models={rows} onSaved={() => setJsonOpen(false)} onClose={() => setJsonOpen(false)} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+// React.lazy 边界约定 default 导出(router.tsx);测试用具名导出。
+export default LlmListPage;

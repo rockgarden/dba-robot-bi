@@ -28,8 +28,8 @@
 | 12 | `/metric/detail/:metricId` | 指标详情 | `SemanticModel/Metric/Detail`（routes.ts:145–151） | `service.ts:198–206`（getMetricData/getDrillDownDimension） | P5（并入探索页） | 待定 |
 | 13 | `/tag`、`/tag/market`、`/tag/detail/:tagId` | 标签市场/详情 | `SemanticModel/Insights`（routes.ts:161–186，**受 `process.env.SHOW_TAG` 控制菜单**，routes.ts:166） | `Insights/service.ts`（**空文件 0 行**，实际调用待补） | 对照表专项 | **下线**（2026-12-26 已签：SHOW_TAG 长期关闭、Mockup 无对应入口） |
 | 14 | `/login` | 登录（含注册） | `./Login`（routes.ts:188–194，`layout:false`） | `Login/services.ts:17,24`（userRegister/postUserLogin） | P5 | 待定 |
-| 15 | `/database` | 数据源连接管理 | `SemanticModel/components/Database/DatabaseTable`（routes.ts:195–200） | `service.ts:364–402`（getDatabaseList/delete/save/testDatabaseConnect/executeSql/getCatalogs） | P2 试点 | 待定 |
-| 16 | `/llm` | 大模型连接管理 | `SemanticModel/components/LLM/LlmTable`（routes.ts:201–206） | `services/system.ts:3–53`（testLLMConn/debugLLMConn/getLlmList/getLlmConfig/saveLlmJsonConfig 等 9 个） | P2 试点 | 待定 |
+| 15 | `/database` | 数据源连接管理 | `SemanticModel/components/Database/DatabaseTable`（routes.ts:195–200） | `service.ts:364–402`（getDatabaseList/delete/save/testDatabaseConnect/executeSql/getCatalogs） | P2 试点 | 保留(P2 试点;已随 2026-12-26 全表签字,任务包 slices/p2-1、p2-2) |
+| 16 | `/llm` | 大模型连接管理 | `SemanticModel/components/LLM/LlmTable`（routes.ts:201–206） | `services/system.ts:3–53`（testLLMConn/debugLLMConn/getLlmList/getLlmConfig/saveLlmJsonConfig 等 9 个） | P2 试点 | 保留(P2 试点;JSON 文本模式保留并升级 CM6;LlmSettingModal 不迁移;任务包 slices/p2-3) |
 | 17 | `/system` | 系统设置（**access=`SYSTEM_ADMIN`**，routes.ts:1,211） | `./System`（含 `UserManagement/`） | `services/user.ts:59–65`（getSystemConfig/saveSystemConfig）、`user.ts:22–94`（用户/令牌/密码） | P5 | 待定 |
 | 18 | `/` | 根重定向 | redirect `/model`（routes.ts:213–216） | — | P1 壳（保持重定向语义） | 待定 |
 | 19 | `/401`、404 | 无权限/未找到页 | `pages/401.tsx`、`pages/404.tsx`（404 无路由，由 Umi 兜底；Spring 侧由 `ErrorPageConfig.java` 兜底） | — | P1 壳 | 待定 |
@@ -56,3 +56,4 @@
 | 日期 | 签字人 | 范围 | 备注 |
 |---|---|---|---|
 | 2026-12-26 | Wang Kan | 全表处置列：#13 `/tag` 与 #4c tagObjectManage 下线；其余行按计划 §4 归属迁移（保留/合并）；§3 死代码（Flows 目录 + 空服务文件）删除 | 会话内确认（4 项均选推荐项） |
+| 2026-12-27 | Wang Kan | #16 `/llm` 处置列：保留(P2 试点)，JSON 文本模式保留并升级 CM6，LlmSettingModal 不迁移；同表 #15 处置列补记为已签（与 2026-12-26 全表签字及 P2-1/P2-2 已完工事实对齐） | P2-3 任务包（slices/p2-3-llm.md）对话内「确认」 |

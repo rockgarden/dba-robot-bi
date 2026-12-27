@@ -31,7 +31,7 @@
       "name": "entry 业务壳",
       "path": "dist/assets/index-*.js",
       "gzip": true,
-      "limit": "6 KB"
+      "limit": "7 KB"
     },
     {
       "name": "vendor-react",
@@ -86,11 +86,37 @@
       "path": "dist/assets/database-sql-drawer-*.js",
       "gzip": true,
       "limit": "3 KB"
+    },
+    {
+      "name": "大模型列表 chunk（懒加载）",
+      "path": "dist/assets/llm-list-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "大模型编辑台 chunk（懒加载）",
+      "path": "dist/assets/llm-editor-panel-*.js",
+      "gzip": true,
+      "limit": "10 KB"
+    },
+    {
+      "name": "大模型调试抽屉 chunk（懒加载）",
+      "path": "dist/assets/llm-debug-drawer-*.js",
+      "gzip": true,
+      "limit": "4 KB"
+    },
+    {
+      "name": "大模型 JSON 模态 chunk（懒加载,CM6 壳）",
+      "path": "dist/assets/llm-json-modal-*.js",
+      "gzip": true,
+      "limit": "4 KB"
     }
   ],
   "dependencies": {
     "@antv/g6": "^4.8.24",
+    "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-sql": "^6.8.0",
+    "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.34.0",
     "@tanstack/react-query": "5.108.9",
