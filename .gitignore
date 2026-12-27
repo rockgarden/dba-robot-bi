@@ -26,3 +26,5 @@ benchmark/res/
 evaluation/model_eval/config.local.json
 evaluation/model_eval/outputs/
 evaluation/agent_eval/outputs/
+# Mimosa 门禁本地状态与扫描历史（会话 hook 状态/报告不入库，任意层级）
+.mimosa/
