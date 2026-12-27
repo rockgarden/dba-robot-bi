@@ -76,12 +76,18 @@ contract-drift:
     # (README_DEV 要求宿主机 openssl rand -hex 64 设置;docker-compose 缺失即拒起)。
     # CI 用一次性 H2 实例,运行时随机生成即可,不往仓库提交任何真实密钥
     - export SUPERSONIC_JWT_SECRET="$(openssl rand -hex 64 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-    # 类路径必须把顶层 common/target/classes 显式排在 lib/* 之前:common 模块里有
-    # 同包补丁类 com/hankcs/hanlp/dictionary/CoreDictionary(带 originals 字段,
-    # MultiCustomDictionary 依赖它),依赖"先于 hanlp-portable-1.8.4.jar 加载"。
-    # JVM 规范不保证 lib/* 通配符枚举顺序——本地靠字母序巧合成立,#2745(新仓库
-    # 首跑)在 runner 上 hanlp jar 先被枚举,NoSuchFieldError 起崩。
-    - nohup java -Dfile.encoding=UTF-8 -Xmx1024m -cp "conf:$CI_PROJECT_DIR/common/target/classes:$CI_PROJECT_DIR/launchers/common/target/classes:$CI_PROJECT_DIR/launchers/standalone/target/classes:lib/*" com.tencent.supersonic.StandaloneLauncher > logs/boot.log 2>&1 &
+    # 补丁类独立目录方案:顶层 common 模块有同包补丁类 com/hankcs/hanlp/dictionary/
+    # CoreDictionary(带 originals 字段,MultiCustomDictionary 依赖),必须先于
+    # lib/* 里的 hanlp-portable-1.8.4.jar 加载;JVM 规范不保证 lib/* 枚举顺序
+    #(#2745 在 runner 上 hanlp jar 先被枚举 → NoSuchFieldError 起崩)。
+    # 但不能直接把整个 common/target/classes 放上 classpath(#2746 教训):
+    # 它与 lib/common-1.0.0-SNAPSHOT.jar 资源完全同路径,PromptRegistry 的
+    # classpath* 扫描报 Duplicate prompt id,spring.factories 也会双份。
+    # 故只抽取 com/hankcs 树,资源零重复。
+    - HANLP_PATCH="$CI_PROJECT_DIR/launchers/standalone/target/hanlp-patch-classes"
+    - if [ ! -d "$CI_PROJECT_DIR/common/target/classes/com/hankcs" ]; then echo "::error::common/target/classes 缺 com/hankcs 补丁类"; exit 1; fi
+    - rm -rf "$HANLP_PATCH" && mkdir -p "$HANLP_PATCH/com/hankcs" && cp -r "$CI_PROJECT_DIR/common/target/classes/com/hankcs/." "$HANLP_PATCH/com/hankcs/"
+    - nohup java -Dfile.encoding=UTF-8 -Xmx1024m -cp "conf:$HANLP_PATCH:$CI_PROJECT_DIR/launchers/common/target/classes:$CI_PROJECT_DIR/launchers/standalone/target/classes:lib/*" com.tencent.supersonic.StandaloneLauncher > logs/boot.log 2>&1 &
     - code=000
     - for i in $(seq 1 90); do sleep 5; code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:9080/v3/api-docs || true); if [ "$code" = "200" ]; then break; fi; done
     - if [ "$code" != "200" ]; then echo "::error::standalone 未在 450s 内就绪(HTTP $code)"; grep -n -m8 "Caused by\|Application run failed\|Error starting ApplicationContext\|APPLICATION FAILED" logs/boot.log || true; sed -n "/Application run failed/,\$p" logs/boot.log | head -400; exit 1; fi
