@@ -96,8 +96,11 @@ contract-drift:
 
 # console 六门禁(P2-3 §8 收官项;六门禁=typecheck/lint/test/build/size/manifest 漂移)。
 # runner 的 node 家底未证实(env-probe 只跑了旧版流水线),照 contract-drift 处理 JDK 的
-# 模式防御式自举:node>=20 缺失即从 npmmirror 拉 tarball 到 $CI_PROJECT_DIR/.tools
-# (版本锚定本地 v20.20.2,engines >=20);corepack 起 pnpm@12.30.1 与本地同版
+# 模式防御式自举:node 缺失即从 npmmirror 拉 tarball 到 $CI_PROJECT_DIR/.tools
+# (版本锚定本地 v22.24.0——msw 3.0.13 的 resetHandlers 用 ES2025 原生
+# Set.prototype.intersection,Node 20 无此方法致 11 个组件测试文件 77 用例全挂
+# (#7731 首跑教训);@mswjs/interceptors@0.45.16 等 7 包 engines 亦要求 >=22.18);
+# corepack 起 pnpm@12.30.1 与本地同版
 # (lockfileVersion 9.0 稳定,避免跨大版本重写 lockfile 触发 frozen 失败)。
 # registry 全走 npmmirror(本机经验:npmjs 直连极慢,见 pnpm-env-mirror-policy)。
 # e2e 不进门禁:需 chromium 下载与显示环境,本地 8/8 已过,后续按需单独 job。
@@ -121,7 +124,7 @@ console-gates:
     npm_config_verify_deps_before_run: "false"
   script:
     - uname -m
-    - NODE_VER=20.20.2
+    - NODE_VER=22.24.0
     - case "$(uname -m)" in x86_64) NODE_ARCH=x64;; aarch64) NODE_ARCH=arm64;; *) echo "::error::未适配架构 $(uname -m)"; exit 1;; esac
     - NODE_DIR="$CI_PROJECT_DIR/.tools/node-v$NODE_VER-linux-$NODE_ARCH"
     - if [ ! -x "$NODE_DIR/bin/node" ]; then
