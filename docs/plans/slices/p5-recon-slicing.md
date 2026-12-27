@@ -1,9 +1,9 @@
 # P5 摸底与切片划分（指标市场/探索 + 应用壳/账户 + 系统设置/登录）
 
-- 状态：**六签字点已确认**（2026-12-27，用户「确认」，六项均按推荐项：①三刀 ②A 手写 SVG 折线+近7/30/90 select ③A 列表+卡片视图/无右侧详情台 ④A 两条别名路由 ⑤B 系统设置全量增强 ⑥A 注册/忘记密码不迁+crypto-js ADR）；**P5-1 已完工**（2026-12-27，六门禁全绿+真机只读验收 19/19+§10 注记回填）；P5-2 壳+账户模态组待启动
+- 状态：**六签字点已确认**（2026-12-27，用户「确认」，六项均按推荐项：①三刀 ②A 手写 SVG 折线+近7/30/90 select ③A 列表+卡片视图/无右侧详情台 ④A 两条别名路由 ⑤B 系统设置全量增强 ⑥A 注册/忘记密码不迁+crypto-js ADR）；**P5-1 已完工**（2026-12-27，六门禁全绿+真机只读验收 19/19）；**P5-2 已完工**（2026-12-27，六门禁全绿+真机只读验收 20/20）；**P5-3 已完工**（2026-12-28，六门禁全绿+真机只读验收 12/12+§10 注记回填）——P5 三刀全闭环，P6（/chat）待启动
 - 覆盖：功能对照表待定行 #9/#11/#12/#14/#17/#18/#19/#20/#21（P1 壳四行收尾含内）+ 已签下线 #13/#4c 收尾形态核对
 - 真源：`webapp/packages/supersonic-fe/src/`（下称 legacy）；契约真源=`webapp/apps/console/src/api/schema/openapi.d.ts`（222 路径）；mockup=`docs/ui/supersonic_redesign_mockup.html`
-- 现行基线：vitest 302 / e2e 80（9 spec）/ size-limit 28 条 / route-manifest 8 条
+- 现行基线：vitest 379 / e2e 112 / size-limit 34 条 / route-manifest 12 条（P5-3 后）
 
 ## 0. 摸底结论（源码定案）
 
@@ -223,4 +223,31 @@ git add webapp/apps/console
 git commit -m 'feat(console): P5-2 应用壳+账户模态组——AppShell 顶栏(logo+七项导航 system 禁用+主题切换+账户菜单 superAdmin 门控)挂壳布局路由收编业务 children+index Navigate /model+根 errorElement 404/401 分流+四模态(用户管理分页搜索增改删 isSelf 禁删/我的数据三筛选分组深链/访问令牌脱敏生成删除两步/改密三字段 ECB)+index.html no-cache+favicon+title 口径+shell-logic 24 用例+not-found 401 分流 3 用例+e2e 11 例+size app-shell/crypto-js 共享 chunk 两条目'
 git add docs/plans/slices/p5-recon-slicing.md docs/plans/functional-parity-table.md
 git commit -m 'docs(plan): p5-2 完工——§10 实施注记回填(manifest 维持 9 条勘误壳 / 不进清单/request client 双 stringify 坑/s2 类名盘点改齐/errorElement 摘 DOM 崩树教训/20-20 ALL_PASS)+parity #18/#19/#20/#21+#17 四模态部分完工标注;P5-3 系统设置+登录待启动'
+```
+
+**P5-3 完工记录见下节。**
+
+### P5-3 系统设置+登录切换（完工 2026-12-28）
+
+**实施范围落地**：/system 页面本体=api.ts（SystemConfig/ConfigParameter/ConfigDependency 类型+getSystemConfig/saveSystemConfig GET/POST /api/semantic/parameter）+system-logic.ts 九纯函数（groupByModule 保序分组缺 module 归空串组/initFormState/isVisible 无依赖默认可见+show.includesValue 全过+cascadedDefaults 桶语义取最后 setDefaultValue 声明、映射真值才写、仅用户变更时/buildSaveBody 整包 spread hasOwnProperty 判覆盖、values[name] ?? ''/validateRequired 可见 require 空值报 comment/showSelfConsistencyTip=s2.parser.self-consistency.number 且 number 且值>1/isLegacyNotRecommended 两历史兼容名/sliderBounds 缺省 0..1 step 0.1/listOptions 字符串|{label,value} 双形态）+system-page.tsx（hydrated 一次回填+setValue 合并级联默认+SystemField 七类 dataType 全手写原生控件：string name==='password' 密码框/password/longText textarea/number/slider range/bool 手写开关 wire 恒字符串 'true'/'false'+list select；AdminsField 手写多选复用壳 getUserList 外点/Escape 关闭搜索复选 chips；module 锚点栏 id 锚跳；保存 saving 态+required 红字拦截零请求）+/login 登录页=login-logic.ts（validateLoginForm/buildLoginBody name trim/sanitizeRedirect 拒非 / 开头、//、/login 自环）+login-page.tsx（postUserLogin data 即 token 写 SUPERSONIC_TOKEN→navigate(redirect,{replace:true})；密码框 Enter 提交；reportAction('login.submit')）；auth.ts redirectToLegacyLogin→redirectToLogin（自环守卫 pathname.endsWith('/login') 跳过+剥生产 basename 存 SPA 路径）；shared/api/client.ts 两处+api/client.ts 一处 401 调用同步；router.tsx /system loader 动态 import getCurrentUser 校验 superAdmin、非超管 throw new Response('',{status:401})（动态 import 防 agent/api 静态进首屏 chunk）落壳 errorElement 401 分流+/login 壳外独立路由（legacy layout:false 语义）errorElement 复用 NotFoundPage；app-shell 导航 filter 非超管隐藏 system 项（legacy Umi access 菜单过滤语义）+shell-logic system 项 enabled:true；migrated-routes.ts 追加 '/system' '/login' '/'（9→12 条）；i18n 第十刀 zh-CN-login-system.ts（login.*+system.* ~30 键）+shell 切片删 disabledTitle 键；global.css 追加 ~360 行 s2-login-*/s2-system-*（黄条色系 rgb() 形态过 color-no-hex）；size-limit +2 条目。
+
+**根切换勘误再修（修正 P5-2 §10 表述）**：P5-2 记「'/' 条目会把 /webapp/login、/chat 等未迁移路径全部吞进新控制台」——表述过宽。ConsoleRouteService 实际语义=`path.equals(route) || path.startsWith(route + '/')`：'/' 条目仅 equals('/') 命中 /webapp 根自身，startsWith('//') 恒假，未迁移子路径不被吞。P5-3 manifest 增 '/' 后真机双向验证：/webapp/tag/market 留旧应用+cookie s2_console=legacy 根回退旧入口。应急回退=cookie 或 manifest 回退，双通道在位。
+
+**门禁总账**：vitest 379=355+24（system-logic 17+login-logic 7）；e2e 112=103+9（p5-system-login 全过）；build route-manifest **12 条**；size-limit 34 条目（+login-page 1.11KB≤10KB+system-page 3.39KB≤15KB；首屏 270.88/271KB）；typecheck/eslint/stylelint 零输出。
+
+**真机只读验收（standalone H2 9080，12/12 ALL_PASS）**：根接管 /webapp/ → /model+壳渲染；登录页独立无顶栏；admin/123456 登录成功 token+跳 /model；导航 system 项可点达 /system；/system 真实渲染 6 组 53 字段 6 锚点+admins 字段；admins 面板可开 5 选项；redirect=/database 登录后直达；cookie legacy 回退根留旧应用；/tag 不被根条目吞；err404 呈现；写端点审计=白名单外 0（全程仅 POST /api/auth/user/login+telemetry，保存 0 点击）；无 JS 异常。
+
+**实施坑实录**：
+1. **起服坑①（资源防重复）**：classpath 同时含 common/target/classes 与 lib/common jar → prompts .md 双份 → PromptRegistry Duplicate prompt id 全表崩溃——去 common/target/classes（egitlab 五关之一的具体机理）。
+2. **起服坑②（JWT 密钥长度）**：`openssl rand -hex 24` 不足——报 signing secrets must be unique random values of at least 64 bytes——须 -hex 64。
+3. **e2e fixture 坑**：list 型参数 dataType 标 'string' → 渲染 input 而非 select → selectOption 挂 30s——fixture dataType 必须与控件映射对齐。
+4. **DomainListPage 归位竞态（真机脚本）**：登录落 /model 后 DomainListPage 归位 search params（domainId/tab）effect 与过快的 /system 点击赛跑——React Router 当前页保持渲染到 loader 完成，归位 setSearchParams 取消进行中导航，URL 弹回 /model?domainId=1&tab=overview；debug 脚本实证 app 行为正确（点击后 /system 稳定渲染、接口全 200）。修复=点击前 waitForURL(/domainId=) settle。
+5. **cookie 注入须独立全新 context**：已开 context addCookies 注入 s2_console=legacy 后 DOM 断言仍见新壳——curl 实证服务端分流正确（带 cookie=旧 Umi index 含 app_version meta）；page.content() 是渲染后 DOM，不反映中途注入。修复=browser.newContext() 全新 context+addCookies 再开页。
+
+**提交命令（AI 执行，push 用户手动）**：
+```
+git add webapp/apps/console
+git commit -m 'feat(console): P5-3 系统设置+登录切换——/system 元数据驱动设置页(GET /api/semantic/parameter 分组锚点+七类控件 string/password/longText/number/slider/bool/list+依赖引擎显隐级联+admins 手写多选+required 红字+保存整包 spread 防覆盖)/login 登录页(空值拦截+ECB 密文+token 写入+redirect 回跳自环守卫)+auth.ts redirectToLegacyLogin→redirectToLogin+manifest 12 条增 /system /login /+根接管(/ 仅 equals 命中不吞未迁移路径)+system 导航放开非超管隐藏+loader superAdmin 门控 401 分流+system-logic 17+login-logic 7 用例+e2e 9 例+size login/system 两条目'
+git add docs/plans/slices/p5-recon-slicing.md docs/plans/webapp-refactor/functional-parity-table.md
+git commit -m 'docs(plan): p5-3 完工——§10 实施注记回填(根切换勘误再修 / 仅 equals 命中修正 P5-2 表述/起服两坑 prompts 重复+JWT 64 字节/list dataType fixture 坑/DomainListPage 归位竞态/cookie 须 fresh context/12-12 ALL_PASS)+parity #14/#17 完工+#18 根切换点落地;P5 三刀全闭环,P6 待启动'
 ```
