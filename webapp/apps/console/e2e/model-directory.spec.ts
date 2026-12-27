@@ -516,7 +516,8 @@ test.describe('语义建模 /model 模型管理', () => {
     await expect(page.getByTestId('model-relation-drawer')).toHaveCount(0);
   });
 
-  // 用例 9:详情骨架深链(头部回填+三页签壳+tab search params)
+  // 用例 9:详情骨架深链(头部回填+三页签壳+tab search params;metric 页签已随 p4b-2
+  // 转正为 MetricListTab——列表细节在 metric-editor.spec 细测,此处只断言占位已移除)
   test('详情骨架深链', async ({ page }) => {
     await installModelRoutes(page);
     await openModelTab(page, 1);
@@ -528,7 +529,8 @@ test.describe('语义建模 /model 模型管理', () => {
     await expect(page.getByTestId('model-detail-tab-metric')).toBeVisible();
     await expect(page.getByTestId('model-detail-tab-dimension')).toBeVisible();
     await expect(page.getByTestId('model-detail-tab-permission')).toBeVisible();
-    await expect(page.getByTestId('model-detail-soon-metric')).toBeVisible();
+    await expect(page.getByTestId('metric-tab')).toBeVisible();
+    await expect(page.getByTestId('model-detail-soon-metric')).toHaveCount(0);
 
     await page.getByTestId('model-detail-tab-dimension').click();
     await expect.poll(() => page.url()).toContain('tab=dimension');

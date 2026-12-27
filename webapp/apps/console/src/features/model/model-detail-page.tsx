@@ -1,15 +1,19 @@
-// 模型详情深链骨架(切片 p4b-1;/model/model/:domainId/:modelId;router children 三段深链
-// 不进 route-manifest(children 前缀由 ConsoleRouteFilter 覆盖——P4a-2 同款);
-// 三页签壳 metric/dimension/permission 仅占位空态:指标页签随 P4b-2(features/metric/form
-// 收口),维度+权限随 P4b-3——任务包签字点;页签态走 search params(P4a-1 同款)。
-import { useEffect, useMemo } from 'react';
+// 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正;/model/model/:domainId/:modelId;
+// router children 三段深链不进 route-manifest(children 前缀由 ConsoleRouteFilter 覆盖——P4a-2 同款);
+// metric 页签=features/metric MetricListTab(服务端分页+批量组)+头部创建主按钮(mockup smModelDetail
+// 锚点);dimension/permission 仍占位随 P4b-3;页签态走 search params(P4a-1 同款)。
+import { Suspense, lazy, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
 import { reportAction } from '../telemetry/telemetry';
+import { getDomainList } from '../domain/api';
 import { getModel } from './api';
 import { modelStatusKey } from './model-logic';
+
+// 指标页签列表独立 chunk(切片 p4b-2;size-limit metric-list-tab 条目)
+const MetricListTab = lazy(() => import('../metric/metric-list-tab'));
 
 type DetailTab = 'metric' | 'dimension' | 'permission';
 const DETAIL_TABS: DetailTab[] = ['metric', 'dimension', 'permission'];
@@ -37,6 +41,18 @@ export function ModelDetailPage() {
     queryFn: () => getModel(modelId),
     enabled: valid,
   });
+  // 操作门控真源=域行 hasEditPermission(摸底勘误:getModel 顶层不返回该字段,
+  // 与 P4b-1 列表同源走 getDomainList 缓存;模型行级权限后端不区分)
+  const domainQuery = useQuery({
+    queryKey: ['domain', 'list'],
+    queryFn: getDomainList,
+    enabled: valid,
+    staleTime: 30_000,
+  });
+  const editable = useMemo(
+    () => Boolean(domainQuery.data?.find((row) => row.id === domainId)?.hasEditPermission),
+    [domainQuery.data, domainId],
+  );
 
   useEffect(() => {
     reportAction('model.detail.page_view', 'success');
@@ -71,6 +87,16 @@ export function ModelDetailPage() {
         </div>
         <div className="s2-model-detail-head">
           {statusBadge}
+          {tab === 'metric' && valid && editable && (
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="model-detail-metric-create"
+              onClick={() => navigate(`/model/metric/${domainId}/${modelId}/new`)}
+            >
+              {t('metric.action.create')}
+            </button>
+          )}
           <button type="button" className="s2-btn s2-btn-secondary" data-testid="model-detail-back" onClick={back}>
             {t('model.detail.back')}
           </button>
@@ -100,9 +126,19 @@ export function ModelDetailPage() {
               </button>
             ))}
           </div>
-          <p className="s2-empty" data-testid={`model-detail-soon-${tab}`}>
-            {t(`model.detail.tab.soon.${tab}` as 'model.detail.tab.soon.metric')}
-          </p>
+          {tab === 'metric' ? (
+            <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
+              <MetricListTab
+                domainId={domainId}
+                modelId={modelId}
+                editable={editable}
+              />
+            </Suspense>
+          ) : (
+            <p className="s2-empty" data-testid={`model-detail-soon-${tab}`}>
+              {t(`model.detail.tab.soon.${tab}` as 'model.detail.tab.soon.metric')}
+            </p>
+          )}
         </>
       )}
     </div>

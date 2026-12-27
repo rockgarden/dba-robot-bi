@@ -1490,6 +1490,7 @@ body {
 
 .s2-col-check {
   width: 36px;
+  text-align: center;
 }
 
 .s2-domain-head-top {
@@ -1779,6 +1780,69 @@ body {
   overflow: auto;
   background: var(--s2-color-bg-container);
   border-left: 1px solid var(--s2-color-border);
+}
+
+/* ---- p4b-2 指标页签/编辑台 ---- */
+
+.s2-batch-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+}
+
+.s2-pager {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.s2-qa-select {
+  width: auto;
+  min-width: 130px;
+}
+
+.s2-textarea {
+  width: 100%;
+  padding: 6px 8px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.s2-mono {
+  font-family: var(--s2-font-mono, ui-monospace, monospace);
+}
+
+.s2-input-narrow {
+  width: 90px;
+}
+
+.s2-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.s2-check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.s2-check-row:hover {
+  background: var(--s2-color-bg-text-hover, rgb(0 0 0 / 4%));
 }
 
 @media (width <= 960px) {

@@ -25,6 +25,8 @@ const DomainListPage = lazy(() => import('../features/domain/domain-list-page'))
 const DatasetEditorPage = lazy(() => import('../features/domain/dataset-editor-page'));
 // P4b-1 模型详情深链骨架(功能对照表 #4b;/model/model/:domainId/:modelId 三页签壳)
 const ModelDetailPage = lazy(() => import('../features/model/model-detail-page'));
+// P4b-2 指标编辑整页(功能对照表 #5/#9;/model/metric/:domainId/:modelId/:metricId,'new' 为新建)
+const MetricEditorPage = lazy(() => import('../features/metric/metric-editor-page'));
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 const routes: RouteObject[] = [
@@ -117,6 +119,14 @@ const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
             <ModelDetailPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'metric/:domainId/:modelId/:metricId',
+        element: (
+          <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+            <MetricEditorPage />
           </Suspense>
         ),
       },

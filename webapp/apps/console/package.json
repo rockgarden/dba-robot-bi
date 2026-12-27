@@ -158,6 +158,18 @@
       "path": "dist/assets/model-detail-page-*.js",
       "gzip": true,
       "limit": "20 KB"
+    },
+    {
+      "name": "指标页签 chunk（懒加载,服务端分页列表+批量组）",
+      "path": "dist/assets/metric-list-tab-*.js",
+      "gzip": true,
+      "limit": "20 KB"
+    },
+    {
+      "name": "指标编辑台 chunk（懒加载,基本信息+表达式两节+下钻模态）",
+      "path": "dist/assets/metric-editor-page-*.js",
+      "gzip": true,
+      "limit": "20 KB"
     }
   ],
   "dependencies": {

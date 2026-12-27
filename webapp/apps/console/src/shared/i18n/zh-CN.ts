@@ -8,6 +8,7 @@ import type { zhCNAgent } from './zh-CN-agent';
 import type { zhCNPlugin } from './zh-CN-plugin';
 import type { zhCNDomain } from './zh-CN-domain';
 import type { zhCNModel } from './zh-CN-model';
+import type { zhCNMetric } from './zh-CN-metric';
 
 export const zhCN = {
   'console.title': 'SuperSonic 控制台',
@@ -327,4 +328,5 @@ export type MessageKey =
   | keyof typeof zhCNAgent
   | keyof typeof zhCNPlugin
   | keyof typeof zhCNDomain
-  | keyof typeof zhCNModel;
+  | keyof typeof zhCNModel
+  | keyof typeof zhCNMetric;
