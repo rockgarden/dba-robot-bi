@@ -67,6 +67,12 @@ public class ChatModelDebugController {
             if (saved == null) {
                 throw new InvalidPermissionException("未找到该模型连接或无权访问");
             }
+            // getChatModels 已对外脱敏(切片 p2-fix-secrets-masking):可见性判定走列表趟,
+            // 密钥沿用需要原始 config,通过可见性校验后按 id 直取内部值(不新增暴露面)。
+            saved = chatModelService.getChatModel(req.getModelId());
+            if (saved == null) {
+                throw new InvalidPermissionException("未找到该模型连接或无权访问");
+            }
         }
 
         if (req.getConfig() == null) {
@@ -84,9 +90,9 @@ public class ChatModelDebugController {
                 throw new InvalidPermissionException("没有权限修改或调试该模型连接的草稿配置");
             }
             ChatModelConfig savedConfig = saved.getConfig();
-            boolean shouldInheritKey = resolvedConfig.getApiKey() == null
+            boolean shouldInheritApiKey = resolvedConfig.getApiKey() == null
                     || ChatModelConfig.API_KEY_MASK.equals(resolvedConfig.getApiKey());
-            if (shouldInheritKey && savedConfig != null
+            if (shouldInheritApiKey && savedConfig != null
                     && StringUtils.isNotBlank(savedConfig.getApiKey())) {
                 if (!hasSameOrigin(savedConfig.getBaseUrl(), resolvedConfig.getBaseUrl())) {
                     throw new InvalidArgumentException(
@@ -94,9 +100,21 @@ public class ChatModelDebugController {
                 }
                 resolvedConfig.setApiKey(savedConfig.getApiKey());
             }
-        } else if (ChatModelConfig.API_KEY_MASK.equals(resolvedConfig.getApiKey())) {
+            // secretKey 与 apiKey 同语义(切片 p2-fix-secrets-masking 签字点 2)
+            boolean shouldInheritSecretKey = resolvedConfig.getSecretKey() == null
+                    || ChatModelConfig.API_KEY_MASK.equals(resolvedConfig.getSecretKey());
+            if (shouldInheritSecretKey && savedConfig != null
+                    && StringUtils.isNotBlank(savedConfig.getSecretKey())) {
+                if (!hasSameOrigin(savedConfig.getBaseUrl(), resolvedConfig.getBaseUrl())) {
+                    throw new InvalidArgumentException(
+                            "修改 BaseUrl 后不能沿用原 secretKey 占位符，请重新填写目标服务的 secretKey 或清空");
+                }
+                resolvedConfig.setSecretKey(savedConfig.getSecretKey());
+            }
+        } else if (ChatModelConfig.API_KEY_MASK.equals(resolvedConfig.getApiKey())
+                || ChatModelConfig.API_KEY_MASK.equals(resolvedConfig.getSecretKey())) {
             throw new InvalidArgumentException(
-                    "新增连接调试不能使用 API Key 占位符 " + ChatModelConfig.API_KEY_MASK);
+                    "新增连接调试不能使用密钥占位符 " + ChatModelConfig.API_KEY_MASK);
         }
 
         return resolvedConfig;

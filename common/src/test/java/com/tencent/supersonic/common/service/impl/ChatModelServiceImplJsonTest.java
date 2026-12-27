@@ -212,6 +212,101 @@ class ChatModelServiceImplJsonTest {
         verify(mapper, never()).delete(any());
     }
 
+    @Test
+    void getChatModelsMasksApiKeyAndSecretKey() {
+        ChatModelDO record = record(1, "alice", "alice", "OPEN_AI", "real-key");
+        ChatModelConfig config = JsonUtil.toObject(record.getConfig(), ChatModelConfig.class);
+        config.setSecretKey("real-secret");
+        record.setConfig(JsonUtil.toString(config));
+        when(mapper.selectList(any())).thenReturn(new ArrayList<>(List.of(record)));
+
+        List<ChatModel> result = service.getChatModels(alice);
+
+        assertEquals(1, result.size());
+        assertEquals(ChatModelConfig.API_KEY_MASK, result.get(0).getConfig().getApiKey());
+        assertEquals(ChatModelConfig.API_KEY_MASK, result.get(0).getConfig().getSecretKey());
+    }
+
+    @Test
+    void getChatModelJsonConfigMasksSecretKeyToo() {
+        ChatModelDO record = record(1, "alice", "alice", "OPEN_AI", "real-key");
+        ChatModelConfig config = JsonUtil.toObject(record.getConfig(), ChatModelConfig.class);
+        config.setSecretKey("real-secret");
+        record.setConfig(JsonUtil.toString(config));
+        when(mapper.selectList(any())).thenReturn(new ArrayList<>(List.of(record)));
+
+        List<ChatModel> result = service.getChatModelJsonConfig(alice);
+
+        assertEquals(1, result.size());
+        assertEquals(ChatModelConfig.API_KEY_MASK, result.get(0).getConfig().getApiKey());
+        assertEquals(ChatModelConfig.API_KEY_MASK, result.get(0).getConfig().getSecretKey());
+    }
+
+    @Test
+    void updateChatModelInheritsSecretKeysWhenMaskedOrMissing() {
+        ChatModelDO existing = record(1, "alice", "alice", "OPEN_AI", "old-key");
+        ChatModelConfig existingConfig =
+                JsonUtil.toObject(existing.getConfig(), ChatModelConfig.class);
+        existingConfig.setSecretKey("old-secret");
+        existing.setConfig(JsonUtil.toString(existingConfig));
+        when(mapper.selectById(1)).thenReturn(existing);
+
+        ChatModelConfig inputConfig = config("OPEN_AI", ChatModelConfig.API_KEY_MASK);
+        ChatModel input = new ChatModel();
+        input.setId(1);
+        input.setName("updated");
+        input.setConfig(inputConfig);
+
+        service.updateChatModel(input, alice);
+
+        ArgumentCaptor<ChatModelDO> captor = ArgumentCaptor.forClass(ChatModelDO.class);
+        verify(mapper).updateById(captor.capture());
+        ChatModelConfig saved =
+                JsonUtil.toObject(captor.getValue().getConfig(), ChatModelConfig.class);
+        assertEquals("old-key", saved.getApiKey(), "apiKey 占位符必须沿用库内旧值");
+        assertEquals("old-secret", saved.getSecretKey(), "secretKey 缺失时必须沿用库内旧值");
+    }
+
+    @Test
+    void updateChatModelOverwritesSecretsWithRealValues() {
+        ChatModelDO existing = record(1, "alice", "alice", "OPEN_AI", "old-key");
+        when(mapper.selectById(1)).thenReturn(existing);
+
+        ChatModelConfig inputConfig = config("OPEN_AI", "new-key");
+        inputConfig.setSecretKey("new-secret");
+        ChatModel input = new ChatModel();
+        input.setId(1);
+        input.setName("updated");
+        input.setConfig(inputConfig);
+
+        service.updateChatModel(input, alice);
+
+        ArgumentCaptor<ChatModelDO> captor = ArgumentCaptor.forClass(ChatModelDO.class);
+        verify(mapper).updateById(captor.capture());
+        ChatModelConfig saved =
+                JsonUtil.toObject(captor.getValue().getConfig(), ChatModelConfig.class);
+        assertEquals("new-key", saved.getApiKey());
+        assertEquals("new-secret", saved.getSecretKey());
+    }
+
+    @Test
+    void createChatModelRejectsSecretPlaceholder() {
+        ChatModel apiKeyMask = new ChatModel();
+        apiKeyMask.setName("bad-1");
+        apiKeyMask.setConfig(config("OPEN_AI", ChatModelConfig.API_KEY_MASK));
+        assertThrows(InvalidArgumentException.class,
+                () -> service.createChatModel(apiKeyMask, alice));
+
+        ChatModel secretKeyMask = new ChatModel();
+        secretKeyMask.setName("bad-2");
+        ChatModelConfig config = config("OPEN_AI", "real-key");
+        config.setSecretKey(ChatModelConfig.API_KEY_MASK);
+        secretKeyMask.setConfig(config);
+        assertThrows(InvalidArgumentException.class,
+                () -> service.createChatModel(secretKeyMask, alice));
+        verify(mapper, never()).insert(any(ChatModelDO.class));
+    }
+
     private ChatModelDO record(int id, String createdBy, String admin, String provider,
             String apiKey) {
         ChatModelDO record = new ChatModelDO();

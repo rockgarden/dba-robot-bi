@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
 
@@ -37,5 +38,16 @@ public class ChatModelConfig implements Serializable {
 
     public String keyDecrypt() {
         return AESEncryptionUtil.aesDecryptECB(getApiKey());
+    }
+
+    /** 对外脱敏(切片 p2-fix-secrets-masking):apiKey/secretKey 非空则替换为占位符。
+     * 只准在对外读路径调用;内部消费链(keyDecrypt 建模型客户端等)必须保持真实值。 */
+    public void maskSecrets() {
+        if (StringUtils.isNotBlank(apiKey)) {
+            apiKey = API_KEY_MASK;
+        }
+        if (StringUtils.isNotBlank(secretKey)) {
+            secretKey = API_KEY_MASK;
+        }
     }
 }

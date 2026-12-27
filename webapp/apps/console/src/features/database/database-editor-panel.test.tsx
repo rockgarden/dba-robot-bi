@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseHandlers } from '../../mocks/handlers';
 import { DETAIL_PASSWORD_CIPHERTEXT } from '../../mocks/database-fixtures';
+import { PASSWORD_MASK } from './constants';
 import DatabaseEditorPanel from './database-editor-panel';
 import type { EditorTarget } from './database-editor-panel';
 
@@ -59,7 +60,7 @@ describe('数源编辑台', () => {
     expect(document.body.innerHTML).not.toContain(DETAIL_PASSWORD_CIPHERTEXT);
   });
 
-  it('用例 3:留空密码保存 → 请求体回传原密文(后端无留空回退,§0.b-1)', async () => {
+  it('用例 3:留空密码保存 → 请求体回传 "******" 占位(后端沿用库内密文,p2-fix-secrets-masking)', async () => {
     const user = userEvent.setup();
     const { bodies } = captureSaveBody();
     renderPanel({ mode: 'edit', id: 1 });
@@ -67,7 +68,9 @@ describe('数源编辑台', () => {
     await user.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]?.id).toBe(1);
-    expect(bodies[0]?.password).toBe(DETAIL_PASSWORD_CIPHERTEXT);
+    expect(bodies[0]?.password).toBe(PASSWORD_MASK);
+    // 红线回归:即使详情响应携带密文,请求体也绝不含密文(前端不持有旧密文)
+    expect(bodies[0]?.password).not.toBe(DETAIL_PASSWORD_CIPHERTEXT);
   });
 
   it('输入新密码保存 → 请求体携带后端兼容 ECB 密文(锚点独立计算)', async () => {
@@ -97,6 +100,8 @@ describe('数源编辑台', () => {
     await user.selectOptions(screen.getByLabelText('类型'), 'mysql');
     await user.type(screen.getByLabelText('JDBC URL'), 'jdbc:mysql://fixture-host:3306/db');
     await user.type(screen.getByLabelText('用户名'), 'fixture-user');
+    // 新建态密码必填(p2-fix-secrets-masking),测试连接同样过校验
+    await user.type(screen.getByLabelText('密码'), 's3cret');
     await user.click(screen.getByRole('button', { name: '测试连接' }));
     expect(await screen.findByText('连接失败(fixture 模拟)')).toBeInTheDocument();
   });
@@ -111,7 +116,7 @@ describe('数源编辑台', () => {
     expect(bodies).toHaveLength(0);
   });
 
-  it('新建态:表单为空;未输入密码保存不带 password 字段', async () => {
+  it('新建态:未输入密码 → 必填校验拦截,不发保存请求(后端新建拒空)', async () => {
     const user = userEvent.setup();
     const { bodies } = captureSaveBody();
     renderPanel({ mode: 'create' });
@@ -121,9 +126,24 @@ describe('数源编辑台', () => {
     await user.type(screen.getByLabelText('JDBC URL'), 'jdbc:mysql://fixture-host:3306/db');
     await user.type(screen.getByLabelText('用户名'), 'fixture-user');
     await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByText('请填写密码')).toBeInTheDocument();
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('新建态:输入密码保存 → 请求体携带 ECB 密文', async () => {
+    const user = userEvent.setup();
+    const { bodies } = captureSaveBody();
+    renderPanel({ mode: 'create' });
+    await screen.findByText('新建连接');
+    await user.type(screen.getByLabelText('连接名称'), 'new-conn');
+    await user.selectOptions(screen.getByLabelText('类型'), 'mysql');
+    await user.type(screen.getByLabelText('JDBC URL'), 'jdbc:mysql://fixture-host:3306/db');
+    await user.type(screen.getByLabelText('用户名'), 'fixture-user');
+    await user.type(screen.getByLabelText('密码'), 's3cret');
+    await user.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]?.id).toBeUndefined();
-    expect(bodies[0]).not.toHaveProperty('password');
+    expect(bodies[0]?.password).toBe('sCa7QySJPhruvU4ck+QJRw==');
   });
 
   it('fixture 自检:详情假密文为占位串(非真实密钥产物)', () => {

@@ -60,6 +60,15 @@ public class DatabaseConverter {
         return databaseResp;
     }
 
+    /** REST 返回点专用脱敏(切片 p2-fix-secrets-masking §2.3):password 替换为占位符。
+     * 只准在对外 REST controller 返回点调用;内部消费链(SqlUtils JDBC 建连等)必须保持真实密文。 */
+    public static DatabaseResp maskPassword(DatabaseResp databaseResp) {
+        if (databaseResp != null) {
+            databaseResp.setPassword(DatabaseResp.PASSWORD_MASK);
+        }
+        return databaseResp;
+    }
+
     public static ConnectInfo getConnectInfo(DatabaseResp database) {
         ConnectInfo connectInfo = new ConnectInfo();
         connectInfo.setUserName(database.getUsername());

@@ -1,8 +1,9 @@
 // 数源编辑台(切片 p2-2;Mockup §2.8 右栏联动 + §2.10 SQL 抽屉入口)。
 // 组件选型:延续 P2-1 决策——懒加载 chunk 不引入新 antd 组件(保 vendor-antd 155KB 预算),
 // 表单为原生元素 + token 样式;message 走 App.useApp()。
-// 密码红线(任务包 §2):不回显(旧密文只存内存)、未输新密码则原样回传旧密文(§0.b-1 语义)、
-// 不实现解密;新密码经 password.ts 的后端兼容 ECB 加密。
+// 密码红线(任务包 §2;p2-fix-secrets-masking 更新语义):不回显、不持有旧密文;
+// 编辑态留空 → 回传 "******" 占位(后端沿用库内密文)、新建态必填;不实现解密;
+// 新密码经 password.ts 的后端兼容 ECB 加密。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
   type DatabaseReq,
 } from './api';
 import { encryptPassword } from './password';
+import { PASSWORD_MASK } from './constants';
 
 const SqlDrawer = lazy(() => import('./database-sql-drawer'));
 
@@ -61,8 +63,6 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
   const [passwordInput, setPasswordInput] = useState('');
-  /** 编辑态持有的旧密文(仅内存;不渲染、不解密)。 */
-  const [oldCipher, setOldCipher] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -76,7 +76,7 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   });
   const paramsQuery = useQuery({ queryKey: ['database', 'params'], queryFn: getDatabaseParameters });
 
-  // 详情回填:密码除外(红线①);旧密文仅入内存态
+  // 详情回填:密码除外(红线①);响应里的密码字段(脱敏后为占位符)一律不进内存/DOM
   useEffect(() => {
     const detail = detailQuery.data;
     if (!detail) {
@@ -94,7 +94,6 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       url: detail.url ?? '',
       description: detail.description ?? '',
     });
-    setOldCipher(detail.password ?? '');
     setPasswordInput('');
   }, [detailQuery.data]);
 
@@ -130,6 +129,12 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
         errors[key] = t('database.editor.required', { name: label });
       }
     }
+    // 新建必须真值密码(后端对新建空密码直接拒;编辑态留空走后端沿用语义)
+    if (!isEdit && !passwordInput.trim()) {
+      errors.password = t('database.editor.required', {
+        name: t('database.editor.field.password'),
+      });
+    }
     for (const param of dynamicParams) {
       const name = param.name ?? '';
       if (param.require && !fields[name]?.trim()) {
@@ -140,7 +145,8 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
     return Object.keys(errors).length === 0;
   };
 
-  /** 组装请求体。密码:新输入 → 加密;否则编辑态回传旧密文(留空保原),新建不带字段。 */
+  /** 组装请求体。密码:新输入 → 加密;编辑态留空 → "******" 占位(后端沿用库内密文);
+   * 新建态经必填校验才会到这里。 */
   const buildBody = (): DatabaseReq => {
     const core: DatabaseReq = {
       name: fields.name.trim(),
@@ -155,7 +161,8 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
     };
     if (isEdit) {
       core.id = (target as { id: number }).id;
-      core.password = passwordInput ? encryptPassword(passwordInput) : oldCipher;
+      // p2-fix-secrets-masking:前端不再持有旧密文,留空语义改由占位符 + 后端沿用承接
+      core.password = passwordInput ? encryptPassword(passwordInput) : PASSWORD_MASK;
     } else if (passwordInput) {
       core.password = encryptPassword(passwordInput);
     }
@@ -294,6 +301,9 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
                 autoComplete="new-password"
                 onChange={(event) => setPasswordInput(event.target.value)}
               />
+              {fieldErrors.password && (
+                <span className="s2-field-error">{fieldErrors.password}</span>
+              )}
             </label>
             {renderInput('database', t('database.editor.field.database'))}
             {renderInput('schema', t('database.editor.field.schema'))}

@@ -10,6 +10,7 @@ import com.tencent.supersonic.headless.api.pojo.response.DatabaseResp;
 import com.tencent.supersonic.headless.api.pojo.response.SemanticQueryResp;
 import com.tencent.supersonic.headless.server.pojo.DatabaseParameter;
 import com.tencent.supersonic.headless.server.service.DatabaseService;
+import com.tencent.supersonic.headless.server.utils.DatabaseConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/semantic/database")
@@ -42,25 +44,30 @@ public class DatabaseController {
         return databaseService.testConnect(databaseReq, user);
     }
 
+    // 对外返回点统一 password 脱敏(切片 p2-fix-secrets-masking §2.3);service 层保持真实
+    // 密文供内部消费链(SqlUtils JDBC)使用,分层收口只发生在 REST 边界。
+
     @PostMapping("/createOrUpdateDatabase")
     public DatabaseResp createOrUpdateDatabase(@RequestBody DatabaseReq databaseReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
-        return databaseService.createOrUpdateDatabase(databaseReq, user);
+        return DatabaseConverter.maskPassword(
+                databaseService.createOrUpdateDatabase(databaseReq, user));
     }
 
     @GetMapping("/{id}")
     public DatabaseResp getDatabase(@PathVariable("id") Long id, HttpServletRequest request,
             HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
-        return databaseService.getDatabase(id, user);
+        return DatabaseConverter.maskPassword(databaseService.getDatabase(id, user));
     }
 
     @GetMapping("/getDatabaseList")
     public List<DatabaseResp> getDatabaseList(HttpServletRequest request,
             HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
-        return databaseService.getDatabaseList(user);
+        return databaseService.getDatabaseList(user).stream()
+                .map(DatabaseConverter::maskPassword).collect(Collectors.toList());
     }
 
     @DeleteMapping("/{id}")

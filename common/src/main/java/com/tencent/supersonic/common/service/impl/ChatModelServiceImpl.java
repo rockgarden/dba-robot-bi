@@ -53,7 +53,8 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
                 return true;
             }
             return false;
-        }).sorted(Comparator.comparingLong(ChatModel::getId)).collect(Collectors.toList());
+        }).peek(this::maskSecrets).sorted(Comparator.comparingLong(ChatModel::getId))
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -66,6 +67,7 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
 
     @Override
     public ChatModel createChatModel(ChatModel chatModel, User user) {
+        rejectSecretPlaceholderOnCreate(chatModel);
         ChatModelDO chatModelDO = convert(chatModel);
         chatModelDO.setCreatedBy(user.getName());
         chatModelDO.setCreatedAt(new Date());
@@ -85,6 +87,7 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
 
     @Override
     public ChatModel updateChatModel(ChatModel chatModel, User user) {
+        inheritSecretKeysFromExisting(chatModel);
         ChatModelDO chatModelDO = convert(chatModel);
         chatModelDO.setUpdatedBy(user.getName());
         chatModelDO.setUpdatedAt(new Date());
@@ -158,7 +161,7 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
         requireLogin(user);
         return list().stream().filter(item -> checkAdminPermission(user, item))
                 .sorted(Comparator.comparing(ChatModelDO::getId)).map(this::convert)
-                .peek(this::maskApiKey).collect(Collectors.toList());
+                .peek(this::maskSecrets).collect(Collectors.toList());
     }
 
     @Override
@@ -215,10 +218,8 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
                 }
                 ChatModelConfig existingConfig =
                         JsonUtil.toObject(target.getConfig(), ChatModelConfig.class);
-                String existingApiKey = existingConfig == null ? null : existingConfig.getApiKey();
-                if (inputConfig.getApiKey() == null
-                        || ChatModelConfig.API_KEY_MASK.equals(inputConfig.getApiKey())) {
-                    inputConfig.setApiKey(existingApiKey);
+                if (existingConfig != null) {
+                    inheritSecretKeys(inputConfig, existingConfig);
                 }
             } else if (ChatModelConfig.API_KEY_MASK.equals(inputConfig.getApiKey())) {
                 throw new InvalidArgumentException(
@@ -281,11 +282,54 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
         }
     }
 
-    private void maskApiKey(ChatModel chatModel) {
-        if (chatModel.getConfig() != null
-                && StringUtils.isNotBlank(chatModel.getConfig().getApiKey())) {
-            chatModel.getConfig().setApiKey(ChatModelConfig.API_KEY_MASK);
+    /** 对外读路径统一脱敏出口(切片 p2-fix-secrets-masking):apiKey+secretKey → 占位符。 */
+    private void maskSecrets(ChatModel chatModel) {
+        if (chatModel.getConfig() != null) {
+            chatModel.getConfig().maskSecrets();
         }
+    }
+
+    private void rejectSecretPlaceholderOnCreate(ChatModel chatModel) {
+        ChatModelConfig config = chatModel.getConfig();
+        if (config != null && (ChatModelConfig.API_KEY_MASK.equals(config.getApiKey())
+                || ChatModelConfig.API_KEY_MASK.equals(config.getSecretKey()))) {
+            throw new InvalidArgumentException(
+                    "新增连接不能使用密钥占位符 " + ChatModelConfig.API_KEY_MASK);
+        }
+    }
+
+    /** 单条写路径(PUT /model)的密钥沿用(切片 p2-fix-secrets-masking §2.2):先读既有 DO,
+     * apiKey/secretKey 为 null/blank/占位符时保留库内既有值,防止把 "******" 字面写库。 */
+    private void inheritSecretKeysFromExisting(ChatModel chatModel) {
+        if (chatModel.getId() == null || chatModel.getConfig() == null) {
+            return;
+        }
+        ChatModelDO existingDO = getById(chatModel.getId());
+        if (existingDO == null) {
+            return;
+        }
+        ChatModelConfig existingConfig =
+                JsonUtil.toObject(existingDO.getConfig(), ChatModelConfig.class);
+        if (existingConfig == null) {
+            return;
+        }
+        inheritSecretKeys(chatModel.getConfig(), existingConfig);
+    }
+
+    /** 密钥沿用合并:输入 null/blank/占位符 → 既有值,其余保留输入。
+     * 单条写路径与 JSON 批量路径共用,避免双实现漂移。 */
+    private void inheritSecretKeys(ChatModelConfig input, ChatModelConfig existing) {
+        if (isSecretPlaceholder(input.getApiKey())) {
+            input.setApiKey(existing.getApiKey());
+        }
+        if (isSecretPlaceholder(input.getSecretKey())) {
+            input.setSecretKey(existing.getSecretKey());
+        }
+    }
+
+    private static boolean isSecretPlaceholder(String value) {
+        return value == null || value.trim().isEmpty()
+                || ChatModelConfig.API_KEY_MASK.equals(value);
     }
 
     private ValidatedConnection validateConnection(String prefix, ChatModel input) {

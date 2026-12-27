@@ -1,9 +1,9 @@
 // 大模型连接编辑台(切片 p2-3;Mockup §2.9 ⓺⓷ 右栏联动 + 任务包混合 UX:表单为主)。
 // 组件选型:延续 P2-1/P2-2 决策——懒加载 chunk 不引入新 antd 组件(保 vendor-antd 155KB
 // 预算),表单为原生元素 + token 样式;message 走 App.useApp()。
-// 密钥红线(任务包 §2):apiKey 盲输入框(留空=回传 "******" 走后端沿用语义;新增必须真填,
-// 字面 "******" 会被后端拒、前端先行拦截);secretKey 后端无脱敏(§0.b-3 现状泄露)——
-// 编辑态旧值仅内存持有、DOM 不渲染,未输入新值时原样回传(缺字段=清空,同 P2-2 密码陷阱)。
+// 密钥红线(任务包 §2;p2-fix-secrets-masking 后端语义已对齐):apiKey/secretKey 盲输入框,
+// 编辑态未输入回传 "******" 走后端沿用语义(新增必须真填,字面 "******" 前后端都拒);
+// 编辑态旧值仅内存持有、DOM 不渲染——脱敏后该内存值即占位符,回传沿用,天然幂等。
 // 动态参数即表单规范本体(getModelParameters 9 项):dataType 决定控件、candidateValues 渲染
 // 下拉、dependencies 按 provider 值显隐 + setDefaultValue 联动默认值(任务包 §6 用例 8)。
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
@@ -142,7 +142,8 @@ export function buildConfig(
   }
   // apiKey:新输入真值;编辑态未输入回传占位符走后端沿用;新增态由调用方校验非空
   config.apiKey = opts.apiKey || (opts.isEdit ? API_KEY_MASK : undefined);
-  // secretKey:后端无沿用语义,缺字段=清空——编辑态未输入必须原样回传旧值(§0.b-3)
+  // secretKey:缺字段=清空——编辑态未输入必须原样回传内存旧值;后端已对齐沿用语义
+  // (p2-fix-secrets-masking),脱敏响应下该值为 "******" 占位,后端识别后沿用库内真值
   if (opts.isEdit) {
     const preserved = opts.secretKey || opts.secretKeyOldPreserved;
     if (preserved) {
@@ -162,9 +163,9 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
 
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
   // apiKey 由动态参数区渲染(dataType=password,进 fields;回填时跳过=盲输入)。
-  /** secretKey 输入(永回显);编辑态旧明文仅存内存。 */
+  /** secretKey 输入(永回显);编辑态旧值仅存内存(脱敏后为占位符,回传即沿用)。 */
   const [secretKeyInput, setSecretKeyInput] = useState('');
-  /** 编辑态持有的旧 secretKey 明文(仅内存;红线:不渲染、不解密)。 */
+  /** 编辑态持有的旧 secretKey 值(仅内存;红线:不渲染、不解密)。 */
   const [oldSecretKey, setOldSecretKey] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});

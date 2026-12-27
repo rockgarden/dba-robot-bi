@@ -22,6 +22,55 @@ import static org.mockito.Mockito.when;
 
 class ChatModelDebugControllerTest {
 
+    @Test
+    void adminInheritsMaskedSecretKeyOnSameOriginOnly() {
+        ChatModelService service = mock(ChatModelService.class);
+        User admin = User.get(1L, "admin");
+        ChatModel model = savedModel(1, "admin", false);
+        model.getConfig().setSecretKey("secret-real-secret");
+        when(service.getChatModels(admin)).thenReturn(Collections.singletonList(model));
+        when(service.getChatModel(1)).thenReturn(model);
+
+        ChatModelDebugController controller = new ChatModelDebugController(service);
+
+        // 同源 secretKey 占位:沿用已保存 secretKey
+        ChatModelConfig sameOriginDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey("secret-real-key")
+                .secretKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        ChatModelConfig resolved = controller.resolveDebugConfig(
+                ChatModelDebugReq.builder().modelId(1).config(sameOriginDraft).build(), admin);
+        assertEquals("secret-real-secret", resolved.getSecretKey());
+
+        // 跨源 secretKey 占位:拒
+        ChatModelConfig crossOriginDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:9999/v1")
+                .apiKey("secret-real-key")
+                .secretKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveDebugConfig(
+                        ChatModelDebugReq.builder().modelId(1).config(crossOriginDraft).build(),
+                        admin));
+
+        // 新增草稿 secretKey 占位:拒
+        ChatModelConfig newDraft = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey("real-key")
+                .secretKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveDebugConfig(
+                        ChatModelDebugReq.builder().config(newDraft).build(), admin));
+    }
+
     private ChatModel savedModel(int id, String admin, boolean isPublic) {
         ChatModel model = new ChatModel();
         model.setId(id);
@@ -64,6 +113,8 @@ class ChatModelDebugControllerTest {
         User viewer = User.get(2L, "alice");
         ChatModel publicModel = savedModel(1, "admin", true);
         when(service.getChatModels(viewer)).thenReturn(Collections.singletonList(publicModel));
+        // getChatModels 已对外脱敏(p2-fix-secrets-masking),调试沿用按 id 直取原始 config
+        when(service.getChatModel(1)).thenReturn(publicModel);
 
         ChatModelDebugController controller = new ChatModelDebugController(service);
 
@@ -92,6 +143,7 @@ class ChatModelDebugControllerTest {
         User admin = User.get(1L, "admin");
         ChatModel model = savedModel(1, "admin", false);
         when(service.getChatModels(admin)).thenReturn(Collections.singletonList(model));
+        when(service.getChatModel(1)).thenReturn(model);
 
         ChatModelDebugController controller = new ChatModelDebugController(service);
 

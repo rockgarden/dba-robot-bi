@@ -1,5 +1,6 @@
 package com.tencent.supersonic.headless.server.service.impl;
 
+import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.google.common.collect.Lists;
@@ -7,6 +8,7 @@ import com.tencent.supersonic.common.pojo.QueryColumn;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.EngineType;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.headless.api.pojo.DBColumn;
 import com.tencent.supersonic.headless.api.pojo.enums.DataType;
 import com.tencent.supersonic.headless.api.pojo.request.DatabaseReq;
@@ -17,6 +19,7 @@ import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
 import com.tencent.supersonic.headless.api.pojo.response.SemanticQueryResp;
 import com.tencent.supersonic.headless.core.adaptor.db.DbAdaptor;
 import com.tencent.supersonic.headless.core.adaptor.db.DbAdaptorFactory;
+import com.tencent.supersonic.headless.core.pojo.ConnectInfo;
 import com.tencent.supersonic.headless.core.utils.JdbcDataSourceUtils;
 import com.tencent.supersonic.headless.core.utils.ReadOnlySqlValidator;
 import com.tencent.supersonic.headless.core.utils.SqlUtils;
@@ -52,6 +55,13 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
 
     @Override
     public boolean testConnect(DatabaseReq databaseReq, User user) {
+        // 编辑场景留空/占位密码 → 沿用库内既有密文测试(切片 p2-fix-secrets-masking §1)
+        if (databaseReq.getId() != null && isSecretPlaceholder(databaseReq.getPassword())) {
+            DatabaseDO databaseDO = getDatabaseDO(databaseReq.getId());
+            if (databaseDO != null) {
+                databaseReq.setPassword(storedPassword(databaseDO));
+            }
+        }
         DatabaseResp database = DatabaseConverter.convert(databaseReq);
         return JdbcDataSourceUtils.testDatabase(database);
     }
@@ -65,15 +75,32 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
 
         DatabaseDO databaseDO = getDatabaseDO(databaseReq.getId());
         if (databaseDO != null) {
+            // 密钥沿用(切片 p2-fix-secrets-masking §1):编辑时 password 缺失/占位符 →
+            // 保留库内既有密文,支撑对外脱敏后前端「留空即沿用」的盲输入语义
+            if (isSecretPlaceholder(databaseReq.getPassword())) {
+                databaseReq.setPassword(storedPassword(databaseDO));
+            }
             databaseReq.updatedBy(user.getName());
             DatabaseConverter.convert(databaseReq, databaseDO);
             updateById(databaseDO);
             return DatabaseConverter.convertWithPassword(databaseDO);
         }
+        if (StringUtils.isBlank(databaseReq.getPassword())) {
+            throw new InvalidArgumentException("新建数据库连接必须填写密码");
+        }
         databaseReq.createdBy(user.getName());
         databaseDO = DatabaseConverter.convertDO(databaseReq);
         save(databaseDO);
         return DatabaseConverter.convertWithPassword(databaseDO);
+    }
+
+    private static boolean isSecretPlaceholder(String password) {
+        return StringUtils.isBlank(password) || DatabaseResp.PASSWORD_MASK.equals(password);
+    }
+
+    private static String storedPassword(DatabaseDO databaseDO) {
+        ConnectInfo connectInfo = JSONObject.parseObject(databaseDO.getConfig(), ConnectInfo.class);
+        return connectInfo == null ? null : connectInfo.getPassword();
     }
 
     @Override

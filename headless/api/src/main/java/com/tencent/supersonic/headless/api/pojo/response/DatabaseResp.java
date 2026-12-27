@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
 @Builder
 public class DatabaseResp extends RecordInfo {
 
+    /** 对外 REST 返回点的密码占位(切片 p2-fix-secrets-masking);内部消费链必须用真实密文。 */
+    public static final String PASSWORD_MASK = "******";
+
     private Long id;
 
     private String name;
