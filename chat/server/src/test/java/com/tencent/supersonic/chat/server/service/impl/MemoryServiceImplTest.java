@@ -5,12 +5,15 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryReviewResult;
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryStatus;
+import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryDeleteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
+import com.tencent.supersonic.chat.api.pojo.request.PageMemoryReq;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatMemoryDO;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatMemoryMapper;
 import com.tencent.supersonic.chat.server.persistence.repository.ChatMemoryRepository;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.common.config.EmbeddingConfig;
+import com.github.pagehelper.PageInfo;
 import com.tencent.supersonic.common.pojo.Text2SQLExemplar;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.service.ExemplarService;
@@ -163,5 +166,83 @@ class MemoryServiceImplTest {
                 .build());
 
         verify(chatMemoryRepository, never()).createMemory(any());
+    }
+
+    @Test
+    void batchDeleteWithoutIdsAndAgentIdThrowsInvalidArgument() {
+        ChatMemoryDeleteReq req = ChatMemoryDeleteReq.builder().build();
+        org.junit.jupiter.api.Assertions.assertThrows(
+                com.tencent.supersonic.common.pojo.exception.InvalidArgumentException.class,
+                () -> memoryService.batchDelete(req, User.getDefaultUser()));
+        // 拒绝路径不得触碰任何数据
+        verify(chatMemoryRepository, never()).getMemories(any());
+    }
+
+    @Test
+    void pageMemoriesInjectsVisibleAgentIdsForNonAdmin() {
+        com.tencent.supersonic.chat.server.agent.Agent visible =
+                new com.tencent.supersonic.chat.server.agent.Agent();
+        visible.setId(7);
+        com.tencent.supersonic.chat.server.service.AgentService agentService =
+                mock(com.tencent.supersonic.chat.server.service.AgentService.class);
+        org.mockito.Mockito.when(agentService.getAgents(any(), any()))
+                .thenReturn(List.of(visible));
+        ReflectionTestUtils.setField(memoryService, "agentService", agentService);
+
+        ChatMemoryDO row = ChatMemoryDO.builder()
+                .id(30L).agentId(7).question("q").status(MemoryStatus.PENDING.name()).build();
+        when(chatMemoryRepository.getMemories(any(QueryWrapper.class))).thenReturn(List.of(row));
+
+        PageMemoryReq req = new PageMemoryReq();
+        req.setCurrent(1);
+        req.setPageSize(10);
+        req.setChatMemoryFilter(new com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter());
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+        PageInfo<ChatMemory> page = memoryService.pageMemories(req, jack);
+
+        ArgumentCaptor<QueryWrapper<ChatMemoryDO>> query =
+                ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(chatMemoryRepository).getMemories(query.capture());
+        // 可见 agent 集注入查询条件（IN 过滤而非事后裁剪，保证分页正确）
+        org.junit.jupiter.api.Assertions.assertTrue(
+                query.getValue().getSqlSegment().contains("agent_id IN"));
+    }
+
+    @Test
+    void pageMemoriesWithNoVisibleAgentReturnsEmptyPageWithoutQuery() {
+        com.tencent.supersonic.chat.server.service.AgentService agentService =
+                mock(com.tencent.supersonic.chat.server.service.AgentService.class);
+        org.mockito.Mockito.when(agentService.getAgents(any(), any()))
+                .thenReturn(Collections.emptyList());
+        ReflectionTestUtils.setField(memoryService, "agentService", agentService);
+
+        PageMemoryReq req = new PageMemoryReq();
+        req.setCurrent(1);
+        req.setPageSize(10);
+        req.setChatMemoryFilter(new com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter());
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+        PageInfo<ChatMemory> page = memoryService.pageMemories(req, jack);
+
+        org.junit.jupiter.api.Assertions.assertTrue(page.getList().isEmpty());
+        verify(chatMemoryRepository, never()).getMemories(any());
+    }
+
+    @Test
+    void pageMemoriesForSuperAdminSkipsVisibilityFilter() {
+        PageMemoryReq req = new PageMemoryReq();
+        req.setCurrent(1);
+        req.setPageSize(10);
+        req.setChatMemoryFilter(new com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter());
+        when(chatMemoryRepository.getMemories(any(QueryWrapper.class)))
+                .thenReturn(Collections.emptyList());
+
+        memoryService.pageMemories(req, User.getDefaultUser());
+
+        ArgumentCaptor<QueryWrapper<ChatMemoryDO>> query =
+                ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(chatMemoryRepository).getMemories(query.capture());
+        // superAdmin 不过滤：SQL 片段不含 agent_id IN
+        org.junit.jupiter.api.Assertions.assertFalse(
+                query.getValue().getSqlSegment().contains("agent_id IN"));
     }
 }

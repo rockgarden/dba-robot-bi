@@ -23,5 +23,5 @@ public interface AgentService {
 
     void refreshAgentExamples(Integer id);
 
-    void deleteAgent(Integer id);
+    void deleteAgent(Integer id, User user);
 }

@@ -14,16 +14,19 @@ import com.tencent.supersonic.chat.server.persistence.dataobject.ChatMemoryDO;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatMemoryMapper;
 import com.tencent.supersonic.chat.server.persistence.repository.ChatMemoryRepository;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
+import com.tencent.supersonic.chat.server.service.AgentService;
 import com.tencent.supersonic.chat.server.service.MemoryService;
 import com.tencent.supersonic.common.config.EmbeddingConfig;
 import com.tencent.supersonic.common.pojo.Text2SQLExemplar;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.service.ExemplarService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -48,6 +51,11 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
 
     @Autowired
     private EmbeddingConfig embeddingConfig;
+
+    /** B3-2：pageMemories 按 agent 可见性过滤需查用户可见 agent 集；@Lazy 断开与 AgentServiceImpl 的互注 */
+    @Autowired
+    @Lazy
+    private AgentService agentService;
 
     @Override
     public void createMemory(ChatMemory memory) {
@@ -132,6 +140,11 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
 
     @Override
     public void batchDelete(ChatMemoryDeleteReq chatMemoryDeleteReq, User user) {
+        // backend-fix-plan B3-2：强制 ids 或 agentId 非空，消除空条件无 WHERE 全表删除
+        if (CollectionUtils.isEmpty(chatMemoryDeleteReq.getIds())
+                && chatMemoryDeleteReq.getAgentId() == null) {
+            throw new InvalidArgumentException("ids or agentId is required for batch delete");
+        }
         QueryWrapper<ChatMemoryDO> queryWrapper = new QueryWrapper<>();
         if (!CollectionUtils.isEmpty(chatMemoryDeleteReq.getIds())) {
             queryWrapper.lambda().in(ChatMemoryDO::getId, chatMemoryDeleteReq.getIds());
@@ -151,12 +164,29 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
     }
 
     @Override
-    public PageInfo<ChatMemory> pageMemories(PageMemoryReq pageMemoryReq) {
+    public PageInfo<ChatMemory> pageMemories(PageMemoryReq pageMemoryReq, User user) {
         ChatMemoryFilter chatMemoryFilter = pageMemoryReq.getChatMemoryFilter();
         chatMemoryFilter.setSort(pageMemoryReq.getSort());
         chatMemoryFilter.setOrderCondition(pageMemoryReq.getOrderCondition());
+        // backend-fix-plan B3-2：按 agent 可见性过滤——superAdmin 全量，其余仅见 VIEWER 语义
+        // 可见 agent（openToAll/createdBy/viewers/viewOrgs）的记忆；可见集为空直接回空页
+        if (user == null || !user.isSuperAdmin()) {
+            List<Integer> visibleAgentIds = agentService.getAgents(user, null).stream()
+                    .map(com.tencent.supersonic.chat.server.agent.Agent::getId)
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(visibleAgentIds)) {
+                return new PageInfo<>(new ArrayList<>());
+            }
+            chatMemoryFilter.setAgentIds(visibleAgentIds);
+        }
         return PageHelper.startPage(pageMemoryReq.getCurrent(), pageMemoryReq.getPageSize())
                 .doSelectPageInfo(() -> getMemories(pageMemoryReq.getChatMemoryFilter()));
+    }
+
+    @Override
+    public ChatMemory getMemoryById(Long id) {
+        ChatMemoryDO chatMemoryDO = chatMemoryRepository.getMemory(id);
+        return chatMemoryDO == null ? null : getMemory(chatMemoryDO);
     }
 
     @Override
@@ -164,6 +194,9 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
         QueryWrapper<ChatMemoryDO> queryWrapper = new QueryWrapper<>();
         if (chatMemoryFilter.getAgentId() != null) {
             queryWrapper.lambda().eq(ChatMemoryDO::getAgentId, chatMemoryFilter.getAgentId());
+        }
+        if (!CollectionUtils.isEmpty(chatMemoryFilter.getAgentIds())) {
+            queryWrapper.lambda().in(ChatMemoryDO::getAgentId, chatMemoryFilter.getAgentIds());
         }
         if (chatMemoryFilter.getQueryId() != null) {
             queryWrapper.lambda().eq(ChatMemoryDO::getQueryId, chatMemoryFilter.getQueryId());

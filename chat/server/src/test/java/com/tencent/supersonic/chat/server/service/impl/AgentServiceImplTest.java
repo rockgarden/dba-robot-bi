@@ -3,6 +3,7 @@ package com.tencent.supersonic.chat.server.service.impl;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentVersionDO;
@@ -12,6 +13,7 @@ import com.tencent.supersonic.chat.server.persistence.mapper.AgentVersionMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatAppConfigMapper;
 import com.tencent.supersonic.chat.server.pojo.AgentVersionSnapshot;
 import com.tencent.supersonic.common.config.ChatModel;
+import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.service.ChatModelService;
@@ -28,6 +30,7 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -228,6 +231,118 @@ public class AgentServiceImplTest {
         verify(versionMapper, Mockito.never()).selectOne(any());
     }
 
+    @Test
+    public void updateAgentRejectedForNonAdmin() throws Exception {
+        AgentDO agentDO = new AgentDO();
+        agentDO.setId(7);
+        agentDO.setCreatedBy("owner");
+        agentDO.setAdmin("[\"boss\"]");
+        agentDO.setAdminOrg("[]");
+
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(agentDO);
+        UserService userService = Mockito.mock(UserService.class);
+        when(userService.getUserAllOrgId("jack")).thenReturn(Set.of("org-other"));
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "agentVersionPermissionService", newPermissionService(agentDOMapper,
+                userService));
+
+        Agent agent = new Agent();
+        agent.setId(7);
+        agent.setName("renamed");
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.updateAgent(agent, jack));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        verify(agentDOMapper, Mockito.never()).updateById(any(AgentDO.class));
+    }
+
+    @Test
+    public void updateAgentAllowedForCreator() throws Exception {
+        AgentDO agentDO = new AgentDO();
+        agentDO.setId(7);
+        agentDO.setCreatedBy("jack");
+
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(agentDO);
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "agentVersionPermissionService", newPermissionService(agentDOMapper,
+                Mockito.mock(UserService.class)));
+
+        Agent agent = new Agent();
+        agent.setId(7);
+        agent.setName("renamed");
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+
+        Agent updated = service.updateAgent(agent, jack);
+
+        assertEquals("renamed", updated.getName());
+        verify(agentDOMapper).updateById(any(AgentDO.class));
+    }
+
+    @Test
+    public void deleteAgentRejectedForNonAdminKeepsData() throws Exception {
+        AgentDO agentDO = new AgentDO();
+        agentDO.setId(7);
+        agentDO.setCreatedBy("owner");
+
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(agentDO);
+        AgentVersionMapper versionMapper = Mockito.mock(AgentVersionMapper.class);
+        ChatAppConfigMapper configMapper = Mockito.mock(ChatAppConfigMapper.class);
+
+        AgentServiceImpl service = newService(configMapper, versionMapper);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "agentVersionPermissionService", newPermissionService(agentDOMapper,
+                Mockito.mock(UserService.class)));
+
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.deleteAgent(7, jack));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        // 拒绝路径不得波及任何数据：版本/应用配置/主体均不删
+        verify(agentDOMapper, Mockito.never()).deleteById(any(Integer.class));
+        verify(versionMapper, Mockito.never()).delete(any());
+        verify(configMapper, Mockito.never()).delete(any());
+    }
+
+    @Test
+    public void deleteAgentAllowedForSuperAdmin() throws Exception {
+        AgentDO agentDO = new AgentDO();
+        agentDO.setId(7);
+
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(agentDO);
+        AgentVersionMapper versionMapper = Mockito.mock(AgentVersionMapper.class);
+        ChatAppConfigMapper configMapper = Mockito.mock(ChatAppConfigMapper.class);
+
+        AgentServiceImpl service = newService(configMapper, versionMapper);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "agentVersionPermissionService", newPermissionService(agentDOMapper,
+                Mockito.mock(UserService.class)));
+
+        User admin = new User(1L, "admin", "admin", "a@email", 1, null);
+        service.deleteAgent(7, admin);
+
+        verify(versionMapper).delete(any());
+        verify(configMapper).delete(any());
+        verify(agentDOMapper).deleteById(7);
+    }
+
+    /** 真实 AgentVersionPermissionServiceImpl 走 mock mapper，验证服务层装配出的权限语义。 */
+    private AgentVersionPermissionServiceImpl newPermissionService(AgentDOMapper agentDOMapper,
+            UserService userService) throws Exception {
+        AgentVersionPermissionServiceImpl permissionService = new AgentVersionPermissionServiceImpl();
+        setField(permissionService, "agentDOMapper", agentDOMapper);
+        setField(permissionService, "userService", userService);
+        return permissionService;
+    }
+
     private AgentServiceImpl newService(ChatAppConfigMapper configMapper,
             AgentVersionMapper versionMapper) throws Exception {
         TableInfoHelper.initTableInfo(
@@ -253,9 +368,18 @@ public class AgentServiceImplTest {
     }
 
     private void setField(Object target, String name, Object value) throws Exception {
-        Field field = AgentServiceImpl.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
+        Class<?> current = target.getClass();
+        while (current != null) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(target, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 
     private void setBaseMapper(AgentServiceImpl service, AgentDOMapper mapper) throws Exception {

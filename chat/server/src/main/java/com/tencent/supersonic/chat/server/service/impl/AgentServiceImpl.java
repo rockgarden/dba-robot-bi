@@ -19,6 +19,7 @@ import com.tencent.supersonic.chat.server.persistence.mapper.ChatAppConfigMapper
 import com.tencent.supersonic.chat.server.pojo.AgentVersionSnapshot;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.service.AgentService;
+import com.tencent.supersonic.chat.server.service.AgentVersionPermissionService;
 import com.tencent.supersonic.chat.server.service.AgentVersionService;
 import com.tencent.supersonic.chat.server.service.ChatQueryService;
 import com.tencent.supersonic.chat.server.service.MemoryService;
@@ -78,6 +79,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
     private UserService userService;
 
     @Autowired
+    private AgentVersionPermissionService agentVersionPermissionService;
+
+    @Autowired
     @Qualifier("chatExecutor")
     private ThreadPoolExecutor executor;
 
@@ -129,6 +133,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
     @Override
     @Transactional
     public Agent updateAgent(Agent agent, User user) {
+        // backend-fix-plan B3-1：旧写路径补对象级权限（复用版本五接口的 requireAdmin，
+        // superAdmin/创建人/admins/adminOrgs 语义），非 admin 更新连同版本自动同步一并拦下
+        agentVersionPermissionService.requireAdmin(agent.getId(), user);
         agent.updatedBy(user.getName());
         updateById(convert(agent));
         if (agentVersionService != null && agent.getId() != null) {
@@ -254,7 +261,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
 
     @Override
     @Transactional
-    public void deleteAgent(Integer id) {
+    public void deleteAgent(Integer id, User user) {
+        // backend-fix-plan B3-1：删除前对象级权限校验（requireAdmin 内含 404/403 语义）
+        agentVersionPermissionService.requireAdmin(id, user);
         agentVersionMapper.delete(
                 new LambdaQueryWrapper<AgentVersionDO>().eq(AgentVersionDO::getAgentId, id));
         chatAppConfigMapper.delete(

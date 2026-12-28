@@ -146,9 +146,26 @@
 - `updateAgent`/`deleteAgent` 服务层补 agent 级 `requireAdmin`（复用版本五接口的 permissionService）；`deleteAgent` Controller 补 `UserHolder`、service 增 user 参数。`createAgent` 保持 `requireRealUser`（新建人即 admin，语义不变）。
 - 回归：普通用户 update/delete 他人 agent → 403；admin 正常；版本自动同步仍仅 admin 可触发。
 
+#### B3-1 实施注记（2026-12-28 回填）
+- 落点：`AgentServiceImpl.updateAgent/deleteAgent` 开头调 `agentVersionPermissionService.requireAdmin`（404/403 语义与版本五接口一致）；`AgentService.deleteAgent` 签名改 `(Integer, User)`，唯一外部调用方 `S2MultiDataSetQueryDemo` 传 defaultUser（superAdmin）不受影响；`AgentController.deleteAgent` 补 `UserHolder.findUser`。
+- **附带修复（系统性错误契约缺陷）**：`RestExceptionHandler` 原无 `ResponseStatusException` handler，全 chat-server 30+ 处按状态码抛的业务拒绝（版本五接口/PromptController/DebugTraceService 的 400/403/404/409）全部落入 `Exception.class` 兜底被误报为 `code:500 SYSTEM_ERROR`；新增映射后按 `statusCode.value()` 进统一 envelope（HTTP 仍 200）。真机实证：版本五接口越权由修复前 500 变 `code:403`，delete 不存在 id 返回 `code:404 Agent not found`。
+- 回归：`AgentServiceImplTest` +4 案（普通用户 update/delete 他人 agent→FORBIDDEN 且三表数据不动、创建人放行、superAdmin 删除级联 version/appConfig/agent 全走），真实 `AgentVersionPermissionServiceImpl`+mock mapper/userService 装配验证。chat-server 305→309。
+- 门禁：五模块剔除 4 既有红全绿（common 190/headless-server 114/chat-server 309/launchers-common 17/standalone 74）。
+- 真机探针 9/9（重打包起服，H2 mem 全新库+demo 播种完成后）：普通用户 update/delete 他人 agent→403 "Agent admin permission required" 且数据原样；创建人 update 自己 agent→200；superAdmin update/delete（级联三表）→200；delete 不存在 id→404；版本五接口越权→403（原 500）；匿名 delete→403 拦截器级。探针用户经 `POST /api/auth/user/register` 创建（B1-4 强制 isAdmin=0 生效）。
+- it-real 25/25 PASS（整体回归，含 C22 写面审计零越权响应）。
+- 验收插曲（运维知识修正，非本批代码问题）：登录密码契约实证——console 前端 `crypto.ts` 用 key `supersonic@2024` AES-ECB 加密明文（'123456'→`e6+jQ26AESREiBBuKM1u1A==` 固定可复用），后端 `getUserWithPassword` 把提交值当明文做 PBKDF2 加盐比对；H2 种子哈希即由该密文生成。密码自救路径=h2-console UPDATE s2_user（哈希可用同算法重算）。
+
 ### B3-2 Memory（审计债 2）
 - `updateMemory/pageMemories/batchDelete` 按 agent 可见性过滤（复用 AgentService 视图/管理权限）；`batchDelete` 强制 ids 非空或 agentId 非空，否则 400（消除无 WHERE 全删）。
 - 回归：他人 agent 记忆不可读/改/删；空条件 batchDelete → 400。
+
+#### B3-2 实施注记（2026-12-28 回填）
+- **权限校验放 Controller 层而非服务层**：`MemoryReviewTask`（defaultUser）与 `ExecutionFeedbackCorrector:968`/`DataInterpretProcessor:458`（对话反馈闭环，以查询发起的普通用户身份）在服务层内部调 `updateMemory`——服务层收紧会打死反馈闭环。`MemoryController` 三个写端点先 `memoryService.getMemoryById(id)` 取 agentId 再 `agentVersionPermissionService.requireAdmin`（查不到不拦，保持原 not-found no-op 语义）；batchDelete 按 agentId 直查、按 ids 逐条查后校验。
+- `pageMemories` 加 user 参数按 agent 可见性过滤：superAdmin 全量；其余按 `agentService.getAgents(user, null)`（VIEWER 语义）取可见 agentId 集注入 `ChatMemoryFilter.agentIds`（新增字段，getMemories 里 IN 过滤而非事后裁剪，保分页正确）；可见集为空直接回空页（防 `IN ()` SQL 错）。`MemoryServiceImpl` 注入 `AgentService`（@Lazy 断与 AgentServiceImpl 的互注环）。
+- `batchDelete` 服务层兜底：ids 与 agentId 双空抛 `InvalidArgumentException`（envelope code 400），双层防御。
+- 回归：`MemoryServiceImplTest` +4 案（空条件 400 且不触库、非 admin 注入可见集断言 SQL 含 `agent_id IN`、可见集空回空页不查库、superAdmin 不含过滤），4→8 全绿。注：mock 环境下 PageHelper 分页靠 MyBatis 拦截器填充，total 断言不适用单测（生产路径经真实 mapper 正常）。
+- 门禁：五模块剔除 4 既有红全绿（chat-server 309→313）。
+- 真机探针 8/8：probe pageMemories 只见自己 agent 的记忆（他人 agent 记忆缺席）；update/batchDelete(agentId)/batchDelete(ids) 越权全 403；空条件 400；superAdmin update 200；creator 改自己 agent 记忆 200。it-real 25/25。
 
 ### B3-3 语义层对象授权（审计债 3，最大件，拆 3 个子提交）
 - 范围：Domain/DataSet/Term/Model/Metric/Dimension/AuthGroup 的 create/update/delete。

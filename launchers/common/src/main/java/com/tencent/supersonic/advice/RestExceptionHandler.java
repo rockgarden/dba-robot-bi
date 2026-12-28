@@ -14,6 +14,9 @@ import com.tencent.supersonic.common.pojo.exception.CommonException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
+
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
@@ -55,6 +58,23 @@ public class RestExceptionHandler {
     public ResultData<String> commonException(CommonException e, HttpServletRequest request) {
         log.error("business exception, code: {}, uri: {}", e.getCode(), request.getRequestURI(), e);
         return ResultData.fail(e.getCode(), e.getMessage());
+    }
+
+    /** ResponseStatusException（版本五接口/Prompt/DebugTrace 等按状态码抛出的业务拒绝）映射进统一
+     *  envelope，避免落入 Exception 兜底被误报为 SYSTEM_ERROR；HTTP 仍按全局契约保持 200。 */
+    @ExceptionHandler(ResponseStatusException.class)
+    @ResponseStatus(HttpStatus.OK)
+    public ResultData<String> responseStatusException(ResponseStatusException e, HttpServletRequest request) {
+        String message = StringUtils.hasText(e.getReason())
+                ? e.getReason() : e.getStatusCode().toString();
+        if (e.getStatusCode().is5xxServerError()) {
+            log.error("request rejected with status {}, uri: {}",
+                    e.getStatusCode(), request.getRequestURI(), e);
+        } else {
+            log.warn("request rejected with status {}, reason: {}, uri: {}",
+                    e.getStatusCode(), message, request.getRequestURI());
+        }
+        return ResultData.fail(e.getStatusCode().value(), message);
     }
 
     /** static resource not found (e.g. favicon.ico, missing webapp assets) */

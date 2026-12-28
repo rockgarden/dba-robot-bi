@@ -18,6 +18,9 @@ public class ChatMemoryFilter {
 
     private Integer agentId;
 
+    /** B3-2：按 agent 可见性过滤用——用户可见 agentId 集合（superAdmin 不注入=不过滤） */
+    private List<Integer> agentIds;
+
     private Long queryId;
 
     private String question;

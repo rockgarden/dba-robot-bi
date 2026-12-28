@@ -17,7 +17,10 @@ public interface MemoryService {
 
     void batchDelete(ChatMemoryDeleteReq chatMemoryDeleteReq, User user);
 
-    PageInfo<ChatMemory> pageMemories(PageMemoryReq pageMemoryReq);
+    PageInfo<ChatMemory> pageMemories(PageMemoryReq pageMemoryReq, User user);
+
+    /** 单条查询（B3-2 Controller 层对象权限校验用），不存在返回 null */
+    ChatMemory getMemoryById(Long id);
 
     List<ChatMemory> getMemories(ChatMemoryFilter chatMemoryFilter);
 
