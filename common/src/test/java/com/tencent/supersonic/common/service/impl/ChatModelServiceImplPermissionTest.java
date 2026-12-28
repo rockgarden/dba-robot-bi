@@ -15,6 +15,7 @@ import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -159,5 +160,26 @@ class ChatModelServiceImplPermissionTest {
         ChatModel result = service.updateChatModel(updateRequest(1, "http://a.com"), superAdmin);
 
         assertEquals(ChatModelConfig.API_KEY_MASK, result.getConfig().getApiKey());
+    }
+
+    @Test
+    void updateWithoutConfigPreservesStoredConfig() {
+        // 轻量改名(PUT 不带 config)不得抹掉库内 LLM 配置:convert 把 null config
+        // 序列化成空串,空串绕过 MP NOT_NULL 策略整段覆盖(真机验收发现)
+        when(mapper.selectById(1)).thenReturn(storedRecord(1, "alice", "alice", "http://a.com"));
+        when(mapper.updateById(any(ChatModelDO.class))).thenReturn(1);
+
+        ChatModel renameOnly = new ChatModel();
+        renameOnly.setId(1);
+        renameOnly.setName("conn-1-renamed");
+        ChatModel result = service.updateChatModel(renameOnly, alice);
+
+        ArgumentCaptor<ChatModelDO> captor = ArgumentCaptor.forClass(ChatModelDO.class);
+        verify(mapper).updateById(captor.capture());
+        ChatModelConfig saved = JsonUtil.toObject(captor.getValue().getConfig(),
+                ChatModelConfig.class);
+        assertEquals(REAL_KEY, saved.getApiKey(), "库内配置应原样保留");
+        assertEquals("http://a.com", saved.getBaseUrl());
+        assertNull(result.getConfig(), "入参未带 config,响应不回显");
     }
 }

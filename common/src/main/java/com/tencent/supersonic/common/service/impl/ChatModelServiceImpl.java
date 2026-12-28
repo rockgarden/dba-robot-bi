@@ -100,6 +100,12 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
         }
         inheritSecretKeysFromExisting(chatModel, existingDO);
         ChatModelDO chatModelDO = convert(chatModel);
+        if (chatModel.getConfig() == null) {
+            // config 未随请求提供 → 沿用库内既有配置。convert 会把 null 序列化成空串,
+            // 空串绕过 MyBatis-Plus NOT_NULL 更新策略,PUT 不带 config 会整段抹掉库内
+            // LLM 配置(2026-12-28 真机验收发现的数据丢失缺陷)。
+            chatModelDO.setConfig(existingDO.getConfig());
+        }
         chatModelDO.setUpdatedBy(user.getName());
         chatModelDO.setUpdatedAt(new Date());
         chatModelDO.setIsOpen(chatModel.getIsOpen());
