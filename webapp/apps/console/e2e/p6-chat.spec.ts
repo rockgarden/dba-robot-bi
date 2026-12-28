@@ -369,13 +369,18 @@ test.describe('P6-1 /chat 骨架', () => {
     const capture = await installChatRoutes(page);
     await page.goto('/chat?agentId=1');
 
+    // P7 批次一（2026-12-28）：同步下标断言与 axios ≥1.21 的请求派发时序存在竞速
+    // （dev StrictMode 双跑 init 会产生第二次 chatId=11 的历史拉取，生产构建无此行为），
+    // 改 poll 断言「某次拉取命中目标 chatId」，意图不变、不再依赖 axios 时序
+    await expect.poll(() => capture.historyChatIds[0]).toContain('chatId=11');
     await page.getByTestId('chat-conversation-item').nth(1).click();
-    await expect(capture.historyChatIds[0]).toContain('chatId=11');
-    await expect(capture.historyChatIds[1]).toContain('chatId=12');
+    await expect
+      .poll(() => capture.historyChatIds.some((url) => url.includes('chatId=12')))
+      .toBe(true);
 
     await page.getByTestId('chat-conversation-item').first().getByTestId('chat-conversation-delete').click();
     await page.getByTestId('chat-conversation-delete-confirm').click();
-    expect(capture.deleteIds).toHaveLength(1);
+    await expect.poll(() => capture.deleteIds).toHaveLength(1);
     expect(capture.deleteIds[0]).toContain('chatId=11');
   });
 
@@ -387,7 +392,8 @@ test.describe('P6-1 /chat 骨架', () => {
     await page.getByRole('menuitem', { name: '修改对话名称' }).click();
     await page.getByTestId('chat-rename-modal').getByLabel('对话名称').fill('占位新会话名');
     await page.getByTestId('chat-rename-save').click();
-    expect(capture.renameBodies).toHaveLength(1);
+    // P7 批次一：同步断言改 poll（同会话侧栏例，消除 axios 派发时序竞速）
+    await expect.poll(() => capture.renameBodies).toHaveLength(1);
     expect(capture.renameBodies[0]).toContain('chatName=');
     expect(capture.renameBodies[0]).toContain('chatId=11');
   });

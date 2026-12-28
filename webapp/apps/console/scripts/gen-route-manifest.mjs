@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 从 src/app/migrated-routes.ts 生成 route-manifest.json（计划 §5.1：路由清单单一来源）。
-// Spring ConsoleRouteFilter 读取该清单决定哪些导航请求 forward 到 /webapp-next/index.html；
-// CI 通过「重新生成 + git diff --exit-code」做漂移检查。
+// P7 起 Spring 已单入口化不再消费该清单；清单用于 router 自检与 CI 漂移检查
+//（重新生成 + git diff --exit-code）。
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

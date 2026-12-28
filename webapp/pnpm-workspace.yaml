@@ -7,10 +7,8 @@ allowBuilds:
   core-js-pure: false
   es5-ext: false
   esbuild: false
-  puppeteer-core: false
 
 overrides:
-  supersonic-chat-sdk: link:packages/chat-sdk
   # 供应链策略 minimumReleaseAge 拦截的过新版本，钉到发布超过 12h 的版本（2026-12-26）
   minimatch@>=11.0.24: 11.0.23
   '@isaacs/nonrecursive-glob-match@>=1.1.13': 1.1.11
@@ -28,10 +26,13 @@ overrides:
   # 2026-12-26 audit 门禁首跑新披露（P0 复测后 npmjs 新 advisory）：
   'fast-loops@<1.1.4': 1.1.4
   'browserslist@<=4.28.6': 4.28.7
+  # 2026-12-28 P7 批次一 audit 重跑（旧版删除后）：chat-ui axios 1.22.0 的传递依赖
+  # form-data 4.0.0 命中 critical/high（GHSA/1109538、GHSA/1120743），补丁位钉版
+  'form-data@>=4.0.0 <4.0.6': 4.0.6
 
 preferWorkspacePackages: true
 
 # jest-dom 的 vitest 入口需要从 jest-dom 自身目录解析到 vitest（peer 可选依赖），
-# 公共提升后从 webapp/node_modules 可见；旧工程不使用 vitest，无影响
+# 公共提升后从 webapp/node_modules 可见
 publicHoistPattern:
   - '*vitest*'

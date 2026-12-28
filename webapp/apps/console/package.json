@@ -58,7 +58,7 @@
       "limit": "12 KB"
     },
     {
-      "name": "G6 画布共享 chunk（懒加载,spike 页+模型页签共用）",
+      "name": "G6 画布共享 chunk（懒加载,模型页签画布+关系抽屉共用）",
       "path": "dist/assets/graph-canvas-*.js",
       "gzip": true,
       "limit": "460 KB"
@@ -226,10 +226,10 @@
       "limit": "15 KB"
     },
     {
-      "name": "chat-ui 共享 chunk（懒加载,P6-1,问答组件面+axios;chat 页与对话测试模态共用）",
+      "name": "chat-ui 共享 chunk（懒加载,P6-1,问答组件面+axios;chat 页与对话测试模态共用;P7 批次一 axios 1.7.9→1.21.1 安全升级包体 +7.2KB,预算 40→48）",
       "path": "dist/assets/chat-ui-*.js",
       "gzip": true,
-      "limit": "40 KB"
+      "limit": "48 KB"
     },
     {
       "name": "chat 图表懒块（懒加载,P6-2,echarts5.6 按需 core+Bar/Line/Pie+zrender,实测 177 实锤构成后定限）",

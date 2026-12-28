@@ -1,17 +1,13 @@
 // 已迁移进新控制台的顶级路由清单 —— 计划 §5.1 的「路由清单单一来源」。
-// Spring ConsoleRouteFilter（服务端分流）、新控制台 router、旧应用跳转接线三方都读这里。
-// 修改本文件后运行 `pnpm --dir webapp/apps/console run manifest` 重新生成 route-manifest.json，
-// CI 会做漂移检查（生成物与提交不一致即失败）。
+// P7（2026-12-28）起 Spring 已单入口化：WebConfig 将 /webapp 下无扩展名导航一律
+// forward 到 /webapp-next/index.html，不再按清单分流；清单消费方收敛为
+// 新控制台 router 自检（router.tsx）与 CI 漂移检查（重新生成 + git diff）。
+// 修改本文件后运行 `pnpm --dir webapp/apps/console run manifest` 重新生成 route-manifest.json。
 //
-// 注意：进入清单意味着该路径在新控制台可用且由 Spring forward 到 /webapp-next/index.html。
-// `/console-spike` 是 P0/P1 分流验证用的占位路径（旧应用没有此路由，不影响真实用户），
-// P1 结束后由真实已迁移路由替换；/graph 与 /editor 是 P0 spike 深链页，
-// 同时用于验证 Spring 对清单内子路径的前缀匹配分流（spring-routing-spike.md 待办 7）。
+// 注意：/console-spike 及其 graph、editor 两个深链子页是 P0/P1 分流验证占位，
+// 已随 P7 旧版下线一并删除（旧应用无此路由，不影响真实用户）。
 
 export const MIGRATED_ROUTES: readonly string[] = [
-  '/console-spike',
-  '/console-spike/graph',
-  '/console-spike/editor',
   // P2-1 首个真实业务切片（功能对照表 #15，2026-12-27 签字迁移）
   '/database',
   // P2-3 大模型连接台（功能对照表 #16，2026-12-27 签字迁移）
@@ -36,8 +32,7 @@ export const MIGRATED_ROUTES: readonly string[] = [
   // P6-1 问答（功能对照表 #1，2026-12-28 签字迁移）；单条前缀覆盖壳内 /chat 与
   // 全屏独立页 /chat/mobile、/chat/external 三入口（路由级零分支，签字点 4）。
   '/chat',
-  // P5-3 根切换点（2026-12-28）：根路径接管进新控制台。Java 前缀匹配下本条目只
-  // equals 命中 /webapp 根自身，不吞未迁移子路径（清单外路径仍走旧应用）；
-  // 应急回退 = cookie s2_console=legacy 或本文件回退重部署。
+  // P5-3 根切换点：根路径接管进新控制台。P7 起旧应用已下线，/webapp 全部导航
+  // 单入口 forward，回退手段收敛为回滚部署包。
   '/',
 ];

@@ -77,15 +77,15 @@ export default defineConfig(({ command }) => ({
           if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
             return 'vendor-antd';
           }
-          // CodeMirror 归命名懒加载 chunk:被 SQL 抽屉与 spike 两个懒 chunk 共享,
+          // CodeMirror 归命名懒加载 chunk:被 SQL 抽屉与 JSON 模态等懒 chunk 共享,
           // 若跟随导入方会被 Rollup 提升为 index-*.js 共享块,污染首屏 size glob。
           // scoped 包在 pnpm 下的形态是 .pnpm/@codemirror+state@x/...node_modules/@codemirror/state/,
           // 必须按嵌套 node_modules/<pkg>/ 前缀匹配,包名@ 写法对 scoped 包失配
           if (/node_modules\/(@codemirror|@lezer|codemirror|crelt)(\/|\+|@)/.test(id)) {
             return 'codemirror-sql-editor';
           }
-          // G6 归命名懒加载 chunk(p4b-1):语义画布接入后 G6 被 spike 页与模型页签两个
-          // 懒 chunk 共享,不归组会被 Rollup 提升进 index-*.js 首屏块击穿 270KB 门禁
+          // G6 归命名懒加载 chunk(p4b-1):模型页签只读画布与关系抽屉使用,
+          // 不归组会被 Rollup 提升进 index-*.js 首屏块击穿 270KB 门禁
           // (codemirror 同款先例;canvas 2d 依赖的 @antv 子包一并归组)
           if (/node_modules\/(@antv)(\/|\+|@)/.test(id)) {
             return 'graph-canvas';

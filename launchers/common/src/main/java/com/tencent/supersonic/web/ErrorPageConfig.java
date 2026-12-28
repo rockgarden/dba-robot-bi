@@ -14,11 +14,15 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
-/** error page config */
+/**
+ * P7 单入口（2026-12-28）：旧版前端已删除、分流清单已退役，资源 404 兜底一律指向
+ * 新控制台入口 /webapp-next/index.html；新控制台自身静态资源（/webapp-next/**）404
+ * 保持 404，否则 bundle 路径写错会静默回退首页排障困难（2026-12-26 评审整改保留）。
+ */
 @Component
 public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionResolver, Ordered {
 
-    private static final String SPA_INDEX_HTML = "webapp/index.html";
+    private static final String SPA_INDEX_HTML = "webapp-next/index.html";
 
     /**
      * The SPA fallback is only enabled when the frontend static resources have
@@ -28,18 +32,12 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
      */
     private final boolean spaIndexHtmlExists = new ClassPathResource(SPA_INDEX_HTML).exists();
 
-    private final ConsoleRouteService consoleRouteService;
-
-    public ErrorPageConfig(ConsoleRouteService consoleRouteService) {
-        this.consoleRouteService = consoleRouteService;
-    }
-
     @Override
     public void registerErrorPages(ErrorPageRegistry registry) {
         if (!spaIndexHtmlExists) {
             return;
         }
-        ErrorPage error404Page = new ErrorPage(HttpStatus.NOT_FOUND, "/webapp/index.html");
+        ErrorPage error404Page = new ErrorPage(HttpStatus.NOT_FOUND, "/webapp-next/index.html");
         registry.addErrorPages(error404Page);
     }
 
@@ -54,19 +52,11 @@ public class ErrorPageConfig implements ErrorPageRegistrar, HandlerExceptionReso
         if (spaIndexHtmlExists
                 && handler instanceof ResourceHttpRequestHandler
                 && ex instanceof NoResourceFoundException) {
-            // 评审整改（2026-12-26）：新控制台自身静态资源 404 保持 404，
-            // 否则 bundle 路径写错会静默回退旧版页面，排障困难
+            // 新控制台自身静态资源 404 保持 404
             if (uriWithinContext(request).startsWith("/webapp-next/")) {
                 return null;
             }
-            // 与 ConsoleRouteFilter 共用同一份路由清单前缀判断（重构计划 §5.1）：
-            // 已迁移路径（含子路径与其下资源）兜底到新控制台入口，其余兜底到旧入口
-            if (consoleRouteService.isNextIndexAvailable() && consoleRouteService.isManifestRoute(request)) {
-                ModelAndView modelAndView = new ModelAndView(ConsoleRouteService.NEXT_INDEX_PATH);
-                response.setStatus(HttpStatus.OK.value());
-                return modelAndView;
-            }
-            ModelAndView modelAndView = new ModelAndView("/webapp/index.html");
+            ModelAndView modelAndView = new ModelAndView("/webapp-next/index.html");
             response.setStatus(HttpStatus.OK.value());
             return modelAndView;
         }

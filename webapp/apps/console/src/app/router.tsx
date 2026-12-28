@@ -1,13 +1,9 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
 import { Spin } from 'antd';
-import HomePage from '../pages/home';
 import { t } from '../shared/i18n';
 import { MIGRATED_ROUTES } from './migrated-routes';
 
-// spike 页懒加载：G6 / 编辑器等重组件必须留在独立 chunk，不进首屏（计划 §4.2、§7.3）
-const GraphSpikePage = lazy(() => import('../pages/graph-spike'));
-const EditorSpikePage = lazy(() => import('../pages/editor-spike'));
 // P2-1 数源连接列表（首个真实业务切片）
 const DatabaseListPage = lazy(() => import('../features/database/database-list-page'));
 // P2-3 大模型连接台
@@ -49,21 +45,9 @@ const ChatPage = lazy(() => import('../pages/chat-page'));
 const withSuspense = (page: React.ReactNode) => <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{page}</Suspense>;
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
-// P5-2 起业务路由收编进壳 children(顶栏+Outlet);壳 '/' 是布局层,不进路由清单——
-// ConsoleRouteService 前缀匹配会把未迁移路径一起吞进新控制台,破坏旧应用共存(§10 勘误)。
+// P5-2 起业务路由收编进壳 children(顶栏+Outlet);壳 '/' 是布局层,不在 businessRoutes
+// 自检范围(根切换语义见清单根条目;P7 起 Spring 单入口 forward,不再按清单分流)。
 const businessRoutes: RouteObject[] = [
-  {
-    path: '/console-spike',
-    element: withSuspense(<HomePage />),
-  },
-  {
-    path: '/console-spike/graph',
-    element: withSuspense(<GraphSpikePage />),
-  },
-  {
-    path: '/console-spike/editor',
-    element: withSuspense(<EditorSpikePage />),
-  },
   {
     path: '/database',
     element: withSuspense(<DatabaseListPage />),
@@ -75,7 +59,7 @@ const businessRoutes: RouteObject[] = [
   {
     // P6-1 问答主入口(功能对照表 #1):壳内布局同 legacy Umi layout;?agentId 深链由
     // Chat 内部消化(localStorage AGENT_ID + history.replaceState),manifest 单条 '/chat'
-    // 前缀覆盖 /chat/mobile 与 /chat/external(ConsoleRouteService equals||startsWith)。
+    // 前缀覆盖 /chat/mobile 与 /chat/external(P7 起 Spring 端 /webapp/** 单入口 forward)。
     path: '/chat',
     element: withSuspense(<ChatPage />),
   },

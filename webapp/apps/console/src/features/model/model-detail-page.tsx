@@ -1,5 +1,5 @@
 // 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正+p4b-3 维度/权限页签转正;/model/model/:domainId/:modelId;
-// router children 三段深链不进 route-manifest(children 前缀由 ConsoleRouteFilter 覆盖——P4a-2 同款);
+// router children 三段深链不进 route-manifest(P7 起 Spring 单入口 forward 覆盖全部 /webapp 导航——P4a-2 同款);
 // metric 页签=features/metric MetricListTab(服务端分页+批量组)+头部创建主按钮(mockup smModelDetail
 // 锚点);dimension 页签=features/dimension DimensionListTab(服务端分页+批量组+维度值设置);
 // permission 页签=features/model ModelPermissionTab(邀请成员+资源授权);页签态走 search params(P4a-1 同款)。
