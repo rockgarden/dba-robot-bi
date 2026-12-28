@@ -67,6 +67,7 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
 
     @Override
     public ChatModel createChatModel(ChatModel chatModel, User user) {
+        requireLogin(user);
         rejectSecretPlaceholderOnCreate(chatModel);
         ChatModelDO chatModelDO = convert(chatModel);
         chatModelDO.setCreatedBy(user.getName());
@@ -85,9 +86,19 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
         return chatModel;
     }
 
+    /** backend-fix-plan B1-1(审计 #1):先做对象级管理员校验,再沿用密钥;响应体必须脱敏——
+     * 沿用会把库内真实 apiKey/secretKey 合入入参对象,直接返回即成回显通道。 */
     @Override
     public ChatModel updateChatModel(ChatModel chatModel, User user) {
-        inheritSecretKeysFromExisting(chatModel);
+        requireLogin(user);
+        ChatModelDO existingDO = chatModel.getId() == null ? null : getById(chatModel.getId());
+        if (existingDO == null) {
+            throw new InvalidArgumentException("待更新的模型连接不存在");
+        }
+        if (!checkAdminPermission(user, existingDO)) {
+            throw new InvalidPermissionException("没有权限修改该大模型连接");
+        }
+        inheritSecretKeysFromExisting(chatModel, existingDO);
         ChatModelDO chatModelDO = convert(chatModel);
         chatModelDO.setUpdatedBy(user.getName());
         chatModelDO.setUpdatedAt(new Date());
@@ -99,6 +110,7 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
             chatModelDO.setViewer(JsonUtil.toString(chatModel.getViewers()));
         }
         updateById(chatModelDO);
+        maskSecrets(chatModel);
         return chatModel;
     }
 
@@ -277,7 +289,8 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
     }
 
     private void requireLogin(User user) {
-        if (user == null) {
+        // backend-fix-plan B1 总原则 3:visit 用户是 findUser 无 token 的兜底,必须与 null 同拦
+        if (user == null || user.isVisitUser()) {
             throw new InvalidPermissionException("请先登录后再维护模型配置");
         }
     }
@@ -298,14 +311,11 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
         }
     }
 
-    /** 单条写路径(PUT /model)的密钥沿用(切片 p2-fix-secrets-masking §2.2):先读既有 DO,
-     * apiKey/secretKey 为 null/blank/占位符时保留库内既有值,防止把 "******" 字面写库。 */
-    private void inheritSecretKeysFromExisting(ChatModel chatModel) {
-        if (chatModel.getId() == null || chatModel.getConfig() == null) {
-            return;
-        }
-        ChatModelDO existingDO = getById(chatModel.getId());
-        if (existingDO == null) {
+    /** 单条写路径(PUT /model)的密钥沿用(切片 p2-fix-secrets-masking §2.2;B1-1 改收既有 DO,
+     * 权限校验已在 updateChatModel 前置):apiKey/secretKey 为 null/blank/占位符时保留库内
+     * 既有值,防止把 "******" 字面写库。 */
+    private void inheritSecretKeysFromExisting(ChatModel chatModel, ChatModelDO existingDO) {
+        if (chatModel.getConfig() == null || existingDO == null) {
             return;
         }
         ChatModelConfig existingConfig =
@@ -317,13 +327,35 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
     }
 
     /** 密钥沿用合并:输入 null/blank/占位符 → 既有值,其余保留输入。
-     * 单条写路径与 JSON 批量路径共用,避免双实现漂移。 */
+     * 单条写路径与 JSON 批量路径共用,避免双实现漂移。
+     * B1-1 同源守卫:沿用真钥前校验 BaseUrl 与旧记录同源(对齐 ChatModelDebugController),
+     * 跨域改址 + 占位符沿用 → 拒绝,防止把旧密钥带到新目标。 */
     private void inheritSecretKeys(ChatModelConfig input, ChatModelConfig existing) {
         if (isSecretPlaceholder(input.getApiKey())) {
+            if (StringUtils.isNotBlank(existing.getApiKey())) {
+                requireSameOriginForInherit(existing, input, "API Key");
+            }
             input.setApiKey(existing.getApiKey());
         }
         if (isSecretPlaceholder(input.getSecretKey())) {
+            if (StringUtils.isNotBlank(existing.getSecretKey())) {
+                requireSameOriginForInherit(existing, input, "secretKey");
+            }
             input.setSecretKey(existing.getSecretKey());
+        }
+    }
+
+    private static void requireSameOriginForInherit(ChatModelConfig existing,
+            ChatModelConfig input, String label) {
+        String oldUrl = existing.getBaseUrl();
+        String newUrl = input.getBaseUrl();
+        // 任一侧 BaseUrl 为空则无从比较,维持旧行为(调试路径的更严校验不受影响)
+        if (StringUtils.isBlank(oldUrl) || StringUtils.isBlank(newUrl)) {
+            return;
+        }
+        if (!ChatModelConfig.hasSameOrigin(oldUrl, newUrl)) {
+            throw new InvalidArgumentException("修改 BaseUrl 后不能沿用原 " + label
+                    + " 占位符，请重新填写目标服务的 " + label + " 或清空");
         }
     }
 

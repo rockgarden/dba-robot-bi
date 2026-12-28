@@ -20,10 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
-import java.util.Locale;
-import java.util.Objects;
-
 /**
  * 「模型配置」连接调试专用接口。
  *
@@ -131,36 +127,8 @@ public class ChatModelDebugController {
                 || StringUtils.equals(chatModel.getCreatedBy(), user.getName());
     }
 
+    /** B1-1(backend-fix-plan):实现收敛到 ChatModelConfig.hasSameOrigin,与单条写路径共用一份。 */
     static boolean hasSameOrigin(String urlA, String urlB) {
-        if (StringUtils.isBlank(urlA) || StringUtils.isBlank(urlB)) {
-            return false;
-        }
-        try {
-            URI a = URI.create(urlA.trim());
-            URI b = URI.create(urlB.trim());
-            if (a.getScheme() == null || b.getScheme() == null
-                    || a.getHost() == null || b.getHost() == null) {
-                return false;
-            }
-            return a.getScheme().equalsIgnoreCase(b.getScheme())
-                    && a.getHost().equalsIgnoreCase(b.getHost())
-                    && effectivePort(a) == effectivePort(b);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    private static int effectivePort(URI uri) {
-        if (uri.getPort() != -1) {
-            return uri.getPort();
-        }
-        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
-        if ("https".equals(scheme)) {
-            return 443;
-        }
-        if ("http".equals(scheme)) {
-            return 80;
-        }
-        return Objects.hashCode(scheme);
+        return ChatModelConfig.hasSameOrigin(urlA, urlB);
     }
 }

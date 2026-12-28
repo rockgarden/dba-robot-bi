@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serializable;
+import java.net.URI;
+import java.util.Locale;
+import java.util.Objects;
 
 @Data
 @Builder
@@ -49,5 +52,40 @@ public class ChatModelConfig implements Serializable {
         if (StringUtils.isNotBlank(secretKey)) {
             secretKey = API_KEY_MASK;
         }
+    }
+
+    /** 密钥沿用的同源守卫(backend-fix-plan B1-1):两 URL 协议+host+有效端口一致才算同源;
+     * 改 BaseUrl 后不允许沿用旧密钥。单条写路径与调试路径(ChatModelDebugController)共用。 */
+    public static boolean hasSameOrigin(String urlA, String urlB) {
+        if (StringUtils.isBlank(urlA) || StringUtils.isBlank(urlB)) {
+            return false;
+        }
+        try {
+            URI a = URI.create(urlA.trim());
+            URI b = URI.create(urlB.trim());
+            if (a.getScheme() == null || b.getScheme() == null
+                    || a.getHost() == null || b.getHost() == null) {
+                return false;
+            }
+            return a.getScheme().equalsIgnoreCase(b.getScheme())
+                    && a.getHost().equalsIgnoreCase(b.getHost())
+                    && effectivePort(a) == effectivePort(b);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        if ("https".equals(scheme)) {
+            return 443;
+        }
+        if ("http".equals(scheme)) {
+            return 80;
+        }
+        return Objects.hashCode(scheme);
     }
 }

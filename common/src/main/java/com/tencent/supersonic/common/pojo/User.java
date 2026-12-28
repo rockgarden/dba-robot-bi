@@ -54,4 +54,10 @@ public class User implements Serializable {
     public boolean isSuperAdmin() {
         return isAdmin != null && isAdmin == 1;
     }
+
+    /** visit 用户=UserHolder.findUser 无 token 时的匿名兜底(User.getVisitUser),非真实登录用户。
+     * 登录校验必须经 UserHolder.requireRealUser,禁止用 user==null 判断。 */
+    public boolean isVisitUser() {
+        return "visit".equals(name);
+    }
 }

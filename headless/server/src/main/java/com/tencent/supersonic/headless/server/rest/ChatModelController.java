@@ -7,6 +7,7 @@ import com.tencent.supersonic.common.pojo.ChatModelParameters;
 import com.tencent.supersonic.common.pojo.Parameter;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AppModule;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.service.ChatModelService;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import com.tencent.supersonic.headless.server.utils.ModelConfigHelper;
@@ -91,8 +92,18 @@ public class ChatModelController {
         return ChatModelParameters.getParameters();
     }
 
+    /** backend-fix-plan B1-1:测试连接需登录,且拒收密钥占位符(占位符只能沿库内值,
+     * 不存在"用占位符直连"场景);连接测试不接受对象沿用语义。 */
     @PostMapping("/testConnection")
-    public boolean testConnection(@RequestBody ChatModelConfig modelConfig) {
+    public boolean testConnection(@RequestBody ChatModelConfig modelConfig,
+            HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        User user = UserHolder.findUser(httpServletRequest, httpServletResponse);
+        UserHolder.requireRealUser(user);
+        if (modelConfig != null && (ChatModelConfig.API_KEY_MASK.equals(modelConfig.getApiKey())
+                || ChatModelConfig.API_KEY_MASK.equals(modelConfig.getSecretKey()))) {
+            throw new InvalidArgumentException(
+                    "测试连接不能使用密钥占位符 " + ChatModelConfig.API_KEY_MASK);
+        }
         return ModelConfigHelper.testConnection(modelConfig);
     }
 }
