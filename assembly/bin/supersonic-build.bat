@@ -2,6 +2,10 @@
 setlocal enabledelayedexpansion
 chcp 65001
 
+rem P7 legacy decommission (2026-12-28): buildWebapp (legacy supersonic-fe) and the
+rem webapp/ packaging section are removed; the only frontend artifact is the
+rem new console (console-dist -> conf/webapp-next/).
+
 set "sbinDir=%~dp0"
 call %sbinDir%/supersonic-common.bat %*
 
@@ -22,25 +26,10 @@ for /f "delims=" %%i in (temp.txt) do (
 del temp.txt
 cd %baseDir%
 
-
-if "%service%"=="webapp" (
-   call :buildWebapp
-   tar xvf supersonic-webapp.tar.gz
-   move /y supersonic-webapp webapp
-   move /y webapp %projectDir%\launchers\%STANDALONE_SERVICE%\target\classes
-   call :buildConsole
-   if exist "%buildDir%\console-dist" (
-       if exist "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next" rmdir /s /q "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next"
-       xcopy /E /I /Y "%buildDir%\console-dist" "%projectDir%\launchers\%STANDALONE_SERVICE%\target\classes\webapp-next"
-   )
-   goto :EOF
-) else (
-   call :buildJavaService
-   call :buildWebapp
-   call :buildConsole
-   call :packageRelease
-   goto :EOF
-)
+call :buildJavaService
+call :buildConsole
+call :packageRelease
+goto :EOF
 
 
 :buildJavaService
@@ -69,20 +58,6 @@ if "%service%"=="webapp" (
    copy /y %projectDir%\launchers\%model_name%\target\*.tar.gz %buildDir%\
    echo "finished building supersonic-%model_name% service"
    cd %baseDir%
-   goto :EOF
-
-
-:buildWebapp
-   echo "starting building supersonic webapp"
-   cd %projectDir%\webapp
-   call start-fe-prod.bat
-   copy /y supersonic-webapp.tar.gz %buildDir%\
-   rem check build result
-   IF ERRORLEVEL 1 (
-        ECHO Failed to build frontend webapp.
-        EXIT /B 1
-   )
-   echo "finished building supersonic webapp"
    goto :EOF
 
 
@@ -127,22 +102,14 @@ if "%service%"=="webapp" (
        rmdir /s /q %service_name% 2>nul
    )
    
-   rem package webapp
-   if exist supersonic-webapp.tar.gz (
-       tar xvf supersonic-webapp.tar.gz 2>nul
-       if errorlevel 1 (
-           echo "Warning: tar command failed, trying PowerShell extraction..."
-           powershell -Command "Expand-Archive -Path 'supersonic-webapp.tar.gz' -DestinationPath '.' -Force"
-       )
-       move /y supersonic-webapp webapp
-       echo {"env": ""} > webapp\supersonic.config.json
-       move /y webapp %release_dir%
-       del supersonic-webapp.tar.gz 2>nul
-   )
-
-   rem package new console (webapp-next) - refactor plan section 5.1
+   rem P7: webapp-next 落位 conf/webapp-next——daemon.sh（Linux）classpath 仅 conf+lib，
+   rem release 根落位下起服后无法以 classpath:/webapp-next/ 供站；bat/sh 两套 classpath 均含 conf
    if exist console-dist (
-       move console-dist %release_dir%\webapp-next
+       if not exist "%release_dir%\conf" (
+           echo "Error: %release_dir%\conf not found, cannot place webapp-next into conf/."
+       ) else (
+           move console-dist "%release_dir%\conf\webapp-next"
+       )
    )
    
    rem verify deployment structure
@@ -153,13 +120,13 @@ if "%service%"=="webapp" (
        echo "Expected: %release_dir%\lib\launchers-%model_name%-%MVN_VERSION%.jar"
    )
    
-   rem generate zip file
+   rem generate zip file（P7: zip 失败必须中止，防后续删中间物后静默丢产物）
    powershell -Command "Compress-Archive -Path '%release_dir%' -DestinationPath '%release_dir%.zip' -Force"
    if errorlevel 1 (
-       echo "Warning: PowerShell compression failed, release directory still available: %release_dir%"
-   ) else (
-       echo "Successfully created release package: %release_dir%.zip"
+       echo "Failed to compress release package."
+       exit /b 1
    )
+   echo "Successfully created release package: %release_dir%.zip"
    
    del %service_name%-bin.tar.gz 2>nul
    echo "finished packaging supersonic release"

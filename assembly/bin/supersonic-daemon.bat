@@ -57,11 +57,11 @@ if "%command%"=="restart" (
    REM use release package directory as base path
    set "libDir=%releaseDir%\lib"
    set "confDir=%releaseDir%\conf"
-   set "webDir=%releaseDir%\webapp"
    set "logDir=%releaseDir%\logs"
-   
-   REM fix variable name matching problem
-   set "CLASSPATH=%releaseDir%;%webDir%;%libDir%\*;%confDir%"
+
+   REM P7: webapp-next 位于 conf/webapp-next（supersonic-build.sh packageRelease 落位），
+   REM 随 %confDir% 进 classpath；releaseDir 根兜底保留
+   set "CLASSPATH=%releaseDir%;%libDir%\*;%confDir%"
    set "MAIN_CLASS=%main_class%"
    
    REM add port configuration

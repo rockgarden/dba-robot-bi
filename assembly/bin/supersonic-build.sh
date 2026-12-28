@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# P7 旧版下线（2026-12-28）：buildWebapp（旧 supersonic-fe 前端）与发布包内 webapp/
+# 打包段已删除，前端产物仅保留新控制台 console-dist → webapp-next/。
 
 sbinDir=$(cd "$(dirname "$0")"; pwd)
 chmod +x $sbinDir/supersonic-common.sh
@@ -30,25 +32,6 @@ function buildJavaService {
   echo "finished building supersonic-${model_name} service"
 }
 
-function buildWebapp {
-  echo "starting building supersonic webapp"
-  chmod +x $projectDir/webapp/start-fe-prod.sh
-  cd $projectDir/webapp
-  sh ./start-fe-prod.sh
-  # check build result
-  if [ $? -ne 0 ]; then
-      echo "Failed to build frontend webapp."
-      exit 1
-  fi
-  cp -fr  ./supersonic-webapp.tar.gz ${buildDir}/
-  # check build result
-  if [ $? -ne 0 ]; then
-      echo "Failed to get supersonic webapp package."
-      exit 1
-  fi
-  echo "finished building supersonic webapp"
-}
-
 function buildConsole {
   echo "starting building supersonic console (webapp-next)"
   chmod +x $projectDir/webapp/start-console-prod.sh
@@ -73,45 +56,23 @@ function packageRelease {
   [ -d "$release_dir" ] && rm -rf "$release_dir"
   [ -f "$release_dir.zip" ] && rm -f "$release_dir.zip"
   mkdir $release_dir
-  # package webapp
-  tar xvf supersonic-webapp.tar.gz
-  mv supersonic-webapp webapp
-  # check webapp build result
-  if [ $? -ne 0 ]; then
-      echo "Failed to get supersonic webapp package."
-      exit 1
-  fi
-  json='{"env": "''"}'
-  echo $json > webapp/supersonic.config.json
-  mv webapp $release_dir/
-  # package new console (webapp-next) —— 重构计划 §5.1
-  if [ -d console-dist ]; then
-    mv console-dist $release_dir/webapp-next
-  fi
   # package java service
   tar xvf $service_name-bin.tar.gz
+  # package new console（webapp-next）——P7 起落位 conf/webapp-next：
+  # daemon.sh classpath 只含 conf+lib、daemon.bat 含 conf，两侧都能以 classpath:/webapp-next/ 读到
+  if [ -d console-dist ]; then
+    mv console-dist $service_name/conf/webapp-next
+  fi
   mv $service_name/* $release_dir/
   # generate zip file
-  zip -r $release_dir.zip $release_dir
+  zip -r $release_dir.zip $release_dir || { echo "Failed to zip release."; exit 1; }
   # delete intermediate files
-  rm supersonic-webapp.tar.gz $service_name-bin.tar.gz
-  rm -rf webapp $service_name $release_dir
+  rm $service_name-bin.tar.gz
+  rm -rf $service_name $release_dir
   echo "finished packaging supersonic release"
 }
 
 #1. build backend services
-if [ "$service" == "webapp" ]; then
-  buildWebapp
-  target_path=$projectDir/launchers/$STANDALONE_SERVICE/target/classes
-  tar xvf $projectDir/webapp/supersonic-webapp.tar.gz -C $target_path
-  rm -rf $target_path/webapp
-  mv $target_path/supersonic-webapp $target_path/webapp
-  buildConsole
-  rm -rf $target_path/webapp-next
-  cp -r ${buildDir}/console-dist $target_path/webapp-next
-else
-  buildJavaService $service
-  buildWebapp
-  buildConsole
-  packageRelease $service
-fi
+buildJavaService $service
+buildConsole
+packageRelease $service
