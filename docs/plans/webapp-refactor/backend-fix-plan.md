@@ -1,0 +1,197 @@
+# 后端安全修复计划（backend-audit-report 响应）
+
+- 日期：2026-12-28
+- 依据：[backend-audit-report.md](backend-audit-report.md)（审计基线 `4bdc27155..69794edb7`，10 条编号问题 + 授权债 + 文档问题）
+- 分支：`webapp-refactor` 直接提交（沿用 supersonic-git-workflow 约定，push 用户手动）
+- 总原则：
+  1. **服务层鉴权为准**——不依赖 Controller 传参自觉、不依赖前端门控；每条修复的权限校验落在 service（或经 UserHolder 后立即校验）。
+  2. **每条修复必须带回归测试**（401/403/回显脱敏断言），先测后修或同 commit 提供。
+  3. **visit 用户陷阱**：`UserHolder.findUser` 无 token 返回 visit 用户（`name="visit"`，非 null，[User.java:41-43](../../../common/src/main/java/com/tencent/supersonic/common/pojo/User.java#L41-L43)）。一切登录校验不得用 `user == null` 判断，统一走新 helper `requireRealUser(user)`（visit 视同未登录抛 401）。
+  4. 分批提交、每批门禁绿后进下一批；不顺手重写「已核实不是问题」清单里的组件（见文末 guard）。
+
+## 批次总览
+
+| 批次 | 内容 | 对应审计条目 | 性质 | 前置 |
+|---|---|---|---|---|
+| B1 | 阻断级五条 | #1–#5 | 合并/验收前置条件 | 无 |
+| B2 | 遥测加固 | #6 | 高优先级 | B1 |
+| B3 | 授权债（Agent 写路径/Memory/语义层/令牌/Plugin） | 第三部分 | 正式对外前必清 | B1 |
+| B4 | 分流/占位符/构建脚本/契约 | #7–#10 | 中优先级 | B1（#7 依赖 B1-3 落定） |
+| B5 | 验收文档更正 + §8 后端整改清单补建 | 第五部分 | 随批回填 | 每批完工即更正 |
+
+---
+
+## B1 阻断级（先修）
+
+### B1-1 ChatModel 写路径权限 + 响应脱敏（审计 #1）
+
+- 现状：[ChatModelServiceImpl.java:89-103](../../../common/src/main/java/com/tencent/supersonic/common/service/impl/ChatModelServiceImpl.java#L89-L103) `updateChatModel` 无权限校验，沿用真钥后直接 `return chatModel`；[ChatModelController.java:29](../../../headless/server/src/main/java/com/tencent/supersonic/headless/server/rest/ChatModelController.java#L29) 双挂载，/openapi 无 token 即 PUT。
+- 修法：
+  1. `updateChatModel`：先 `getById` 旧 DO，不存在→404；`checkAdminPermission(user, existingDO)`（复用 ：148 已有 DO 重载）不过→`InvalidPermissionException`。沿用逻辑仅在权限通过后执行。
+  2. 响应脱敏：`updateById` 成功后对返回对象 `maskSecrets`（复用 ：286），保证任何写路径响应 `apiKey/secretKey=="******"`。
+  3. `createChatModel`：入口 `requireRealUser`（visit 拒 401）；新建人语义不变。
+  4. `testConnection`（Controller :94-97）：补 `UserHolder` + `requireRealUser`；并复用 `ChatModelDebugController` 的同源守卫——入参 config 带占位符时拒绝（占位符只能沿库内值，测试连接不存在沿用场景）。
+  5. `inheritSecretKeysFromExisting` 增加 baseUrl 同源校验（对齐 [ChatModelDebugController.java:93-105](../../../headless/server/src/main/java/com/tencent/supersonic/headless/server/rest/ChatModelDebugController.java#L93-L105) 的 `hasSameOrigin`）：跨域改 baseUrl + 占位符 → 4xx。
+- 回归（新增 `ChatModelPermissionTest`，common 模块）：
+  - 非 admin 更新他人模型 → 403；visit 用户（无 token）任意写 → 401/403；
+  - 合法占位符更新：响应仍 `******`、库内旧钥不变（debug 基线对比法）；
+  - 跨域 baseUrl + 占位符 → 4xx；
+  - **响应回显断言：PUT 响应体 config.apiKey/secretKey 恒为 `******`（防回归核心）**。
+
+### B1-2 Database 沿用权限 + 元数据入口收口（审计 #2）
+
+- 现状：[DatabaseServiceImpl.java:57-95](../../../headless/server/src/main/java/com/tencent/supersonic/headless/server/service/impl/DatabaseServiceImpl.java#L57-L95) 两处沿用无权限校验；`getCatalogs/getDbNames/getTables/getColumnsByName/listColumnsBySql`（DatabaseController:88-118）连 UserHolder 都没有。
+- 修法：
+  1. 带 id 的 `testConnect` 与 `createOrUpdateDatabase` 编辑分支：先 `getDatabaseDO(id)` → 转 Resp 后 `checkAdminPermission(user, database)`（复用 ：145），不过→403；`testConnect` 的 `user` 参数真正用起来。
+  2. **沿用加一致性守卫**：password 为占位/空时，要求请求 `type/url/username` 与旧记录一致；不一致（如改了 URL）→ 4xx「修改连接信息需重新输入密码」。堵死「旧密码连任意地址」的外带通道。
+  3. 五个元数据入口：Controller 层补 `UserHolder`，service 层统一 `getDatabase(id, user)`（自带 `checkPermission`）替代 `getDatabase(id)`。
+- Console 前端联动（同 commit）：`database-editor-panel.tsx` 当 url/username 相对旧值变化且密码为占位时，保存前提示「修改连接地址需重新输入密码」并聚焦密码框（`features/database/`，e2e 补 1 例）。
+- 挂账（不阻塞）：JDBC URL 白名单/SSRF 全面治理需运维定义可连主机策略，单独立项 `jdbc-ssrf-hardening`。
+- 回归：非 owner/非 admin testConnect 他人 id → 403；改 URL+占位 → 4xx；owner 原连接测试成功；普通登录者 `getTables` 他人库 → 403；e2e 全绿。
+
+### B1-3 /openapi 写面收口（审计 #3）
+
+- 现状：7 个 Controller 双挂载（Agent/ChatConfig/ChatManage/ChatQuery/ChatModel/DataSet/Schema，grep 实证恰 7 个），include 默认 `/api`，/openapi 整体匿名，写接口全裸。
+- 消费方盘点（已实证）：legacy supersonic-fe 源码 **0 处** `/openapi` 调用；唯一消费方是 chat-ui 移动 UA 分流（[chat-logic.ts:33-34](../../../webapp/packages/chat-ui/src/chat-logic.ts#L33-L34)，mobile→`/openapi`），且全部为**读**（getAgentList/getAll/pageQueryInfo/schema）。→ 收窄不破坏任何现存前端。
+- 修法（配置级主方案）：
+  1. standalone `s2-config.yaml`：`s2.authentication.include.path: /api,/openapi` —— /openapi 全部纳入认证，写方法自动 401。
+  2. **精确读白名单**加入 `exclude.path`（逐条 URI，禁止按前缀放宽）：至少 `/openapi/chat/agent/getAgentList`、`/openapi/chat/agent/getAll`、`/openapi/chat/manage/pageQueryInfo`、`/openapi/semantic/schema/*` 读集（以 chat-ui mobile 实际调用清单为准，实现时 grep chat-ui 产出）。
+  3. 实现前先核 `UserConstants.isExcludedUri` 匹配语义（前缀 or 精确）；若为前缀匹配，白名单必须写到叶子路径。
+  4. 其余模块（launchers 等若复用默认配置）同步评估 include 覆盖。
+- 可选加固（挂账）：拆只读白名单 Controller 显式标注匿名面——本次不做，exclude 精确即可。
+- 回归（新增 `OpenApiAuthTest`，launchers/standalone 层 MockMvc）：
+  - 无 token `DELETE/PUT /openapi/chat/agent`、`PUT /openapi/chat/model`、`DELETE /openapi/semantic/dataSet/{id}`、`PUT /openapi/chat/conf` → 401 且库不变；
+  - 白名单读（getAgentList 等）无 token → 200；
+  - 带 token 全部照常。
+
+### B1-4 SystemConfig 提权链切断（审计 #4）
+
+- 现状：[SystemConfigController.java](../../../common/src/main/java/com/tencent/supersonic/common/rest/SystemConfigController.java) GET/POST 无鉴权；[UserHolder.java:30-38](../../../auth/api/src/main/java/com/tencent/supersonic/auth/api/authentication/utils/UserHolder.java#L30-L38) 按 `SystemConfig.admins` 置 `isAdmin=1`（= `isSuperAdmin()`，[User.java:54-56](../../../common/src/main/java/com/tencent/supersonic/common/pojo/User.java#L54-L56)）→ 自助提权闭环。
+- 修法：
+  1. GET/POST 均要求 `isSuperAdmin`（`UserHolder` 后显式校验，403）。
+  2. **generic save 忽略 `admins` 字段**（`SystemConfigServiceImpl.save` 剥离），admins 不随参数保存——提权链断。
+  3. GET 对 `type=="password"` 的 Parameter 值脱敏为 `******`（对齐 P2 mask 约定）；save 遇 password 型参数值为 `******`/空 → 保留库内既有值（沿用语义，参照 B1-1 模式）。
+  4. admins 变更剥离到独立 `POST /api/semantic/parameter/admins`（仅 isSuperAdmin 可调 + 审计日志）；**圈内互推风险挂账**（现有 admins 成员仍可互加，产品确认后加 seed-admin 限制）。
+- 回归：普通用户 GET/POST → 403；把名字塞进 admins 的 POST 后下一请求仍非管理员；superAdmin 保存参数成功且 admins 不变；GET 中 password 型值不出现明文；password 占位保存后库内旧值不变。
+
+### B1-5 getModelDatabase 第四出口补脱敏（审计 #5）
+
+- 现状：[ModelController.java:119-122](../../../headless/server/src/main/java/com/tencent/supersonic/headless/server/rest/ModelController.java#L119-L122) 无鉴权无脱敏，[ModelServiceImpl.java:1612-1619](../../../headless/server/src/main/java/com/tencent/supersonic/headless/server/service/impl/ModelServiceImpl.java#L1612-L1619) 走 `getDatabase(Long)`（`convertWithPassword` 真密文）。
+- 修法：Controller 补 `UserHolder`；service 改走 `getDatabase(databaseId, user)`（自带对象权限）；出口 `DatabaseConverter.maskPassword`（P2 三出口同款，第四出口收口）。
+- 盘点步骤：grep `convertWithPassword` 全部调用方，确认无第五个 REST 出口（`getDatabaseByType` 等）暴露到 controller。
+- 回归：任意登录者 GET → `password=="******"`；无对象权限用户 → 403；内部 executeSql/JDBC 真密文不受影响（现有测试兜底）。
+
+### B1 验收（真机，standalone）
+
+凭据姿势复用 standalone-login-acceptance（POST /api/auth/user/login，AES-ECB 密文 admin/123456，token 写 localStorage / Authorization）：
+
+| # | 请求 | 期望 |
+|---|---|---|
+| 1 | 无 token `PUT /openapi/chat/model`（占位沿用体） | 401，库不变 |
+| 2 | 无 token `DELETE /openapi/chat/agent/1` | 401，库不变 |
+| 3 | 普通账号 `PUT /api/chat/model` id=他人 | 403 |
+| 4 | 普通账号 `POST /api/semantic/database/testConnect` id=他人 | 403 |
+| 5 | 普通账号改 URL+占位 testConnect（own id） | 4xx |
+| 6 | 普通账号 `GET/POST /api/semantic/parameter` | 403 |
+| 7 | 任意账号 `GET /api/semantic/model/getModelDatabase/{id}` | `data.password=="******"` |
+| 8 | 无 token `GET /openapi/chat/agent/getAgentList` | 200（白名单读保持） |
+| 9 | mobile UA 真机 /chat/mobile 欢迎卡 | 正常渲染（读接口未断） |
+| 10 | B1-1 PUT 合法更新响应体 | `config.apiKey=="******"` |
+
+门禁：`mvn -pl common,headless/server,chat/server,launchers/common,launchers/standalone -am test`（新增测试类全绿）+ 既有 56 项不回归；B1-2 前端改动过 console 六门禁。
+
+---
+
+## B2 遥测加固（审计 #6）
+
+对 [TelemetryController.java](../../../launchers/common/src/main/java/com/tencent/supersonic/telemetry/TelemetryController.java)：
+
+1. **按事件原子配额**：`WindowCount.value` 改 `AtomicInteger`；每请求先按剩余量收取（不足收部分并返回实际 accepted；0 剩余整批拒）。文档语义「120 条/分钟/IP」真实成立。
+2. **XFF 默认不信任**：新配置 `s2.telemetry.trust-xff:false`（standalone 默认无代理，用 `remoteAddr`）；置 true 才取 XFF 首跳。永不 `rateLimiter.clear()` 全表清空——溢出时仅清扫过期窗口条目，仍超限则拒绝新 IP 计数（返回限流丢弃）。
+3. **请求体上限**：`/api/telemetry/events` 增加轻量 Filter，`Content-Length > 128KB` → 413（先于 Jackson 反序列化）。
+4. **type 白名单** `{error,vitals,action}`（与客户端实际发送集合一致，实现时 grep chat-ui 上报类型核对）：白名单外整条丢、记 `dropped:type`、不计 accepted。
+5. **logback**：telemetryAppender 改 `SizeAndTimeBasedRollingPolicy`，`maxFileSize=100MB`、`totalSizeCap=2GB`（保留 maxHistory 30）。
+6. **routing 行统一信封**：`ConsoleRouteService.emitRoutingDecision` 改产 `{serverTs,ipHash,event:{type:"routing",...}}`（`ipHashOf` 提为公共 util 复用）；runbook jq（`ops-runbook.md:38`）查询自动成立，`RoutingTelemetryTest` 补信封形状断言 + jq 语句回归。
+
+回归：7 请求×20 条只收 120；并发不超限；固定 remoteAddr 换 XFF 仍 120；413 路径；匿名 `type:"routing"` 不入库；routing 行与客户端事件同信封。
+
+---
+
+## B3 授权债（正式对外前必清）
+
+### B3-1 Agent 旧写路径（审计债 1）
+- `updateAgent`/`deleteAgent` 服务层补 agent 级 `requireAdmin`（复用版本五接口的 permissionService）；`deleteAgent` Controller 补 `UserHolder`、service 增 user 参数。`createAgent` 保持 `requireRealUser`（新建人即 admin，语义不变）。
+- 回归：普通用户 update/delete 他人 agent → 403；admin 正常；版本自动同步仍仅 admin 可触发。
+
+### B3-2 Memory（审计债 2）
+- `updateMemory/pageMemories/batchDelete` 按 agent 可见性过滤（复用 AgentService 视图/管理权限）；`batchDelete` 强制 ids 非空或 agentId 非空，否则 400（消除无 WHERE 全删）。
+- 回归：他人 agent 记忆不可读/改/删；空条件 batchDelete → 400。
+
+### B3-3 语义层对象授权（审计债 3，最大件，拆 3 个子提交）
+- 范围：Domain/DataSet/Term/Model/Metric/Dimension/AuthGroup 的 create/update/delete。
+- 最小授权矩阵（先行，产品确认后调）：`superAdmin ∨ createdBy ∨ 所属 domain/model admins`；抽公共 `SemanticObjectPermissionChecker` 服务层统一套用，逐控制器推进（每个子提交 2-3 个控制器 + 403 回归）。
+- 风险标注：legacy 语义建模页同用这些接口；若存在多管理员协作场景与「admin 字段为空」的存量数据，按「admin 空=仅 createdBy+superAdmin」处理并在能力矩阵登记差异。
+
+### B3-4 访问令牌（审计债 4）
+- `getUserToken/deleteUserToken`（[UserController.java:124-132](../../../auth/authentication/src/main/java/com/tencent/supersonic/auth/authentication/rest/UserController.java#L124-L132)）补属主/superAdmin 校验；`getUserTokens` 与 `getUserToken` 响应 token 值脱敏（掩码，仅保留前 8 位），**原始值仅 generateToken 创建响应返回一次**（[DefaultUserAdaptor.java:312](../../../auth/authentication/src/main/java/com/tencent/supersonic/auth/authentication/adaptor/DefaultUserAdaptor.java#L312) 处收敛）。
+- 回归：读/删他人 tokenId → 403；列表无完整 token；新建响应含原始值一次。
+
+### B3-5 Plugin（审计债 5，顺手修）
+- `deletePlugin` 补创建人/superAdmin 校验 + UserHolder；`authCheck`（[PluginServiceImpl.java:173-176](../../../chat/server/src/main/java/com/tencent/supersonic/chat/server/service/impl/PluginServiceImpl.java#L173-L176)）按用户可见 dataset 过滤（对齐 agent 工具集过滤语义）；删除时清理 agent.toolConfig 悬空引用（版本快照级联挂账）。
+
+### B3 挂账（登记版本与负责人，不阻塞）
+- 版本并发编辑 expectedVersion/409（需产品确认编辑锁交互）。
+- 删除级联（chat_memory/chat/chat_query 孤儿、deleteDomain→dataset/term、deleteModel→ModelRela/AuthGroup/viewInfo）：产品确认保留策略后做归档或级联。
+
+---
+
+## B4 中优先级
+
+### B4-1 分流决策统一（审计 #7）
+- 抽无副作用纯函数 `decideRoute(mode, cookieOverride, rolloutPercent, manifestMatch, bucketCookie)` 返回完整 Decision，Filter/404 兜底/打点三方共用；404 兜底不再绕过 cookie/percent/桶。
+- 新配置 `s2.webapp.console.overrides-enabled:false`（默认 false = 交付环境忽略 cookie 与 percent，对齐 [webapp-refactor-plan.md §5.1](../webapp-refactor-plan.md)「交付环境默认 auto 且忽略」）；自有环境显式置 true。
+- `s2.webapp.console` 非法值启动时 fail-fast（不再静默当 auto）。
+- `ErrorPageConfigTest` 移除 `isManifestRoute` mock，改真实服务补 cookie/percent/桶交互测试。
+
+### B4-2 占位符语义统一（审计 #8）
+- 抽 `SecretPolicy` helper 固定四规则：null→keep；空串→显式拒绝或清空（按域定死，不许两栈漂移）；trim 后 `******`→仅既有记录沿用；新建一律拒占位符。
+- 收口点：ChatModel 单条+JSON 批量、Database testConnect/createOrUpdate、ChatModelDebugController——五处共用一个实现；补单测（PUT 空串、JSON 新建 secretKey 占位符、DB 新建 password 占位符、带空格占位符）。
+
+### B4-3 构建脚本硬化（审计 #9）
+- sh：逐命令检查（或 `set -e`）；`cp -r` 失败即 exit；打包后断言 `webapp-next/index.html` 与 `route-manifest.json` 存在，缺失即 fail。
+- bat：每个 `call :build*` 后 `if errorlevel 1 exit /b 1`；buildConsole 前先清旧 console-dist（防失败残留混入 release）；xcopy 后校验目标存在。
+- 同步更正 `ops-runbook.md §4`：`mvn clean package` 会抹掉先复制的 target/classes 产物——发布顺序说明改为与 build.sh 流程一致（或明确两条互斥路径）。
+
+### B4-4 OpenAPI 契约收窄（审计 #10）
+- grep 全部返回 `Object` 的 2xx 操作（预估 26 处），逐个收窄为具体 DTO/List（优先 chat/query、schema 域），重新生成 openapi.d.ts。
+- console-gates 新增 CI 检查：解析 openapi.json，2xx `data` 为无属性 object/map 即红。
+- springdoc 声明 Authorization securityScheme 与 401/403 错误信封（挂账可后置）。
+
+---
+
+## B5 验收文档更正（随批回填）
+
+1. capability-matrix.md 补 **§8 后端整改清单**：本计划批次映射为表（条目/阻断级/负责人/截止版本/验收测试），此后各 slice 挂账指向 §8 才可追踪。
+2. capability-matrix.md:55「数据库连接整改完成」勘误：改「读路径三出口已脱敏；getModelDatabase 第四出口与对象权限见 §8 B1-2/B1-5」。
+3. p2-fix-secrets-masking.md §9、p6-recon-slicing.md:235 注记更正：`/openapi` 结论改写（写面已收口、读白名单精确），「读路径 mask 收口」补写响应回显边界。
+4. ops-runbook.md：jq 查询按 B2-6 统一信封后复核；容量结论按 totalSizeCap 更新；补 bucket cookie 无 Secure/SameSite 的低优先级加固注记。
+5. 本计划与审计报告一并 `git add` 入库。
+
+---
+
+## Guard：已核实不是问题，禁止顺手重写
+
+- `ResponseAdvice`/`OpenApiEnvelopeCustomizer`：DTO/String/void 的 2xx 信封匹配正确，无双包。
+- `ConsoleRouteService` 分段前缀匹配、contextPath 剥离、manifest 缺失保守回旧、`/webapp-next/**` 404 不回落。
+- `DatabaseController` 三出口 mask、`ChatModelDebugController` 两步取数+同源守卫、`DatabaseServiceImpl` delete/executeSql 的既有校验。
+- `/api/telemetry` exclude 已在 s2-config.yaml 正确维护（application.yaml 同名键会被覆盖，勿移）。
+
+## 非目标
+
+- live 渗透测试/红队（审计为静态确认，exploit 复现不属本计划）。
+- JDBC SSRF 全面白名单治理（挂账专项）、版本并发编辑锁、删除级联策略（需产品决策）。
+- P7 旧工程下线、mockup 视觉对齐（另专项）。
+
+## 实施注记（完工后回填）
+
+（待回填：每批 commit hash、真机验收结果、与审计报告条目的核销对照）
