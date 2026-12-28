@@ -12,7 +12,7 @@ const tseslint = consoleRequire('typescript-eslint');
 // lint 脚本（apps/console/package.json）以 console 为 cwd 传入 `.` 与
 // ../../packages/chat-ui/src，legacy supersonic-fe 不在参数内、不进 lint。
 export default tseslint.config(
-  { ignores: ['**/dist', '**/node_modules', '**/route-manifest.json'] },
+  { ignores: ['**/dist', '**/node_modules', '**/route-manifest.json', '**/test-results'] },
   ...tseslint.configs.recommended,
   {
     files: ['apps/console/**/*.{ts,tsx}', 'packages/chat-ui/src/**/*.{ts,tsx}'],

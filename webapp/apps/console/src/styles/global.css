@@ -303,7 +303,9 @@ body {
 @media (width <= 960px) {
   .s2-editor {
     position: fixed;
-    inset: 0;
+
+    /* 顶部让开壳层顶栏（52px 高 + 1px border-bottom）：否则面板头部与关闭 ✕ 被顶栏遮挡不可点 */
+    inset: calc(var(--s2-shell-bar-h) + 1px) 0 0;
     z-index: 20;
     width: auto;
     max-height: none;
@@ -2106,7 +2108,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 52px;
+  height: var(--s2-shell-bar-h);
   padding: 0 20px;
 }
 

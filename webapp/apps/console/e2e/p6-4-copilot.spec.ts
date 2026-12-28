@@ -1,6 +1,6 @@
 // P6-4 Copilot 浮窗+移动端收口 GWT 用例(~6 例):悬浮球挂壳/开窗/ESC/mask/新页面打开/mobile 抽屉+openapi 前缀。
 // fixture 全占位串零真实业务名(红线 2);零写端点(红线 3)。
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 
 function envelope(data: unknown, code = 200, msg = 'success') {
   return { code, msg, data, timestamp: 0, traceId: 'e2e' };
@@ -32,7 +32,7 @@ const CONVERSATION = {
 
 async function installShellRoutes(page: Page, agents: unknown[] = [makeAgent(1, '占位助理甲')]) {
   const apiUrls: string[] = [];
-  const track = (route: { request: () => { url: () => string } }) => {
+  const track = (route: Route) => {
     apiUrls.push(route.request().url());
     return route.fulfill({ json: envelope([]) });
   };
