@@ -172,6 +172,42 @@
 - 最小授权矩阵（先行，产品确认后调）：`superAdmin ∨ createdBy ∨ 所属 domain/model admins`；抽公共 `SemanticObjectPermissionChecker` 服务层统一套用，逐控制器推进（每个子提交 2-3 个控制器 + 403 回归）。
 - 风险标注：legacy 语义建模页同用这些接口；若存在多管理员协作场景与「admin 字段为空」的存量数据，按「admin 空=仅 createdBy+superAdmin」处理并在能力矩阵登记差异。
 
+#### B3-3 实施注记（2026-12-28 回填，S1/S2/S3 三子提交）
+
+**公共件**：
+- `SemanticObjectPermissionChecker` 接口落 auth-api（`auth.api.authorization.service`），实现落 auth/authorization（`SemanticObjectPermissionCheckerImpl`）：superAdmin ∨ createdBy ∨ admins∋user ∨ adminOrgs∩getUserAllOrgId(user)，拒绝抛 ResponseStatusException(FORBIDDEN)，由 B3-1 的 RestExceptionHandler 映射为 envelope code:403。语义与 `DomainServiceImpl.checkAdminPermission`/`ModelServiceImpl.checkAdminPermission`（产品既有 admin 语义）对齐。
+- S3 需要 auth 模块解析 model 管理面：新增 auth-api `ModelAdminInfoResolver`（接口）+ headless/server `ModelAdminInfoResolverImpl`（用 ModelService.getModel，null 安全）桥接，auth 模块不反向依赖 headless。
+- auth/authorization pom 补 junit-jupiter+mockito-inline（test scope，此前无测试目录）。
+
+**接线原则（B3-2 同款）**：校验放 Controller 层（服务层语义留给内部调用方与 demo 播种）；辅助方法为包私有并接收 User（绕开 UserHolder.findUser 的 ContextUtils 静态依赖，可纯单测）。create 语义：根对象（Domain）保持登录即可（创建人即属主，与 B3-1 createAgent 口径一致）；子对象 create 按所属父对象管理面（DataSet/Term→domain 管理面，Model→domain 管理面，Metric/Dimension→model 管理面，AuthGroup→model 管理面）。
+
+**S1（Domain/DataSet/Term）**：
+- DomainController.updateDomain/deleteDomain 补 UserHolder+对象校验（deleteDomain 原先连 UserHolder 都没有）；DataSetController save（父域管理面）/update/delete（数据集自有 admins/adminOrg/createdBy）；TermController saveOrUpdate/delete/{id}+deleteBatch（delete/deleteBatch 补 UserHolder；术语挂 domain 管理面+术语创建人自有权限；新增 TermService.getTerm）。
+- domain 不存在时跳过校验保持原 not-found 行为；DataSet update/delete 对不存在 id 走 getDataSet 的既有 NPE→500（与原行为一致，仅 delete 从静默 no-op 变 500）。
+- **产品既有缺陷（顺手发现，挂账产品确认）**：updateDomain 走 BeanMapper，DomainReq.admins(List)→DomainDO.admin(String) 类型不匹配被丢弃——domain 的 admins/viewers 创建后无法经 updateDomain 修改（DomainConvert.create 有手工 join、update 路径没有）。同样 ModelConverter 的 create+update 均无 join——**model 的 admins 从 API 根本不落库**（DatabaseConverter 有 join）。实际效果：三者管理面普遍退化为 superAdmin ∨ createdBy，属于差异登记「admin 空=仅 createdBy+superAdmin」的普遍情形。
+
+**S2（Model/Metric/Dimension）**：
+- ModelController createModel/createModelBatch（父域管理面）/updateModel/deleteModel/batchUpdateStatus（逐模型）；MetricController createMetric（model 管理面）/updateMetric/deleteMetric/5 个 batch*（逐指标，挂所属 model 管理面+指标创建人）/saveMetricQueryDefaultConfig（同面）；DimensionController createDimension/updateDimension/updateDimValueAlias/deleteDimension/2 个 batch*（同面，新增 DimValueAliasReq.id→dimension 解析）。
+- smartFillFields/mock* 端点不落库排除；getModelDatabase 读接口归 B1-5 管辖未动。
+- Metric/Dimension 无自有 admin 字段：管理面=model.admins∪model.createdBy（产品语义创建人等价管理员），对象自有 createdBy 并行保留。
+
+**S3（AuthGroup）**：
+- AuthController createGroup/removeGroup/updateGroup 补 UserHolder+model 管理面校验（原先三者连 UserHolder 都没有）；group 无自有 createdBy → 仅 model 管理面（model.admins∪model.createdBy，orgs 求交）；model 悬空/modelId 缺失 → 空管理面=仅 superAdmin。
+- queryGroup/queryAuthorizedRes 读接口未动。
+
+**回归与门禁**：
+- 新增 39 案：SemanticObjectPermissionCheckerImplTest 9（矩阵九态，含 visit 用户不误放行/admin 空跳过 org 查询）、DomainControllerTest 4、DataSetControllerTest 5、TermControllerTest 5、ModelControllerTest 5、MetricControllerTest 5、DimensionControllerTest 2、AuthControllerTest 4。
+- 门禁：五模块剔除 4 既有红全绿（两轮：S1 后一轮 + S2/S3 后一轮）。
+- 真机探针：S1 17 断言 + S2/S3 22 断言（403 路径用 admin 自建 fixture 且校验先于服务层校验故请求体随意；200 路径用 probe 自建空 detail 模型避免 updateModel 最小体覆盖 demo 模型 detail——updateModel 合并路径会用 req.modelDetail 覆写库内值，属既有行为）；it-real 25/25。
+- 验收插曲（运维知识，非本批代码问题）：后端包替换 dist-run 的 conf+lib 会连带丢掉 console 静态资源——webapp-next 不在后端包内，是单独部署到 conf/ 下的；it-real 首跑 C01 登录 30s 假红（`/webapp/login` 404）。按 P7 配方把 `webapp/apps/console/dist` 拷到 `conf/webapp-next` 后恢复（免重启），25/25。
+
+**差异登记（产品确认后调）**：
+1. admin 字段空=仅 createdBy+superAdmin 可写（本批普遍成立，见上述 update 路径不落库缺陷）。
+2. batchUpdateStatus/batchPublish 等批量状态写纳入 checker（同越权面）。
+3. 子对象 create 需父对象管理面（DataSet/Term/Model→domain，Metric/Dimension/AuthGroup→model）；根对象 Domain create 保持登录即可。
+4. AuthGroup 无自有 createdBy：model 悬空时仅 superAdmin。
+5. 挂账：domain/model 的 admins 无法经 API 修改（见上），产品确认修复方式前矩阵以 createdBy 为主。
+
 ### B3-4 访问令牌（审计债 4）
 - `getUserToken/deleteUserToken`（[UserController.java:124-132](../../../auth/authentication/src/main/java/com/tencent/supersonic/auth/authentication/rest/UserController.java#L124-L132)）补属主/superAdmin 校验；`getUserTokens` 与 `getUserToken` 响应 token 值脱敏（掩码，仅保留前 8 位），**原始值仅 generateToken 创建响应返回一次**（[DefaultUserAdaptor.java:312](../../../auth/authentication/src/main/java/com/tencent/supersonic/auth/authentication/adaptor/DefaultUserAdaptor.java#L312) 处收敛）。
 - 回归：读/删他人 tokenId → 403；列表无完整 token；新建响应含原始值一次。
