@@ -3,6 +3,7 @@ package com.tencent.supersonic.headless.server.rest;
 import com.github.pagehelper.PageInfo;
 import com.google.common.collect.Lists;
 import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
+import com.tencent.supersonic.auth.api.authorization.service.SemanticObjectPermissionChecker;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.SensitiveLevelEnum;
 import com.tencent.supersonic.headless.api.pojo.DrillDownDimension;
@@ -13,10 +14,13 @@ import com.tencent.supersonic.headless.api.pojo.request.MetricBaseReq;
 import com.tencent.supersonic.headless.api.pojo.request.MetricReq;
 import com.tencent.supersonic.headless.api.pojo.request.PageMetricReq;
 import com.tencent.supersonic.headless.api.pojo.response.MetricResp;
+import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
 import com.tencent.supersonic.headless.server.pojo.MetricFilter;
 import com.tencent.supersonic.headless.server.service.MetricService;
+import com.tencent.supersonic.headless.server.service.ModelService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -33,15 +38,22 @@ import java.util.Set;
 public class MetricController {
 
     private MetricService metricService;
+    private ModelService modelService;
+    private SemanticObjectPermissionChecker semanticObjectPermissionChecker;
 
-    public MetricController(MetricService metricService) {
+    public MetricController(MetricService metricService, ModelService modelService,
+            SemanticObjectPermissionChecker semanticObjectPermissionChecker) {
         this.metricService = metricService;
+        this.modelService = modelService;
+        this.semanticObjectPermissionChecker = semanticObjectPermissionChecker;
     }
 
     @PostMapping("/createMetric")
     public MetricResp createMetric(@RequestBody MetricReq metricReq, HttpServletRequest request,
             HttpServletResponse response) throws Exception {
         User user = UserHolder.findUser(request, response);
+        // backend-fix-plan B3-3 语义层对象授权：指标无自有 admin 字段，创建挂所属 model 管理面
+        requireModelAdminFace(user, metricReq.getModelId(), null, "Metric");
         return metricService.createMetric(metricReq, user);
     }
 
@@ -49,6 +61,7 @@ public class MetricController {
     public MetricResp updateMetric(@RequestBody MetricReq metricReq, HttpServletRequest request,
             HttpServletResponse response) throws Exception {
         User user = UserHolder.findUser(request, response);
+        requireMetricAdmin(user, metricService.getMetric(metricReq.getId()));
         return metricService.updateMetric(metricReq, user);
     }
 
@@ -56,6 +69,8 @@ public class MetricController {
     public Boolean batchUpdateStatus(@RequestBody MetaBatchReq metaBatchReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        // backend-fix-plan B3-3：批量写与单写同一越权面，逐指标校验
+        requireMetricBatchAdmin(user, metaBatchReq);
         metricService.batchUpdateStatus(metaBatchReq, user);
         return true;
     }
@@ -64,6 +79,7 @@ public class MetricController {
     public Boolean batchPublish(@RequestBody MetaBatchReq metaBatchReq, HttpServletRequest request,
             HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireMetricBatchAdmin(user, metaBatchReq);
         metricService.batchPublish(metaBatchReq.getIds(), user);
         return true;
     }
@@ -72,6 +88,7 @@ public class MetricController {
     public Boolean batchUnPublish(@RequestBody MetaBatchReq metaBatchReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireMetricBatchAdmin(user, metaBatchReq);
         metricService.batchUnPublish(metaBatchReq.getIds(), user);
         return true;
     }
@@ -80,6 +97,7 @@ public class MetricController {
     public Boolean batchUpdateClassifications(@RequestBody MetaBatchReq metaBatchReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireMetricBatchAdmin(user, metaBatchReq);
         metricService.batchUpdateClassifications(metaBatchReq, user);
         return true;
     }
@@ -88,6 +106,7 @@ public class MetricController {
     public Boolean batchUpdateSensitiveLevel(@RequestBody MetaBatchReq metaBatchReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireMetricBatchAdmin(user, metaBatchReq);
         metricService.batchUpdateSensitiveLevel(metaBatchReq, user);
         return true;
     }
@@ -142,6 +161,7 @@ public class MetricController {
     public Boolean deleteMetric(@PathVariable("id") Long id, HttpServletRequest request,
             HttpServletResponse response) throws Exception {
         User user = UserHolder.findUser(request, response);
+        requireMetricAdmin(user, metricService.getMetric(id));
         metricService.deleteMetric(id, user);
         return true;
     }
@@ -174,6 +194,7 @@ public class MetricController {
             @RequestBody MetricQueryDefaultConfig queryDefaultConfig, HttpServletRequest request,
             HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireMetricAdmin(user, metricService.getMetric(queryDefaultConfig.getMetricId()));
         metricService.saveMetricQueryDefaultConfig(queryDefaultConfig, user);
         return true;
     }
@@ -184,5 +205,51 @@ public class MetricController {
             HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
         return metricService.getMetricQueryDefaultConfig(metricId, user);
+    }
+
+    /** backend-fix-plan B3-3：指标无自有 admin 字段，挂所属 model 管理面，更新/删除保留指标
+     * 创建人自有权限；metric 不存在时保持原 not-found 行为。 */
+    void requireMetricAdmin(User user, MetricResp metric) {
+        if (metric == null) {
+            return;
+        }
+        requireModelAdminFace(user, metric.getModelId(), metric.getCreatedBy(), "Metric");
+    }
+
+    private void requireMetricBatchAdmin(User user, MetaBatchReq metaBatchReq) {
+        if (metaBatchReq.getIds() == null) {
+            return;
+        }
+        for (Long id : metaBatchReq.getIds()) {
+            requireMetricAdmin(user, metricService.getMetric(id));
+        }
+    }
+
+    /** model 管理面 = model.admins ∪ model.createdBy（产品既有语义创建人等价管理员，
+     * 见 ModelServiceImpl.checkAdminPermission），adminOrgs 由 checker 与用户组织求交；
+     * objectCreatedBy 为子对象自有创建人（create 场景传 null）。 */
+    void requireModelAdminFace(User user, Long modelId, String objectCreatedBy,
+            String objectDesc) {
+        ModelResp model = modelService.getModel(modelId);
+        List<String> admins = new ArrayList<>();
+        List<String> adminOrgs = new ArrayList<>();
+        String createdBy = objectCreatedBy;
+        if (model != null) {
+            if (model.getAdmins() != null) {
+                admins.addAll(model.getAdmins());
+            }
+            if (StringUtils.hasText(model.getCreatedBy())
+                    && !admins.contains(model.getCreatedBy())) {
+                admins.add(model.getCreatedBy());
+            }
+            if (model.getAdminOrgs() != null) {
+                adminOrgs.addAll(model.getAdminOrgs());
+            }
+            if (!StringUtils.hasText(createdBy)) {
+                createdBy = model.getCreatedBy();
+            }
+        }
+        semanticObjectPermissionChecker.requireAdmin(user, createdBy, admins, adminOrgs,
+                objectDesc);
     }
 }
