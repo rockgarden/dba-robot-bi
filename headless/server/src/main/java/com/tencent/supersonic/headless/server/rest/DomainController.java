@@ -1,6 +1,7 @@
 package com.tencent.supersonic.headless.server.rest;
 
 import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
+import com.tencent.supersonic.auth.api.authorization.service.SemanticObjectPermissionChecker;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.headless.api.pojo.request.DomainReq;
 import com.tencent.supersonic.headless.api.pojo.request.DomainUpdateReq;
@@ -25,9 +26,12 @@ import java.util.stream.Collectors;
 public class DomainController {
 
     private DomainService domainService;
+    private SemanticObjectPermissionChecker semanticObjectPermissionChecker;
 
-    public DomainController(DomainService domainService) {
+    public DomainController(DomainService domainService,
+            SemanticObjectPermissionChecker semanticObjectPermissionChecker) {
         this.domainService = domainService;
+        this.semanticObjectPermissionChecker = semanticObjectPermissionChecker;
     }
 
     @PostMapping("/createDomain")
@@ -41,13 +45,26 @@ public class DomainController {
     public DomainResp updateDomain(@RequestBody DomainUpdateReq domainUpdateReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
+        requireDomainObjectAdmin(user, domainService.getDomain(domainUpdateReq.getId()));
         return domainService.updateDomain(domainUpdateReq, user);
     }
 
     @DeleteMapping("/deleteDomain/{domainId}")
-    public Boolean deleteDomain(@PathVariable("domainId") Long domainId) {
+    public Boolean deleteDomain(@PathVariable("domainId") Long domainId, HttpServletRequest request,
+            HttpServletResponse response) {
+        User user = UserHolder.findUser(request, response);
+        requireDomainObjectAdmin(user, domainService.getDomain(domainId));
         domainService.deleteDomain(domainId);
         return true;
+    }
+
+    /** backend-fix-plan B3-3 语义层对象授权（最小矩阵）。domain 不存在时保持原 not-found 行为。 */
+    void requireDomainObjectAdmin(User user, DomainResp domain) {
+        if (domain == null) {
+            return;
+        }
+        semanticObjectPermissionChecker.requireAdmin(user, domain.getCreatedBy(),
+                domain.getAdmins(), domain.getAdminOrgs(), "Domain");
     }
 
     @GetMapping("/getDomainList")

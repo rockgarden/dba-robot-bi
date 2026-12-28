@@ -44,6 +44,11 @@ public class TermServiceImpl extends ServiceImpl<TermMapper, TermDO> implements 
     }
 
     @Override
+    public TermDO getTerm(Long id) {
+        return getById(id);
+    }
+
+    @Override
     public void deleteBatch(MetaBatchReq metaBatchReq) {
         if (CollectionUtils.isEmpty(metaBatchReq.getIds())) {
             throw new RuntimeException("术语ID不可为空");
