@@ -52,6 +52,7 @@ class DatabaseServiceImplSecretsTest {
         databaseDO.setId(id);
         databaseDO.setName("demo");
         databaseDO.setType("H2");
+        databaseDO.setCreatedBy("alice");
         databaseDO.setConfig(JSONObject.toJSONString(connectInfo));
         return databaseDO;
     }
@@ -66,6 +67,7 @@ class DatabaseServiceImplSecretsTest {
         req.setName("demo-renamed");
         req.setType("H2");
         req.setUrl("jdbc:h2:mem:demo");
+        req.setUsername("sa");
         req.setPassword(DatabaseResp.PASSWORD_MASK);
 
         service.createOrUpdateDatabase(req, alice);
@@ -86,6 +88,7 @@ class DatabaseServiceImplSecretsTest {
         req.setName("demo");
         req.setType("H2");
         req.setUrl("jdbc:h2:mem:demo");
+        req.setUsername("sa");
         req.setPassword("");
 
         service.createOrUpdateDatabase(req, alice);

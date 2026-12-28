@@ -36,15 +36,22 @@ public interface DatabaseService {
 
     void deleteDatabase(Long databaseId, User user);
 
-    List<String> getCatalogs(Long id) throws SQLException;
+    List<String> getCatalogs(Long id, User user) throws SQLException;
 
-    List<String> getDbNames(Long id, String catalog) throws SQLException;
+    List<String> getDbNames(Long id, String catalog, User user) throws SQLException;
 
-    List<String> getTables(Long id, String catalog, String db) throws SQLException;
+    List<String> getTables(Long id, String catalog, String db, User user) throws SQLException;
 
     Map<String, List<DBColumn>> getDbColumns(ModelBuildReq modelBuildReq) throws SQLException;
 
+    /** 内部服务间调用保留(无对象权限校验);REST 入口一律走带 user 变体(B1-2)。 */
     List<DBColumn> getColumns(Long id, String catalog, String db, String table) throws SQLException;
 
+    /** 内部服务间调用保留(无对象权限校验);REST 入口一律走带 user 变体(B1-2)。 */
     List<DBColumn> getColumns(Long id, String sql) throws SQLException;
+
+    List<DBColumn> getColumns(Long id, String catalog, String db, String table, User user)
+            throws SQLException;
+
+    List<DBColumn> getColumns(Long id, String sql, User user) throws SQLException;
 }

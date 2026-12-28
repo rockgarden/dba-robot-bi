@@ -56,7 +56,11 @@ public interface ModelService {
 
     List<String> getModelAdmin(Long id);
 
+    /** 内部服务间调用保留(SchemaServiceImpl 查询管道需真实密文);REST 入口走带 user 变体。 */
     DatabaseResp getDatabaseByModelId(Long modelId);
+
+    /** backend-fix-plan B1-5(审计 #5):REST 出口按对象权限校验,返回值由 Controller 脱敏。 */
+    DatabaseResp getDatabaseByModelId(Long modelId, User user);
 
     void batchUpdateStatus(MetaBatchReq metaBatchReq, User user);
 

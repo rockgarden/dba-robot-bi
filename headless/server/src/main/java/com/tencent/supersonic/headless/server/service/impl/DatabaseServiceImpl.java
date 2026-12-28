@@ -4,11 +4,13 @@ import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.google.common.collect.Lists;
+import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
 import com.tencent.supersonic.common.pojo.QueryColumn;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.EngineType;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.headless.api.pojo.DBColumn;
 import com.tencent.supersonic.headless.api.pojo.enums.DataType;
 import com.tencent.supersonic.headless.api.pojo.request.DatabaseReq;
@@ -55,10 +57,17 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
 
     @Override
     public boolean testConnect(DatabaseReq databaseReq, User user) {
-        // 编辑场景留空/占位密码 → 沿用库内既有密文测试(切片 p2-fix-secrets-masking §1)
-        if (databaseReq.getId() != null && isSecretPlaceholder(databaseReq.getPassword())) {
+        UserHolder.requireRealUser(user);
+        normalizeEngineType(databaseReq);
+        if (databaseReq.getId() != null) {
             DatabaseDO databaseDO = getDatabaseDO(databaseReq.getId());
-            if (databaseDO != null) {
+            if (databaseDO == null) {
+                throw new InvalidArgumentException("待测试的数据库连接不存在");
+            }
+            requireDatabaseAdmin(user, databaseDO);
+            // 编辑场景留空/占位密码 → 沿用库内既有密文测试(切片 p2-fix-secrets-masking §1)
+            if (isSecretPlaceholder(databaseReq.getPassword())) {
+                requireSameConnectionTarget(databaseReq, databaseDO);
                 databaseReq.setPassword(storedPassword(databaseDO));
             }
         }
@@ -68,16 +77,16 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
 
     @Override
     public DatabaseResp createOrUpdateDatabase(DatabaseReq databaseReq, User user) {
-        if (StringUtils.isNotBlank(databaseReq.getDatabaseType())
-                && EngineType.OTHER.getName().equalsIgnoreCase(databaseReq.getType())) {
-            databaseReq.setType(databaseReq.getDatabaseType());
-        }
+        UserHolder.requireRealUser(user);
+        normalizeEngineType(databaseReq);
 
         DatabaseDO databaseDO = getDatabaseDO(databaseReq.getId());
         if (databaseDO != null) {
+            requireDatabaseAdmin(user, databaseDO);
             // 密钥沿用(切片 p2-fix-secrets-masking §1):编辑时 password 缺失/占位符 →
             // 保留库内既有密文,支撑对外脱敏后前端「留空即沿用」的盲输入语义
             if (isSecretPlaceholder(databaseReq.getPassword())) {
+                requireSameConnectionTarget(databaseReq, databaseDO);
                 databaseReq.setPassword(storedPassword(databaseDO));
             }
             databaseReq.updatedBy(user.getName());
@@ -85,13 +94,52 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
             updateById(databaseDO);
             return DatabaseConverter.convertWithPassword(databaseDO);
         }
-        if (StringUtils.isBlank(databaseReq.getPassword())) {
+        if (isSecretPlaceholder(databaseReq.getPassword())) {
             throw new InvalidArgumentException("新建数据库连接必须填写密码");
         }
         databaseReq.createdBy(user.getName());
         databaseDO = DatabaseConverter.convertDO(databaseReq);
         save(databaseDO);
         return DatabaseConverter.convertWithPassword(databaseDO);
+    }
+
+    private static void normalizeEngineType(DatabaseReq databaseReq) {
+        if (StringUtils.isNotBlank(databaseReq.getDatabaseType())
+                && EngineType.OTHER.getName().equalsIgnoreCase(databaseReq.getType())) {
+            databaseReq.setType(databaseReq.getDatabaseType());
+        }
+    }
+
+    /** backend-fix-plan B1-2(审计 #2):带 id 的连接写/测试入口要求对象管理员权限
+     * (创建人/admins/超管),防止任意登录者改他人库配置或借沿用机制外带密码。 */
+    private void requireDatabaseAdmin(User user, DatabaseDO databaseDO) {
+        if (!checkAdminPermission(user, DatabaseConverter.convert(databaseDO))) {
+            throw new InvalidPermissionException("没有权限修改该数据库连接");
+        }
+    }
+
+    /** backend-fix-plan B1-2 一致性守卫:占位/空密码沿用库内密文时,type/url/username
+     * 必须与旧记录一致;否则「旧密码+新地址」会把库内真实密码外带给攻击者指定的 JDBC
+     * 地址。修改连接信息必须重新输入密码。 */
+    private static void requireSameConnectionTarget(DatabaseReq databaseReq,
+            DatabaseDO databaseDO) {
+        ConnectInfo stored = JSONObject.parseObject(databaseDO.getConfig(), ConnectInfo.class);
+        List<String> changed = new ArrayList<>();
+        if (stored == null || !StringUtils.equals(databaseReq.getUrl(), stored.getUrl())) {
+            changed.add("连接地址");
+        }
+        if (stored == null || !StringUtils.equals(databaseReq.getUsername(),
+                stored.getUserName())) {
+            changed.add("用户名");
+        }
+        if (stored == null || !StringUtils.equalsIgnoreCase(databaseReq.getType(),
+                databaseDO.getType())) {
+            changed.add("数据库类型");
+        }
+        if (!changed.isEmpty()) {
+            throw new InvalidArgumentException(
+                    "修改连接信息(" + String.join("/", changed) + ")需重新输入密码");
+        }
     }
 
     private static boolean isSecretPlaceholder(String password) {
@@ -271,22 +319,23 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
     }
 
     @Override
-    public List<String> getCatalogs(Long id) throws SQLException {
-        DatabaseResp databaseResp = getDatabase(id);
+    public List<String> getCatalogs(Long id, User user) throws SQLException {
+        DatabaseResp databaseResp = getDatabase(id, user);
         DbAdaptor dbAdaptor = DbAdaptorFactory.getEngineAdaptor(databaseResp.getType());
         return dbAdaptor.getCatalogs(DatabaseConverter.getConnectInfo(databaseResp));
     }
 
     @Override
-    public List<String> getDbNames(Long id, String catalog) throws SQLException {
-        DatabaseResp databaseResp = getDatabase(id);
+    public List<String> getDbNames(Long id, String catalog, User user) throws SQLException {
+        DatabaseResp databaseResp = getDatabase(id, user);
         DbAdaptor dbAdaptor = DbAdaptorFactory.getEngineAdaptor(databaseResp.getType());
         return dbAdaptor.getDBs(DatabaseConverter.getConnectInfo(databaseResp), catalog);
     }
 
     @Override
-    public List<String> getTables(Long id, String catalog, String db) throws SQLException {
-        DatabaseResp databaseResp = getDatabase(id);
+    public List<String> getTables(Long id, String catalog, String db, User user)
+            throws SQLException {
+        DatabaseResp databaseResp = getDatabase(id, user);
         DbAdaptor dbAdaptor = DbAdaptorFactory.getEngineAdaptor(databaseResp.getType());
         return dbAdaptor.getTables(DatabaseConverter.getConnectInfo(databaseResp), catalog, db);
     }
@@ -312,10 +361,19 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
         return dbColumnMap;
     }
 
+    /** 内部服务间调用保留(无对象权限校验,信任链内);REST 入口一律走带 user 变体。 */
     @Override
     public List<DBColumn> getColumns(Long id, String catalog, String db, String table)
             throws SQLException {
         DatabaseResp databaseResp = getDatabase(id);
+        catalog = StringUtils.isEmpty(catalog) ? db : catalog;
+        return getColumns(databaseResp, catalog, db, table);
+    }
+
+    @Override
+    public List<DBColumn> getColumns(Long id, String catalog, String db, String table, User user)
+            throws SQLException {
+        DatabaseResp databaseResp = getDatabase(id, user);
         catalog = StringUtils.isEmpty(catalog) ? db : catalog;
         return getColumns(databaseResp, catalog, db, table);
     }
@@ -327,6 +385,7 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
                 table);
     }
 
+    /** 内部服务间调用保留(无对象权限校验,信任链内);REST 入口一律走带 user 变体。 */
     @Override
     public List<DBColumn> getColumns(Long id, String sql) throws SQLException {
         if (sql.endsWith(";")) {
@@ -334,6 +393,25 @@ public class DatabaseServiceImpl extends ServiceImpl<DatabaseDOMapper, DatabaseD
         }
         String wrapSql = String.format("select * from (%s) a limit 1", sql);
         DatabaseResp databaseResp = getDatabase(id);
+        SemanticQueryResp semanticQueryResp = executeSql(wrapSql, databaseResp);
+        List<DBColumn> dbColumns = Lists.newArrayList();
+        for (QueryColumn queryColumn : semanticQueryResp.getColumns()) {
+            DBColumn dbColumn = new DBColumn();
+            dbColumn.setColumnName(queryColumn.getBizName());
+            dbColumn.setDataType(queryColumn.getType());
+            dbColumn.setComment(queryColumn.getComment());
+            dbColumns.add(dbColumn);
+        }
+        return dbColumns;
+    }
+
+    @Override
+    public List<DBColumn> getColumns(Long id, String sql, User user) throws SQLException {
+        if (sql.endsWith(";")) {
+            sql = sql.substring(0, sql.length() - 1);
+        }
+        String wrapSql = String.format("select * from (%s) a limit 1", sql);
+        DatabaseResp databaseResp = getDatabase(id, user);
         SemanticQueryResp semanticQueryResp = executeSql(wrapSql, databaseResp);
         List<DBColumn> dbColumns = Lists.newArrayList();
         for (QueryColumn queryColumn : semanticQueryResp.getColumns()) {

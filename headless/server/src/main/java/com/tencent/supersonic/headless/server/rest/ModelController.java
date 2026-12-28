@@ -17,6 +17,7 @@ import com.tencent.supersonic.headless.api.pojo.response.ModelSmartFillResp;
 import com.tencent.supersonic.headless.api.pojo.response.UnAvailableItemResp;
 import com.tencent.supersonic.headless.server.pojo.ModelFilter;
 import com.tencent.supersonic.headless.server.service.ModelService;
+import com.tencent.supersonic.headless.server.utils.DatabaseConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -117,8 +118,12 @@ public class ModelController {
     }
 
     @GetMapping("/getModelDatabase/{modelId}")
-    public DatabaseResp getModelDatabase(@PathVariable("modelId") Long modelId) {
-        return modelService.getDatabaseByModelId(modelId);
+    public DatabaseResp getModelDatabase(@PathVariable("modelId") Long modelId,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = UserHolder.findUser(request, response);
+        // backend-fix-plan B1-5(审计 #5):第四出口补对象权限(getDatabaseByModelId 内
+        // getDatabase(id,user))+password 脱敏,与 P2 三出口同款
+        return DatabaseConverter.maskPassword(modelService.getDatabaseByModelId(modelId, user));
     }
 
     @PostMapping("/batchUpdateStatus")

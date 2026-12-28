@@ -1618,6 +1618,18 @@ public class ModelServiceImpl implements ModelService {
         return null;
     }
 
+    /** backend-fix-plan B1-5(审计 #5):REST 出口改走 getDatabase(id,user) 自带对象权限;
+     * 脱敏在 Controller 边界做,内部管道(SchemaServiceImpl)仍走单参重载拿真实密文。 */
+    @Override
+    public DatabaseResp getDatabaseByModelId(Long modelId, User user) {
+        ModelResp modelResp = getModel(modelId);
+        if (modelResp != null) {
+            Long databaseId = modelResp.getDatabaseId();
+            return databaseService.getDatabase(databaseId, user);
+        }
+        return null;
+    }
+
     @Override
     public void batchUpdateStatus(MetaBatchReq metaBatchReq, User user) {
         if (CollectionUtils.isEmpty(metaBatchReq.getIds())) {
