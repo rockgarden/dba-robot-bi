@@ -125,11 +125,20 @@
 3. **请求体上限**：`/api/telemetry/events` 增加轻量 Filter，`Content-Length > 128KB` → 413（先于 Jackson 反序列化）。
 4. **type 白名单** `{error,vitals,action}`（与客户端实际发送集合一致，实现时 grep chat-ui 上报类型核对）：白名单外整条丢、记 `dropped:type`、不计 accepted。
 5. **logback**：telemetryAppender 改 `SizeAndTimeBasedRollingPolicy`，`maxFileSize=100MB`、`totalSizeCap=2GB`（保留 maxHistory 30）。
-6. **routing 行统一信封**：`ConsoleRouteService.emitRoutingDecision` 改产 `{serverTs,ipHash,event:{type:"routing",...}}`（`ipHashOf` 提为公共 util 复用）；runbook jq（`ops-runbook.md:38`）查询自动成立，`RoutingTelemetryTest` 补信封形状断言 + jq 语句回归。
+6. **routing 行统一信封** ~~：`ConsoleRouteService.emitRoutingDecision` 改产 `{serverTs,ipHash,event:{type:"routing",...}}`~~（**已随 P7 核销**：emitRoutingDecision/ConsoleRouteService/RoutingTelemetryTest 均已删除，全仓 grep 0 残留，2026-12-28 实证；runbook routing jq 亦随 P7 退役注记）。
 
-回归：7 请求×20 条只收 120；并发不超限；固定 remoteAddr 换 XFF 仍 120；413 路径；匿名 `type:"routing"` 不入库；routing 行与客户端事件同信封。
+回归：7 请求×20 条只收 120；并发不超限；固定 remoteAddr 换 XFF 仍 120；413 路径；~~匿名 `type:"routing"` 不入库~~（核销）；~~routing 行与客户端事件同信封~~（核销）。
 
----
+### B2 实施注记（2026-12-28 回填）
+
+范围=条目 1–5；条目 6 与回归两项按上注核销。实施差异：
+
+1. **配额语义收紧（有意）**：type 白名单外事件**先占配额再丢弃**——否则丢弃行本身可被无限刷穿（dropped 日志洪水搬家）；「120 条/分钟/IP」实为「120 次上报/分钟/IP」，白名单外不计 accepted 不入库。dropped:type 按请求聚合一行（`count=N`）；dropped:rate-limit 每请求至多一行。
+2. **可测性注入**：`s2.telemetry.max-tracked-ips`（默认 10000）与包可见 `clockMillis` 时钟可注入——单测驱动溢出清扫与窗口翻转路径、消除分钟边界 flake；`s2.telemetry.trust-xff:false` 显式落 s2-config.yaml。
+3. **413 层语义**：`TelemetryPayloadLimitFilter`+`TelemetryFilterConfig`（FilterRegistrationBean 限 `/api/telemetry/events`，HIGHEST_PRECEDENCE）；Filter 层不经 RestExceptionHandler，直写 HTTP 413 + envelope 风格 JSON（code/msg/data）——真机断言按 HTTP status（与权限类错误按 envelope code 断言不同源）；`SC_PAYLOAD_TOO_LARGE` 需 Servlet 6.0、本仓版本无此常量，用字面量 413。MockHttpServletRequest 无 Content-Length setter（spring-test 6.1），测试用 `setContent(byte[])` 推导。
+4. **门禁**：五模块 -am 全绿（common 190 / headless-server 114 / chat-server 305 / launchers-common 17 / standalone 74，剔除项见 5）。**附带修复（门禁拦下）**：`ErrorMsgRewriteProcessorTest` 断言过期——12-02 测试断言英文句 "NEVER invent dataset"，12-08 `6fab6dcbc` 将 default 改写模板中文化（反幻觉红线保留为规则 2「严禁编造…」、en-us 档案保留英文原文），chat-server 全量自那以后未跑、红而未察；修复=断言对齐现行语义（注册 prompt==PromptRegistry 生效模板 + default 含「严禁编造」+ en-us 含英文原句），单类 3/3 绿。
+5. **既有失败登记（挂账，非本批引入）**：standalone 层 4 个集成测试在 HEAD 上既有红——`TranslatorTest`（UNION ALL bad grammar）、`DetailTest`（DETAIL_DIMENSION→METRIC_GROUPBY）、`CandidateWorkflowIntegrationTest`、`MultiFactQueryIntegrationTest`（12-07 建测，疑被 12-25 `3685d3a78` 多需求拆解演进打破，无人跑过）。**stash 对照实证与本批零关联**（干净 HEAD 同 17 tests 3F+1E）。本批门禁口径=剔除这 4 类全绿；修复属语义/解析域，单独立项定责。
+6. **真机验收（2026-12-28，standalone H2 重打包起服）**：六点全过——① type 混批 data=2、全垃圾 data=0；② 140KB→HTTP 413+envelope 体、128KB 边界放行；③ 120/分钟/IP 真实成立且**真实复现部分收取**（前序探针耗 5 条后 req6 收 15 凑满 120、第 7 请求 0）；④ 6 个不同 XFF 同桶（默认不信任）；⑤ ::1 独立桶；⑥ jsonl 信封行 137 条=恰为 accepted 总数、dropped 聚合行全对上；前端管道实证 action 8/error 136/vitals 64 全部正确入库。it-real.mjs 25/25 PASS。本批无前端源码改动，console 六门禁不触发。---
 
 ## B3 授权债（正式对外前必清）
 

@@ -113,10 +113,13 @@
     </logger>
 
     <!-- 遥测通道（telemetry-plan.md §1）：JSON 行一事件一行，运维按天归档，grep/jq 出周报 -->
+    <!-- backend-fix-plan B2-5（审计 #6）：SizeAndTimeBased 滚动加单文件与总量上限，防单日刷爆磁盘 -->
     <appender name="telemetryAppender" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <File>${LOG_PATH}/telemetry.jsonl</File>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_PATH}/telemetry.%d{yyyy-MM-dd}.jsonl.gz</fileNamePattern>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/telemetry.%d{yyyy-MM-dd}.%i.jsonl.gz</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <totalSizeCap>2GB</totalSizeCap>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
         <encoder>

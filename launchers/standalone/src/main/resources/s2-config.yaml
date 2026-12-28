@@ -56,6 +56,11 @@ s2:
         header:
           key: Authorization
 
+  telemetry:
+    # backend-fix-plan B2（审计 #6）：XFF 默认不信任——standalone 直连部署无反向代理，
+    # 客户端伪造 X-Forwarded-For 可逐请求换桶绕过每 IP 配额；有可信代理时置 true 取首跳。
+    trust-xff: false
+
   mapper:
     name:
       threshold: 0.30

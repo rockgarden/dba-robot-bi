@@ -6,11 +6,13 @@ import com.tencent.supersonic.chat.api.pojo.response.ChatParseResp;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.pojo.ParseContext;
 import com.tencent.supersonic.common.pojo.ChatApp;
+import com.tencent.supersonic.common.prompt.PromptRegistry;
 import com.tencent.supersonic.common.util.ChatAppManager;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,7 +51,15 @@ class ErrorMsgRewriteProcessorTest {
                 "SQL parse failed", false)));
         String prompt = ChatAppManager.getApp(ErrorMsgRewriteProcessor.APP_KEY)
                 .map(ChatApp::getPrompt).orElse("");
-        assertTrue(prompt.contains("NEVER invent dataset"));
+        // 注册的即注册表当前生效模板（default 档案，6fab6dcbc 起为中文）——防内联写死/空模板回归。
+        // 反幻觉红线按档案语言断言：default 中文=规则 2「严禁编造…」、en-us 保留英文原文
+        // "NEVER invent dataset"（原断言只认英文句，default 中文化后本测试长期红而不察）。
+        assertEquals(PromptRegistry.getInstance()
+                .getTemplate(ErrorMsgRewriteProcessor.APP_KEY), prompt);
+        assertTrue(prompt.contains("严禁编造"));
+        assertTrue(PromptRegistry.getInstance()
+                .getTemplate(ErrorMsgRewriteProcessor.APP_KEY, "en-us")
+                .contains("NEVER invent dataset"));
     }
 
     @Test

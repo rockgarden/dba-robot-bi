@@ -22,10 +22,10 @@ ConsoleRouteFilter/Service/Properties 删除而**全部失效**：单入口下
 
 ## 3. 遥测通道（telemetry-plan.md P1 已实现）
 
-- **端点**：`POST /api/telemetry/events`，匿名可写（清单在 `s2-config.yaml` 的 `s2.authentication.exclude.path`——注意该文件经 `spring.config.import` 引入，优先级高于 `application.yaml`，调整匿名路径只改这里）；响应为 ResultData 信封，`data` = 接受条数。
-- **日志**：`logs/telemetry.jsonl`，一事件一行；日滚 `telemetry.YYYY-MM-DD.jsonl.gz`，保留 30 天。客户端事件（error/vitals/action）同文件；服务端 routing 打点已随分流器物在 P7 退役。
+- **端点**：`POST /api/telemetry/events`，匿名可写（清单在 `s2-config.yaml` 的 `s2.authentication.exclude.path`——注意该文件经 `spring.config.import` 引入，优先级高于 `application.yaml`，调整匿名路径只改这里）；请求体 ≤128KB（`TelemetryPayloadLimitFilter` 直回 HTTP 413，先于 Jackson 反序列化）；响应为 ResultData 信封，`data` = 接受条数。
+- **日志**：`logs/telemetry.jsonl`，一事件一行；SizeAndTimeBased 滚动 `telemetry.YYYY-MM-DD.%i.jsonl.gz`（单文件 100MB、总量 `totalSizeCap=2GB`、保留 30 天，backend-fix-plan B2-5）。客户端事件（error/vitals/action）同文件；服务端 routing 打点已随分流器物在 P7 退役。
 - **信封**：`{"serverTs":…,"ipHash":"8位hex","event":{…客户端原始事件…}}`；ipHash 为 IP 的 SHA-256 截断哈希（盐 `|telemetry`），不存原始 IP。
-- **防御参数**（TelemetryController 内置，改代码生效）：批量 ≤20 条/请求、单条 ≤4096 字符（超限丢并记 `dropped:oversize`）、每 IP 每分钟 120 条（超限记 `dropped:rate-limit`）。
+- **防御参数**（backend-fix-plan B2 加固，TelemetryController 内置，改代码生效）：批量 ≤20 条/请求、单条 ≤4096 字符（超限丢并记 `dropped:oversize`）、type 白名单 `{error,vitals,action}`（白名单外**占配额**但不入库不计数，按请求聚合记 `dropped:type`）、每 IP 每分钟 120 条**按事件原子收取**（批内配额不足只收剩余量并返回实际 accepted；超限记 `dropped:rate-limit`）。XFF 默认不信任（`s2.telemetry.trust-xff:false`，伪造 X-Forwarded-For 不换桶；接入可信反向代理后才置 true 取首跳）；限流表满（1 万 IP）仅清扫过期窗口条目、不清空存活配额，清后仍满则拒绝新 IP 计数。
 - **脱敏边界**：客户端黑名单（token/password/secret/Bearer/prompt）命中即整条丢弃，只留 `[telemetry:redacted]` 计数；服务端不做内容解释。**运维侧不得把 telemetry.jsonl 转发到引入第三方系统时改变该边界。**
 
 ### 周报示例（jq）
@@ -53,4 +53,4 @@ jq -r 'select(.event.type=="vitals" and .event.metric=="lcp") | .event.value' lo
 
 - 关闭契约输出（交付版若不对外提供 API 文档）：`springdoc.api-docs.enabled=false`（同时隐藏 swagger-ui）；自有环境保持开启以维持契约管线（P1-2）。
 - 遥测若需整体静默：移除 s2-config.yaml exclude 中的 `/api/telemetry` 即拒绝匿名上报（客户端 fetch 静默失败，不影响业务），或日志侧直接不给 telemetryAppender 输出路径写权限。
-- 日志盘容量：telemetry.jsonl 量级 = 页面错误 + 每次加载 1 条 vitals×N，自有环境每日 MB 级；30 天滚动 + gz 已足够，无需额外归档。
+- 日志盘容量：telemetry.jsonl 量级 = 页面错误 + 每次加载 1 条 vitals×N，自有环境每日 MB 级；SizeAndTimeBased 滚动（单文件 100MB / 总量 2GB / 保留 30 天，B2-5）已兜底极端洪水场景，无需额外归档。
