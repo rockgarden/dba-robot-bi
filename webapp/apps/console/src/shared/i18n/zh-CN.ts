@@ -68,6 +68,7 @@ export const zhCN = {
   'database.editor.field.url': 'JDBC URL',
   'database.editor.field.description': '描述',
   'database.editor.password.placeholder': '留空保持原密码',
+  'database.editor.password.reenter': '连接信息已变更，请重新输入密码',
   'database.editor.params.title': '类型参数',
   'database.editor.test': '测试连接',
   'database.editor.testing': '测试中…',

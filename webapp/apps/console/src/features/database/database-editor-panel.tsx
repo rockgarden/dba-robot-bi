@@ -4,7 +4,7 @@
 // 密码红线(任务包 §2;p2-fix-secrets-masking 更新语义):不回显、不持有旧密文;
 // 编辑态留空 → 回传 "******" 占位(后端沿用库内密文)、新建态必填;不实现解密;
 // 新密码经 password.ts 的后端兼容 ECB 加密。
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { App } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
@@ -67,6 +67,10 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sqlOpen, setSqlOpen] = useState(false);
+  // 编辑基线(backend-fix-plan B1-2 一致性守卫的前端镜像):留空沿用密码时改
+  // type/url/username 会被后端拒,提前在前端拦截并聚焦密码框
+  const baselineRef = useRef<{ type: string; username: string; url: string } | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const isEdit = target.mode === 'edit';
   const detailQuery = useQuery({
@@ -95,6 +99,11 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       description: detail.description ?? '',
     });
     setPasswordInput('');
+    baselineRef.current = {
+      type: detail.type ?? '',
+      username: detail.username ?? '',
+      url: detail.url ?? '',
+    };
   }, [detailQuery.data]);
 
   // 加载失败埋点(详情)
@@ -134,6 +143,19 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       errors.password = t('database.editor.required', {
         name: t('database.editor.field.password'),
       });
+    }
+    // B1-2 一致性守卫镜像:编辑态留空沿用 + type/url/username 相对基线变更
+    // → 后端会拒(「旧密码+新地址」外带通道),前端提前拦截并聚焦密码框;
+    // 输入新密码则走显式改密路径,允许变更连接信息
+    if (isEdit && !passwordInput.trim()) {
+      const baseline = baselineRef.current;
+      if (baseline
+          && (fields.url !== baseline.url
+            || fields.username !== baseline.username
+            || fields.type !== baseline.type)) {
+        errors.password = t('database.editor.password.reenter');
+        passwordInputRef.current?.focus();
+      }
     }
     for (const param of dynamicParams) {
       const name = param.name ?? '';
@@ -299,6 +321,7 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
                 placeholder={isEdit ? t('database.editor.password.placeholder') : ''}
                 aria-label={t('database.editor.field.password')}
                 autoComplete="new-password"
+                ref={passwordInputRef}
                 onChange={(event) => setPasswordInput(event.target.value)}
               />
               {fieldErrors.password && (

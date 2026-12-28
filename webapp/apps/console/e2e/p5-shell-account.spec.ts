@@ -223,7 +223,10 @@ test.describe('P5-2 应用壳与账户模态组', () => {
     await expect(page.getByTestId('shell-usermgmt-row-1')).toContainText('占位管理员');
 
     await page.getByTestId('shell-usermgmt-search').fill('占位用户乙');
-    await expect.poll(() => capture.getUserListNames.at(-1)).toBe('占位用户乙');
+    // fill 的 focus 先于 input:React Query refetchOnWindowFocus 会把当时活跃的
+    // key='' 查询调度重取,其无参请求可能落在 name 请求之后(尾部被冲成 '')
+    // ——故断言「发过带 name 的请求」而非「尾部=最新」(2026-12-28 时序 flake 修复)
+    await expect.poll(() => capture.getUserListNames).toContain('占位用户乙');
     await expect(page.getByTestId('shell-usermgmt-row-2')).toBeVisible();
     await expect(page.getByTestId('shell-usermgmt-row-1')).toHaveCount(0);
 

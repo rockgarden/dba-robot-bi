@@ -149,3 +149,33 @@ test('用例 4:删除确认发出 DELETE 且列表刷新;取消不发请求', as
   expect(deleteCalls).toHaveLength(1);
   expect(deleteCalls[0]).toContain('/api/semantic/database/1');
 });
+
+// B1-2 一致性守卫前端镜像:留空沿用密码时改 URL 被拦截(不发请求),重输密码放行
+test('用例 5(e2e):留空沿用+改 URL → 拦截提示重输密码;输入新密码放行', async ({ page }) => {
+  await installDatabaseRoutes(page);
+  await installEditorRoutes(page);
+  const savedBodies: Array<Record<string, unknown>> = [];
+  // LIFO:后注册者先匹配,覆盖 installEditorRoutes 的兜底 fulfill
+  await page.route('**/api/semantic/database/createOrUpdateDatabase', (route) => {
+    savedBodies.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({ json: envelope({ id: 1, name: 'demo-mysql' }) });
+  });
+  await page.goto('/database');
+  await page.getByText('demo-mysql').click();
+  const editor = page.getByTestId('database-editor');
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+
+  // 改 URL + 密码留空(沿用路径)→ 前端拦截,不发 createOrUpdateDatabase
+  await editor.getByLabel('JDBC URL').fill('jdbc:mysql://attacker-host:3306/demo');
+  await page.getByRole('button', { name: /^保存$/ }).click();
+  await expect(editor.getByText('连接信息已变更，请重新输入密码')).toBeVisible();
+  await expect(editor.getByLabel('密码')).toBeFocused();
+  expect(savedBodies).toHaveLength(0);
+
+  // 输入新密码 → 显式改密路径,保存放行且 payload 非占位符
+  await editor.getByLabel('密码').fill('new-password-1');
+  await page.getByRole('button', { name: /^保存$/ }).click();
+  await expect(page.getByText('保存成功')).toBeVisible();
+  expect(savedBodies).toHaveLength(1);
+  expect(savedBodies[0]?.password).not.toBe('******');
+});
