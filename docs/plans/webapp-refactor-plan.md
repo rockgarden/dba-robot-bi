@@ -444,9 +444,9 @@ CI 最少包含：lint（含边界与样式规则）、类型检查、契约漂�
 2. chat-ui axios 1.7.9 → 1.21.1 安全升级包体 +7.2KB gzip，size 预算 40→48KB；升级同时暴露 e2e 两例对 dev StrictMode 双跑 init 时序的同步断言竞速（历史拉取顺序），测试改 `expect.poll` 意图不变——该决策按授权续行处理，见 12.3。
 3. 门禁数量变化：vitest 434 → 433（删 home.test.tsx spike 自检 1 例）；launchers/common 33 → 6（27 例均为已删器物的行为测试）；e2e 维持 150（基线较 P6-4 注记 +1 来自 B1-2 追加，非本批增减）。
 
-### 12.3 待追认决策
+### 12.3 追认决策
 
-- axios 1.21.1（连带 pnpm-workspace form-data 钉版 4.0.6）：以升级 + 测试时序加固替代豁免登记。若追认不通过，回退路径 = 恢复 1.7.9 并在 `audit-exemptions.json` 重新登记豁免。
+- axios 1.21.1（连带 pnpm-workspace form-data 钉版 4.0.6）：以升级 + 测试时序加固替代豁免登记。**已追认（2026-12-28 用户确认）**：保留现状，audit 维持 4 moderate/豁免 0；回退路径留档备查 = 恢复 1.7.9 并在 `audit-exemptions.json` 重新登记豁免。
 
 ### 12.4 经验
 

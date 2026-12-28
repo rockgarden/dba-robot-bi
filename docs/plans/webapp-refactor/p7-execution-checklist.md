@@ -106,7 +106,7 @@
 2. `supersonic-build.sh` packageRelease：补 zip 退出码校验（`|| exit 1`）——原样 zip 失败仍 rm 中间物=静默丢产物（打包重放时 shim off-by-one 实测暴露）。
 3. `supersonic-daemon.bat`：删 `webDir=%releaseDir%\webapp` 死引用（P7 已删 webapp/ 的残留，此前被 classpath 首位 releaseDir 掩盖）。
 
-测试环境注记：Git Bash 无 zip，以 powershell Compress-Archive shim 代理（zip 内反斜杠分隔符为 shim 特性，Linux 真 zip 为 `/`）；`MSYS_NO_PATHCONV=1` 会连 `//c` 一并禁转换（cmd 进交互模式），robocopy 参数需单斜杠；daemon.bat stop=taskkill 所有 java 进程（单服务环境安全）；h2 实测经显式 profile 实参绕开 `supersonic-env.sh/.bat` 内生产 PG 凭据。**挂账：supersonic-env.sh/.bat 生产 PG 凭据（10.8.55.99）入库，待用户决策移出方案。**
+测试环境注记：Git Bash 无 zip，以 powershell Compress-Archive shim 代理（zip 内反斜杠分隔符为 shim 特性，Linux 真 zip 为 `/`）；`MSYS_NO_PATHCONV=1` 会连 `//c` 一并禁转换（cmd 进交互模式），robocopy 参数需单斜杠；daemon.bat stop=taskkill 所有 java 进程（单服务环境安全）；h2 实测经显式 profile 实参绕开 `supersonic-env.sh/.bat` 内生产 PG 凭据。**PG 凭据处置（2026-12-28 定案实施）**：两 env 脚本已模板化（不再入库任何真实凭据），部署侧经环境变量或同目录 git-ignored 的 `supersonic-env.local.*` 注入，`S2_DB_TYPE` 未注入时显式缺省 h2（防空串 profile 覆盖 application.yaml）；git 历史仍可见旧凭据，建议运维侧轮换密码兜底。
 
 ## C. 明确不做（P7 范围外）
 
