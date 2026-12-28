@@ -90,13 +90,15 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
   const [currentConversation, setCurrentConversation] = useState<ConversationDetailType | undefined>(
     MOBILE ? { chatId: 0, chatName: '问答', createTime: '', creator: '', lastQuestion: '', lastTime: '' } : undefined,
   );
-  const [historyVisible, setHistoryVisible] = useState(!MOBILE);
+  // Copilot 窄壳（560px）内默认单列：历史侧栏 260px + 助理栏 200px 会把主对话列压到 ~100px
+  const [historyVisible, setHistoryVisible] = useState(!MOBILE && !isCopilot);
   const [agentList, setAgentList] = useState<AgentType[]>([]);
   const [agentListLoading, setAgentListLoading] = useState(false);
   // 移动端「智能助理」底部抽屉（legacy Chat mobileAgentsVisible 同源；P6-4 收口补）
   const [mobileAgentsVisible, setMobileAgentsVisible] = useState(false);
   const [currentAgent, setCurrentAgent] = useState<AgentType>();
-  const [agentListShown, setAgentListShown] = useState(true);
+  // Copilot 窄壳内默认收起助理栏（与 sendCopilotMsg 收起语义同源，legacy 亦在 copilot 场景收起）
+  const [agentListShown, setAgentListShown] = useState(!isCopilot);
   const [isSimpleMode, setIsSimpleMode] = useState(false);
   const [isDebugMode, setIsDebugMode] = useState(true);
 
