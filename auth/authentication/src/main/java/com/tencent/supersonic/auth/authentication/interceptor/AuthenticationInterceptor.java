@@ -10,6 +10,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 public abstract class AuthenticationInterceptor implements HandlerInterceptor {
@@ -25,7 +26,9 @@ public abstract class AuthenticationInterceptor implements HandlerInterceptor {
         if (StringUtils.isEmpty(excludePathStr)) {
             return false;
         }
-        List<String> excludePaths = Arrays.asList(excludePathStr.split(","));
+        // trim：yaml 折行/手写空格不产生带前导空格的失效条目(B1-3)
+        List<String> excludePaths = Arrays.stream(excludePathStr.split(","))
+                .map(String::trim).collect(Collectors.toList());
         if (CollectionUtils.isEmpty(excludePaths)) {
             return false;
         }
@@ -37,7 +40,8 @@ public abstract class AuthenticationInterceptor implements HandlerInterceptor {
         if (StringUtils.isEmpty(includePathStr)) {
             return false;
         }
-        List<String> includePaths = Arrays.asList(includePathStr.split(","));
+        List<String> includePaths = Arrays.stream(includePathStr.split(","))
+                .map(String::trim).collect(Collectors.toList());
         if (CollectionUtils.isEmpty(includePaths)) {
             return false;
         }

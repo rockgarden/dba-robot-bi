@@ -25,8 +25,20 @@ s2:
 
   authentication:
     enable: true
+    # 与 main/resources/s2-config.yaml 同步(B1-3):/openapi 收编认证+精确读白名单
+    include:
+      path: /api,/openapi
     exclude:
-      path: /api/auth/user/register,/api/auth/user/login
+      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry,
+        /openapi/chat/agent/getAgentList,
+        /openapi/chat/model/getModelAppList,
+        /openapi/chat/manage/save,
+        /openapi/chat/manage/updateChatName,
+        /openapi/chat/manage/delete,
+        /openapi/chat/manage/getAll,
+        /openapi/chat/manage/pageQueryInfo,
+        /openapi/chat/manage/updateQAFeedback,
+        /openapi/chat/query/
     token:
       appSecret: "supersonic:${SUPERSONIC_JWT_SECRET}"
       http:
