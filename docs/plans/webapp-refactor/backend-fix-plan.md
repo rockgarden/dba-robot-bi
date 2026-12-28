@@ -100,6 +100,19 @@
 
 门禁：`mvn -pl common,headless/server,chat/server,launchers/common,launchers/standalone -am test`（新增测试类全绿）+ 既有 56 项不回归；B1-2 前端改动过 console 六门禁。
 
+### B1 实施注记（2026-12-28 回填）
+
+已入库：B1-1 `d5d6919aa`、B1-4 `1478c7d42`、B1-2/B1-5 `317590b73`、B1-3 `e1fdb861f`；B1-2 前端联动+e2e flake 修复同日另行提交（Mimosa L3 起 commit 前扫描，既有测试已知答案向量误报 high，用户手动提交）。
+
+实施差异（相对上文设计）：
+
+1. **错误契约**：RestExceptionHandler 全局映射为 HTTP 200 + JSON envelope code——验收表的 401/403/4xx 实际表现为 `code`（ACCESS_ERROR/INVALID_PERMISSION/INVALID_REQUEST），真机断言按 code+库状态而非 HTTP status。
+2. **B1-4 Controller 迁址**：`SystemConfigController` 自 common/rest 迁 headless/server/rest（common 不能依赖 auth-api，UserHolder 校验只能放在有 auth 依赖的模块），URL 不变。
+3. **B1-3 白名单实盘**：chat-ui mobile 实际消费 = service.ts 全部 `${prefix}` 端点 17 条（含 save/delete/updateChatName/updateQAFeedback 会话写=legacy-parity 匿名通道，IDOR 挂账）；白名单逐条精确 + `/openapi/chat/query/` 整子树（12 端点全查询语义，debugTrace 带 `{queryId}` 无法逐条）；manage 子树 `updateChatIsTop/getChatQuery/{id}/DELETE /{queryId}` 与 schema 面不消费故不放行。AuthenticationInterceptor include/exclude split 条目补 trim（yaml 折行不产生带前导空格失效条目）。
+4. **B1-2 元数据签名**：getCatalogs/getDbNames/getTables 改带 user 签名（仅 DatabaseController 调用）；getColumns 保留单参重载（内部信任链：ModelServiceImpl 注释补全/getDbColumns）+ 新增 user 变体；testConnect 同步 normalizeEngineType（OTHER+databaseType）使守卫 type 比较成立；SecretsTest fixture 补 createdBy/username 适配守卫。
+5. **回归落位**：ChatModelServiceImplPermissionTest 8 例 + SystemConfigServiceImplPermissionTest 4 例（common 189 全绿）；DatabaseServiceImplPermissionTest 10 例（headless/server 114 全绿）；OpenApiAuthConfigTest 6 例（standalone，plain JUnit+ContextUtils 静态注入）；console 六门禁 e2e 150/150（新增数源编辑台一致性守卫 1 例 + p5-shell-account 搜索断言时序 flake 修复：fill 的 focus 先于 input，refetchOnWindowFocus 无参重取落在 name 请求后冲掉尾部，at(-1) 改 toContain）。
+6. **验收清单（上行表）待真机执行**：standalone 起服后按 standalone-login-acceptance 姿势逐条 curl，期望列按注记 1 映射 code。
+
 ---
 
 ## B2 遥测加固（审计 #6）
