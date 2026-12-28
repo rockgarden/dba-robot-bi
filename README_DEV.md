@@ -126,21 +126,17 @@ mvn test -pl launchers/standalone "-Dspotless.skip=true"
 
 ### 前端
 
-要求：Node.js 20，pnpm 10.34.10。
+要求：Node.js 20，pnpm 10.34.10。前端为 `webapp/apps/console`（新控制台，React 19 + Vite；P7 起为唯一前端，旧 `supersonic-fe` 已删除）。
 
 ```bash
 cd webapp
-./start-fe-dev.sh
+pnpm install
+pnpm --dir apps/console run dev
 ```
 
-```powershell
-cd webapp
-./start-fe-dev.bat
-```
+前端 dev server 运行后访问 <http://localhost:8794>，接口代理到后端 9080。
 
-前端 dev server 运行后访问 <http://localhost:9000>，接口代理到后端 9080。
-
-注意：`webapp/package.json` 只是 workspace 根配置，实际前端代码在 `webapp/packages/supersonic-fe/`。
+注意：`webapp/package.json` 只是 workspace 根配置，实际前端代码在 `webapp/apps/console/`；质量门禁（typecheck/lint/test/build/size/e2e）见 `webapp/apps/console/AGENTS.md`。
 
 ## 提示词（Prompt）配置与使用
 

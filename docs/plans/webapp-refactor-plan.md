@@ -1,6 +1,6 @@
 # SuperSonic Webapp 前端重构计划
 
-- 状态：建议稿 v3.1，供评审（已纳入 D2、D5 决策）
+- 状态：**已收官（P7 于 2026-12-28 完工，旧版已下线）**；原稿=建议稿 v3.1 供评审（已纳入 D2、D5 决策）。复盘见文末 §12
 - 日期：2026-12-26
 - 依据：当前 `refactor` 分支（`5de25ed7a`）、`webapp/` 源码、`launchers/common` Web 配置、`assembly/bin` 构建脚本、`docs/ui/supersonic_redesign_mockup.html`（`54c1a1edb` 版）
 - 范围：`webapp/packages/supersonic-fe`、`webapp/packages/chat-sdk` 及新控制台；新旧分流所需的少量 Spring 配置；不包含后端业务模型重设计
@@ -267,7 +267,7 @@ flowchart LR
 | P4b 语义建模：模型与画布 | W10–14 | 模型列表/详情；G6 4.8 只读概览画布（节点绘制抽为纯模块）；关系表单抽屉；模型创建向导；指标/维度表单收口为单一 `features/metric/form` | 73% 区域功能对照全部关闭；画布独立懒加载并达到性能预算；两份 `MetricInfoCreateForm` 删除 |
 | P5 指标、系统与账户 | W12–16 | 指标市场/生命周期；指标探索页与编辑整页（复用 P4b 表单）；系统设置元数据驱动；用户、令牌、密码、登录 | 旧入口全部有去处；列表与探索查询均不靠全量拉取；账户安全项验收；登录迁入新应用 |
 | P6 Chat / Copilot / 调试 | W7–13 | 新内部包 `chat-ui`；单行顶栏、输入区、结构化回答、图表/表格切换、调试瀑布图、移动端；导出面精简为新控制台所需 | `ChatPage` 独立页与 `Agent` 预览内嵌用法通过；内部包使用 React 19，不再保留 SDK 的 rollup/UMD 构建；不再出现第二层遮罩式调试 |
-| P7 收尾与旧版下线 | W16–20 | 全量进入清单；旧入口、旧运行时、无引用代码和依赖删除；`ConsoleRouteFilter` 简化为单入口；文档和复盘 | 满足 §5.1 删除条件；旧包/依赖/构建链从仓库和流水线移除；`CLAUDE.md` 更新为新工程 |
+| P7 收尾与旧版下线 | W16–20 | 全量进入清单；旧入口、旧运行时、无引用代码和依赖删除；`ConsoleRouteFilter` 简化为单入口；文档和复盘 | 满足 §5.1 删除条件；旧包/依赖/构建链从仓库和流水线移除；`CLAUDE.md` 更新为新工程。**✅ 2026-12-28 完工**（提前于排期窗口；§5.1 口径=实质满足即刻执行，用户签字放行；执行清单与验收详见 `webapp-refactor/p7-execution-checklist.md`） |
 
 另留 2–3 周缓冲。并行关系：P1 完成后 P3、P4a、P6 三条轨道并行（受评审带宽约束）；P4b 在 P4a 与 P2 模板稳定后开始；P5 依赖 P3 主线与 P4b 的指标表单。**后端、产品决策和人工验收是关键路径**，不是“AI 自己就能完成”的部分。
 
@@ -428,3 +428,28 @@ CI 最少包含：lint（含边界与样式规则）、类型检查、契约漂�
 | D6 | Mockup 中哪些能力是本期必须落地，哪些只是方向？ | 以能力矩阵签字结果为准，未签字的视为方向（tag 入口与死代码已签，见功能对照表 2026-12-26） | 各切片范围 |
 
 另需后端确认：能否在 P1 内完成 Spring 分流与 springdoc 接入，并在 P2 开工前提供第一批接口能力清单。
+
+## 12. 复盘（P7 收官补记，2026-12-28）
+
+### 12.1 交付概览
+
+- P0–P7 全部闭环：2026-12-26 计划定稿 → 2026-12-28 旧版下线，实际节奏三天集中完成（原排期 W16–20 观察窗经用户确认「实质满足，即刻执行」压缩）。
+- 旧版下线内容：`webapp/packages/supersonic-fe`（335 个 tracked 文件）、`webapp/packages/chat-sdk`（145 个）、6 个 start-fe 脚本、Spring 分流器物（ConsoleRouteFilter/Service/Properties + 3 个测试类 + legacy fixture）、CI frontend job、构建脚本 webapp 打包分支；P0/P1 spike 脚手架（/console-spike 三条路由 + home/graph-spike/editor-spike 页）一并清除。
+- Spring 单入口化：`WebConfig` 将 `/webapp/**` 无扩展名导航 forward `/webapp-next/index.html`，`ErrorPageConfig` 404 兜底同一入口（`/webapp-next/**` 自身保持 404 防静默白屏）；回退手段收敛为回滚部署包。
+- 安全面收敛：audit 94 advisory / 47 high+critical → 4 advisory / 0 high+critical；豁免登记 12 → 0（axios 升级代豁免、form-data 钉版代豁免）。
+
+### 12.2 与计划的偏差
+
+1. §5.1 删除条件含 1–2 发布周期日历观察窗；实际 P0–P6 三天内完工且新旧共存经真机对比验证（25/25 真机集成、10/10 新旧同旅程、26/26 交互级对比全绿），用户签字按「实质满足即刻执行」放行——观察窗未走完。
+2. chat-ui axios 1.7.9 → 1.21.1 安全升级包体 +7.2KB gzip，size 预算 40→48KB；升级同时暴露 e2e 两例对 dev StrictMode 双跑 init 时序的同步断言竞速（历史拉取顺序），测试改 `expect.poll` 意图不变——该决策按授权续行处理，见 12.3。
+3. 门禁数量变化：vitest 434 → 433（删 home.test.tsx spike 自检 1 例）；launchers/common 33 → 6（27 例均为已删器物的行为测试）；e2e 维持 150（基线较 P6-4 注记 +1 来自 B1-2 追加，非本批增减）。
+
+### 12.3 待追认决策
+
+- axios 1.21.1（连带 pnpm-workspace form-data 钉版 4.0.6）：以升级 + 测试时序加固替代豁免登记。若追认不通过，回退路径 = 恢复 1.7.9 并在 `audit-exemptions.json` 重新登记豁免。
+
+### 12.4 经验
+
+- 共存期分流器物（三主类 + 测试 + fixture + 文档）在删除时集中兑现成本：删除批次的主要工作量在测试与文档回填而非删码本身，后续做「可退役设计」时应把器物的引用面（测试/文档/清单）与实现同步登记。
+- 真机验收覆盖不了发布链脚本缺陷：P7 改了构建/启停脚本但从未跑过发布管线全链，追加实测（checklist B.4）暴露 daemon.sh（Linux）classpath 缺 releaseDir 致发布现场无法供 webapp-next、packageRelease zip 失败静默丢产物、daemon.bat webapp 死引用三缺陷，均已修复——改发布链脚本必须以「构建→打包→daemon 起停→探针」全链实测收官。
+- mockup 视觉全量对齐在计划中明文排除（非目标），遗留为 P7 后新专项，不在本次复盘范围。

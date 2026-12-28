@@ -1,7 +1,7 @@
 # 遥测方案（P0 §10 交付物；实现在 P1）
 
 - 日期：2026-12-26
-- 状态：已签字（2026-12-26，Wang Kan 同意方案；P1 按本文实现）
+- 状态：已签字（2026-12-26，Wang Kan 同意方案；P1 按本文实现）。**P7 注记（2026-12-28）**：§2 「分流打点」事件随 ConsoleRouteService/Filter 删除而退役（error/vitals/action 三类客户端事件照常有效）；ops-runbook.md 对应 jq 示例同步移除。
 - 关联：webapp-refactor-plan.md §7.2 可观测性行、§7.1 DoD「错误上报检查」、能力矩阵 §5 可观测性缺口
 - 约束：客户自部署（D2）——不依赖外部 SaaS，上报走产品自身后端
 
@@ -18,7 +18,7 @@
 | `error` | message(≤200)、stack(≤1000，仅 warn 级)、route、release、ua、ts | window.onerror / unhandledrejection / ErrorBoundary；按 message 哈希 5 分钟去重 |
 | `vitals` | metric(lcp\|inp\|cls\|fcp\|ttfb)、value、route、release、ua、ts | web-vitals 库（独立懒加载 chunk，不进首屏） |
 | `action` | name、status(success\|fail\|cancel)、durationMs、ts | 切片内 `telemetry.action()` 显式埋点；关键操作清单写在各切片任务包（如：保存助理、发布版本、执行 SQL、保存数据源） |
-| 分流打点 | path、decision(new\|legacy\|cookie-override\|bucket)、rolloutPercent、ts | **服务端直采**：ConsoleRouteService/Filter 打点进日志，与前端版本无关，P1 与分流单测同批加；`s2_console=legacy` 命中即「legacy 回退次数」 |
+| 分流打点 | path、decision(new\|legacy\|cookie-override\|bucket)、rolloutPercent、ts | **服务端直采**：ConsoleRouteService/Filter 打点进日志，与前端版本无关，P1 与分流单测同批加；`s2_console=legacy` 命中即「legacy 回退次数」。**〔P7 退役〕** 打点器物已随分流删除，本行仅存档 |
 
 ## 3. 脱敏红线（硬性，对齐计划 §0 与能力矩阵安全整改项）
 
