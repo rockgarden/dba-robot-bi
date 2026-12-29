@@ -294,3 +294,24 @@ export function createMemory(body: {
     body: JSON.stringify(body),
   });
 }
+
+export type PromptCatalogEntry = {
+  promptId?: string;
+  appKey?: string;
+  template?: string;
+  requiredVariables?: string[];
+  optionalVariables?: string[];
+};
+
+/** 系统内置提示词目录（va-f14；接口未挂载或鉴权异常时静默降级为空数组，绝不阻塞编辑台）。 */
+export async function getPromptCatalog(profile?: string): Promise<PromptCatalogEntry[]> {
+  try {
+    const query = profile
+      ? `?includeTemplate=true&profile=${encodeURIComponent(profile)}`
+      : '?includeTemplate=true';
+    const data = await request<PromptCatalogEntry[]>(`/api/chat/prompt/catalog${query}`);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}

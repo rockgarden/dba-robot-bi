@@ -1,6 +1,6 @@
 # 切片任务包：VA-F14 问答配置页签 II — 全宽编辑器、系统默认模板分屏对照与右侧常驻变量栏
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 5 — 助理管理与详情五页签视觉对齐（第 4 刀）
 - **前置依赖**：`va-b03`、`va-b05`、`va-f13`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §7 Task `F14`
@@ -67,6 +67,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/agent.spec.ts
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): add split-screen system prompt comparison, token stats, and click-to-insert variable sidebar`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（463/463 PASS，含分屏对照/变量点击插入/catalog 失败静默降级单测） / `build` / `size`（助理详情 `23.66 kB / 30 kB`，首屏 `123.49 kB / 145 kB`） / Playwright `e2e/agent.spec.ts` 19/19 PASS。

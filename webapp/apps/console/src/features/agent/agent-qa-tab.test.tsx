@@ -1,6 +1,7 @@
 // 问答配置页签组件测试(切片 p3-2;受控视图,交互回调经 mock 断言;红线:断言不含 prompt 值)。
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { ToastProvider } from '../../shared/ui/toast';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -155,5 +156,44 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     renderTab({ editable: false });
     expect(screen.getByLabelText('语义SQL解析 启用开关')).toBeDisabled();
     expect(screen.getByText('问答配置与版本管理仅系统管理员可操作,当前为只读视图')).toBeInTheDocument();
+  });
+
+  it('分屏对照渲染系统默认模板，点击变量芯片插入模板变量', async () => {
+    server.use(
+      http.get('/api/chat/prompt/catalog', () =>
+        HttpResponse.json({
+          code: 200,
+          msg: 'success',
+          data: [
+            {
+              appKey: 'S2SQL_PARSER',
+              template: 'SYSTEM_DEFAULT_TEMPLATE_LINE_1\nLINE_2',
+              requiredVariables: ['question'],
+              optionalVariables: ['schema'],
+            },
+          ],
+        }),
+      ),
+    );
+    const onPatchApp = vi.fn();
+    const user = userEvent.setup();
+    renderTab({ onPatchApp });
+    await user.click(await screen.findByTestId('agent-qa-mode-split'));
+    expect(await screen.findByTestId('agent-qa-system-template')).toHaveTextContent(
+      'SYSTEM_DEFAULT_TEMPLATE_LINE_1',
+    );
+    await user.click(await screen.findByTestId('agent-qa-var-question'));
+    expect(onPatchApp).toHaveBeenCalledWith('S2SQL_PARSER', { prompt: '占位{{question}}' });
+  });
+
+  it('catalog 接口失败时静默降级不崩页', async () => {
+    server.use(
+      http.get('/api/chat/prompt/catalog', () =>
+        HttpResponse.json({ code: 500, msg: 'error', data: null }, { status: 500 }),
+      ),
+    );
+    renderTab();
+    expect(await screen.findByTestId('agent-qa-editor')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

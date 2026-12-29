@@ -1,8 +1,9 @@
 // 问答配置页签(切片 p3-2,任务包 §1):横向流水线(四阶段+分支旁路)+ 场景卡片 + 全宽编辑器
 // + 批量设置模型 + 依赖提示三套(ⒶⒷⒸⒻⒺ Mockup 锚点;纯 s2-* 样式零 antd 组件,沿 P2-1 决策)。
 // 状态全部由详情页持有(草稿/基线/保存流),本组件是受控视图;非 admin 只读(签字点 3)。
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../shared/i18n';
+import { Segmented } from '../../shared/ui/segmented';
 import { reportAction } from '../telemetry/telemetry';
 import {
   CHAT_APP_BRANCH_GROUPS,
@@ -18,7 +19,7 @@ import {
   isMemoryReviewMissingModel,
 } from './qa-dependency';
 import type { ChatAppDraft, QaDraft } from './version-logic';
-import type { AgentLlmOption } from './api';
+import { getPromptCatalog, type AgentLlmOption, type PromptCatalogEntry } from './api';
 
 /** 场景清单项(模板 ∪ 现配置键;label=服务端 name→兜底 DEFAULT_CHAT_APP_LABELS)。 */
 export type QaScenario = {
@@ -87,6 +88,34 @@ export function AgentQaTab(props: AgentQaTabProps) {
   const [keyword, setKeyword] = useState('');
   const [onlyEnabled, setOnlyEnabled] = useState(false);
   const [branchesOpen, setBranchesOpen] = useState(false);
+  const [editorMode, setEditorMode] = useState<'edit' | 'split'>('edit');
+  const [catalog, setCatalog] = useState<PromptCatalogEntry[]>([]);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getPromptCatalog(draft.promptProfile || undefined).then((entries) => {
+      if (!cancelled) {
+        setCatalog(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.promptProfile]);
+
+  const catalogByKey = useMemo(() => {
+    const map = new Map<string, PromptCatalogEntry>();
+    for (const entry of catalog) {
+      if (entry.appKey) {
+        map.set(entry.appKey, entry);
+      }
+      if (entry.promptId) {
+        map.set(entry.promptId, entry);
+      }
+    }
+    return map;
+  }, [catalog]);
 
   const orderedScenarios = useMemo(() => orderScenarios(scenarios), [scenarios]);
   const byKey = useMemo(() => {
@@ -257,8 +286,71 @@ export function AgentQaTab(props: AgentQaTabProps) {
           !CHAT_APP_BRANCH_GROUPS.some((group) => group.appKeys.includes(key)),
       ),
   );
-  const selectedTips = selectedScene ? getPromptVariableTips(selectedScene.appKey) : [];
+  const selectedTips = useMemo(
+    () => (selectedScene ? getPromptVariableTips(selectedScene.appKey) : []),
+    [selectedScene],
+  );
+  const selectedCatalog = selectedScene ? catalogByKey.get(selectedScene.appKey) : undefined;
+  const systemTemplate = selectedCatalog?.template || selectedScene?.defaultPrompt || '';
   const promptFollowSystem = !selectedApp?.prompt.trim();
+  const promptText = selectedApp?.prompt ?? '';
+  const promptLines = promptText ? promptText.split('\n').length : 0;
+  const promptChars = promptText.length;
+  const estTokens = Math.ceil(promptChars / 2.5);
+  const systemLines = systemTemplate ? systemTemplate.split('\n').length : 0;
+  const lineDelta = promptLines - systemLines;
+
+  const variableChips = useMemo(() => {
+    const result: Array<{ name: string; required?: boolean; tip?: string }> = [];
+    const seen = new Set<string>();
+    for (const req of selectedCatalog?.requiredVariables ?? []) {
+      if (!seen.has(req)) {
+        seen.add(req);
+        result.push({ name: req, required: true });
+      }
+    }
+    for (const opt of selectedCatalog?.optionalVariables ?? []) {
+      if (!seen.has(opt)) {
+        seen.add(opt);
+        result.push({ name: opt, required: false });
+      }
+    }
+    for (const tip of selectedTips) {
+      const match = tip.match(/\{\{([\w.-]+)\}\}/);
+      const token = match?.[1];
+      if (token && !seen.has(token)) {
+        seen.add(token);
+        result.push({ name: token, tip });
+      }
+    }
+    return result;
+  }, [selectedCatalog, selectedTips]);
+
+  const insertVariable = (varName: string) => {
+    if (!selectedScene || !editable || saving) {
+      return;
+    }
+    const token = `{{${varName}}}`;
+    const el = promptRef.current;
+    const current = selectedApp?.prompt ?? '';
+    if (
+      el &&
+      document.activeElement === el &&
+      typeof el.selectionStart === 'number' &&
+      typeof el.selectionEnd === 'number'
+    ) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const next = current.slice(0, start) + token + current.slice(end);
+      patchPrompt(selectedScene.appKey, next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start + token.length, start + token.length);
+      });
+      return;
+    }
+    patchPrompt(selectedScene.appKey, current + token);
+  };
 
   return (
     <div className="s2-qa" data-testid="agent-qa-tab">
@@ -574,46 +666,146 @@ export function AgentQaTab(props: AgentQaTabProps) {
               )}
 
               {!isPlannerScene(selectedScene.appKey) && (
-                <div className="s2-field">
-                  <div className="s2-qa-prompt-toolbar">
-                    <span className="s2-field-label">{t('agent.qa.prompt.label')}</span>
-                    <span className={promptFollowSystem ? 's2-qa-prompt-tag-follow' : 's2-qa-prompt-tag-custom'}>
-                      {promptFollowSystem ? t('agent.qa.prompt.follow') : t('agent.qa.prompt.customized')}
-                    </span>
-                    {editable && !promptFollowSystem && (
-                      <button
-                        type="button"
-                        className="s2-link"
-                        onClick={() => patchPrompt(selectedScene.appKey, '')}
-                      >
-                        {t('agent.qa.prompt.reset')}
-                      </button>
+                <div className="s2-qa-workspace">
+                  <div className="s2-qa-prompt-pane">
+                    <div className="s2-qa-prompt-toolbar">
+                      <div className="s2-qa-prompt-toolbar-left">
+                        <span className="s2-field-label">{t('agent.qa.prompt.label')}</span>
+                        <span className={promptFollowSystem ? 's2-badge s2-badge-success' : 's2-badge s2-badge-accent'}>
+                          {promptFollowSystem ? t('agent.qa.prompt.follow') : t('agent.qa.prompt.customized')}
+                        </span>
+                      </div>
+                      <div className="s2-qa-prompt-toolbar-right">
+                        <Segmented
+                          value={editorMode}
+                          onChange={setEditorMode}
+                          ariaLabel={t('agent.qa.editor.mode.label')}
+                          size="sm"
+                          options={[
+                            { value: 'edit', label: t('agent.qa.editor.mode.edit'), testId: 'agent-qa-mode-edit' },
+                            { value: 'split', label: t('agent.qa.editor.mode.split'), testId: 'agent-qa-mode-split' },
+                          ]}
+                        />
+                        {editable && !promptFollowSystem && (
+                          <button
+                            type="button"
+                            className="s2-link"
+                            onClick={() => patchPrompt(selectedScene.appKey, '')}
+                          >
+                            {t('agent.qa.prompt.reset')}
+                          </button>
+                        )}
+                        {editable && promptFollowSystem && systemTemplate && (
+                          <button
+                            type="button"
+                            className="s2-link"
+                            onClick={() => patchPrompt(selectedScene.appKey, systemTemplate)}
+                          >
+                            {t('agent.qa.prompt.loadTemplate')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {editorMode === 'split' ? (
+                      <div className="s2-qa-split">
+                        <div className="s2-qa-split-col">
+                          <div className="s2-qa-split-head">
+                            <span className="s2-hint">{t('agent.qa.editor.split.custom')}</span>
+                          </div>
+                          <textarea
+                            ref={promptRef}
+                            className="s2-input s2-textarea s2-mono"
+                            rows={12}
+                            placeholder={t('agent.qa.prompt.followHint')}
+                            aria-label={`${selectedScene.label} ${t('agent.qa.prompt.label')}`}
+                            value={selectedApp.prompt}
+                            disabled={!editable || saving}
+                            onChange={(event) => patchPrompt(selectedScene.appKey, event.target.value)}
+                          />
+                        </div>
+                        <div className="s2-qa-split-col">
+                          <div className="s2-qa-split-head">
+                            <span className="s2-hint">{t('agent.qa.editor.split.system')}</span>
+                            {systemTemplate && (
+                              <span className="s2-badge s2-badge-muted">
+                                {t('agent.qa.editor.split.lineDelta', {
+                                  delta: lineDelta >= 0 ? `+${lineDelta}` : String(lineDelta),
+                                })}
+                              </span>
+                            )}
+                          </div>
+                          <pre className="s2-qa-system-pre s2-mono" data-testid="agent-qa-system-template">
+                            {systemTemplate || t('agent.qa.editor.split.emptySystem')}
+                          </pre>
+                        </div>
+                      </div>
+                    ) : (
+                      <textarea
+                        ref={promptRef}
+                        className="s2-input s2-textarea s2-mono"
+                        rows={12}
+                        placeholder={t('agent.qa.prompt.followHint')}
+                        aria-label={`${selectedScene.label} ${t('agent.qa.prompt.label')}`}
+                        value={selectedApp.prompt}
+                        disabled={!editable || saving}
+                        onChange={(event) => patchPrompt(selectedScene.appKey, event.target.value)}
+                      />
                     )}
-                    {editable && promptFollowSystem && selectedScene.defaultPrompt && (
-                      <button
-                        type="button"
-                        className="s2-link"
-                        onClick={() => patchPrompt(selectedScene.appKey, selectedScene.defaultPrompt)}
-                      >
-                        {t('agent.qa.prompt.loadTemplate')}
-                      </button>
-                    )}
+
+                    <div className="s2-qa-stats-bar">
+                      <span className="s2-hint">
+                        {t('agent.qa.editor.stats', {
+                          lines: String(promptLines),
+                          chars: String(promptChars),
+                          tokens: String(estTokens),
+                        })}
+                      </span>
+                    </div>
                   </div>
-                  <textarea
-                    className="s2-input s2-textarea"
-                    rows={10}
-                    placeholder={t('agent.qa.prompt.followHint')}
-                    aria-label={`${selectedScene.label} ${t('agent.qa.prompt.label')}`}
-                    value={selectedApp.prompt}
-                    disabled={!editable || saving}
-                    onChange={(event) => patchPrompt(selectedScene.appKey, event.target.value)}
-                  />
-                  <details className="s2-qa-tips">
-                    <summary>{t('agent.qa.prompt.variables')}</summary>
-                    {selectedTips.map((tip) => (
-                      <div key={tip}>{tip}</div>
-                    ))}
-                  </details>
+
+                  <aside className="s2-qa-sidebar">
+                    <div className="s2-qa-side-card">
+                      <div className="s2-qa-side-title">{t('agent.qa.vars.title')}</div>
+                      {variableChips.length > 0 ? (
+                        <div className="s2-qa-var-list">
+                          {variableChips.map((item) => (
+                            <button
+                              key={item.name}
+                              type="button"
+                              className="s2-chip s2-mono"
+                              data-testid={`agent-qa-var-${item.name}`}
+                              title={item.tip}
+                              disabled={!editable || saving}
+                              onClick={() => insertVariable(item.name)}
+                            >
+                              {`{{${item.name}}}`}
+                              {item.required !== undefined && (
+                                <span className="s2-qa-var-tag">
+                                  {item.required ? t('agent.qa.vars.required') : t('agent.qa.vars.optional')}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="s2-hint">{t('agent.qa.vars.empty')}</p>
+                      )}
+                      {selectedTips.length > 0 && (
+                        <details className="s2-qa-tips">
+                          <summary>{t('agent.qa.prompt.variables')}</summary>
+                          {selectedTips.map((tip) => (
+                            <div key={tip}>{tip}</div>
+                          ))}
+                        </details>
+                      )}
+                    </div>
+
+                    <div className="s2-qa-side-card">
+                      <div className="s2-qa-side-title">{t('agent.qa.mechanism.title')}</div>
+                      <p className="s2-hint">{selectedScene.description}</p>
+                    </div>
+                  </aside>
                 </div>
               )}
 

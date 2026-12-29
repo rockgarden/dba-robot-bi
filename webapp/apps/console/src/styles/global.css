@@ -948,6 +948,109 @@ a:focus-visible,
   }
 }
 
+/* ---- va-f14:问答全宽工作区 / 分屏对照 / 右侧 280px 变量栏 ---- */
+.s2-qa-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 14px;
+  align-items: start;
+}
+
+.s2-qa-prompt-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.s2-qa-prompt-toolbar-left,
+.s2-qa-prompt-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-qa-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.s2-qa-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.s2-qa-split-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-qa-system-pre {
+  min-height: 220px;
+  max-height: 360px;
+  padding: 10px 12px;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--s2-fs-body-s);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-qa-stats-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.s2-qa-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.s2-qa-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-qa-side-title {
+  font-size: var(--s2-fs-caption);
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-qa-var-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.s2-qa-var-tag {
+  margin-left: 4px;
+  font-size: var(--s2-fs-micro);
+  color: var(--s2-color-text-secondary);
+}
+
+@media (width <= 1024px) {
+  .s2-qa-workspace,
+  .s2-qa-split {
+    grid-template-columns: 1fr;
+  }
+}
+
 .s2-qa-versionbar-remark {
   flex: 1;
   min-width: 160px;
