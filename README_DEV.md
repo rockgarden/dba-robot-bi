@@ -131,8 +131,11 @@ mvn test -pl launchers/standalone "-Dspotless.skip=true"
 ```bash
 cd webapp
 pnpm install
-pnpm dev                    # 等同于 pnpm --dir apps/console run dev
+# 启动开发服务器（推荐：跳过 verify-deps 检查，避免每次重新链接 node_modules）
+pnpm --config.verify-deps-before-run=false run dev
 ```
+
+> **说明**：`pnpm dev` 等同于 `pnpm --dir apps/console run dev`，但会触发 workspace 的 `verify-deps` 检查，导致每次运行都重新链接 `node_modules`，非常慢。建议始终添加 `--config.verify-deps-before-run=false` 参数。
 
 前端 dev server 运行后访问 <http://localhost:8794>，`/api/**` 请求自动代理到后端 9080（需在 `webapp/apps/console/vite.config.ts` 中配置 proxy）。
 

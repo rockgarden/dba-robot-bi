@@ -13,13 +13,16 @@
 
 ## 常用命令
 
+> **重要**：所有 pnpm 命令都必须添加 `--config.verify-deps-before-run=false` 参数，否则会触发 workspace 的依赖验证检查，导致每次运行都重新链接 `node_modules`，非常慢。
+
 ```bash
-pnpm --dir webapp/apps/console run dev        # 本地开发（vite，port 8794；dev 下 base=/，访问 http://localhost:8794/model）
-pnpm --dir webapp/apps/console run build      # tsc -b + vite build（base=/webapp-next/）+ 生成 route-manifest
-pnpm --dir webapp/apps/console run lint       # eslint + stylelint
-pnpm --dir webapp/apps/console run typecheck  # tsc --noEmit
-pnpm --dir webapp/apps/console run test       # vitest run
-pnpm --dir webapp/apps/console run manifest   # 重新生成 route-manifest.json
+# 在 webapp/apps/console 目录下执行
+pnpm --config.verify-deps-before-run=false run dev        # 本地开发（vite，port 8794；dev 下 base=/，访问 http://localhost:8794/model）
+pnpm --config.verify-deps-before-run=false run build      # tsc -b + vite build（base=/webapp-next/）+ 生成 route-manifest
+pnpm --config.verify-deps-before-run=false run lint       # eslint + stylelint
+pnpm --config.verify-deps-before-run=false run typecheck  # tsc --noEmit
+pnpm --config.verify-deps-before-run=false run test       # vitest run
+pnpm --config.verify-deps-before-run=false run manifest   # 重新生成 route-manifest.json
 ```
 
 ## 切片流程
