@@ -1,5 +1,5 @@
-// 数据集管理页签(切片 p4a-1;mockup §3.2 ②:搜索+状态筛选+卡片/列表双视图+启停+删除两步;
-// 新建/编辑入口移交 P4a-2,空态文案已告知;启停=整对象回传+status 切换,legacy DataSetTable 同语义;
+// 数据集管理页签(切片 p4a-1 / va-f18;mockup §3.2 ②:圆角工具白卡+分段状态/双视图+2 列富卡片+
+// 高密度列表+启停胶囊+删除两步;启停=整对象回传+status 切换,legacy DataSetTable 同语义;
 // 状态值契约 ONLINE=1/OFFLINE=2 见 domain-logic)。
 import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
@@ -7,12 +7,15 @@ import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
+import { Segmented } from '../../shared/ui/segmented';
+import { Switch } from '../../shared/ui/switch';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteDataSet, getDataSetList, updateDataSet } from './api';
 import type { DataSetRow } from './api';
 import {
   DATA_SET_STATUS_OFFLINE,
   DATA_SET_STATUS_ONLINE,
+  configsFromRow,
   dataSetStatusKey,
   dataSetWithStatus,
   filterDataSets,
@@ -25,6 +28,20 @@ export type DataSetTabProps = {
   /** 域 hasEditPermission 门控(legacy Detail.tsx 同语义;只读域隐藏启停/删除)。 */
   editable: boolean;
 };
+
+function summarizeScale(row: DataSetRow): { models: number; metrics: number; dims: number } | null {
+  const configs = configsFromRow(row);
+  if (configs.length === 0) {
+    return null;
+  }
+  let metrics = 0;
+  let dims = 0;
+  for (const cfg of configs) {
+    metrics += cfg.metrics.length;
+    dims += cfg.dimensions.length;
+  }
+  return { models: configs.length, metrics, dims };
+}
 
 export function DataSetTab({ domainId, editable }: DataSetTabProps) {
   const message = useMessage();
@@ -103,10 +120,10 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
   const statusBadge = (row: DataSetRow) => {
     const key = dataSetStatusKey(row.status);
     if (!key) {
-      return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+      return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
     }
     return (
-      <span className={`s2-badge${key === 'online' ? '' : ' s2-badge-warn'}`}>
+      <span className={`s2-badge ${key === 'online' ? 's2-badge-success' : 's2-badge-warning'}`}>
         {t(`domain.ds.status.${key}` as 'domain.ds.status.online')}
       </span>
     );
@@ -116,7 +133,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
 
   const actions = (row: DataSetRow) =>
     editable && (
-      <>
+      <span className="s2-ds-actions">
         {isToggleable(row) && (
           <button
             type="button"
@@ -145,13 +162,13 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
         >
           {t('domain.ds.action.delete')}
         </button>
-      </>
+      </span>
     );
 
   return (
-    <section data-testid="dataset-tab">
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+    <section className="s2-dataset-tab" data-testid="dataset-tab">
+      <div className="s2-card s2-dataset-toolbar">
+        <div className="s2-dataset-toolbar-left">
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -161,8 +178,18 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
+          <Segmented
+            value={status}
+            onChange={setStatus}
+            size="sm"
+            options={[
+              { value: '', label: t('domain.ds.status.all') },
+              { value: '1', label: t('domain.ds.status.online') },
+              { value: '2', label: t('domain.ds.status.offline') },
+            ]}
+          />
           <select
-            className="s2-input"
+            className="s2-sr-only"
             aria-label={t('domain.ds.status')}
             data-testid="dataset-status"
             value={status}
@@ -172,24 +199,18 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
             <option value="1">{t('domain.ds.status.online')}</option>
             <option value="2">{t('domain.ds.status.offline')}</option>
           </select>
-          <span className="s2-view-toggle">
-            <button
-              type="button"
-              className={`s2-btn s2-btn-secondary${view === 'card' ? ' s2-view-btn-active' : ''}`}
-              data-testid="dataset-view-card"
-              onClick={() => setView('card')}
-            >
-              {t('domain.ds.view.card')}
-            </button>
-            <button
-              type="button"
-              className={`s2-btn s2-btn-secondary${view === 'table' ? ' s2-view-btn-active' : ''}`}
-              data-testid="dataset-view-table"
-              onClick={() => setView('table')}
-            >
-              {t('domain.ds.view.table')}
-            </button>
-          </span>
+        </div>
+        <div className="s2-dataset-toolbar-right">
+          <Segmented
+            value={view}
+            onChange={setView}
+            size="sm"
+            ariaLabel={t('domain.ds.view.label')}
+            options={[
+              { value: 'card', label: t('domain.ds.view.card'), testId: 'dataset-view-card' },
+              { value: 'table', label: t('domain.ds.view.table'), testId: 'dataset-view-table' },
+            ]}
+          />
           {editable && (
             <button
               type="button"
@@ -208,50 +229,100 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
       ) : listQuery.isError ? (
         <p className="s2-empty">{t('domain.ds.load.error')}</p>
       ) : visible.length === 0 ? (
-        <p className="s2-empty" data-testid="dataset-empty">{t(emptyKey as 'domain.ds.empty')}</p>
+        <div className="s2-card">
+          <p className="s2-empty" data-testid="dataset-empty">{t(emptyKey as 'domain.ds.empty')}</p>
+        </div>
       ) : view === 'card' ? (
         <div className="s2-ds-cards">
-          {visible.map((row) => (
-            <div key={row.id} className="s2-ds-card" data-testid={`dataset-card-${row.id}`}>
-              <div className="s2-ds-card-head">
-                <span className="s2-ds-card-name">{row.name || '-'}</span>
-                {statusBadge(row)}
+          {visible.map((row) => {
+            const scale = summarizeScale(row);
+            return (
+              <div key={row.id} className="s2-ds-card" data-testid={`dataset-card-${row.id}`}>
+                <div className="s2-ds-card-head">
+                  <div className="s2-ds-card-title-wrap">
+                    <span className="s2-ds-card-name">{row.name || '-'}</span>
+                    {row.bizName && <code className="s2-mono s2-ds-bizname">{row.bizName}</code>}
+                  </div>
+                  <div className="s2-ds-card-status-wrap">
+                    {statusBadge(row)}
+                    {editable && isToggleable(row) && (
+                      <Switch
+                        size="sm"
+                        checked={row.status === DATA_SET_STATUS_ONLINE}
+                        disabled={togglingId != null}
+                        ariaLabel={`${row.name || ''} ${t('domain.ds.status')}`}
+                        onChange={() => void onToggle(row)}
+                      />
+                    )}
+                  </div>
+                </div>
+                <p className="s2-hint s2-ds-card-desc">{row.description || row.alias || '-'}</p>
+                {scale && (
+                  <div className="s2-ds-card-chips">
+                    <span className="s2-badge s2-badge-muted">
+                      {t('domain.header.models').replace('{n}', String(scale.models))}
+                    </span>
+                    <span className="s2-badge s2-badge-muted">
+                      {t('domain.header.metrics').replace('{n}', String(scale.metrics))}
+                    </span>
+                    <span className="s2-badge s2-badge-muted">
+                      {t('domain.header.dimensions').replace('{n}', String(scale.dims))}
+                    </span>
+                  </div>
+                )}
+                <div className="s2-ds-card-foot">
+                  <span className="s2-hint">
+                    {row.createdBy ? `${row.createdBy} · ` : ''}
+                    {formatUpdatedAt(row.updatedAt)}
+                  </span>
+                  {actions(row)}
+                </div>
               </div>
-              <p className="s2-hint">{row.description || row.alias || '-'}</p>
-              <div className="s2-ds-card-foot">
-                <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
-                <span>{actions(row)}</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              <th className="s2-col-id">{t('domain.ds.col.id')}</th>
-              <th>{t('domain.ds.col.name')}</th>
-              <th>{t('domain.ds.col.bizName')}</th>
-              <th>{t('domain.ds.col.status')}</th>
-              <th>{t('domain.ds.col.creator')}</th>
-              <th>{t('domain.ds.col.updated')}</th>
-              <th className="s2-col-action">{t('domain.ds.col.action')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => (
-              <tr key={row.id} data-testid={`dataset-row-${row.id}`}>
-                <td className="s2-col-id">{row.id}</td>
-                <td>{row.name || '-'}</td>
-                <td className="s2-col-desc">{row.bizName || '-'}</td>
-                <td>{statusBadge(row)}</td>
-                <td>{row.createdBy || '-'}</td>
-                <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
-                <td className="s2-col-action">{actions(row)}</td>
+        <div className="s2-card s2-table-wrap">
+          <table className="s2-table">
+            <thead>
+              <tr>
+                <th className="s2-col-id">{t('domain.ds.col.id')}</th>
+                <th>{t('domain.ds.col.name')}</th>
+                <th>{t('domain.ds.col.bizName')}</th>
+                <th>{t('domain.ds.col.status')}</th>
+                <th>{t('domain.ds.col.creator')}</th>
+                <th>{t('domain.ds.col.updated')}</th>
+                <th className="s2-col-action">{t('domain.ds.col.action')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id} data-testid={`dataset-row-${row.id}`}>
+                  <td className="s2-col-id">{row.id}</td>
+                  <td>{row.name || '-'}</td>
+                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
+                  <td>
+                    <span className="s2-ds-card-status-wrap">
+                      {statusBadge(row)}
+                      {editable && isToggleable(row) && (
+                        <Switch
+                          size="sm"
+                          checked={row.status === DATA_SET_STATUS_ONLINE}
+                          disabled={togglingId != null}
+                          ariaLabel={`${row.name || ''} ${t('domain.ds.status')}`}
+                          onChange={() => void onToggle(row)}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td>{row.createdBy || '-'}</td>
+                  <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
+                  <td className="s2-col-action">{actions(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {deleteTarget && (

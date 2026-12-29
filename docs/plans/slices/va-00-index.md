@@ -74,7 +74,7 @@
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 22 | `F17` | `docs/plans/slices/va-f17-domain-breadcrumbs-tree-header.md` | `B01`,`B05`,`F02` | `/model` 面包屑 + 含图标响应式目录树 + 统一域头四维统计卡 + 12 图标点选器 | `[x] 已完工` |
-| 23 | `F18` | `docs/plans/slices/va-f18-dataset-dualview-editor.md` | `F02`,`F17` | 数据集双视图富卡片 + 数据集编辑页 `[1]`/`[2]` 编号区块与 4 列卡片字段池 | `[ ] 待开工` |
+| 23 | `F18` | `docs/plans/slices/va-f18-dataset-dualview-editor.md` | `F02`,`F17` | 数据集双视图富卡片 + 数据集编辑页 `[1]`/`[2]` 编号区块与 4 列卡片字段池 | `[x] 已完工` |
 | 24 | `F19` | `docs/plans/slices/va-f19-model-canvas-inspector-wizard.md` | `F02` | 语义关系画布右 `300px` 节点详情栏 + 模型创建向导 `①→②→③` 步骤胶囊 | `[ ] 待开工` |
 | 25 | `F20` | `docs/plans/slices/va-f20-model-detail-metric-dim-editors.md` | `F02` | 模型详情头卡 + 指标/维度编辑页左 `220px` Sticky 侧栏与编辑约定卡 | `[ ] 待开工` |
 | 26 | `F21` | `docs/plans/slices/va-f21-term-permission-planning-card.md` | `F02` | 术语快速添加卡 + 域/模型双列权限卡 + 行级自动过滤只读禁用规划卡 | `[ ] 待开工` |

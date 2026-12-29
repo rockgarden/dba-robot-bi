@@ -365,12 +365,12 @@ export function DatasetEditorPage() {
       ) : !draft ? (
         <p className="s2-empty">{t('common.loading')}</p>
       ) : (
-        <section className="s2-dse-card">
-          <header className="s2-dse-head">
+        <div className="s2-dse-stack">
+          <header className="s2-card s2-dse-head">
             <div className="s2-dse-head-left">
               <button
                 type="button"
-                className="s2-btn s2-btn-secondary"
+                className="s2-btn s2-btn-secondary s2-dse-back-btn"
                 aria-label={t('domain.dse.back')}
                 data-testid="dse-back"
                 onClick={() => guarded(backToWorkspace)}
@@ -383,7 +383,7 @@ export function DatasetEditorPage() {
                   : draft.name || t('domain.dse.title.untitled')}
               </h1>
               {dirty && (
-                <span className="s2-badge s2-badge-warn" data-testid="dse-dirty">
+                <span className="s2-badge s2-badge-warning" data-testid="dse-dirty">
                   {t('domain.dse.dirty.tag')}
                 </span>
               )}
@@ -413,219 +413,250 @@ export function DatasetEditorPage() {
             </div>
           </header>
 
-          <div className="s2-dse-cols">
-            <div className="s2-dse-col">
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="dse-name">{t('domain.dse.field.name')}</label>
-                <input
-                  id="dse-name"
-                  className="s2-input"
-                  type="text"
-                  data-testid="dse-name"
-                  disabled={!editable}
-                  value={draft.name}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-                {errors.name && <p className="s2-field-error">{t('domain.dse.field.name.required')}</p>}
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="dse-bizname">{t('domain.dse.field.bizName')}</label>
-                <input
-                  id="dse-bizname"
-                  className="s2-input"
-                  type="text"
-                  data-testid="dse-bizname"
-                  disabled={!editable}
-                  value={draft.bizName}
-                  onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
-                />
-                {errors.bizName && <p className="s2-field-error">{t('domain.dse.field.bizName.required')}</p>}
-              </div>
-              <PersonPicker
-                label={t('domain.dse.field.owner')}
-                users={usersQuery.data ?? []}
-                selected={draft.admins}
-                disabled={!editable}
-                testId="dse-owner"
-                onToggle={(name, next) =>
-                  setDraft({
-                    ...draft,
-                    admins: next ? [...draft.admins, name] : draft.admins.filter((item) => item !== name),
-                  })
-                }
-              />
-
-              <div className="s2-field" data-testid="dse-query">
-                <span className="s2-field-label">{t('domain.dse.query.title')}</span>
-                <p className="s2-hint">{t('domain.dse.query.hint')}</p>
-                <div className="s2-dse-query-row">
-                  <select
+          <section className="s2-dse-card">
+            <div className="s2-dse-cols">
+              <div className="s2-dse-col">
+                <div className="s2-field">
+                  <label className="s2-field-label" htmlFor="dse-name">{t('domain.dse.field.name')}</label>
+                  <input
+                    id="dse-name"
                     className="s2-input"
-                    aria-label={t('domain.dse.query.timeMode')}
-                    data-testid="dse-time-mode"
+                    type="text"
+                    data-testid="dse-name"
                     disabled={!editable}
-                    value={aggregate?.timeMode ?? 'RECENT'}
-                    onChange={(event) =>
-                      setDraft({ ...draft, aggregate: { ...draft.aggregate, timeMode: event.target.value } })
-                    }
-                  >
-                    {TIME_MODES.map((value) => (
-                      <option key={value} value={value}>{timeModeLabel(value)}</option>
-                    ))}
-                  </select>
-                  {!isCurrent && (
+                    value={draft.name}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  />
+                  {errors.name && <p className="s2-field-error">{t('domain.dse.field.name.required')}</p>}
+                </div>
+                <div className="s2-field">
+                  <label className="s2-field-label" htmlFor="dse-bizname">{t('domain.dse.field.bizName')}</label>
+                  <input
+                    id="dse-bizname"
+                    className="s2-input s2-mono"
+                    type="text"
+                    data-testid="dse-bizname"
+                    disabled={!editable}
+                    value={draft.bizName}
+                    onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
+                  />
+                  {errors.bizName && <p className="s2-field-error">{t('domain.dse.field.bizName.required')}</p>}
+                </div>
+                <PersonPicker
+                  label={t('domain.dse.field.owner')}
+                  users={usersQuery.data ?? []}
+                  selected={draft.admins}
+                  disabled={!editable}
+                  testId="dse-owner"
+                  onToggle={(name, next) =>
+                    setDraft({
+                      ...draft,
+                      admins: next ? [...draft.admins, name] : draft.admins.filter((item) => item !== name),
+                    })
+                  }
+                />
+
+                <div className="s2-field" data-testid="dse-query">
+                  <span className="s2-field-label">{t('domain.dse.query.title')}</span>
+                  <p className="s2-hint">{t('domain.dse.query.hint')}</p>
+                  <div className="s2-dse-query-row">
+                    <select
+                      className="s2-input"
+                      aria-label={t('domain.dse.query.timeMode')}
+                      data-testid="dse-time-mode"
+                      disabled={!editable}
+                      value={aggregate?.timeMode ?? 'RECENT'}
+                      onChange={(event) =>
+                        setDraft({ ...draft, aggregate: { ...draft.aggregate, timeMode: event.target.value } })
+                      }
+                    >
+                      {TIME_MODES.map((value) => (
+                        <option key={value} value={value}>{timeModeLabel(value)}</option>
+                      ))}
+                    </select>
+                    {!isCurrent && (
+                      <input
+                        className="s2-input"
+                        type="number"
+                        min={1}
+                        aria-label={t('domain.dse.query.unit')}
+                        data-testid="dse-unit"
+                        disabled={!editable}
+                        value={aggregate?.unit ?? 7}
+                        onChange={(event) =>
+                          setDraft({
+                            ...draft,
+                            aggregate: { ...draft.aggregate, unit: Number(event.target.value) || 0 },
+                          })
+                        }
+                      />
+                    )}
+                    <select
+                      className="s2-input"
+                      aria-label={t('domain.dse.query.period')}
+                      data-testid="dse-period"
+                      disabled={!editable}
+                      value={aggregate?.period ?? 'DAY'}
+                      onChange={(event) =>
+                        setDraft({ ...draft, aggregate: { ...draft.aggregate, period: event.target.value } })
+                      }
+                    >
+                      {periods.map((value) => (
+                        <option key={value} value={value}>{periodLabel(value)}</option>
+                      ))}
+                    </select>
+                    <label className="s2-field-label" htmlFor="dse-limit">{t('domain.dse.query.limit')}</label>
                     <input
+                      id="dse-limit"
                       className="s2-input"
                       type="number"
                       min={1}
-                      aria-label={t('domain.dse.query.unit')}
-                      data-testid="dse-unit"
+                      data-testid="dse-limit"
                       disabled={!editable}
-                      value={aggregate?.unit ?? 7}
+                      value={aggregate?.limit ?? 2000}
                       onChange={(event) =>
                         setDraft({
                           ...draft,
-                          aggregate: { ...draft.aggregate, unit: Number(event.target.value) || 0 },
+                          aggregate: { ...draft.aggregate, limit: Number(event.target.value) || 0 },
                         })
                       }
                     />
+                  </div>
+                </div>
+              </div>
+
+              <div className="s2-dse-col s2-dse-col-desc">
+                <div className="s2-field s2-dse-desc-field">
+                  {staleInfo.isStale && (
+                    <div className="s2-alert-warn" data-testid="dse-stale-alert" role="alert">
+                      <span>
+                        {t(
+                          draft.lock
+                            ? 'domain.dse.snapshot.stale.locked'
+                            : 'domain.dse.snapshot.stale',
+                        ).replace('{models}', staleInfo.changedModels.map((item) => item.name).join('、'))}
+                      </span>
+                      <span className="s2-dse-stale-actions">
+                        {!draft.lock && (
+                          <button
+                            type="button"
+                            className="s2-link"
+                            data-testid="dse-stale-regenerate"
+                            disabled={aiLoading}
+                            onClick={() => void doAiFill()}
+                          >
+                            {aiLoading
+                              ? t('domain.dse.ai.filling')
+                              : t('domain.dse.snapshot.regenerate')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="s2-link"
+                          data-testid="dse-stale-ack"
+                          onClick={acknowledgeLatestModelSnapshots}
+                        >
+                          {draft.lock ? t('domain.dse.snapshot.ack') : t('domain.dse.snapshot.ignore')}
+                        </button>
+                      </span>
+                    </div>
                   )}
-                  <select
-                    className="s2-input"
-                    aria-label={t('domain.dse.query.period')}
-                    data-testid="dse-period"
+                  <div className="s2-dse-desc-head">
+                    <label className="s2-field-label" htmlFor="dse-description">{t('domain.dse.field.description')}</label>
+                    <span className="s2-dse-desc-actions">
+                      <button
+                        type="button"
+                        className="s2-link"
+                        aria-pressed={draft.lock}
+                        data-testid="dse-lock"
+                        disabled={!editable}
+                        onClick={() => setDraft({ ...draft, lock: !draft.lock })}
+                      >
+                        {draft.lock ? t('domain.dse.lock.unlock') : t('domain.dse.lock.lock')}
+                      </button>
+                      <span className="s2-hint">|</span>
+                      <button
+                        type="button"
+                        className="s2-link"
+                        data-testid="dse-ai-fill"
+                        disabled={!editable || aiLoading || draft.lock || !draft.name.trim()}
+                        onClick={() => void doAiFill()}
+                      >
+                        {aiLoading ? t('domain.dse.ai.filling') : t('domain.dse.ai.fill')}
+                      </button>
+                    </span>
+                  </div>
+                  {draft.lock && <p className="s2-hint">{t('domain.dse.lock.hint')}</p>}
+                  <textarea
+                    id="dse-description"
+                    className="s2-input s2-dse-desc"
+                    rows={6}
+                    data-testid="dse-description"
                     disabled={!editable}
-                    value={aggregate?.period ?? 'DAY'}
-                    onChange={(event) =>
-                      setDraft({ ...draft, aggregate: { ...draft.aggregate, period: event.target.value } })
-                    }
-                  >
-                    {periods.map((value) => (
-                      <option key={value} value={value}>{periodLabel(value)}</option>
-                    ))}
-                  </select>
-                  <label className="s2-field-label" htmlFor="dse-limit">{t('domain.dse.query.limit')}</label>
-                  <input
-                    id="dse-limit"
-                    className="s2-input"
-                    type="number"
-                    min={1}
-                    data-testid="dse-limit"
-                    disabled={!editable}
-                    value={aggregate?.limit ?? 2000}
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        aggregate: { ...draft.aggregate, limit: Number(event.target.value) || 0 },
-                      })
-                    }
+                    value={draft.description}
+                    onChange={(event) => setDraft({ ...draft, description: event.target.value })}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="s2-dse-col">
-              <div className="s2-field">
-                {staleInfo.isStale && (
-                  <div className="s2-alert-warn" data-testid="dse-stale-alert" role="alert">
-                    <span>
-                      {t(
-                        draft.lock
-                          ? 'domain.dse.snapshot.stale.locked'
-                          : 'domain.dse.snapshot.stale',
-                      ).replace('{models}', staleInfo.changedModels.map((item) => item.name).join('、'))}
-                    </span>
-                    <span className="s2-dse-stale-actions">
-                      {!draft.lock && (
-                        <button
-                          type="button"
-                          className="s2-link"
-                          data-testid="dse-stale-regenerate"
-                          disabled={aiLoading}
-                          onClick={() => void doAiFill()}
-                        >
-                          {aiLoading
-                            ? t('domain.dse.ai.filling')
-                            : t('domain.dse.snapshot.regenerate')}
-                        </button>
-                      )}
+            <div className="s2-dse-sec">
+              <div className="s2-dse-sec-head">
+                <span className="s2-dse-sec-num" aria-hidden="true">1</span>
+                <span className="s2-dse-sec-title">{t('domain.dse.sec.models')}</span>
+                <span className="s2-hint">{t('domain.dse.fields.hint')}</span>
+              </div>
+              <div className="s2-dse-models-box">
+                {draft.configs.length > 0 ? (
+                  <div className="s2-dse-chips" data-testid="dse-models">
+                    {draft.configs.map((config) => (
                       <button
+                        key={config.id}
                         type="button"
-                        className="s2-link"
-                        data-testid="dse-stale-ack"
-                        onClick={acknowledgeLatestModelSnapshots}
+                        className={`s2-dse-model-chip${config.id === modelId ? ' s2-selected' : ''}`}
+                        onClick={() => setModelId(config.id)}
                       >
-                        {draft.lock ? t('domain.dse.snapshot.ack') : t('domain.dse.snapshot.ignore')}
+                        <span aria-hidden="true">📦</span>
+                        <span>{modelName(config.id)}</span>
+                        <span className="s2-badge s2-badge-muted">
+                          {config.dimensions.length + config.metrics.length}
+                        </span>
                       </button>
-                    </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="s2-hint" data-testid="dse-models">{t('domain.dse.models.empty')}</div>
+                )}
+                {models.length === 0 ? (
+                  <p className="s2-hint">{t('domain.dse.fields.noModel')}</p>
+                ) : (
+                  <div className="s2-dse-model-picker">
+                    <label className="s2-hint" htmlFor="dse-model-select">{t('domain.dse.fields.model')}</label>
+                    <select
+                      id="dse-model-select"
+                      className="s2-input"
+                      aria-label={t('domain.dse.fields.model')}
+                      data-testid="dse-model-select"
+                      disabled={!editable}
+                      value={modelId ?? ''}
+                      onChange={(event) => setModelId(Number(event.target.value))}
+                    >
+                      {models.map((model) => (
+                        <option key={model.id} value={model.id}>{model.name || `#${model.id}`}</option>
+                      ))}
+                    </select>
                   </div>
                 )}
-                <div className="s2-dse-desc-head">
-                  <label className="s2-field-label" htmlFor="dse-description">{t('domain.dse.field.description')}</label>
-                  <span className="s2-dse-desc-actions">
-                    <button
-                      type="button"
-                      className="s2-link"
-                      aria-pressed={draft.lock}
-                      data-testid="dse-lock"
-                      disabled={!editable}
-                      onClick={() => setDraft({ ...draft, lock: !draft.lock })}
-                    >
-                      {draft.lock ? t('domain.dse.lock.unlock') : t('domain.dse.lock.lock')}
-                    </button>
-                    <span className="s2-hint">|</span>
-                    <button
-                      type="button"
-                      className="s2-link"
-                      data-testid="dse-ai-fill"
-                      disabled={!editable || aiLoading || draft.lock || !draft.name.trim()}
-                      onClick={() => void doAiFill()}
-                    >
-                      {aiLoading ? t('domain.dse.ai.filling') : t('domain.dse.ai.fill')}
-                    </button>
-                  </span>
-                </div>
-                {draft.lock && <p className="s2-hint">{t('domain.dse.lock.hint')}</p>}
-                <textarea
-                  id="dse-description"
-                  className="s2-input s2-dse-desc"
-                  rows={5}
-                  data-testid="dse-description"
-                  disabled={!editable}
-                  value={draft.description}
-                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-                />
               </div>
             </div>
-          </div>
 
-          <div className="s2-field">
-            <span className="s2-field-label">{t('domain.dse.fields.title')}</span>
-            <p className="s2-hint">{t('domain.dse.fields.hint')}</p>
-            {draft.configs.length > 0 && (
-              <div className="s2-dse-chips" data-testid="dse-models">
-                {draft.configs.map((config) => (
-                  <span key={config.id} className="s2-badge">{modelName(config.id)}</span>
-                ))}
-              </div>
-            )}
-            {models.length === 0 ? (
-              <p className="s2-hint">{t('domain.dse.fields.noModel')}</p>
-            ) : (
-              <>
-                <div className="s2-dse-fields-bar">
-                  <select
-                    className="s2-input"
-                    aria-label={t('domain.dse.fields.model')}
-                    data-testid="dse-model-select"
-                    disabled={!editable}
-                    value={modelId ?? ''}
-                    onChange={(event) => setModelId(Number(event.target.value))}
-                  >
-                    {models.map((model) => (
-                      <option key={model.id} value={model.id}>{model.name || `#${model.id}`}</option>
-                    ))}
-                  </select>
+            {models.length > 0 && (
+              <div className="s2-dse-sec">
+                <div className="s2-dse-sec-head s2-dse-sec-head-between">
+                  <div className="s2-dse-sec-head-left">
+                    <span className="s2-dse-sec-num" aria-hidden="true">2</span>
+                    <span className="s2-dse-sec-title">{t('domain.dse.sec.fields')}</span>
+                  </div>
                   <input
                     className="s2-input s2-qa-search"
                     type="search"
@@ -636,65 +667,97 @@ export function DatasetEditorPage() {
                     onChange={(event) => setFieldSearch(event.target.value)}
                   />
                 </div>
-                <div className="s2-dse-fields">
-                  <div className="s2-dse-field-list" data-testid="dse-field-list">
+
+                <div className="s2-dse-pool-box">
+                  <div className="s2-dse-field-pool" data-testid="dse-field-list">
                     <p className="s2-dse-group-title">{t('domain.dse.fields.dimensions')}</p>
-                    {visibleDims.length === 0 && <p className="s2-hint">{t('domain.dse.fields.empty')}</p>}
-                    {visibleDims.map((item) => {
-                      const dimId = item.id;
-                      if (dimId == null) {
-                        return null;
-                      }
-                      return (
-                        <label key={`d${dimId}`} className="s2-field-check">
-                          <input
-                            type="checkbox"
-                            data-testid={`dse-field-check-dimension-${dimId}`}
-                            disabled={!editable}
-                            checked={checked('dimensions', dimId)}
-                            onChange={(event) => {
-                              if (modelId != null) {
-                                onToggleField('dimensions', modelId, dimId, event.target.checked);
-                              }
-                            }}
-                          />
-                          <span className="s2-field-label">{item.name || `#${dimId}`}</span>
-                          {item.bizName && <span className="s2-hint">{item.bizName}</span>}
-                        </label>
-                      );
-                    })}
+                    {visibleDims.length === 0 ? (
+                      <p className="s2-hint">{t('domain.dse.fields.empty')}</p>
+                    ) : (
+                      <div className="s2-dse-pool-grid">
+                        {visibleDims.map((item) => {
+                          const dimId = item.id;
+                          if (dimId == null) {
+                            return null;
+                          }
+                          const isChecked = checked('dimensions', dimId);
+                          return (
+                            <label
+                              key={`d${dimId}`}
+                              className={`s2-dse-field-card${isChecked ? ' s2-dse-field-card-on' : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                data-testid={`dse-field-check-dimension-${dimId}`}
+                                disabled={!editable}
+                                checked={isChecked}
+                                onChange={(event) => {
+                                  if (modelId != null) {
+                                    onToggleField('dimensions', modelId, dimId, event.target.checked);
+                                  }
+                                }}
+                              />
+                              <span className="s2-dse-field-card-body">
+                                <span className="s2-dse-field-card-name">{item.name || `#${dimId}`}</span>
+                                {item.bizName && <span className="s2-mono s2-dse-field-card-biz">{item.bizName}</span>}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <p className="s2-dse-group-title">{t('domain.dse.fields.metrics')}</p>
-                    {visibleMetrics.length === 0 && <p className="s2-hint">{t('domain.dse.fields.empty')}</p>}
-                    {visibleMetrics.map((item) => {
-                      const metricId = item.id;
-                      if (metricId == null) {
-                        return null;
-                      }
-                      return (
-                        <label key={`m${metricId}`} className="s2-field-check">
-                          <input
-                            type="checkbox"
-                            data-testid={`dse-field-check-metric-${metricId}`}
-                            disabled={!editable}
-                            checked={checked('metrics', metricId)}
-                            onChange={(event) => {
-                              if (modelId != null) {
-                                onToggleField('metrics', modelId, metricId, event.target.checked);
-                              }
-                            }}
-                          />
-                          <span className="s2-field-label">{item.name || `#${metricId}`}</span>
-                          {item.bizName && <span className="s2-hint">{item.bizName}</span>}
-                        </label>
-                      );
-                    })}
+                    {visibleMetrics.length === 0 ? (
+                      <p className="s2-hint">{t('domain.dse.fields.empty')}</p>
+                    ) : (
+                      <div className="s2-dse-pool-grid">
+                        {visibleMetrics.map((item) => {
+                          const metricId = item.id;
+                          if (metricId == null) {
+                            return null;
+                          }
+                          const isChecked = checked('metrics', metricId);
+                          return (
+                            <label
+                              key={`m${metricId}`}
+                              className={`s2-dse-field-card${isChecked ? ' s2-dse-field-card-on' : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                data-testid={`dse-field-check-metric-${metricId}`}
+                                disabled={!editable}
+                                checked={isChecked}
+                                onChange={(event) => {
+                                  if (modelId != null) {
+                                    onToggleField('metrics', modelId, metricId, event.target.checked);
+                                  }
+                                }}
+                              />
+                              <span className="s2-dse-field-card-body">
+                                <span className="s2-dse-field-card-name">{item.name || `#${metricId}`}</span>
+                                {item.bizName && <span className="s2-mono s2-dse-field-card-biz">{item.bizName}</span>}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="s2-dse-field-list" data-testid="dse-selected-list">
-                    <p className="s2-dse-group-title">{t('domain.dse.fields.selected')}</p>
+
+                  <div className="s2-dse-selected-box" data-testid="dse-selected-list">
+                    <p className="s2-dse-group-title">
+                      {t('domain.dse.fields.selected')}
+                      {selectedDimIds.length + selectedMetricIds.length > 0 && (
+                        <span className="s2-badge s2-badge-primary">
+                          {selectedDimIds.length + selectedMetricIds.length}
+                        </span>
+                      )}
+                    </p>
                     {draft.configs.length === 0 && <p className="s2-hint">{t('domain.dse.fields.selectedEmpty')}</p>}
                     {draft.configs.map((config) => (
                       <div key={config.id} className="s2-dse-selected-group">
-                        <span className="s2-badge">{modelName(config.id)}</span>
+                        <span className="s2-badge s2-badge-muted">{modelName(config.id)}</span>
                         {config.dimensions.map((id) => (
                           <span key={`d${id}`} className="s2-dse-chip">
                             {fieldName.get(`${config.id}:${id}`) || `#${id}`}
@@ -731,18 +794,18 @@ export function DatasetEditorPage() {
                     ))}
                   </div>
                 </div>
-              </>
+              </div>
             )}
-          </div>
 
-          {mode === 'edit' && (
-            <p className="s2-dse-meta" data-testid="dse-meta">
-              {t('domain.dse.meta.creator').replace('{name}', detailQuery.data?.createdBy ?? '-')}
-              {' · '}
-              {t('domain.dse.meta.updated').replace('{time}', formatUpdatedAt(detailQuery.data?.updatedAt))}
-            </p>
-          )}
-        </section>
+            {mode === 'edit' && (
+              <p className="s2-dse-meta" data-testid="dse-meta">
+                {t('domain.dse.meta.creator').replace('{name}', detailQuery.data?.createdBy ?? '-')}
+                {' · '}
+                {t('domain.dse.meta.updated').replace('{time}', formatUpdatedAt(detailQuery.data?.updatedAt))}
+              </p>
+            )}
+          </section>
+        </div>
       )}
 
       {unsaved.blockerNode}
