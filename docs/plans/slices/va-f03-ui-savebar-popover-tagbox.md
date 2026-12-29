@@ -1,6 +1,6 @@
 # 切片任务包：VA-F03 通用 UI 原语 II — `FloatingSaveBar`、`HelpPopover` 与 `TagInputBox`
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 2 — 设计系统 Token 与通用视觉原语（第 3 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §4 Task `F03`
@@ -73,6 +73,6 @@ pnpm --config.verify-deps-before-run=false run test
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(console): add FloatingSaveBar, HelpPopover, and TagInputBox shared UI primitives`
+- 门禁执行摘要：`typecheck` + `lint` (0 error) + `test` (40/40 文件 457 用例) 全绿
