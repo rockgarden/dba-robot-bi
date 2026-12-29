@@ -114,6 +114,12 @@ export function LlmListPage() {
       reportAction('llm.delete', 'success', Date.now() - start);
       void message.success(t('llm.delete.success'));
       setConfirmId(null);
+      if (editorTarget?.mode === 'edit' && editorTarget.model.id === row.id) {
+        setEditorTarget(null);
+      }
+      if (debugId === row.id) {
+        setDebugId(null);
+      }
       await queryClient.refetchQueries({ queryKey: ['llm', 'list'] });
     } catch (error) {
       reportAction('llm.delete', 'fail', Date.now() - start);

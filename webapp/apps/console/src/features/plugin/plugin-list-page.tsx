@@ -332,7 +332,9 @@ export function PluginListPage() {
                         </td>
                         <td className="s2-col-action" onClick={(event) => event.stopPropagation()}>
                           <button type="button" className="s2-link" onClick={() => openRow(row)}>
-                            {t('plugin.row.edit')}
+                            {canManagePlugin(row, userQuery.data) && row.type !== PLUGIN_TYPE_LEGACY
+                              ? t('plugin.row.edit')
+                              : t('plugin.row.view')}
                           </button>
                           {canManagePlugin(row, userQuery.data) && (
                             <>
@@ -391,8 +393,8 @@ export function PluginListPage() {
                       {dsList.length === 0 ? (
                         <span className="s2-hint">{t('plugin.card.noDatasets')}</span>
                       ) : (
-                        dsList.map((label) => (
-                          <span key={label} className="s2-badge s2-badge-muted">
+                        dsList.map((label, idx) => (
+                          <span key={`${label}-${idx}`} className="s2-badge s2-badge-muted">
                             {label}
                           </span>
                         ))

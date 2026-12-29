@@ -68,7 +68,10 @@ export function ChangePasswordModal({ onClose }: Props) {
     >
       <div className="s2-acct-head">
         <div className="s2-acct-head-title">
-          <h2 className="s2-acct-title">{t('password.title')}</h2>
+          <div>
+            <h2 className="s2-acct-title">{t('password.title')}</h2>
+            <p className="s2-hint">{t('password.subtitle')}</p>
+          </div>
         </div>
         <button
           type="button"
@@ -80,7 +83,13 @@ export function ChangePasswordModal({ onClose }: Props) {
           ×
         </button>
       </div>
-      <div className="s2-modal-body">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <div className="s2-modal-body">
         <p className="s2-acct-rule-hint">{t('password.ruleHint')}</p>
         <label className="s2-field">
           <span className="s2-field-label">{t('password.old')}</span>
@@ -118,20 +127,20 @@ export function ChangePasswordModal({ onClose }: Props) {
           </p>
         )}
       </div>
-      <div className="s2-acct-foot">
-        <button type="button" className="s2-btn s2-btn-secondary" disabled={submitting} onClick={onClose}>
-          {t('password.cancel')}
-        </button>
-        <button
-          type="button"
-          className="s2-btn"
-          data-testid="shell-password-submit"
-          disabled={submitting}
-          onClick={() => void submit()}
-        >
-          {t('password.submit')}
-        </button>
-      </div>
+        <div className="s2-acct-foot">
+          <button type="button" className="s2-btn s2-btn-secondary" disabled={submitting} onClick={onClose}>
+            {t('password.cancel')}
+          </button>
+          <button
+            type="submit"
+            className="s2-btn"
+            data-testid="shell-password-submit"
+            disabled={submitting}
+          >
+            {t('password.submit')}
+          </button>
+        </div>
+      </form>
     </Modal>
   );
 }

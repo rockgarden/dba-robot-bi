@@ -194,9 +194,11 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
     setFields(configToFields(model));
     setOldSecretKey(model.config?.secretKey ?? '');
     setSecretKeyInput('');
+    setFieldErrors({});
+    setDebugOpen(false);
   }, [isEdit, model]);
 
-  // 新建默认值:参数 defaultValue 预填(provider 默认 OPEN_AI 等)
+  // 新建默认值:参数 defaultValue 预填(provider 默认 OPEN_AI 等);切入新建态必须清空编辑态遗留密钥与错误
   useEffect(() => {
     if (isEdit) {
       return;
@@ -208,6 +210,10 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
       }
     }
     setFields(defaults);
+    setOldSecretKey('');
+    setSecretKeyInput('');
+    setFieldErrors({});
+    setDebugOpen(false);
   }, [isEdit, paramsQuery.data]);
 
   // 加载失败埋点(参数)

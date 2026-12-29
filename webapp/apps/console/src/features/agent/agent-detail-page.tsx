@@ -853,6 +853,7 @@ export function AgentDetailPage() {
                   <input
                     className="s2-input"
                     aria-label={t('agent.editor.field.name')}
+                    maxLength={30}
                     value={form.name}
                     disabled={!editable || saving}
                     onChange={(event) => patchForm({ name: event.target.value })}
@@ -899,6 +900,7 @@ export function AgentDetailPage() {
                 <input
                   className="s2-input"
                   aria-label={t('agent.editor.field.description')}
+                  maxLength={200}
                   value={form.description}
                   disabled={!editable || saving}
                   onChange={(event) => patchForm({ description: event.target.value })}
@@ -1002,7 +1004,6 @@ export function AgentDetailPage() {
             debugMode={form.debugMode}
             summary={permDraft ? buildPermSummary(permDraft.isOpen, permDraft.admins, permDraft.viewers) : null}
             onGotoPerm={() => setActiveTab('perm')}
-            onChatTest={!isCreate && agentId !== undefined ? () => setChatTestOpen(true) : undefined}
           />
         </div>
       )}

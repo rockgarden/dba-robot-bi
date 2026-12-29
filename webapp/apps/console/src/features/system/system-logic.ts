@@ -186,7 +186,7 @@ export function matchesParameterFilter(
   );
 }
 
-/** 统计每个模块下值相对基线发生变更的参数个数。 */
+/** 统计每个模块下可见且值相对基线发生变更的参数个数。 */
 export function countDirtyByModule(
   groups: Array<{ module: string; items: ConfigParameter[] }>,
   values: Record<string, string>,
@@ -196,6 +196,9 @@ export function countDirtyByModule(
   for (const group of groups) {
     let dirtyCount = 0;
     for (const item of group.items) {
+      if (!isVisible(item, values)) {
+        continue;
+      }
       if (String(values[item.name] ?? '') !== String(baselineValues[item.name] ?? '')) {
         dirtyCount += 1;
       }

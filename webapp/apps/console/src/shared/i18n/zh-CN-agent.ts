@@ -85,6 +85,7 @@ export const zhCNAgent = {
   'agent.memory.col.review': '评估结论',
   'agent.memory.workbench.idle.title': '选择一条记忆开始审核',
   'agent.memory.workbench.idle.desc': '点击左侧记忆行或「编辑」按钮，在此查看 S2SQL、Schema 并完成人工评估',
+  'agent.memory.workbench.idle.readonly': '当前账号为只读视图，无法审核或编辑记忆条目',
   'agent.memory.llmBlock': '大模型评估（只读）',
   // ---- 权限管理页签(p3-3)----
   'agent.perm.readonly': '权限管理仅创建人或管理员可操作,当前为只读视图',

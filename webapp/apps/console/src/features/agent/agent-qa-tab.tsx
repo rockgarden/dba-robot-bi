@@ -91,6 +91,7 @@ export function AgentQaTab(props: AgentQaTabProps) {
   const [editorMode, setEditorMode] = useState<'edit' | 'split'>('edit');
   const [catalog, setCatalog] = useState<PromptCatalogEntry[]>([]);
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  const lastSelectionRef = useRef<{ appKey: string; start: number; end: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,6 +108,9 @@ export function AgentQaTab(props: AgentQaTabProps) {
   const catalogByKey = useMemo(() => {
     const map = new Map<string, PromptCatalogEntry>();
     for (const entry of catalog) {
+      if (entry.id) {
+        map.set(entry.id, entry);
+      }
       if (entry.appKey) {
         map.set(entry.appKey, entry);
       }
@@ -175,7 +179,13 @@ export function AgentQaTab(props: AgentQaTabProps) {
         tabIndex={0}
         onClick={() => setSelected(scene.appKey)}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
           if (event.key === 'Enter' || event.key === ' ') {
+            if (event.key === ' ') {
+              event.preventDefault();
+            }
             setSelected(scene.appKey);
           }
         }}
@@ -326,6 +336,12 @@ export function AgentQaTab(props: AgentQaTabProps) {
     return result;
   }, [selectedCatalog, selectedTips]);
 
+  const rememberSelection = (appKey: string, el: HTMLTextAreaElement) => {
+    if (typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+      lastSelectionRef.current = { appKey, start: el.selectionStart, end: el.selectionEnd };
+    }
+  };
+
   const insertVariable = (varName: string) => {
     if (!selectedScene || !editable || saving) {
       return;
@@ -333,23 +349,35 @@ export function AgentQaTab(props: AgentQaTabProps) {
     const token = `{{${varName}}}`;
     const el = promptRef.current;
     const current = selectedApp?.prompt ?? '';
+    let range: { start: number; end: number } | null = null;
     if (
       el &&
       document.activeElement === el &&
       typeof el.selectionStart === 'number' &&
       typeof el.selectionEnd === 'number'
     ) {
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
-      const next = current.slice(0, start) + token + current.slice(end);
+      range = { start: el.selectionStart, end: el.selectionEnd };
+    } else if (lastSelectionRef.current?.appKey === selectedScene.appKey) {
+      const start = Math.max(0, Math.min(current.length, lastSelectionRef.current.start));
+      const end = Math.max(start, Math.min(current.length, lastSelectionRef.current.end));
+      range = { start, end };
+    }
+    if (range) {
+      const next = current.slice(0, range.start) + token + current.slice(range.end);
+      const nextPos = range.start + token.length;
+      lastSelectionRef.current = { appKey: selectedScene.appKey, start: nextPos, end: nextPos };
       patchPrompt(selectedScene.appKey, next);
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(start + token.length, start + token.length);
-      });
+      if (el) {
+        requestAnimationFrame(() => {
+          el.focus();
+          el.setSelectionRange(nextPos, nextPos);
+        });
+      }
       return;
     }
-    patchPrompt(selectedScene.appKey, current + token);
+    const next = current + token;
+    lastSelectionRef.current = { appKey: selectedScene.appKey, start: next.length, end: next.length };
+    patchPrompt(selectedScene.appKey, next);
   };
 
   return (
@@ -721,13 +749,19 @@ export function AgentQaTab(props: AgentQaTabProps) {
                             aria-label={`${selectedScene.label} ${t('agent.qa.prompt.label')}`}
                             value={selectedApp.prompt}
                             disabled={!editable || saving}
-                            onChange={(event) => patchPrompt(selectedScene.appKey, event.target.value)}
+                            onSelect={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                            onKeyUp={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                            onMouseUp={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                            onChange={(event) => {
+                              rememberSelection(selectedScene.appKey, event.currentTarget);
+                              patchPrompt(selectedScene.appKey, event.target.value);
+                            }}
                           />
                         </div>
                         <div className="s2-qa-split-col">
                           <div className="s2-qa-split-head">
                             <span className="s2-hint">{t('agent.qa.editor.split.system')}</span>
-                            {systemTemplate && (
+                            {!promptFollowSystem && systemTemplate && (
                               <span className="s2-badge s2-badge-muted">
                                 {t('agent.qa.editor.split.lineDelta', {
                                   delta: lineDelta >= 0 ? `+${lineDelta}` : String(lineDelta),
@@ -749,7 +783,13 @@ export function AgentQaTab(props: AgentQaTabProps) {
                         aria-label={`${selectedScene.label} ${t('agent.qa.prompt.label')}`}
                         value={selectedApp.prompt}
                         disabled={!editable || saving}
-                        onChange={(event) => patchPrompt(selectedScene.appKey, event.target.value)}
+                        onSelect={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                        onKeyUp={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                        onMouseUp={(event) => rememberSelection(selectedScene.appKey, event.currentTarget)}
+                        onChange={(event) => {
+                          rememberSelection(selectedScene.appKey, event.currentTarget);
+                          patchPrompt(selectedScene.appKey, event.target.value);
+                        }}
                       />
                     )}
 
@@ -777,6 +817,7 @@ export function AgentQaTab(props: AgentQaTabProps) {
                               data-testid={`agent-qa-var-${item.name}`}
                               title={item.tip}
                               disabled={!editable || saving}
+                              onMouseDown={(event) => event.preventDefault()}
                               onClick={() => insertVariable(item.name)}
                             >
                               {`{{${item.name}}}`}

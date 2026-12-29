@@ -122,6 +122,7 @@ export const zhCNShellAccount = {
 
   // ---- 修改密码 ----
   'password.title': '修改密码',
+  'password.subtitle': '修改后需使用新密码重新登录',
   'password.ruleHint': '新密码长度须为 6-10 个字符，修改成功后下次登录生效。',
   'password.old': '原密码',
   'password.new': '新密码',

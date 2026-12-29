@@ -228,7 +228,13 @@ export function AgentListPage() {
                         }
                       }}
                       onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) {
+                          return;
+                        }
                         if ((event.key === 'Enter' || event.key === ' ') && row.id !== undefined) {
+                          if (event.key === ' ') {
+                            event.preventDefault();
+                          }
                           navigate(`/agent/${row.id}`);
                         }
                       }}
@@ -244,6 +250,9 @@ export function AgentListPage() {
                             </svg>
                           </span>
                           <strong className="s2-agent-name">{row.name}</strong>
+                          {row.configVersion != null && (
+                            <span className="s2-badge s2-badge-muted">v{row.configVersion}</span>
+                          )}
                         </div>
                         <input
                           type="checkbox"

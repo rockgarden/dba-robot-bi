@@ -158,20 +158,23 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     expect(screen.getByText('问答配置与版本管理仅系统管理员可操作,当前为只读视图')).toBeInTheDocument();
   });
 
-  it('分屏对照渲染系统默认模板，点击变量芯片插入模板变量', async () => {
+  it('分屏对照渲染系统默认模板（真实后端信封），点击变量芯片插入模板变量并支持光标位置插入', async () => {
     server.use(
       http.get('/api/chat/prompt/catalog', () =>
         HttpResponse.json({
           code: 200,
           msg: 'success',
-          data: [
-            {
-              appKey: 'S2SQL_PARSER',
-              template: 'SYSTEM_DEFAULT_TEMPLATE_LINE_1\nLINE_2',
-              requiredVariables: ['question'],
-              optionalVariables: ['schema'],
-            },
-          ],
+          data: {
+            activeProfile: 'default',
+            prompts: [
+              {
+                id: 'S2SQL_PARSER',
+                template: 'SYSTEM_DEFAULT_TEMPLATE_LINE_1\nLINE_2',
+                requiredVariables: ['question'],
+                optionalVariables: ['schema'],
+              },
+            ],
+          },
         }),
       ),
     );
@@ -184,6 +187,12 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     );
     await user.click(await screen.findByTestId('agent-qa-var-question'));
     expect(onPatchApp).toHaveBeenCalledWith('S2SQL_PARSER', { prompt: '占位{{question}}' });
+
+    const textarea = screen.getByLabelText('语义SQL解析 自定义提示词') as HTMLTextAreaElement;
+    textarea.focus();
+    textarea.setSelectionRange(1, 1);
+    await user.click(screen.getByTestId('agent-qa-var-schema'));
+    expect(onPatchApp).toHaveBeenLastCalledWith('S2SQL_PARSER', { prompt: '占{{schema}}位' });
   });
 
   it('catalog 接口失败时静默降级不崩页', async () => {

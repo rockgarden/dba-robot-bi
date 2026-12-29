@@ -117,7 +117,13 @@ export function AgentToolsTab(props: AgentToolsTabProps) {
         tabIndex={0}
         onClick={() => onSelectTool(tool.id)}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
           if (event.key === 'Enter' || event.key === ' ') {
+            if (event.key === ' ') {
+              event.preventDefault();
+            }
             onSelectTool(tool.id);
           }
         }}
@@ -324,7 +330,9 @@ export function AgentToolsTab(props: AgentToolsTabProps) {
                               current.items.push(node);
                             }
                           }
-                          return groups.map((group) => (
+                          return groups
+                            .filter((group) => group.items.length > 0)
+                            .map((group) => (
                             <div key={group.key} className="s2-plugin-ds-group">
                               {group.name && <div className="s2-plugin-ds-domain">{group.name}</div>}
                               <div className="s2-plugin-ds-chips">

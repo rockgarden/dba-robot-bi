@@ -18,8 +18,6 @@ export type AgentPreviewCardProps = {
   debugMode: boolean;
   summary: PermSummary | null;
   onGotoPerm: () => void;
-  /** P6-1:发起对话测试(仅编辑态既有助理;新建态不渲染)。 */
-  onChatTest?: () => void;
 };
 
 export function AgentPreviewCard(props: AgentPreviewCardProps) {

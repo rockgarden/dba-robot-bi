@@ -17,6 +17,7 @@ export const zhCNLoginSystem = {
   'system.filter.onlyDirty': '仅看已修改',
   'system.filter.showKey': '显示参数 Key',
   'system.filter.empty': '没有匹配当前筛选条件的参数',
+  'system.filter.clear': '清除筛选',
   'system.nav.title': '配置分组',
   'system.nav.dirtyCount': '{n} 处修改',
   'system.save': '保存',

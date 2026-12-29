@@ -316,8 +316,20 @@ function DiffBody(props: { diff: AgentVersionDiff; llmNameOf: (id: number) => st
       {diff.toolConfigDiff && (
         <section className="s2-qa-diff-card">
           <h3>{t('agent.qa.drawer.diff.toolConfig')}</h3>
-          <pre className="s2-json-pre">{JSON.stringify(diff.toolConfigDiff.before, null, 2)}</pre>
-          <pre className="s2-json-pre">{JSON.stringify(diff.toolConfigDiff.after, null, 2)}</pre>
+          <div className="s2-qa-prompt-diff">
+            <div>
+              <div className="s2-hint">
+                {t('agent.qa.diff.version', { version: diff.baseVersion ?? 0 })}
+              </div>
+              <pre className="s2-json-pre">{JSON.stringify(diff.toolConfigDiff.before, null, 2)}</pre>
+            </div>
+            <div>
+              <div className="s2-hint">
+                {t('agent.qa.diff.version', { version: diff.targetVersion ?? 0 })}
+              </div>
+              <pre className="s2-json-pre">{JSON.stringify(diff.toolConfigDiff.after, null, 2)}</pre>
+            </div>
+          </div>
         </section>
       )}
       {Object.entries(diff.chatAppDiffs ?? {}).map(([appKey, fields]) => (

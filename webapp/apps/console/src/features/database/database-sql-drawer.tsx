@@ -34,7 +34,18 @@ export default function DatabaseSqlDrawer({ id, connections, onClose }: Props) {
 
   useEffect(() => {
     setActiveId(id);
+    setResult(null);
   }, [id]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !running) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [running, onClose]);
 
   useEffect(() => {
     if (!editorRef.current) {
@@ -93,10 +104,11 @@ export default function DatabaseSqlDrawer({ id, connections, onClose }: Props) {
   };
 
   return (
-    <div className="s2-sql-drawer-mask" onClick={onClose}>
+    <div className="s2-sql-drawer-mask" onClick={() => !running && onClose()}>
       <div
         className="s2-sql-drawer s2-db-sql-drawer"
         role="dialog"
+        aria-modal="true"
         aria-label={t('database.sql.title')}
         onClick={(event) => event.stopPropagation()}
       >
@@ -108,7 +120,10 @@ export default function DatabaseSqlDrawer({ id, connections, onClose }: Props) {
                 className="s2-input s2-qa-select"
                 aria-label={t('database.sql.target')}
                 value={activeId}
-                onChange={(event) => setActiveId(Number(event.target.value))}
+                onChange={(event) => {
+                  setActiveId(Number(event.target.value));
+                  setResult(null);
+                }}
               >
                 {connections.map((conn) =>
                   conn.id !== undefined ? (
@@ -154,9 +169,10 @@ export default function DatabaseSqlDrawer({ id, connections, onClose }: Props) {
           className="s2-sql-editor"
           ref={editorRef}
           aria-label={t('database.sql.placeholder')}
-          onKeyDown={(event) => {
+          onKeyDownCapture={(event) => {
             if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
               event.preventDefault();
+              event.stopPropagation();
               void onRun();
             }
           }}

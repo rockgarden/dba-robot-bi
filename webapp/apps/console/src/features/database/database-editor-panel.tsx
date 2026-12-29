@@ -105,6 +105,7 @@ export default function DatabaseEditorPanel({ target, connections, onSaved, onCl
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sqlOpen, setSqlOpen] = useState(false);
+  const [resetSeq, setResetSeq] = useState(0);
   // 编辑基线(backend-fix-plan B1-2 一致性守卫的前端镜像):留空沿用密码时改
   // type/url/username 会被后端拒,提前在前端拦截并聚焦密码框
   const baselineRef = useRef<{ type: string; username: string; url: string } | null>(null);
@@ -168,6 +169,7 @@ export default function DatabaseEditorPanel({ target, connections, onSaved, onCl
   }, [isEdit, detailQuery.data, applyDetail]);
 
   const onReset = () => {
+    setResetSeq((n) => n + 1);
     if (isEdit && detailQuery.data) {
       applyDetail(detailQuery.data);
       return;
@@ -313,6 +315,9 @@ export default function DatabaseEditorPanel({ target, connections, onSaved, onCl
       await saveDatabase(buildBody());
       reportAction('database.save', 'success', Date.now() - start);
       void message.success(t('database.editor.save.success'));
+      if (editId !== null) {
+        void queryClient.invalidateQueries({ queryKey: ['database', 'detail', editId] });
+      }
       await queryClient.refetchQueries({ queryKey: ['database', 'list'] });
       onSaved();
     } catch (error) {
@@ -446,6 +451,7 @@ export default function DatabaseEditorPanel({ target, connections, onSaved, onCl
             <div className="s2-field">
               <span className="s2-field-label">{t('database.editor.field.admins')}</span>
               <TagInputBox
+                key={`admins-${editId ?? 'new'}-${resetSeq}`}
                 values={admins}
                 onChange={setAdmins}
                 options={userOptions}
@@ -457,6 +463,7 @@ export default function DatabaseEditorPanel({ target, connections, onSaved, onCl
             <div className="s2-field">
               <span className="s2-field-label">{t('database.editor.field.viewers')}</span>
               <TagInputBox
+                key={`viewers-${editId ?? 'new'}-${resetSeq}`}
                 values={viewers}
                 onChange={setViewers}
                 options={userOptions}

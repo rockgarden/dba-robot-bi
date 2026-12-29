@@ -80,6 +80,9 @@ export default function SystemPage() {
       names.push(t('system.admins'));
     }
     for (const item of config?.parameters ?? []) {
+      if (!isVisible(item, values)) {
+        continue;
+      }
       if ((values[item.name] ?? '') !== (baselineValues[item.name] ?? '')) {
         names.push(item.comment || item.name);
       }
@@ -88,6 +91,13 @@ export default function SystemPage() {
   }, [hydrated, adminsDirty, config, values, baselineValues]);
 
   const dirty = dirtyItems.length > 0;
+  const prevDirtyRef = useRef(false);
+  useEffect(() => {
+    if (prevDirtyRef.current && !dirty && onlyDirty) {
+      setOnlyDirty(false);
+    }
+    prevDirtyRef.current = dirty;
+  }, [dirty, onlyDirty]);
   const dirtySummary = useMemo(() => {
     if (dirtyItems.length <= 3) {
       return dirtyItems.join('、');
@@ -159,6 +169,7 @@ export default function SystemPage() {
     try {
       await saveSystemConfig(buildSaveBody(config, values, admins));
       setBaselineValues(values);
+      void queryClient.invalidateQueries({ queryKey: ['system', 'config'] });
       if (adminsChanged) {
         await saveSystemAdmins(admins);
         setBaselineAdmins(admins);
@@ -166,7 +177,6 @@ export default function SystemPage() {
       }
       reportAction('system.save', 'success');
       message.success(t('system.save.success'));
-      await queryClient.invalidateQueries({ queryKey: ['system', 'config'] });
     } catch (error) {
       reportAction('system.save', 'fail');
       message.error(error instanceof ApiError ? error.message : t('system.save.fail'));
@@ -241,18 +251,20 @@ export default function SystemPage() {
       <div className="s2-system-layout">
         <aside className="s2-system-anchor" data-testid="system-anchor" aria-label={t('system.nav.title')}>
           <div className="s2-system-anchor-title">{t('system.nav.title')}</div>
-          <a
-            href="#system-admins"
-            className="s2-system-anchor-link"
-            onClick={(event) => {
-              event.preventDefault();
-              document.getElementById('system-admins')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          >
-            <span>{t('system.admins')}</span>
-            {adminsDirty && <span className="s2-system-anchor-dot" aria-hidden="true" />}
-          </a>
-          {groups.map((group) => {
+          {(!onlyDirty || adminsDirty) && (
+            <a
+              href="#system-admins"
+              className="s2-system-anchor-link"
+              onClick={(event) => {
+                event.preventDefault();
+                document.getElementById('system-admins')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              <span>{t('system.admins')}</span>
+              {adminsDirty && <span className="s2-system-anchor-dot" aria-hidden="true" />}
+            </a>
+          )}
+          {visibleGroups.map((group) => {
             const modDirty = dirtyByModule.get(group.module) ?? 0;
             return (
               <a
@@ -282,12 +294,14 @@ export default function SystemPage() {
         </aside>
 
         <div className="s2-system-main">
-          <section
-            className={`s2-system-card${adminsDirty ? ' s2-system-row-dirty' : ''}`}
-            id="system-admins"
-          >
-            <AdminsField value={admins} dirty={adminsDirty} onChange={setAdmins} />
-          </section>
+          {(!onlyDirty || adminsDirty) && (
+            <section
+              className={`s2-system-card${adminsDirty ? ' s2-system-row-dirty' : ''}`}
+              id="system-admins"
+            >
+              <AdminsField value={admins} dirty={adminsDirty} onChange={setAdmins} />
+            </section>
+          )}
           {visibleGroups.map((group) => (
             <section
               key={group.module}
@@ -309,8 +323,20 @@ export default function SystemPage() {
               ))}
             </section>
           ))}
-          {filterActive && visibleGroups.length === 0 && (
-            <div className="s2-system-card s2-system-state">{t('system.filter.empty')}</div>
+          {filterActive && visibleGroups.length === 0 && !(onlyDirty && adminsDirty) && (
+            <div className="s2-system-card s2-system-state">
+              <p>{t('system.filter.empty')}</p>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                onClick={() => {
+                  setKeyword('');
+                  setOnlyDirty(false);
+                }}
+              >
+                {t('system.filter.clear')}
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -325,6 +351,7 @@ export default function SystemPage() {
             <button
               type="button"
               className="s2-btn s2-btn-secondary"
+              aria-pressed={onlyDirty}
               onClick={() => setOnlyDirty((prev) => !prev)}
             >
               {t('system.filter.onlyDirty')}

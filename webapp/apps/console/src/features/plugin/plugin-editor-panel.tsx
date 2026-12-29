@@ -221,7 +221,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             >
               <input
                 type="checkbox"
-                className="s2-sr-only"
+                className="s2-plugin-ds-chip-input"
                 aria-label={t('plugin.dataset.default')}
                 disabled={disabled}
                 checked={draft.dataSetList.includes(-1)}
@@ -250,7 +250,9 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                 current.items.push(node);
               }
             }
-            return groups.map((group) => (
+            return groups
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
               <div key={group.key} className="s2-plugin-ds-group">
                 {group.name && <div className="s2-plugin-ds-domain">{group.name}</div>}
                 <div className="s2-plugin-ds-chips">
@@ -263,7 +265,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                       >
                         <input
                           type="checkbox"
-                          className="s2-sr-only"
+                          className="s2-plugin-ds-chip-input"
                           aria-label={node.name}
                           disabled={disabled}
                           checked={checked}

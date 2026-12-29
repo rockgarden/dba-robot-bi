@@ -90,6 +90,12 @@ export function DatabaseListPage() {
       reportAction('database.delete', 'success', Date.now() - start);
       void message.success(t('database.delete.success'));
       setConfirmId(null);
+      if (editorTarget?.mode === 'edit' && editorTarget.id === row.id) {
+        setEditorTarget(null);
+      }
+      if (sqlDrawerId === row.id) {
+        setSqlDrawerId(null);
+      }
       await queryClient.refetchQueries({ queryKey: ['database', 'list'] });
     } catch (error) {
       reportAction('database.delete', 'fail', Date.now() - start);

@@ -129,6 +129,9 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
       reportAction('shell.user.delete', 'success');
       message.success(t('userMgmt.delete.success'));
       setDeletingId(null);
+      if (editing?.id === id) {
+        closeForm();
+      }
       refresh();
     } catch (err) {
       reportAction('shell.user.delete', 'fail');
@@ -147,7 +150,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
       busy={busy}
       ariaLabel={t('userMgmt.title')}
       testId="shell-usermgmt-modal"
-      dialogClassName="s2-acct-modal s2-acct-modal-usermgmt"
+      dialogClassName="s2-modal s2-acct-modal s2-acct-modal-usermgmt"
     >
       <div className="s2-acct-head">
         <div className="s2-acct-head-title">
@@ -161,6 +164,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
             className="s2-input s2-search-narrow"
             data-testid="shell-usermgmt-search"
             placeholder={t('userMgmt.search')}
+            aria-label={t('userMgmt.search')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -297,7 +301,14 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
 
         <aside className="s2-usermgmt-side">
           {formOpen ? (
-            <div className="s2-usermgmt-form" data-testid="shell-usermgmt-form">
+            <form
+              className="s2-usermgmt-form"
+              data-testid="shell-usermgmt-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitForm();
+              }}
+            >
               <div className="s2-usermgmt-side-head">
                 <h4 className="s2-acct-title">
                   {editing ? t('userMgmt.edit.modalTitle') : t('userMgmt.create.modalTitle')}
@@ -370,16 +381,15 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
                   {t('userMgmt.form.cancel')}
                 </button>
                 <button
-                  type="button"
+                  type="submit"
                   className="s2-btn"
                   data-testid="shell-usermgmt-confirm"
                   disabled={busy}
-                  onClick={() => void submitForm()}
                 >
                   {t('userMgmt.form.confirm')}
                 </button>
               </div>
-            </div>
+            </form>
           ) : (
             <div className="s2-usermgmt-idle">
               <p className="s2-usermgmt-idle-title">{t('userMgmt.idle.title')}</p>

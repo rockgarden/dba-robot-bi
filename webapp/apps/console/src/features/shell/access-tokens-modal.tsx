@@ -96,7 +96,7 @@ export function AccessTokensModal({ onClose }: Props) {
       busy={busy}
       ariaLabel={t('tokens.title')}
       testId="shell-tokens-modal"
-      dialogClassName="s2-acct-modal s2-acct-modal-tokens"
+      dialogClassName="s2-modal s2-acct-modal s2-acct-modal-tokens"
     >
       <div className="s2-acct-head">
         <div className="s2-acct-head-title">
@@ -212,7 +212,10 @@ export function AccessTokensModal({ onClose }: Props) {
           type="button"
           className="s2-dashed-btn"
           data-testid="shell-tokens-create"
-          onClick={() => setCreating((prev) => !prev)}
+          onClick={() => {
+            setFormError('');
+            setCreating((prev) => !prev);
+          }}
         >
           + {t('tokens.create')}
         </button>

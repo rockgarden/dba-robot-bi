@@ -59,12 +59,14 @@ export function MyDataModal({ onClose }: Props) {
             className="s2-input s2-search-narrow"
             data-testid="shell-mydata-search"
             placeholder={t('myData.search')}
+            aria-label={t('myData.search')}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
           <select
             className="s2-input s2-qa-select"
             data-testid="shell-mydata-auth-filter"
+            aria-label={t('myData.col.authorized')}
             value={authFilter}
             onChange={(event) => setAuthFilter(event.target.value as MyDataAuthFilter)}
           >
@@ -75,6 +77,7 @@ export function MyDataModal({ onClose }: Props) {
           <select
             className="s2-input s2-qa-select"
             data-testid="shell-mydata-admin-filter"
+            aria-label={t('myData.col.admin')}
             value={adminFilter}
             onChange={(event) => setAdminFilter(event.target.value as MyDataAdminFilter)}
           >

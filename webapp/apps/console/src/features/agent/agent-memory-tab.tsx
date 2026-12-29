@@ -115,6 +115,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
 
   const resetFilters = (patch: Partial<{ current: number; question: string; status: string; llmReviewRet: string; humanReviewRet: string }>) => {
     setCurrent(1);
+    setSelectedIds([]);
     if (patch.question !== undefined) setQuestion(patch.question);
     if (patch.status !== undefined) setStatus(patch.status);
     if (patch.llmReviewRet !== undefined) setLlmReviewRet(patch.llmReviewRet);
@@ -146,6 +147,9 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
       await batchUpdateMemoryStatus({ agentId, ids: selectedIds, status: nextStatus });
       reportAction('agent.memory_batch_status', 'success', Date.now() - start);
       void message.success(t('agent.memory.batchStatus.success', { n: selectedIds.length }));
+      if (editing?.row.id !== undefined && selectedIds.includes(editing.row.id)) {
+        setEditing(null);
+      }
       setSelectedIds([]);
       await refresh();
     } catch (error) {
@@ -209,6 +213,12 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
       await batchDeleteMemory(selectedIds);
       reportAction('agent.memory_batch_delete', 'success', Date.now() - start);
       void message.success(t('agent.memory.delete.success', { n: selectedIds.length }));
+      if (editing?.row.id !== undefined && selectedIds.includes(editing.row.id)) {
+        setEditing(null);
+      }
+      if (current > 1 && pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))) {
+        setCurrent((prev) => Math.max(1, prev - 1));
+      }
       setSelectedIds([]);
       setDeleteOpen(false);
       await refresh();
@@ -402,7 +412,11 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                           aria-label={t('agent.memory.select.all')}
                           checked={allChecked}
                           onChange={(event) =>
-                            setSelectedIds(event.target.checked ? [...new Set([...selectedIds, ...pageIds])] : [])
+                            setSelectedIds(
+                              event.target.checked
+                                ? [...new Set([...selectedIds, ...pageIds])]
+                                : selectedIds.filter((id) => !pageIds.includes(id)),
+                            )
                           }
                         />
                       </th>
@@ -463,7 +477,10 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                             {statusLabel(row.status)}
                           </span>
                         </td>
-                        <td>{row.updatedAt ?? '—'}</td>
+                        <td>
+                          {row.updatedBy ? `${row.updatedBy} · ` : ''}
+                          {row.updatedAt ?? '—'}
+                        </td>
                         {editable && (
                           <td onClick={(event) => event.stopPropagation()}>
                             <button
@@ -491,6 +508,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               onChange={(event) => {
                 setPageSize(Number(event.target.value));
                 setCurrent(1);
+                setSelectedIds([]);
               }}
             >
               {PAGE_SIZE_OPTIONS.map((size) => (
@@ -506,7 +524,10 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               type="button"
               className="s2-btn s2-btn-secondary"
               disabled={current <= 1}
-              onClick={() => setCurrent((prev) => Math.max(1, prev - 1))}
+              onClick={() => {
+                setSelectedIds([]);
+                setCurrent((prev) => Math.max(1, prev - 1));
+              }}
             >
               {t('agent.memory.prev')}
             </button>
@@ -514,7 +535,10 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               type="button"
               className="s2-btn s2-btn-secondary"
               disabled={current >= totalPages}
-              onClick={() => setCurrent((prev) => Math.min(totalPages, prev + 1))}
+              onClick={() => {
+                setSelectedIds([]);
+                setCurrent((prev) => Math.min(totalPages, prev + 1));
+              }}
             >
               {t('agent.memory.next')}
             </button>
@@ -667,7 +691,9 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
           ) : (
             <div className="s2-card s2-memory-idle">
               <p className="s2-usermgmt-idle-title">{t('agent.memory.workbench.idle.title')}</p>
-              <p className="s2-hint">{t('agent.memory.workbench.idle.desc')}</p>
+              <p className="s2-hint">
+                {editable ? t('agent.memory.workbench.idle.desc') : t('agent.memory.workbench.idle.readonly')}
+              </p>
             </div>
           )}
         </aside>

@@ -326,6 +326,7 @@ export function batchUpdateMemoryStatus(body: {
 }
 
 export type PromptCatalogEntry = {
+  id?: string;
   promptId?: string;
   appKey?: string;
   template?: string;
@@ -333,14 +334,19 @@ export type PromptCatalogEntry = {
   optionalVariables?: string[];
 };
 
-/** 系统内置提示词目录（va-f14；接口未挂载或鉴权异常时静默降级为空数组，绝不阻塞编辑台）。 */
+type PromptCatalogResponse = PromptCatalogEntry[] | { prompts?: PromptCatalogEntry[] };
+
+/** 系统内置提示词目录（va-f14；后端返回 { prompts: [...] } 信封，同时兼容直出数组；异常时静默降级）。 */
 export async function getPromptCatalog(profile?: string): Promise<PromptCatalogEntry[]> {
   try {
     const query = profile
       ? `?includeTemplate=true&profile=${encodeURIComponent(profile)}`
       : '?includeTemplate=true';
-    const data = await request<PromptCatalogEntry[]>(`/api/chat/prompt/catalog${query}`);
-    return Array.isArray(data) ? data : [];
+    const data = await request<PromptCatalogResponse>(`/api/chat/prompt/catalog${query}`);
+    if (Array.isArray(data)) {
+      return data;
+    }
+    return Array.isArray(data?.prompts) ? data.prompts : [];
   } catch {
     return [];
   }
