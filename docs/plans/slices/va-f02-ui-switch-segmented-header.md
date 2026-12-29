@@ -1,6 +1,6 @@
 # 切片任务包：VA-F02 通用 UI 原语 I — `Switch`、`Segmented` 与 `PageHeader`
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 2 — 设计系统 Token 与通用视觉原语（第 2 刀）
 - **前置依赖**：`va-f01`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §4 Task `F02`
@@ -76,6 +76,6 @@ pnpm --config.verify-deps-before-run=false run size
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(console): add Switch, Segmented, and PageHeader shared UI primitives`
+- 门禁执行摘要：`typecheck` + `lint` (0 error) + `test` (40/40 文件 454 用例) + `build` + `size`（首屏 `123.04 KB / 145 KB`，零增长）全绿

@@ -38,7 +38,7 @@
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 06 | `F01` | `docs/plans/slices/va-f01-tokens-badges-motion.md` | — | 双主题缺失 Token 补齐、五色语义胶囊、`.s2-selected` 选中环与微动效 | `[x] 已完工` |
-| 07 | `F02` | `docs/plans/slices/va-f02-ui-switch-segmented-header.md` | `F01` | 通用原语 `Switch`（胶囊开关）、`Segmented`（凹槽分段器）、`PageHeader` | `[ ] 待开工` |
+| 07 | `F02` | `docs/plans/slices/va-f02-ui-switch-segmented-header.md` | `F01` | 通用原语 `Switch`（胶囊开关）、`Segmented`（凹槽分段器）、`PageHeader` | `[x] 已完工` |
 | 08 | `F03` | `docs/plans/slices/va-f03-ui-savebar-popover-tagbox.md` | `F02` | 通用原语 `FloatingSaveBar`、`HelpPopover`、`TagInputBox` | `[ ] 待开工` |
 | 09 | `F04` | `docs/plans/slices/va-f04-appshell-toolbar-login.md` | `F01` | `AppShell` 官方双路径 SVG 品牌头 + 分组线 + 图标菜单 & `LoginPage` 渐变底品牌卡 | `[ ] 待开工` |
 
