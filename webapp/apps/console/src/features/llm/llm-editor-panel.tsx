@@ -6,7 +6,7 @@
 // 编辑态旧值仅内存持有、DOM 不渲染——脱敏后该内存值即占位符,回传沿用,天然幂等。
 // 动态参数即表单规范本体(getModelParameters 9 项):dataType 决定控件、candidateValues 渲染
 // 下拉、dependencies 按 provider 值显隐 + setDefaultValue 联动默认值(任务包 §6 用例 8)。
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t, type MessageKey } from '../../shared/i18n';
@@ -338,10 +338,29 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
     return isEdit ? { modelId: model?.id, config } : { config };
   };
 
+  const onReset = () => {
+    setFieldErrors({});
+    if (isEdit && model) {
+      setFields(configToFields(model));
+      setOldSecretKey(model.config?.secretKey ?? '');
+      setSecretKeyInput('');
+      return;
+    }
+    const defaults: FormFields = { ...EMPTY_FIELDS };
+    for (const param of paramsQuery.data ?? []) {
+      if (param.name && param.defaultValue !== undefined && param.defaultValue !== null) {
+        defaults[param.name] = param.defaultValue;
+      }
+    }
+    setFields(defaults);
+    setSecretKeyInput('');
+  };
+
   const renderParamInput = (param: Parameter) => {
     const name = param.name ?? '';
     const label = param.comment || name;
     const inputType = inputTypeOf(param);
+    const mono = name === 'baseUrl' || name === 'apiKey';
     if (inputType === 'select') {
       return (
         <label className="s2-field" key={name}>
@@ -385,7 +404,7 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
       <label className="s2-field" key={name}>
         <span className="s2-field-label">{label}</span>
         <input
-          className="s2-input"
+          className={mono ? 's2-input s2-mono' : 's2-input'}
           type={inputType === 'number' ? 'number' : inputType}
           value={fields[name] ?? ''}
           placeholder={name === 'apiKey' && isEdit ? t('llm.editor.apiKey.placeholder') : undefined}
@@ -398,39 +417,77 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
     );
   };
 
+  const renderModuleParams = (moduleParams: Parameter[]) => {
+    const PAIR_MAP: Record<string, string> = { provider: 'modelName', temperature: 'timeOut' };
+    const byName = new Map(moduleParams.map((p) => [p.name ?? '', p]));
+    const consumed = new Set<string>();
+    const nodes: ReactNode[] = [];
+    for (const param of moduleParams) {
+      const name = param.name ?? '';
+      if (consumed.has(name)) {
+        continue;
+      }
+      const partnerName = PAIR_MAP[name];
+      const partner = partnerName ? byName.get(partnerName) : undefined;
+      if (partnerName && partner && !consumed.has(partnerName)) {
+        consumed.add(name);
+        consumed.add(partnerName);
+        nodes.push(
+          <div className="s2-field-row" key={`${name}-${partnerName}`}>
+            {renderParamInput(param)}
+            {renderParamInput(partner)}
+          </div>,
+        );
+      } else {
+        consumed.add(name);
+        nodes.push(renderParamInput(param));
+      }
+    }
+    return nodes;
+  };
+
   const busy = testing || saving;
 
   return (
-    <aside className="s2-editor" data-testid="llm-editor">
+    <aside className="s2-editor s2-llm-editor" data-testid="llm-editor">
       <header className="s2-editor-head">
-        <h2 className="s2-editor-title">
-          {isEdit ? t('llm.editor.edit.title') : t('llm.editor.create.title')}
-        </h2>
+        <div className="s2-llm-editor-head-title">
+          {isEdit && fields.name && (
+            <span className="s2-badge s2-badge-primary">{t('llm.editor.edit.title')}</span>
+          )}
+          <h2 className="s2-editor-title">
+            {isEdit
+              ? (fields.name || t('llm.editor.edit.title'))
+              : t('llm.editor.create.title')}
+          </h2>
+        </div>
         <button type="button" className="s2-link" onClick={onClose} aria-label={t('llm.close')}>
           ✕
         </button>
       </header>
 
       <div className="s2-editor-body">
-        <label className="s2-field">
-          <span className="s2-field-label">{t('llm.editor.field.name')}</span>
-          <input
-            className="s2-input"
-            value={fields.name}
-            aria-label={t('llm.editor.field.name')}
-            onChange={(event) => setField('name', event.target.value)}
-          />
-          {fieldErrors.name && <span className="s2-field-error">{fieldErrors.name}</span>}
-        </label>
-        <label className="s2-field">
-          <span className="s2-field-label">{t('llm.editor.field.description')}</span>
-          <input
-            className="s2-input"
-            value={fields.description}
-            aria-label={t('llm.editor.field.description')}
-            onChange={(event) => setField('description', event.target.value)}
-          />
-        </label>
+        <div className="s2-field-row">
+          <label className="s2-field">
+            <span className="s2-field-label">{t('llm.editor.field.name')}</span>
+            <input
+              className="s2-input"
+              value={fields.name}
+              aria-label={t('llm.editor.field.name')}
+              onChange={(event) => setField('name', event.target.value)}
+            />
+            {fieldErrors.name && <span className="s2-field-error">{fieldErrors.name}</span>}
+          </label>
+          <label className="s2-field">
+            <span className="s2-field-label">{t('llm.editor.field.description')}</span>
+            <input
+              className="s2-input"
+              value={fields.description}
+              aria-label={t('llm.editor.field.description')}
+              onChange={(event) => setField('description', event.target.value)}
+            />
+          </label>
+        </div>
 
         {paramsQuery.isPending && (
           <div className="s2-skeleton" role="status" aria-label={t('common.loading')}>
@@ -450,9 +507,9 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
         {modules.map((module) => (
           <fieldset className="s2-params" key={module}>
             <legend>{module}</legend>
-            {params
-              .filter((param) => (param.module ?? '') === module && paramVisible(param))
-              .map(renderParamInput)}
+            {renderModuleParams(
+              params.filter((param) => (param.module ?? '') === module && paramVisible(param)),
+            )}
           </fieldset>
         ))}
 
@@ -509,16 +566,23 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
         )}
       </div>
 
-      <footer className="s2-editor-foot">
-        <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => setDebugOpen(true)}>
-          {t('llm.debug.open')}
-        </button>
-        <button type="button" className="s2-btn" disabled={busy} onClick={() => void onTest()}>
-          {testing ? t('llm.editor.testing') : t('llm.editor.test')}
-        </button>
-        <button type="button" className="s2-btn" disabled={busy} onClick={() => void onSave()}>
-          {saving ? t('llm.editor.saving') : t('llm.editor.save')}
-        </button>
+      <footer className="s2-editor-foot s2-llm-editor-foot">
+        <div className="s2-llm-editor-foot-group">
+          <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => void onTest()}>
+            {testing ? t('llm.editor.testing') : t('llm.editor.test')}
+          </button>
+          <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => setDebugOpen(true)}>
+            {t('llm.debug.open')}
+          </button>
+        </div>
+        <div className="s2-llm-editor-foot-group">
+          <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onReset}>
+            {t('llm.editor.reset')}
+          </button>
+          <button type="button" className="s2-btn" disabled={busy} onClick={() => void onSave()}>
+            {saving ? t('llm.editor.saving') : t('llm.editor.save')}
+          </button>
+        </div>
       </footer>
 
       {debugOpen && (

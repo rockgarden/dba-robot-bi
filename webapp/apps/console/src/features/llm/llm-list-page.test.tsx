@@ -33,24 +33,31 @@ function renderPage() {
 }
 
 describe('大模型连接列表', () => {
-  it('用例 1:渲染 3 行、徽标计数、provider 列;DOM 无 secretKey 明文', async () => {
+  it('用例 1:渲染 3 行、徽标计数、底层模型与 provider 胶囊;DOM 无 secretKey 明文', async () => {
     renderPage();
     expect(await screen.findByText('demo-openai')).toBeInTheDocument();
     expect(screen.getByText('demo-ollama')).toBeInTheDocument();
     expect(screen.getByText('demo-dify')).toBeInTheDocument();
     expect(screen.getByText('共 3 个模型')).toBeInTheDocument();
-    expect(screen.getByText('OPEN_AI')).toBeInTheDocument();
+    const providerBadge = screen.getByText('OPEN_AI');
+    expect(providerBadge).toHaveClass('s2-badge-muted');
+    expect(screen.getByText('底层模型')).toBeInTheDocument();
     // 红线:fixture 的假 secretKey 占位不得渲染进 DOM
     expect(document.body.innerHTML).not.toContain(SECRET_KEY_PLACEHOLDER);
   });
 
-  it('搜索:关键字过滤本地行', async () => {
+  it('搜索:关键字按连接名/协议/底层模型综合过滤本地行', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('demo-openai');
-    await user.type(screen.getByLabelText('搜索模型名称或描述'), 'ollama');
+    const searchInput = screen.getByLabelText('搜索模型名称或描述');
+    await user.type(searchInput, 'ollama');
     expect(screen.queryByText('demo-openai')).not.toBeInTheDocument();
     expect(screen.getByText('demo-ollama')).toBeInTheDocument();
+    await user.clear(searchInput);
+    await user.type(searchInput, 'OPEN_AI');
+    expect(screen.getByText('demo-openai')).toBeInTheDocument();
+    expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
   });
 
   it('用例 6:有 agent 引用的模型禁删并提示引用清单,不进确认态', async () => {

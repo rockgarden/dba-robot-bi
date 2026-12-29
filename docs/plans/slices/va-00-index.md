@@ -48,7 +48,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 10 | `F05` | `docs/plans/slices/va-f05-account-modals-workbench.md` | `F02` | 用户管理 `1080px` 左表右 `360px` 工作台 + 我的数据/访问令牌/修改密码精修 | `[x] 已完工` |
 | 11 | `F06` | `docs/plans/slices/va-f06-database-workbench-sqldrawer.md` | `B02`,`B05`,`F02`,`F03` | `/database` 三列 `Host/Port/版本` + 人员胶囊 + `720px` SQL 抽屉模板变量插入 | `[x] 已完工` |
-| 12 | `F07` | `docs/plans/slices/va-f07-llm-table-editor.md` | `F02` | `/llm` 8 列表直显底层 `modelName` 与 `provider` 胶囊 + 双列分组编辑台 | `[ ] 待开工` |
+| 12 | `F07` | `docs/plans/slices/va-f07-llm-table-editor.md` | `F02` | `/llm` 8 列表直显底层 `modelName` 与 `provider` 胶囊 + 双列分组编辑台 | `[x] 已完工` |
 | 13 | `F08` | `docs/plans/slices/va-f08-plugin-dualview-capsules.md` | `F02` | `/plugin` 列表/卡片双视图切换 + 胶囊式数据集点选器 | `[ ] 待开工` |
 
 ### Phase 4 — 系统设置页

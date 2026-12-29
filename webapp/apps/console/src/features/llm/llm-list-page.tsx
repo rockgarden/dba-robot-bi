@@ -4,6 +4,7 @@
 // p2-3:行点击 → 编辑台;删除走 usages 预检(有引用禁删并列 agents);调试/批量编辑入口。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { PageHeader } from '../../shared/ui/page-header';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -59,7 +60,9 @@ export function LlmListPage() {
       (row) =>
         !kw ||
         row.name?.toLowerCase().includes(kw) ||
-        row.description?.toLowerCase().includes(kw),
+        row.description?.toLowerCase().includes(kw) ||
+        row.config?.modelName?.toLowerCase().includes(kw) ||
+        row.config?.provider?.toLowerCase().includes(kw),
     );
   }, [rows, keyword]);
 
@@ -122,38 +125,41 @@ export function LlmListPage() {
 
   return (
     <div className="s2-db-page">
-      <header className="s2-db-toolbar">
-        <div>
-          <h1 className="s2-db-title">{t('llm.title')}</h1>
-          {listQuery.isSuccess && (
-            <span className="s2-badge">{t('llm.count', { n: rows.length })}</span>
-          )}
-        </div>
-        <div className="s2-db-filters">
-          <button
-            type="button"
-            className="s2-btn"
-            onClick={() => setEditorTarget({ mode: 'create' })}
-          >
-            {t('llm.action.create')}
-          </button>
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            disabled={rows.length === 0}
-            onClick={() => setJsonOpen(true)}
-          >
-            {t('llm.action.json')}
-          </button>
-          <input
-            className="s2-input"
-            placeholder={t('llm.search.placeholder')}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            aria-label={t('llm.search.placeholder')}
-          />
-        </div>
-      </header>
+      <PageHeader
+        title={t('llm.title')}
+        badge={
+          listQuery.isSuccess ? (
+            <span className="s2-badge s2-badge-primary">{t('llm.count', { n: rows.length })}</span>
+          ) : undefined
+        }
+        subtitle={t('llm.subtitle')}
+        actions={
+          <div className="s2-db-filters">
+            <input
+              className="s2-input"
+              placeholder={t('llm.search.placeholder')}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              aria-label={t('llm.search.placeholder')}
+            />
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              disabled={rows.length === 0}
+              onClick={() => setJsonOpen(true)}
+            >
+              {t('llm.action.json')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              onClick={() => setEditorTarget({ mode: 'create' })}
+            >
+              {t('llm.action.create')}
+            </button>
+          </div>
+        }
+      />
 
       {listQuery.isPending && (
         <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
@@ -183,6 +189,7 @@ export function LlmListPage() {
                   <tr>
                     <th className="s2-col-id">ID</th>
                     <th>{t('llm.col.name')}</th>
+                    <th>{t('llm.col.modelName')}</th>
                     <th>{t('llm.col.provider')}</th>
                     <th>{t('llm.col.description')}</th>
                     <th>{t('llm.col.createdBy')}</th>
@@ -191,10 +198,12 @@ export function LlmListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row) => (
+                  {visibleRows.map((row) => {
+                    const active = editorTarget?.mode === 'edit' && editorTarget.model.id === row.id;
+                    return (
                     <tr
                       key={row.id}
-                      className="s2-row-clickable"
+                      className={active ? 's2-row-clickable s2-row-active' : 's2-row-clickable'}
                       onClick={() => {
                         if (row.id !== undefined) {
                           setEditorTarget({ mode: 'edit', model: row });
@@ -202,8 +211,11 @@ export function LlmListPage() {
                       }}
                     >
                       <td className="s2-col-id">{row.id}</td>
-                      <td>{row.name}</td>
-                      <td>{row.config?.provider ?? '-'}</td>
+                      <td className="s2-llm-name">{row.name}</td>
+                      <td className="s2-mono">{row.config?.modelName || '—'}</td>
+                      <td>
+                        <span className="s2-badge s2-badge-muted">{row.config?.provider || '—'}</span>
+                      </td>
                       <td className="s2-col-desc">{row.description}</td>
                       <td>{row.createdBy}</td>
                       <td>{formatUpdatedAt(row.updatedAt)}</td>
@@ -256,7 +268,8 @@ export function LlmListPage() {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

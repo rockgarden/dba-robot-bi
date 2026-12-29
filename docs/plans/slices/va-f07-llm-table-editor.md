@@ -1,6 +1,6 @@
 # 切片任务包：VA-F07 大模型配置 `/llm` 8 列表格与右侧编辑台视觉对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 3 — 账户四弹窗与连接配置三域（第 3 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §5 Task `F07`
@@ -61,6 +61,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/llm-list.spec
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 git log（`feat(console): align LLM connections 8-column table and inline editor panel with Mockup`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40 文件全绿 / `build` / `size`（大模型列表 `2.62 kB / 20 kB`、大模型编辑台 `3.52 kB / 10 kB`、首屏 `123.31 kB / 145 kB`） / Playwright `e2e/llm-list.spec.ts` 4/4 PASS。
