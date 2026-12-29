@@ -1,6 +1,6 @@
 # 切片任务包：VA-F01 设计系统 Token 补完、五色语义徽标与微动效底座
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 2 — 设计系统 Token 与通用视觉原语（第 1 刀）
 - **前置依赖**：无
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §4 Task `F01`
@@ -73,6 +73,6 @@ pnpm --config.verify-deps-before-run=false run size
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(console): complete Mockup design tokens, semantic badges, selection ring, and motion keyframes`
+- 门禁执行摘要：`lint` (0 error) + `test` (39/39 文件 451 用例) + `build` + `size`（首屏 `123.04 KB / 145 KB`）全绿
