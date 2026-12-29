@@ -12,6 +12,7 @@ import com.tencent.supersonic.common.persistence.dataobject.ChatModelDO;
 import com.tencent.supersonic.common.persistence.mapper.ChatModelMapper;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.ChatModelJsonSaveReq;
+import com.tencent.supersonic.common.pojo.exception.AccessException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.pojo.User;
@@ -122,9 +123,13 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
 
     @Override
     public void deleteChatModel(Integer id, User user) {
+        requireLogin(user);
         ChatModel chatModel = getChatModel(id);
+        if (chatModel == null) {
+            throw new InvalidArgumentException("待删除的大模型连接不存在");
+        }
         if (!checkAdminPermission(user, chatModel)) {
-            throw new RuntimeException("没有权限删除该大模型");
+            throw new InvalidPermissionException("没有权限删除该大模型");
         }
 
         removeById(id);
@@ -295,9 +300,9 @@ public class ChatModelServiceImpl extends ServiceImpl<ChatModelMapper, ChatModel
     }
 
     private void requireLogin(User user) {
-        // backend-fix-plan B1 总原则 3:visit 用户是 findUser 无 token 的兜底,必须与 null 同拦
+        // backend-fix-plan B1 总原则 3:visit 用户是 findUser 无 token 的兜底,必须与 null 同拦(401)
         if (user == null || user.isVisitUser()) {
-            throw new InvalidPermissionException("请先登录后再维护模型配置");
+            throw new AccessException("请先登录后再维护模型配置");
         }
     }
 

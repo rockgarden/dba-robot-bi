@@ -39,9 +39,9 @@ public class RestExceptionHandler {
         return ResultData.fail(ReturnCode.ACCESS_ERROR.getCode(), e.getMessage());
     }
 
-    @ExceptionHandler(InvalidPermissionException.class)
+    @ExceptionHandler({InvalidPermissionException.class, IllegalAccessException.class})
     @ResponseStatus(HttpStatus.OK)
-    public ResultData<String> invalidPermissionException(InvalidPermissionException e, HttpServletRequest request) {
+    public ResultData<String> invalidPermissionException(Exception e, HttpServletRequest request) {
         log.warn("invalid permission: {}, uri: {}", e.getMessage(), request.getRequestURI());
         return ResultData.fail(ReturnCode.INVALID_PERMISSION.getCode(), e.getMessage());
     }

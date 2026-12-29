@@ -16,6 +16,8 @@ public interface PluginService {
 
     void deletePlugin(Long id);
 
+    void deletePlugin(Long id, User user);
+
     List<ChatPlugin> getPluginList();
 
     List<ChatPlugin> fetchPluginDOs(String queryText, String type);

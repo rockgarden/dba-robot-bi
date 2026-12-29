@@ -3,6 +3,7 @@ package com.tencent.supersonic.auth.api.authentication.utils;
 import com.tencent.supersonic.auth.api.authentication.service.UserStrategy;
 import com.tencent.supersonic.common.config.SystemConfig;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.AccessException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.service.SystemConfigService;
 import com.tencent.supersonic.common.util.ContextUtils;
@@ -29,10 +30,10 @@ public final class UserHolder {
     }
 
     /** 登录校验统一入口(backend-fix-plan B1 总原则 3):findUser 无 token 返回 visit 用户而非
-     * null,user==null 判断拦不住匿名——写入口一律走这里。 */
+     * null,user==null 判断拦不住匿名——写入口一律走这里,未登录统一抛 AccessException(401)。 */
     public static void requireRealUser(User user) {
         if (user == null || user.isVisitUser()) {
-            throw new InvalidPermissionException("请先登录");
+            throw new AccessException("请先登录");
         }
     }
 

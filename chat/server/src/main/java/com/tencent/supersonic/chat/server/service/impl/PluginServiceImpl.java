@@ -12,6 +12,8 @@ import com.tencent.supersonic.chat.server.plugin.event.PluginDelEvent;
 import com.tencent.supersonic.chat.server.plugin.event.PluginUpdateEvent;
 import com.tencent.supersonic.chat.server.service.PluginService;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.util.JsonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -54,7 +56,11 @@ public class PluginServiceImpl implements PluginService {
     @Override
     public void updatePlugin(ChatPlugin plugin, User user) {
         Long id = plugin.getId();
-        PluginDO pluginDO = pluginRepository.getPlugin(id);
+        PluginDO pluginDO = id == null ? null : pluginRepository.getPlugin(id);
+        if (pluginDO == null) {
+            throw new InvalidArgumentException("待更新的插件不存在");
+        }
+        requirePluginAdmin(user, pluginDO);
         ChatPlugin oldPlugin = convert(pluginDO);
         convert(plugin, pluginDO, user);
         pluginRepository.updatePlugin(pluginDO);
@@ -68,6 +74,25 @@ public class PluginServiceImpl implements PluginService {
             pluginRepository.deletePlugin(id);
             publisher.publishEvent(new PluginDelEvent(this, convert(pluginDO)));
         }
+    }
+
+    @Override
+    public void deletePlugin(Long id, User user) {
+        PluginDO pluginDO = id == null ? null : pluginRepository.getPlugin(id);
+        if (pluginDO == null) {
+            return;
+        }
+        requirePluginAdmin(user, pluginDO);
+        pluginRepository.deletePlugin(id);
+        publisher.publishEvent(new PluginDelEvent(this, convert(pluginDO)));
+    }
+
+    private static void requirePluginAdmin(User user, PluginDO pluginDO) {
+        if (user != null && (user.isSuperAdmin()
+                || StringUtils.equals(pluginDO.getCreatedBy(), user.getName()))) {
+            return;
+        }
+        throw new InvalidPermissionException("没有权限修改或删除该插件");
     }
 
     @Override

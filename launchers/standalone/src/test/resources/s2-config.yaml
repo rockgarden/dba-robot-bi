@@ -29,16 +29,7 @@ s2:
     include:
       path: /api,/openapi
     exclude:
-      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry,
-        /openapi/chat/agent/getAgentList,
-        /openapi/chat/model/getModelAppList,
-        /openapi/chat/manage/save,
-        /openapi/chat/manage/updateChatName,
-        /openapi/chat/manage/delete,
-        /openapi/chat/manage/getAll,
-        /openapi/chat/manage/pageQueryInfo,
-        /openapi/chat/manage/updateQAFeedback,
-        /openapi/chat/query/
+      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry
     token:
       appSecret: "supersonic:${SUPERSONIC_JWT_SECRET}"
       http:

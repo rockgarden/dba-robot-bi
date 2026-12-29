@@ -6,15 +6,20 @@ import com.tencent.supersonic.auth.api.authentication.request.UserReq;
 import com.tencent.supersonic.auth.api.authentication.request.UserTokenReq;
 import com.tencent.supersonic.auth.api.authentication.request.UserUpdateReq;
 import com.tencent.supersonic.auth.api.authentication.service.UserService;
+import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth/user")
@@ -111,6 +116,10 @@ public class UserController {
     public UserToken generateToken(@RequestBody UserTokenReq userTokenReq,
             HttpServletRequest request, HttpServletResponse response) {
         User user = userService.getCurrentUser(request, response);
+        UserHolder.requireRealUser(user);
+        if (userTokenReq == null || userTokenReq.getExpireTime() <= 0) {
+            throw new InvalidArgumentException("令牌过期时间必须晚于当前时间");
+        }
         return userService.generateToken(userTokenReq.getName(), user.getName(),
                 userTokenReq.getExpireTime());
     }
@@ -118,16 +127,56 @@ public class UserController {
     @GetMapping("/getUserTokens")
     public List<UserToken> getUserTokens(HttpServletRequest request, HttpServletResponse response) {
         User user = userService.getCurrentUser(request, response);
-        return userService.getUserTokens(user.getName());
+        UserHolder.requireRealUser(user);
+        List<UserToken> tokens = userService.getUserTokens(user.getName());
+        return tokens == null ? List.of()
+                : tokens.stream().map(UserController::maskUserToken).collect(Collectors.toList());
     }
 
     @GetMapping("/getUserToken")
-    public UserToken getUserToken(@RequestParam(name = "tokenId") Long tokenId) {
-        return userService.getUserToken(tokenId);
+    public UserToken getUserToken(@RequestParam(name = "tokenId") Long tokenId,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = userService.getCurrentUser(request, response);
+        UserHolder.requireRealUser(user);
+        UserToken existing = requireOwnedOrAdminToken(tokenId, user);
+        return maskUserToken(existing);
     }
 
     @PostMapping("/deleteUserToken")
-    public void deleteUserToken(@RequestParam(name = "tokenId") Long tokenId) {
+    public void deleteUserToken(@RequestParam(name = "tokenId") Long tokenId,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = userService.getCurrentUser(request, response);
+        UserHolder.requireRealUser(user);
+        requireOwnedOrAdminToken(tokenId, user);
         userService.deleteUserToken(tokenId);
+    }
+
+    private UserToken requireOwnedOrAdminToken(Long tokenId, User currentUser) {
+        UserToken existing = tokenId == null ? null : userService.getUserToken(tokenId);
+        if (existing == null) {
+            throw new InvalidArgumentException("访问令牌不存在");
+        }
+        if (!currentUser.isSuperAdmin()
+                && !Objects.equals(currentUser.getName(), existing.getUserName())) {
+            throw new InvalidPermissionException("无权访问或操作他人访问令牌");
+        }
+        return existing;
+    }
+
+    static UserToken maskUserToken(UserToken source) {
+        if (source == null) {
+            return null;
+        }
+        UserToken copy = new UserToken();
+        BeanUtils.copyProperties(source, copy);
+        String raw = source.getToken();
+        if (raw == null || raw.isEmpty()) {
+            copy.setToken("");
+        } else if (raw.length() <= 10) {
+            copy.setToken("********");
+        } else {
+            copy.setToken(raw.substring(0, 5) + "********" + raw.substring(raw.length() - 5));
+        }
+        return copy;
     }
 }

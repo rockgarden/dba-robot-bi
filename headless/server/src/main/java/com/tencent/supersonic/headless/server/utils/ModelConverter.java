@@ -32,6 +32,7 @@ public class ModelConverter {
         ModelDetail modelDetail = convert(modelReq);
         modelReq.createdBy(user.getName());
         BeanMapper.mapper(modelReq, modelDO);
+        syncPermissions(modelReq, modelDO);
         modelDO.setStatus(StatusEnum.ONLINE.getCode());
         modelDO.setModelDetail(JSONObject.toJSONString(modelDetail));
         modelDO.setDrillDownDimensions(JSONObject.toJSONString(modelReq.getDrillDownDimensions()));
@@ -71,6 +72,7 @@ public class ModelConverter {
     public static ModelDO convert(ModelDO modelDO, ModelReq modelReq, User user) {
         ModelDetail modelDetail = convert(modelReq);
         BeanMapper.mapper(modelReq, modelDO);
+        syncPermissions(modelReq, modelDO);
         if (modelReq.getDrillDownDimensions() != null) {
             modelDO.setDrillDownDimensions(
                     JSONObject.toJSONString(modelReq.getDrillDownDimensions()));
@@ -82,6 +84,21 @@ public class ModelConverter {
         modelDO.setUpdatedBy(user.getName());
         modelDO.setUpdatedAt(new Date());
         return modelDO;
+    }
+
+    private static void syncPermissions(ModelReq modelReq, ModelDO modelDO) {
+        if (modelReq.getAdmins() != null) {
+            modelDO.setAdmin(String.join(",", modelReq.getAdmins()));
+        }
+        if (modelReq.getAdminOrgs() != null) {
+            modelDO.setAdminOrg(String.join(",", modelReq.getAdminOrgs()));
+        }
+        if (modelReq.getViewers() != null) {
+            modelDO.setViewer(String.join(",", modelReq.getViewers()));
+        }
+        if (modelReq.getViewOrgs() != null) {
+            modelDO.setViewOrg(String.join(",", modelReq.getViewOrgs()));
+        }
     }
 
     public static MeasureResp convert(Measure measure, ModelResp modelResp) {

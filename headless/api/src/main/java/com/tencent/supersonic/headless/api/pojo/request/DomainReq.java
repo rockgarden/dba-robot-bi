@@ -22,18 +22,18 @@ public class DomainReq extends SchemaItem {
     private List<String> adminOrgs = new ArrayList<>();
 
     public String getViewer() {
-        return String.join(",", viewers);
+        return viewers == null ? null : String.join(",", viewers);
     }
 
     public String getViewOrg() {
-        return String.join(",", viewOrgs);
+        return viewOrgs == null ? null : String.join(",", viewOrgs);
     }
 
     public String getAdmin() {
-        return String.join(",", admins);
+        return admins == null ? null : String.join(",", admins);
     }
 
     public String getAdminOrg() {
-        return String.join(",", adminOrgs);
+        return adminOrgs == null ? null : String.join(",", adminOrgs);
     }
 }

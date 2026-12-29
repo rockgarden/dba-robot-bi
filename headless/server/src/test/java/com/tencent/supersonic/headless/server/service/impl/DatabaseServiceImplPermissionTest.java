@@ -2,6 +2,7 @@ package com.tencent.supersonic.headless.server.service.impl;
 
 import com.alibaba.fastjson.JSONObject;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.AccessException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.headless.api.pojo.request.DatabaseReq;
@@ -83,7 +84,7 @@ class DatabaseServiceImplPermissionTest {
 
     @Test
     void testConnectRejectsVisitUser() {
-        assertThrows(InvalidPermissionException.class,
+        assertThrows(AccessException.class,
                 () -> service.testConnect(editReq("x"), User.getVisitUser()));
     }
 

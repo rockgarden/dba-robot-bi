@@ -34,22 +34,8 @@ s2:
       # /api/telemetry：遥测通道匿名可写（telemetry-plan.md，登录页报错也要上报）；
       # 注意本文件经 spring.config.import 引入，优先级高于 application.yaml，
       # 匿名清单必须维护在这里（application.yaml 里的同名键会被本文件覆盖）。
-      # /openapi 白名单=chat-ui 移动端（prefixFor→/openapi）实际调用叶子，
-      # 逐条精确（startsWith 语义）；/openapi/chat/query/ 为结构化前缀——
-      # 子树 12 端点全为查询语义（search/parse/execute*/getExecuteSummary/
-      # queryData/queryDimensionValue/export/{id}/{id}/debugTrace），
-      # debugTrace 带 {queryId} 路径参数无法逐条，故整子树放行。
-      # 会话 IDOR 风险（visit 用户删/改他人会话）挂账 backend-fix-plan §8。
-      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry,
-        /openapi/chat/agent/getAgentList,
-        /openapi/chat/model/getModelAppList,
-        /openapi/chat/manage/save,
-        /openapi/chat/manage/updateChatName,
-        /openapi/chat/manage/delete,
-        /openapi/chat/manage/getAll,
-        /openapi/chat/manage/pageQueryInfo,
-        /openapi/chat/manage/updateQAFeedback,
-        /openapi/chat/query/
+      # /openapi/chat/* 匿名白名单已撤回：外链/移动端均走 Token 认证（支持 URL 传 token）。
+      path: /api/auth/user/register,/api/auth/user/login,/api/telemetry
     token:
       appSecret: "supersonic:${SUPERSONIC_JWT_SECRET}"
       http:

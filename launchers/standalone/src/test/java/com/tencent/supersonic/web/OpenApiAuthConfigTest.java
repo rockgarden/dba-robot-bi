@@ -28,25 +28,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * backend-fix-plan B1-3(审计 #3):/openapi 双挂载写面收口的拦截器语义回归。
- * include=/api,/openapi 后未列入白名单的 /openapi 全部 401(AccessException);
- * 白名单=chat-ui 移动端实际调用叶子(precise startsWith),/openapi/chat/query/
- * 为整子树(全查询语义,debugTrace 带 {queryId} 无法逐条)。
- * plain JUnit+ContextUtils 静态注入,不起 Spring 上下文。
+ * /openapi 与 /api 统一鉴权回归：撤回 /openapi/chat/* 匿名白名单后，
+ * 除登录、注册与遥测通道外，所有 /api 与 /openapi 读写请求均要求有效 Token。
  */
 class OpenApiAuthConfigTest {
 
     private static final String EXCLUDE_PATH = String.join(",",
-            "/api/auth/user/register", "/api/auth/user/login", "/api/telemetry",
-            "/openapi/chat/agent/getAgentList",
-            "/openapi/chat/model/getModelAppList",
-            "/openapi/chat/manage/save",
-            "/openapi/chat/manage/updateChatName",
-            "/openapi/chat/manage/delete",
-            "/openapi/chat/manage/getAll",
-            "/openapi/chat/manage/pageQueryInfo",
-            "/openapi/chat/manage/updateQAFeedback",
-            "/openapi/chat/query/");
+            "/api/auth/user/register", "/api/auth/user/login", "/api/telemetry");
 
     private ApplicationContext applicationContext;
     private TokenService tokenService;
@@ -82,7 +70,6 @@ class OpenApiAuthConfigTest {
 
     @Test
     void anonymousWritesUnderOpenapiAreBlocked() {
-        // 双挂载破坏性写面收口(audit #3):全部匿名拒绝
         assertThrows(AccessException.class, () -> preHandle("DELETE", "/openapi/chat/agent/1"));
         assertThrows(AccessException.class, () -> preHandle("PUT", "/openapi/chat/model"));
         assertThrows(AccessException.class, () -> preHandle("DELETE", "/openapi/semantic/dataSet/1"));
@@ -92,38 +79,27 @@ class OpenApiAuthConfigTest {
     }
 
     @Test
-    void anonymousWhitelistLeavesPassThrough() throws Exception {
-        // chat-ui 移动端实际调用叶子(含 save/delete/updateChatName/updateQAFeedback
-        // 会话写=legacy-parity 匿名通道,IDOR 挂账)放行
-        assertTrue(preHandle("GET", "/openapi/chat/agent/getAgentList"));
-        assertTrue(preHandle("GET", "/openapi/chat/model/getModelAppList"));
-        assertTrue(preHandle("GET", "/openapi/chat/manage/getAll"));
-        assertTrue(preHandle("POST", "/openapi/chat/manage/save"));
-        assertTrue(preHandle("POST", "/openapi/chat/manage/delete"));
-        assertTrue(preHandle("POST", "/openapi/chat/manage/pageQueryInfo"));
-        assertTrue(preHandle("POST", "/openapi/chat/manage/updateChatName"));
-        assertTrue(preHandle("POST", "/openapi/chat/manage/updateQAFeedback"));
-        assertTrue(preHandle("POST", "/openapi/chat/query/parse"));
-        assertTrue(preHandle("POST", "/openapi/chat/query/queryData"));
-    }
-
-    @Test
-    void anonymousQuerySubtreePrefixCoversPathParams() throws Exception {
-        // /openapi/chat/query/ 整子树(全查询语义):export/{id} 与 {id}/debugTrace 带路径参数
-        assertTrue(preHandle("GET", "/openapi/chat/query/export/9"));
-        assertTrue(preHandle("GET", "/openapi/chat/query/99/debugTrace"));
+    void anonymousChatReadsAndQueriesUnderOpenapiAreAlsoBlocked() {
+        assertThrows(AccessException.class, () -> preHandle("GET", "/openapi/chat/agent/getAgentList"));
+        assertThrows(AccessException.class, () -> preHandle("GET", "/openapi/chat/model/getModelAppList"));
+        assertThrows(AccessException.class, () -> preHandle("GET", "/openapi/chat/manage/getAll"));
+        assertThrows(AccessException.class, () -> preHandle("POST", "/openapi/chat/manage/pageQueryInfo"));
+        assertThrows(AccessException.class, () -> preHandle("POST", "/openapi/chat/query/parse"));
+        assertThrows(AccessException.class, () -> preHandle("GET", "/openapi/chat/query/export/9"));
+        assertThrows(AccessException.class, () -> preHandle("GET", "/openapi/chat/query/99/debugTrace"));
     }
 
     @Test
     void apiSurfaceStaysProtected() {
-        // /api 面不在白名单的 URI 照旧要求登录(遥测除外)
         assertThrows(AccessException.class, () -> preHandle("GET", "/api/chat/agent/getAgentList"));
         assertThrows(AccessException.class, () -> preHandle("POST", "/api/semantic/database/testConnect"));
     }
 
     @Test
-    void telemetryStaysAnonymous() throws Exception {
-        assertTrue(preHandle("POST", "/api/telemetry"));
+    void loginRegisterAndTelemetryStayAnonymous() throws Exception {
+        assertTrue(preHandle("POST", "/api/auth/user/login"));
+        assertTrue(preHandle("POST", "/api/auth/user/register"));
+        assertTrue(preHandle("POST", "/api/telemetry/events"));
     }
 
     @Test
@@ -135,6 +111,7 @@ class OpenApiAuthConfigTest {
         when(tokenService.getClaims(any(HttpServletRequest.class)))
                 .thenReturn(java.util.Optional.of(claims));
         assertDoesNotThrow(() -> assertTrue(preHandle("DELETE", "/openapi/chat/agent/1")));
-        assertDoesNotThrow(() -> assertTrue(preHandle("PUT", "/openapi/chat/model")));
+        assertDoesNotThrow(() -> assertTrue(preHandle("GET", "/openapi/chat/agent/getAgentList")));
+        assertDoesNotThrow(() -> assertTrue(preHandle("GET", "/openapi/chat/query/99/debugTrace")));
     }
 }

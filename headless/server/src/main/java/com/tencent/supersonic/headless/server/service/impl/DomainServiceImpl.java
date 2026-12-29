@@ -61,6 +61,18 @@ public class DomainServiceImpl implements DomainService {
         domainUpdateReq.updatedBy(user.getName());
         DomainDO domainDO = getDomainDO(domainUpdateReq.getId());
         BeanMapper.mapper(domainUpdateReq, domainDO);
+        if (domainUpdateReq.getAdmins() != null) {
+            domainDO.setAdmin(String.join(",", domainUpdateReq.getAdmins()));
+        }
+        if (domainUpdateReq.getAdminOrgs() != null) {
+            domainDO.setAdminOrg(String.join(",", domainUpdateReq.getAdminOrgs()));
+        }
+        if (domainUpdateReq.getViewers() != null) {
+            domainDO.setViewer(String.join(",", domainUpdateReq.getViewers()));
+        }
+        if (domainUpdateReq.getViewOrgs() != null) {
+            domainDO.setViewOrg(String.join(",", domainUpdateReq.getViewOrgs()));
+        }
         domainRepository.updateDomain(domainDO);
         return DomainConvert.convert(domainDO);
     }

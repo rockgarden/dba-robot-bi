@@ -47,9 +47,7 @@ public class ChatModelDebugController {
     }
 
     ChatModelConfig resolveDebugConfig(ChatModelDebugReq req, User user) {
-        if (user == null) {
-            throw new InvalidPermissionException("请先登录后再调试模型连接");
-        }
+        UserHolder.requireRealUser(user);
         if (req == null) {
             throw new InvalidArgumentException("调试请求不能为空");
         }

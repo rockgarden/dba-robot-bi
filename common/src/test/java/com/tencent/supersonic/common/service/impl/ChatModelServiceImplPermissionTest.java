@@ -5,6 +5,7 @@ import com.tencent.supersonic.common.persistence.dataobject.ChatModelDO;
 import com.tencent.supersonic.common.persistence.mapper.ChatModelMapper;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.AccessException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.util.JsonUtil;
@@ -102,7 +103,7 @@ class ChatModelServiceImplPermissionTest {
 
     @Test
     void updateByVisitUserRejected() {
-        assertThrows(InvalidPermissionException.class,
+        assertThrows(AccessException.class,
                 () -> service.updateChatModel(updateRequest(1, "http://a.com"),
                         User.getVisitUser()));
     }
@@ -145,7 +146,7 @@ class ChatModelServiceImplPermissionTest {
     @Test
     void createByVisitUserRejected() {
         ChatModel createReq = updateRequest(null, "http://a.com");
-        assertThrows(InvalidPermissionException.class,
+        assertThrows(AccessException.class,
                 () -> service.createChatModel(createReq, User.getVisitUser()));
     }
 

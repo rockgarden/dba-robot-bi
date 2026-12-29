@@ -1,9 +1,13 @@
 package com.tencent.supersonic.auth.authentication.rest;
 
+import com.tencent.supersonic.auth.api.authentication.pojo.UserToken;
 import com.tencent.supersonic.auth.api.authentication.request.UserReq;
+import com.tencent.supersonic.auth.api.authentication.request.UserTokenReq;
 import com.tencent.supersonic.auth.api.authentication.request.UserUpdateReq;
 import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
+import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -150,5 +154,66 @@ class UserControllerTest {
 
         assertEquals(0, userReq.getIsAdmin());
         verify(userService).register(userReq);
+    }
+
+    @Test
+    void getUserTokensMasksPlaintextAndGenerateReturnsPlaintextOnce() {
+        User alice = normalUser(1L, "alice");
+        when(userService.getCurrentUser(request, response)).thenReturn(alice);
+        UserToken rawToken = new UserToken();
+        rawToken.setId(10);
+        rawToken.setName("ci-token");
+        rawToken.setUserName("alice");
+        rawToken.setToken("eyJhbGciOiJIUzI1NiJ9.supersecretpayload.signature12345");
+        when(userService.getUserTokens("alice")).thenReturn(List.of(rawToken));
+        when(userService.generateToken("ci-token", "alice", 86400000L)).thenReturn(rawToken);
+
+        UserTokenReq createReq = new UserTokenReq();
+        createReq.setName("ci-token");
+        createReq.setExpireTime(86400000L);
+        UserToken created = userController.generateToken(createReq, request, response);
+        assertEquals("eyJhbGciOiJIUzI1NiJ9.supersecretpayload.signature12345", created.getToken());
+
+        List<UserToken> listed = userController.getUserTokens(request, response);
+        assertEquals(1, listed.size());
+        assertEquals("eyJhb********12345", listed.get(0).getToken());
+    }
+
+    @Test
+    void generateTokenRejectsNonPositiveExpireTime() {
+        User alice = normalUser(1L, "alice");
+        when(userService.getCurrentUser(request, response)).thenReturn(alice);
+        UserTokenReq expiredReq = new UserTokenReq();
+        expiredReq.setName("expired");
+        expiredReq.setExpireTime(-100L);
+        assertThrows(InvalidArgumentException.class,
+                () -> userController.generateToken(expiredReq, request, response));
+    }
+
+    @Test
+    void getUserTokenAndDeleteUserTokenEnforceOwnership() {
+        User alice = normalUser(1L, "alice");
+        User bob = normalUser(2L, "bob");
+        UserToken bobToken = new UserToken();
+        bobToken.setId(20);
+        bobToken.setName("bob-key");
+        bobToken.setUserName("bob");
+        bobToken.setToken("abcdefghij1234567890");
+        when(userService.getUserToken(20L)).thenReturn(bobToken);
+
+        // alice 越权读取/删除 bob 的令牌 → 403 InvalidPermissionException
+        when(userService.getCurrentUser(request, response)).thenReturn(alice);
+        assertThrows(InvalidPermissionException.class,
+                () -> userController.getUserToken(20L, request, response));
+        assertThrows(InvalidPermissionException.class,
+                () -> userController.deleteUserToken(20L, request, response));
+        verify(userService, never()).deleteUserToken(20L);
+
+        // bob 本人读取(脱敏)/删除 → 放行
+        when(userService.getCurrentUser(request, response)).thenReturn(bob);
+        UserToken fetched = userController.getUserToken(20L, request, response);
+        assertEquals("abcde********67890", fetched.getToken());
+        userController.deleteUserToken(20L, request, response);
+        verify(userService).deleteUserToken(20L);
     }
 }

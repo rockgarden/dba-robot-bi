@@ -31,6 +31,7 @@ public class PluginController {
     public boolean createPlugin(@RequestBody ChatPlugin plugin,
             HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         User user = UserHolder.findUser(httpServletRequest, httpServletResponse);
+        UserHolder.requireRealUser(user);
         pluginService.createPlugin(plugin, user);
         return true;
     }
@@ -39,13 +40,17 @@ public class PluginController {
     public boolean updatePlugin(@RequestBody ChatPlugin plugin,
             HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         User user = UserHolder.findUser(httpServletRequest, httpServletResponse);
+        UserHolder.requireRealUser(user);
         pluginService.updatePlugin(plugin, user);
         return true;
     }
 
     @DeleteMapping("/{id}")
-    public boolean deletePlugin(@PathVariable("id") Long id) {
-        pluginService.deletePlugin(id);
+    public boolean deletePlugin(@PathVariable("id") Long id,
+            HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
+        User user = UserHolder.findUser(httpServletRequest, httpServletResponse);
+        UserHolder.requireRealUser(user);
+        pluginService.deletePlugin(id, user);
         return true;
     }
 

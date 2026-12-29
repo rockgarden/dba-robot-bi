@@ -4,10 +4,12 @@ import com.tencent.supersonic.common.config.ChatModel;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.ChatModelDebugReq;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.AccessException;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.exception.InvalidPermissionException;
 import com.tencent.supersonic.common.service.ChatModelService;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.Arrays;
@@ -98,13 +100,58 @@ class ChatModelDebugControllerTest {
     }
 
     @Test
-    void rejectsNullUser() {
+    void rejectsNullOrVisitUser() {
         ChatModelService service = mock(ChatModelService.class);
         ChatModelDebugController controller = new ChatModelDebugController(service);
 
-        assertThrows(InvalidPermissionException.class,
+        assertThrows(AccessException.class,
                 () -> controller.resolveDebugConfig(ChatModelDebugReq.builder().modelId(1).build(),
                         null));
+        assertThrows(AccessException.class,
+                () -> controller.resolveDebugConfig(ChatModelDebugReq.builder().modelId(1).build(),
+                        User.getVisitUser()));
+    }
+
+    @Test
+    void testConnectionWithModelIdInheritsSecretsOnSameOriginAndBlocksNonAdmin() {
+        ChatModelService service = mock(ChatModelService.class);
+        User admin = User.get(1L, "admin");
+        User bob = User.get(2L, "bob");
+        ChatModel model = savedModel(1, "admin", false);
+        model.getConfig().setSecretKey("secret-real-secret");
+        when(service.getChatModel(1)).thenReturn(model);
+
+        ChatModelController controller = new ChatModelController();
+        ReflectionTestUtils.setField(controller, "chatModelService", service);
+
+        ChatModelConfig sameOrigin = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://127.0.0.1:7787/v1")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .secretKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        ChatModelConfig resolved = controller.resolveTestConfig(sameOrigin, 1, admin);
+        assertEquals("secret-real-key", resolved.getApiKey());
+        assertEquals("secret-real-secret", resolved.getSecretKey());
+
+        // 非管理员/非创建人禁止用 modelId 测试连接
+        assertThrows(InvalidPermissionException.class,
+                () -> controller.resolveTestConfig(sameOrigin, 1, bob));
+
+        // 跨源 BaseUrl 禁止沿用密钥
+        ChatModelConfig crossOrigin = ChatModelConfig.builder()
+                .provider("OPEN_AI")
+                .baseUrl("http://attacker.example.com/v1")
+                .apiKey(ChatModelConfig.API_KEY_MASK)
+                .modelName("mtplx")
+                .build();
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveTestConfig(crossOrigin, 1, admin));
+
+        // 无 modelId 禁止占位符
+        assertThrows(InvalidArgumentException.class,
+                () -> controller.resolveTestConfig(sameOrigin, null, admin));
     }
 
     @Test

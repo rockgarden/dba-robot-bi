@@ -19,10 +19,10 @@ public class DomainConvert {
         DomainDO domainDO = new DomainDO();
         domainReq.createdBy(user.getName());
         BeanUtils.copyProperties(domainReq, domainDO);
-        domainDO.setAdmin(String.join(",", domainReq.getAdmins()));
-        domainDO.setAdminOrg(String.join(",", domainReq.getAdminOrgs()));
-        domainDO.setViewer(String.join(",", domainReq.getViewers()));
-        domainDO.setViewOrg(String.join(",", domainReq.getViewOrgs()));
+        domainDO.setAdmin(domainReq.getAdmins() == null ? "" : String.join(",", domainReq.getAdmins()));
+        domainDO.setAdminOrg(domainReq.getAdminOrgs() == null ? "" : String.join(",", domainReq.getAdminOrgs()));
+        domainDO.setViewer(domainReq.getViewers() == null ? "" : String.join(",", domainReq.getViewers()));
+        domainDO.setViewOrg(domainReq.getViewOrgs() == null ? "" : String.join(",", domainReq.getViewOrgs()));
         return domainDO;
     }
 
