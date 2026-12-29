@@ -28,7 +28,7 @@
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 01 | `B01` | `docs/plans/slices/va-b01-domain-persistence-counts.md` | — | `s2_domain` 全方言补 `description`/`icon` 列 + `DomainResp` 零 N+1 五维规模统计 | `[x] 已完工` |
-| 02 | `B02` | `docs/plans/slices/va-b02-database-connectinfo-fields.md` | — | `ConnectInfo` 与 `DatabaseConverter` 补齐 `host`/`port`/`schema` 往返序列化 | `[ ] 待开工` |
+| 02 | `B02` | `docs/plans/slices/va-b02-database-connectinfo-fields.md` | — | `ConnectInfo` 与 `DatabaseConverter` 补齐 `host`/`port`/`schema` 往返序列化 | `[x] 已完工` |
 | 03 | `B03` | `docs/plans/slices/va-b03-prompt-catalog-auth.md` | — | `GET /api/chat/prompt/catalog` 对已登录真实用户放开（`reload`/`preview` 保持超管） | `[ ] 待开工` |
 | 04 | `B04` | `docs/plans/slices/va-b04-memory-counts-batch-status.md` | — | `GET /memory/statusCounts` + `POST /memory/batchUpdateStatus`（含向量库同步与鉴权） | `[ ] 待开工` |
 | 05 | `B05` | `docs/plans/slices/va-b05-openapi-contract-sync.md` | `B01`–`B04` | 真机 H2 重抓 `openapi.json`、通过漂移/冒烟探针并生成 `openapi.d.ts` | `[ ] 待开工` |

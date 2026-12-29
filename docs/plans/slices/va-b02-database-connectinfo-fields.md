@@ -1,6 +1,6 @@
 # 切片任务包：VA-B02 数源连接 `ConnectInfo` 补齐 `host` / `port` / `schema` 往返序列化
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29，待提交 commit）
 - **阶段归属**：Phase 1 — 后端改造与契约同步（第 2 刀）
 - **前置依赖**：无（建议在 `va-b01` 后顺序执行）
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §3 Task `B02`
@@ -76,6 +76,8 @@ mvn -B -pl headless/core,headless/server test -Dtest=DatabaseConverterTest,Datab
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
+- 完工状态：已完工（2026-12-29）
+- Commit：待提交（建议 `fix(headless): preserve host, port, and schema in DatabaseConverter ConnectInfo`）
 - 门禁执行摘要：
+  - `mvn -B -pl headless/api,headless/core install -DskipTests && mvn -B -pl headless/server test -Dtest=DatabaseConverterTest,DatabaseServiceImplPermissionTest` → **Tests run: 12, Failures: 0, Errors: 0, Skipped: 0**（BUILD SUCCESS）
+  - 补充说明：`DatabaseResp` 原先未定义 `host`/`port` 字段仅靠 `url` 正则解析（且 `url==null` 时 NPE），本次同步在 `DatabaseResp` 新增 `host`/`port` 字段并保留无值时的 `url` 正则兼容回退。

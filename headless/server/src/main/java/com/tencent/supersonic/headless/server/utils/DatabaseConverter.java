@@ -31,9 +31,14 @@ public class DatabaseConverter {
         DatabaseResp databaseResp = new DatabaseResp();
         BeanUtils.copyProperties(databaseDO, databaseResp);
         ConnectInfo connectInfo = JSONObject.parseObject(databaseDO.getConfig(), ConnectInfo.class);
-        databaseResp.setUrl(connectInfo.getUrl());
-        databaseResp.setUsername(connectInfo.getUserName());
-        databaseResp.setDatabase(connectInfo.getDatabase());
+        if (connectInfo != null) {
+            databaseResp.setUrl(connectInfo.getUrl());
+            databaseResp.setUsername(connectInfo.getUserName());
+            databaseResp.setDatabase(connectInfo.getDatabase());
+            databaseResp.setHost(connectInfo.getHost());
+            databaseResp.setPort(connectInfo.getPort());
+            databaseResp.setSchema(connectInfo.getSchema());
+        }
         if (StringUtils.isNotBlank(databaseDO.getAdmin())) {
             databaseResp.setAdmins(Arrays.asList(databaseDO.getAdmin().split(",")));
         }
@@ -75,6 +80,9 @@ public class DatabaseConverter {
         connectInfo.setPassword(database.passwordDecrypt());
         connectInfo.setUrl(database.getUrl());
         connectInfo.setDatabase(database.getDatabase());
+        connectInfo.setHost(database.getHost());
+        connectInfo.setPort(database.getPort());
+        connectInfo.setSchema(database.getSchema());
         return connectInfo;
     }
 
@@ -84,6 +92,9 @@ public class DatabaseConverter {
         connectInfo.setPassword(databaseReq.getPassword());
         connectInfo.setUrl(databaseReq.getUrl());
         connectInfo.setDatabase(databaseReq.getDatabase());
+        connectInfo.setHost(databaseReq.getHost());
+        connectInfo.setPort(databaseReq.getPort());
+        connectInfo.setSchema(databaseReq.getSchema());
         return connectInfo;
     }
 }

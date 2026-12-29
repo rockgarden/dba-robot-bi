@@ -47,6 +47,10 @@ public class DatabaseResp extends RecordInfo {
 
     private String schema;
 
+    private String host;
+
+    private String port;
+
     private boolean hasPermission = false;
 
     private boolean hasUsePermission = false;
@@ -58,6 +62,12 @@ public class DatabaseResp extends RecordInfo {
     }
 
     public String getHost() {
+        if (host != null && !host.isEmpty()) {
+            return host;
+        }
+        if (url == null) {
+            return "";
+        }
         Pattern p = Pattern.compile("jdbc:(?<db>\\w+):.*((//)|@)(?<host>.+):(?<port>\\d+).*");
         Matcher m = p.matcher(url);
         if (m.find()) {
@@ -67,6 +77,12 @@ public class DatabaseResp extends RecordInfo {
     }
 
     public String getPort() {
+        if (port != null && !port.isEmpty()) {
+            return port;
+        }
+        if (url == null) {
+            return "";
+        }
         Pattern p = Pattern.compile("jdbc:(?<db>\\w+):.*((//)|@)(?<host>.+):(?<port>\\d+).*");
         Matcher m = p.matcher(url);
         if (m.find()) {
