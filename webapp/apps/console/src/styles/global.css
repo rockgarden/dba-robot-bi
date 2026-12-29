@@ -2240,34 +2240,61 @@ a:focus-visible,
 
 .s2-shell-logo {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   align-items: center;
+  padding-right: 18px;
+  user-select: none;
 }
 
-.s2-shell-logo-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  font-weight: 700;
-  color: var(--s2-color-bg-container);
-  background: var(--s2-color-primary);
-  border-radius: 8px;
+.s2-shell-logo-svg {
+  flex-shrink: 0;
+  width: auto;
+  height: 22px;
+  fill: var(--s2-color-primary);
 }
 
 .s2-logo-wordmark {
-  font-weight: 600;
+  position: relative;
+  display: inline-block;
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--s2-color-primary);
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
 .s2-r-mark {
-  font-size: 9px;
+  position: absolute;
+  top: -5px;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 14px;
+  padding: 0 4px;
+  margin-left: 4px;
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--s2-color-brand-mark-fg);
+  background: linear-gradient(
+    135deg,
+    var(--s2-color-brand-mark-bg-start) 0%,
+    var(--s2-color-brand-mark-bg) 100%
+  );
+  border-radius: 3px 6px 3px 3px;
+  transform: skewX(-10deg);
 }
 
 .s2-shell-divider {
+  flex-shrink: 0;
   width: 1px;
-  height: 22px;
+  height: 20px;
   background: var(--s2-color-border);
 }
 
@@ -2275,26 +2302,36 @@ a:focus-visible,
   display: flex;
   gap: 4px;
   align-items: center;
+  overflow-x: auto;
+}
+
+.s2-shell-nav-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--s2-color-border);
 }
 
 .s2-shell-nav-item {
   padding: 6px 12px;
-  font-size: 14px;
+  font-size: var(--s2-fs-body-s);
   color: var(--s2-color-text-secondary);
   text-decoration: none;
   white-space: nowrap;
   border-radius: var(--s2-radius-card);
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .s2-shell-nav-item:hover {
-  color: var(--s2-color-primary);
-  background: var(--s2-color-bg-page);
+  color: var(--s2-color-text-primary);
+  background: var(--s2-color-bg-subtle);
 }
 
 .s2-shell-nav-active {
   font-weight: 600;
   color: var(--s2-color-primary);
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-primary-soft);
 }
 
 .s2-shell-nav-disabled {
@@ -2304,43 +2341,58 @@ a:focus-visible,
 
 .s2-shell-right {
   display: flex;
+  flex-shrink: 0;
   gap: 10px;
   align-items: center;
 }
 
 .s2-shell-icon-btn {
-  padding: 6px 10px;
-  font-size: 15px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   color: var(--s2-color-text-secondary);
   cursor: pointer;
-  background: none;
-  border: none;
+  background: transparent;
+  border: 1px solid var(--s2-color-border);
   border-radius: var(--s2-radius-card);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .s2-shell-icon-btn:hover {
-  color: var(--s2-color-primary);
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-bg-subtle);
+  border-color: var(--s2-color-primary);
+}
+
+.s2-shell-icon-sun {
+  color: var(--s2-color-warning);
+}
+
+.s2-shell-icon-moon {
+  color: var(--s2-color-text-secondary);
 }
 
 .s2-shell-account {
   position: relative;
+  padding-left: 10px;
+  border-left: 1px solid var(--s2-color-border);
 }
 
 .s2-shell-account-trigger {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 4px 8px;
+  padding: 3px 6px;
   cursor: pointer;
-  background: none;
-  border: none;
+  background: transparent;
+  border: 0;
   border-radius: var(--s2-radius-card);
 }
 
 .s2-shell-account-trigger:hover {
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-bg-subtle);
 }
 
 .s2-shell-avatar {
@@ -2349,25 +2401,27 @@ a:focus-visible,
   justify-content: center;
   width: 28px;
   height: 28px;
-  font-size: 13px;
-  color: var(--s2-color-bg-container);
-  background: var(--s2-color-primary);
+  font-size: var(--s2-fs-caption);
+  font-weight: 600;
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+  border: 1px solid var(--s2-color-primary-border);
   border-radius: 50%;
 }
 
 .s2-shell-account-name {
   max-width: 120px;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--s2-fs-caption);
+  font-weight: 500;
   color: var(--s2-color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .s2-shell-caret {
-  font-size: 10px;
   color: var(--s2-color-text-secondary);
-  transition: transform 0.15s;
+  transition: transform 0.15s ease;
 }
 
 .s2-shell-caret-open {
@@ -2376,36 +2430,59 @@ a:focus-visible,
 
 .s2-shell-menu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   right: 0;
   z-index: 31;
   display: flex;
   flex-direction: column;
-  min-width: 160px;
-  padding: 4px;
+  gap: 2px;
+  min-width: 172px;
+  padding: 6px;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  border-radius: var(--s2-radius-xl);
+  box-shadow: var(--s2-shadow-lg);
+  animation: s2-drop-in 0.14s ease-out;
 }
 
 .s2-shell-menu-item {
-  padding: 8px 12px;
-  font-size: 13px;
-  text-align: left;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  font-size: var(--s2-fs-body-s);
   color: var(--s2-color-text-primary);
+  text-align: left;
   cursor: pointer;
-  background: none;
-  border: none;
-  border-radius: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--s2-radius-card);
 }
 
 .s2-shell-menu-item:hover {
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-bg-subtle);
+}
+
+.s2-shell-menu-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  opacity: 0.78;
+}
+
+.s2-shell-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--s2-color-border);
 }
 
 .s2-shell-menu-danger {
   color: var(--s2-color-error);
+}
+
+.s2-shell-menu-danger:hover {
+  color: var(--s2-color-error);
+  background: var(--s2-color-error-soft);
 }
 
 .s2-shell-body {
@@ -2509,42 +2586,55 @@ a:focus-visible,
 }
 
 .s2-login {
-  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 100vh;
   padding: var(--s2-space-page);
-  background: var(--s2-color-bg-page);
+  background: linear-gradient(
+    160deg,
+    var(--s2-color-bg-page) 0%,
+    var(--s2-color-bg-subtle) 100%
+  );
 }
 
 .s2-login-card {
-  width: 360px;
+  width: min(420px, calc(100vw - 32px));
   padding: 36px 32px 32px;
-  border: 1px solid var(--s2-color-border);
-  border-radius: 10px;
   background: var(--s2-color-bg-container);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 6%);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-2xl);
+  box-shadow: var(--s2-shadow-lg);
+  animation: s2-pop 0.18s ease-out;
+}
+
+.s2-login-brand {
+  margin-bottom: 24px;
+  text-align: center;
 }
 
 .s2-login-title {
-  display: flex;
-  align-items: center;
+  display: inline-flex;
   gap: 10px;
-  margin: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  padding-right: 18px;
+  margin: 0 0 10px;
   font-size: 22px;
   color: var(--s2-color-text-primary);
 }
 
-.s2-login-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--s2-color-primary);
-  color: rgb(255 255 255);
-  font-weight: 700;
+.s2-login-logo-svg {
+  flex-shrink: 0;
+  width: auto;
+  height: 28px;
+  fill: var(--s2-color-primary);
+}
+
+.s2-login-subtitle {
+  margin: 0;
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
 }
 
 .s2-login-form {
@@ -2554,24 +2644,24 @@ a:focus-visible,
 
 .s2-login-input {
   width: 100%;
-  height: 38px;
+  height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--s2-color-border);
-  border-radius: 6px;
-  font-size: 14px;
-  background: var(--s2-color-bg-container);
+  font-size: var(--s2-fs-body);
   color: var(--s2-color-text-primary);
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
 }
 
 .s2-login-input:focus {
   outline: none;
   border-color: var(--s2-color-primary);
-  box-shadow: 0 0 0 2px rgb(47 107 255 / 15%);
+  box-shadow: 0 0 0 2px var(--s2-color-primary-soft);
 }
 
 .s2-login-btn {
   width: 100%;
-  height: 38px;
+  height: 40px;
   margin-top: 6px;
 }
 

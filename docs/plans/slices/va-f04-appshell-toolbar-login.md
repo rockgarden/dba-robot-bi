@@ -1,6 +1,6 @@
 # 切片任务包：VA-F04 全局顶栏 `AppShell` 与登录页 `LoginPage` 视觉精修
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 2 — 设计系统 Token 与通用视觉原语（第 4 刀 · 壳层收官）
 - **前置依赖**：`va-f01`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §4 Task `F04`
@@ -80,6 +80,8 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-shell-acco
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(console): align AppShell top toolbar SVG branding/menu and LoginPage card with Mockup`
 - 门禁执行摘要：
+  - `typecheck` + `lint` (0 error) + `test` (40/40 文件 457 用例) + `build` + `size`（首屏 `123.04 KB / 145 KB`、应用壳 `8.09 KB / 10 KB`、登录页 `1.68 KB / 10 KB`）全绿
+  - Playwright E2E：`p5-shell-account.spec.ts` + `p5-system-login.spec.ts` **20/20 PASS**
