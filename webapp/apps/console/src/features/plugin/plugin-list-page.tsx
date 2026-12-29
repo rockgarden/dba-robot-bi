@@ -5,6 +5,8 @@
 // 双搜语义);数据集筛选发 dataSet(旧版 model 死参从未生效);无权限降级(签字点 4)。
 import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { PageHeader } from '../../shared/ui/page-header';
+import { Segmented } from '../../shared/ui/segmented';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNPlugin } from '../../shared/i18n/zh-CN-plugin';
@@ -54,6 +56,8 @@ export function PluginListPage() {
   const [type, setType] = useState('');
   const [parseMode, setParseMode] = useState('');
   const [dataSet, setDataSet] = useState('');
+  /** 默认视图保持 table，兼容既有 E2E 首屏对 plugin-row-{id} 的断言。 */
+  const [view, setView] = useState<'table' | 'card'>('table');
   /** 编辑台草稿与形态(null=未选中;切行直接丢弃未保存修改——mockup 语义,签字点 4)。 */
   const [draft, setDraft] = useState<PluginDraft | null>(null);
   const [editorMode, setEditorMode] = useState<PluginEditorMode | null>(null);
@@ -198,126 +202,216 @@ export function PluginListPage() {
 
   return (
     <div className="s2-db-page" data-testid="plugin-page">
-      <div className="s2-db-toolbar">
-        <div>
-          <h1 className="s2-db-title">{t('plugin.title')}</h1>
-          <span className="s2-badge" data-testid="plugin-count">
+      <PageHeader
+        title={t('plugin.title')}
+        badge={
+          <span className="s2-badge s2-badge-primary" data-testid="plugin-count">
             {t('plugin.count', { n: rows.length })}
           </span>
-          <p className="s2-hint">{t('plugin.hint')}</p>
-        </div>
-        <div className="s2-db-filters">
-          <input
-            className="s2-input"
-            type="search"
-            placeholder={t('plugin.filter.search')}
-            aria-label={t('plugin.filter.search')}
-            data-testid="plugin-search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <select
-            className="s2-input"
-            aria-label={t('plugin.filter.type')}
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="">{t('plugin.filter.typeAll')}</option>
-            <option value={PLUGIN_TYPE_WEB_PAGE}>{t('plugin.type.WEB_PAGE')}</option>
-            <option value={PLUGIN_TYPE_WEB_SERVICE}>{t('plugin.type.WEB_SERVICE')}</option>
-          </select>
-          <select
-            className="s2-input"
-            aria-label={t('plugin.filter.parseMode')}
-            value={parseMode}
-            onChange={(event) => setParseMode(event.target.value)}
-          >
-            <option value="">{t('plugin.filter.parseAll')}</option>
-            <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
-            <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
-          </select>
-          <select
-            className="s2-input"
-            aria-label={t('plugin.filter.dataSet')}
-            value={dataSet}
-            onChange={(event) => setDataSet(event.target.value)}
-          >
-            <option value="">{t('plugin.filter.dataSetAll')}</option>
-            <option value="-1">{t('plugin.dataset.default')}</option>
-            {flat
-              .filter((node) => node.type === 'DATASET')
-              .map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.name}
-                </option>
-              ))}
-          </select>
-          <button type="button" className="s2-btn" data-testid="plugin-new" onClick={onCreate}>
-            {t('plugin.create')}
-          </button>
-        </div>
-      </div>
+        }
+        subtitle={t('plugin.hint')}
+        actions={
+          <div className="s2-db-filters">
+            <input
+              className="s2-input"
+              type="search"
+              placeholder={t('plugin.filter.search')}
+              aria-label={t('plugin.filter.search')}
+              data-testid="plugin-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <select
+              className="s2-input"
+              aria-label={t('plugin.filter.type')}
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+            >
+              <option value="">{t('plugin.filter.typeAll')}</option>
+              <option value={PLUGIN_TYPE_WEB_PAGE}>{t('plugin.type.WEB_PAGE')}</option>
+              <option value={PLUGIN_TYPE_WEB_SERVICE}>{t('plugin.type.WEB_SERVICE')}</option>
+            </select>
+            <select
+              className="s2-input"
+              aria-label={t('plugin.filter.parseMode')}
+              value={parseMode}
+              onChange={(event) => setParseMode(event.target.value)}
+            >
+              <option value="">{t('plugin.filter.parseAll')}</option>
+              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
+              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
+            </select>
+            <select
+              className="s2-input"
+              aria-label={t('plugin.filter.dataSet')}
+              value={dataSet}
+              onChange={(event) => setDataSet(event.target.value)}
+            >
+              <option value="">{t('plugin.filter.dataSetAll')}</option>
+              <option value="-1">{t('plugin.dataset.default')}</option>
+              {flat
+                .filter((node) => node.type === 'DATASET')
+                .map((node) => (
+                  <option key={node.id} value={node.id}>
+                    {node.name}
+                  </option>
+                ))}
+            </select>
+            <Segmented
+              value={view}
+              onChange={setView}
+              ariaLabel={t('plugin.view.label')}
+              size="sm"
+              options={[
+                { value: 'table', label: t('plugin.view.table'), testId: 'plugin-view-table' },
+                { value: 'card', label: t('plugin.view.card'), testId: 'plugin-view-card' },
+              ]}
+            />
+            <button type="button" className="s2-btn" data-testid="plugin-new" onClick={onCreate}>
+              {t('plugin.create')}
+            </button>
+          </div>
+        }
+      />
 
       <div className="s2-qa-layout">
         <div>
-          <table className="s2-table" data-testid="plugin-table">
-            <thead>
-              <tr>
-                <th>{t('plugin.col.name')}</th>
-                <th>{t('plugin.col.type')}</th>
-                <th>{t('plugin.col.datasets')}</th>
-                <th>{t('plugin.col.pattern')}</th>
-                <th>{t('plugin.col.updated')}</th>
-                <th>{t('plugin.col.action')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
+          {view === 'table' ? (
+            <table className="s2-table" data-testid="plugin-table">
+              <thead>
                 <tr>
-                  <td colSpan={6}>
-                    <p className="s2-empty" data-testid="plugin-empty">
-                      {listQuery.isLoading
-                        ? t('common.loading')
-                        : filterActive
-                          ? t('plugin.filter.empty')
-                          : t('plugin.empty')}
-                    </p>
-                  </td>
+                  <th>{t('plugin.col.name')}</th>
+                  <th>{t('plugin.col.type')}</th>
+                  <th>{t('plugin.col.datasets')}</th>
+                  <th>{t('plugin.col.pattern')}</th>
+                  <th>{t('plugin.col.updated')}</th>
+                  <th>{t('plugin.col.action')}</th>
                 </tr>
-              ) : (
-                rows.map((row) => (
-                  <tr
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <p className="s2-empty" data-testid="plugin-empty">
+                        {listQuery.isLoading
+                          ? t('common.loading')
+                          : filterActive
+                            ? t('plugin.filter.empty')
+                            : t('plugin.empty')}
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => {
+                    const active = draft?.id === row.id;
+                    return (
+                      <tr
+                        key={row.id}
+                        className={active ? 's2-row-clickable s2-row-active' : 's2-row-clickable'}
+                        data-testid={`plugin-row-${row.id}`}
+                        onClick={() => openRow(row)}
+                      >
+                        <td className="s2-plugin-name" data-testid={`plugin-row-name-${row.id}`}>{row.name}</td>
+                        <td>
+                          <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>{' '}
+                          <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
+                          {row.type === PLUGIN_TYPE_LEGACY && (
+                            <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
+                          )}
+                        </td>
+                        <td>
+                          {(row.dataSetList ?? []).length === 0
+                            ? '-'
+                            : dataSetLabels(row, namesById).join('、')}
+                        </td>
+                        <td className="s2-col-desc">{row.pattern || '-'}</td>
+                        <td>
+                          {row.updatedBy || '-'}
+                          <br />
+                          <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
+                        </td>
+                        <td className="s2-col-action" onClick={(event) => event.stopPropagation()}>
+                          <button type="button" className="s2-link" onClick={() => openRow(row)}>
+                            {t('plugin.row.edit')}
+                          </button>
+                          {canManagePlugin(row, userQuery.data) && (
+                            <>
+                              {' '}
+                              <button
+                                type="button"
+                                className="s2-link s2-link-danger"
+                                onClick={() => setDeleteTarget(row)}
+                              >
+                                {t('plugin.editor.delete')}
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          ) : rows.length === 0 ? (
+            <div className="s2-card">
+              <p className="s2-empty" data-testid="plugin-empty">
+                {listQuery.isLoading
+                  ? t('common.loading')
+                  : filterActive
+                    ? t('plugin.filter.empty')
+                    : t('plugin.empty')}
+              </p>
+            </div>
+          ) : (
+            <div className="s2-plugin-cards">
+              {rows.map((row) => {
+                const active = draft?.id === row.id;
+                const manageable = canManagePlugin(row, userQuery.data);
+                const dsList = dataSetLabels(row, namesById);
+                return (
+                  <article
                     key={row.id}
-                    className="s2-row-clickable"
-                    data-testid={`plugin-row-${row.id}`}
+                    data-testid={`plugin-card-${row.id}`}
+                    className={`s2-plugin-card${active ? ' s2-selected' : ''}`}
                     onClick={() => openRow(row)}
                   >
-                    <td data-testid={`plugin-row-name-${row.id}`}>{row.name}</td>
-                    <td>
-                      <span className="s2-badge">{typeLabel(row.type)}</span>{' '}
-                      <span className="s2-badge">{parseLabel(row.parseMode)}</span>
-                      {row.type === PLUGIN_TYPE_LEGACY && (
-                        <span className="s2-badge s2-badge-warn">{t('plugin.legacy.tag')}</span>
+                    <header className="s2-plugin-card-head">
+                      <span className="s2-plugin-name">{row.name}</span>
+                      <div className="s2-plugin-card-badges">
+                        <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>
+                        <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
+                        {row.type === PLUGIN_TYPE_LEGACY && (
+                          <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
+                        )}
+                      </div>
+                    </header>
+                    <p className="s2-plugin-card-desc">{row.pattern || '-'}</p>
+                    <div className="s2-plugin-card-chips">
+                      {dsList.length === 0 ? (
+                        <span className="s2-hint">{t('plugin.card.noDatasets')}</span>
+                      ) : (
+                        dsList.map((label) => (
+                          <span key={label} className="s2-badge s2-badge-muted">
+                            {label}
+                          </span>
+                        ))
                       )}
-                    </td>
-                    <td>
-                      {(row.dataSetList ?? []).length === 0
-                        ? '-'
-                        : dataSetLabels(row, namesById).join('、')}
-                    </td>
-                    <td className="s2-col-desc">{row.pattern || '-'}</td>
-                    <td>
-                      {row.updatedBy || '-'}
-                      <br />
-                      <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
-                    </td>
-                    <td className="s2-col-action" onClick={(event) => event.stopPropagation()}>
-                      <button type="button" className="s2-link" onClick={() => openRow(row)}>
-                        {t('plugin.row.edit')}
-                      </button>
-                      {canManagePlugin(row, userQuery.data) && (
-                        <>
-                          {' '}
+                    </div>
+                    <footer
+                      className="s2-plugin-card-foot"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <span className="s2-hint">
+                        {row.updatedBy || '-'} · {formatUpdatedAt(row.updatedAt)}
+                      </span>
+                      <div className="s2-plugin-card-actions">
+                        <button type="button" className="s2-link" onClick={() => openRow(row)}>
+                          {manageable && row.type !== PLUGIN_TYPE_LEGACY
+                            ? t('plugin.row.edit')
+                            : t('plugin.row.view')}
+                        </button>
+                        {manageable && (
                           <button
                             type="button"
                             className="s2-link s2-link-danger"
@@ -325,14 +419,14 @@ export function PluginListPage() {
                           >
                             {t('plugin.editor.delete')}
                           </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                        )}
+                      </div>
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
+          )}
           {listQuery.isError && <p className="s2-hint">{t('plugin.load.error')}</p>}
         </div>
 

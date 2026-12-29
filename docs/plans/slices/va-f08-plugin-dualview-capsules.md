@@ -1,6 +1,6 @@
 # 切片任务包：VA-F08 插件管理 `/plugin` 列表/卡片双视图与编辑台胶囊选择器对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 3 — 账户四弹窗与连接配置三域（第 4 刀 · Phase 3 收官）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §5 Task `F08`
@@ -64,6 +64,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/plugin.spec.t
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 git log（`feat(console): add card/table dual view and capsule pickers to Plugin management`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40 文件全绿 / `build` / `size`（插件管理 `7.16 kB / 16 kB`、首屏 `123.31 kB / 145 kB`） / Playwright `e2e/plugin.spec.ts` 7/7 PASS。

@@ -26,6 +26,11 @@ export const zhCNPlugin = {
   'plugin.col.updated': '更新信息',
   'plugin.col.action': '操作',
   'plugin.row.edit': '编辑',
+  'plugin.row.view': '查看',
+  'plugin.view.label': '视图切换',
+  'plugin.view.table': '列表',
+  'plugin.view.card': '卡片',
+  'plugin.card.noDatasets': '未绑定数据集',
   // ---- 类型/解析模式显示名(旧版 PLUGIN_TYPE_MAP/PARSE_MODE_MAP 同文案)----
   'plugin.type.WEB_PAGE': 'Web页面',
   'plugin.type.WEB_SERVICE': 'Web服务',
