@@ -111,7 +111,7 @@ export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
       busy={activating !== null || loadingVersion}
       ariaLabel={t('agent.qa.drawer.title')}
       dialogTestId="agent-version-drawer"
-      dialogClassName="s2-modal s2-qa-drawer"
+      dialogClassName="s2-modal s2-qa-drawer s2-version-drawer"
     >
       <header className="s2-sql-head">
           <h2 className="s2-sql-title">{t('agent.qa.drawer.title')}</h2>
@@ -158,7 +158,7 @@ export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
                   <div>
                     <div className="s2-qa-version-main">
                       <strong>v{version}</strong>
-                      <span className={isActive ? 's2-qa-tag-active' : 's2-qa-tag'}>
+                      <span className={isActive ? 's2-badge s2-badge-success' : 's2-badge s2-badge-muted'}>
                         {isActive ? t('agent.qa.drawer.tag.active') : t('agent.qa.drawer.tag.snapshot')}
                       </span>
                       {row.remark && <span className="s2-hint">{row.remark}</span>}

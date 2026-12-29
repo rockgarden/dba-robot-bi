@@ -4,6 +4,7 @@ export const zhCNAgent = {
   // ---- 工具配置页签(p3-3)----
   'agent.tools.readonly': '工具配置随整包版本保存,仅系统管理员可操作,当前为只读视图',
   'agent.tools.title': '工具配置',
+  'agent.tools.count': '{n} 个工具',
   'agent.tools.hint': '点击左侧工具卡片在右侧编辑;变更将与问答配置一起作为整包版本保存',
   'agent.tools.filter.label': '按类型筛选',
   'agent.tools.filter.all': '全部',
