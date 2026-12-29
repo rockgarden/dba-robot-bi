@@ -56,6 +56,8 @@ export type ChatProps = {
   noInput?: boolean;
   isDeveloper?: boolean;
   isCopilot?: boolean;
+  forceMobile?: boolean;
+  disableUrlSync?: boolean;
   onCurrentAgentChange?: (agent?: AgentType) => void;
   onReportMsgEvent?: (msg: string, valid: boolean) => void;
   onAddAgent?: () => void;
@@ -76,22 +78,25 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
     noInput,
     isDeveloper,
     isCopilot,
+    forceMobile,
+    disableUrlSync,
     onCurrentAgentChange,
     onReportMsgEvent,
     onAddAgent,
   },
   ref,
 ) {
+  const isMobile = Boolean(forceMobile) || MOBILE;
   const [messageList, setMessageList] = useState<MessageItem[]>([]);
   const [inputMsg, setInputMsg] = useState('');
   const [pageNo, setPageNo] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [historyInited, setHistoryInited] = useState(false);
   const [currentConversation, setCurrentConversation] = useState<ConversationDetailType | undefined>(
-    MOBILE ? { chatId: 0, chatName: '问答', createTime: '', creator: '', lastQuestion: '', lastTime: '' } : undefined,
+    isMobile ? { chatId: 0, chatName: '问答', createTime: '', creator: '', lastQuestion: '', lastTime: '' } : undefined,
   );
   // Copilot 窄壳（560px）内默认单列：历史侧栏 260px + 助理栏 200px 会把主对话列压到 ~100px
-  const [historyVisible, setHistoryVisible] = useState(!MOBILE && !isCopilot);
+  const [historyVisible, setHistoryVisible] = useState(!isMobile && !isCopilot);
   const [agentList, setAgentList] = useState<AgentType[]>([]);
   const [agentListLoading, setAgentListLoading] = useState(false);
   // 移动端「智能助理」底部抽屉（legacy Chat mobileAgentsVisible 同源；P6-4 收口补）
@@ -122,7 +127,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
       setIsSimpleMode(mode.isSimpleMode);
       setIsDebugMode(mode.isDebugMode);
     }
-    if (!isCopilot) {
+    if (!isCopilot && !disableUrlSync) {
       window.history.replaceState({}, '', `${window.location.pathname}?agentId=${agent?.id ?? ''}`);
     }
   };
@@ -237,7 +242,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
   }, [historyInited]);
 
   const inputFocus = () => {
-    if (!MOBILE) {
+    if (!isMobile) {
       footerInputRef.current?.focus();
     }
   };
@@ -291,7 +296,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
     isRefresh?: boolean,
   ) => {
     onReportMsgEvent?.(question, valid);
-    if (!MOBILE) {
+    if (!isMobile) {
       void conversationRef.current?.updateData(currentAgent?.id);
     }
     if (!data) {
@@ -359,11 +364,11 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
 
   return (
     <div
-      className={cx('cu-chat', MOBILE && 'cu-chat-mobile', historyVisible && 'cu-chat-history-open')}
+      className={cx('cu-chat', isMobile && 'cu-chat-mobile', historyVisible && 'cu-chat-history-open')}
       data-testid="chat-root"
     >
       <div className="cu-chat-section">
-        {!MOBILE && agentListShown && agentListVisible(agentListLoading, agentList.length) && (
+        {!isMobile && agentListShown && agentListVisible(agentListLoading, agentList.length) && (
           <AgentList
             agentList={agentList}
             currentAgent={currentAgent}
@@ -376,7 +381,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
           {currentConversation && (
             <div className="cu-chat-body">
               <div className="cu-chat-content">
-                {chatHeaderVisible(MOBILE, noInput, Boolean(currentAgent)) && (
+                {chatHeaderVisible(isMobile, noInput, Boolean(currentAgent)) && (
                   <div className="cu-chat-header">
                     <div className="cu-chat-header-title">{currentAgent?.name}</div>
                     <div className="cu-chat-header-tip">{currentAgent?.description}</div>
@@ -413,14 +418,14 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                     chatId={currentConversation?.chatId}
                     agentList={agentList}
                     currentAgent={currentAgent}
-                    isMobile={MOBILE}
+                    isMobile={isMobile}
                     onToggleHistoryVisible={() => setHistoryVisible((prev) => !prev)}
                     onInputMsgChange={setInputMsg}
                     onSendMsg={sendMsg}
                     onAddConversation={onAddConversation}
                     onSelectAgent={onSelectAgent}
                     onOpenAgents={() =>
-                      MOBILE ? setMobileAgentsVisible(true) : setAgentListShown((prev) => !prev)
+                      isMobile ? setMobileAgentsVisible(true) : setAgentListShown((prev) => !prev)
                     }
                     inputRef={footerInputRef}
                   />

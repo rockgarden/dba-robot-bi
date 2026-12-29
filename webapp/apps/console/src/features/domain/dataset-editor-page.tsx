@@ -11,6 +11,8 @@ import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDomain } from '../../shared/i18n/zh-CN-domain';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import {
   createDataSet,
@@ -114,6 +116,7 @@ export function DatasetEditorPage() {
 
   const baseRow: DataSetRow = mode === 'edit' ? (detailQuery.data ?? {}) : { domainId: validDomainId };
   const dirty = Boolean(draft && editorDiffers(baseRow, draft));
+  const unsaved = useUnsavedGuard(dirty);
 
   useEffect(() => {
     reportAction('domain.dataset_editor.page_view', 'success');
@@ -306,6 +309,7 @@ export function DatasetEditorPage() {
       await queryClient.invalidateQueries({ queryKey: ['domain', 'datasets', validDomainId] });
       await queryClient.invalidateQueries({ queryKey: ['domain', 'dataset'] });
       if (mode === 'create' && savedId != null) {
+        unsaved.bypass();
         navigate(`/model/dataset/${validDomainId}/${savedId}`, { replace: true });
       }
     } catch (error) {
@@ -741,40 +745,57 @@ export function DatasetEditorPage() {
         </section>
       )}
 
-      {pendingNav && (
-        <div className="s2-modal-mask" data-testid="dse-leave-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.dse.leave.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.dse.leave.title')}</p>
-              <p className="s2-json-hint">{t('domain.dse.leave.body')}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="dse-leave-discard"
-                  onClick={() => {
-                    const next = pendingNav;
-                    setPendingNav(null);
-                    if (mode === 'edit' && detailQuery.data) {
-                      setDraft(editorDraftFromRow(detailQuery.data));
-                    }
+      {unsaved.blockerNode}
+
+      {(pendingNav || unsaved.blocked) && (
+        <Modal
+          open
+          onClose={() => {
+            setPendingNav(null);
+            unsaved.stay();
+          }}
+          ariaLabel={t('domain.dse.leave.title')}
+          testId="dse-leave-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.dse.leave.title')}</p>
+            <p className="s2-json-hint">{t('domain.dse.leave.body')}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="dse-leave-discard"
+                onClick={() => {
+                  const next = pendingNav;
+                  const viaBlocker = unsaved.blocked;
+                  setPendingNav(null);
+                  unsaved.bypass();
+                  if (mode === 'edit' && detailQuery.data) {
+                    setDraft(editorDraftFromRow(detailQuery.data));
+                  }
+                  if (viaBlocker) {
+                    unsaved.proceed();
+                  } else if (next) {
                     next();
-                  }}
-                >
-                  {t('domain.leave.discard')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dse-leave-stay"
-                  onClick={() => setPendingNav(null)}
-                >
-                  {t('domain.leave.stay')}
-                </button>
-              </div>
+                  }
+                }}
+              >
+                {t('domain.leave.discard')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="dse-leave-stay"
+                onClick={() => {
+                  setPendingNav(null);
+                  unsaved.stay();
+                }}
+              >
+                {t('domain.leave.stay')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

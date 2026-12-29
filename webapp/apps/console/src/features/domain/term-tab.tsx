@@ -104,6 +104,8 @@ export function TermTab({ domainId, editable }: TermTabProps) {
     } catch {
       reportAction('domain.term.delete', 'fail');
       message.error(t('domain.term.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 

@@ -68,10 +68,19 @@ describe('telemetry 上报', () => {
     expect(JSON.stringify(event)).not.toContain('checkPassword');
   });
 
-  it('堆栈超长截断到 1000 字符', () => {
-    reportError({ message: 'boom', stack: `x`.repeat(3000) });
+  it('堆栈超长截断到 1000 字符，消息超长截断到 200 字符', () => {
+    reportError({ message: 'm'.repeat(500), stack: `x`.repeat(3000) });
     const event = singleEvent();
+    expect((event as { message: string }).message).toHaveLength(200);
     expect((event as { stack?: string }).stack).toHaveLength(1000);
+  });
+
+  it('reportAction 保留固定埋点键（如 shell.token.create）并拦截自由文本敏感串', () => {
+    reportAction('shell.token.create', 'success');
+    expect(singleEvent()).toMatchObject({ type: 'action', name: 'shell.token.create', status: 'success' });
+    fetchMock.mockClear();
+    reportAction('user entered token=abc', 'fail');
+    expect(singleEvent()).toMatchObject({ type: 'action', name: REDACTED_MESSAGE, status: 'fail' });
   });
 
   it('reportAction 上报操作名与状态', () => {

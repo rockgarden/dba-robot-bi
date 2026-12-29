@@ -267,7 +267,7 @@ test.describe('P6-1 /chat 骨架', () => {
     await expect(page.getByTestId('chat-agent-examples')).toBeVisible();
     await page.getByTestId('chat-agent-examples').getByText('占位示例问一').click();
     await expect(page.getByText('占位示例问一').nth(1)).toBeVisible();
-    await expect(capture.parseBodies).toHaveLength(1);
+    await expect.poll(() => capture.parseBodies).toHaveLength(1);
     expect(capture.parseBodies[0]).toMatchObject({ queryText: '占位示例问一', agentId: 1, chatId: 11 });
   });
 
@@ -316,7 +316,7 @@ test.describe('P6-1 /chat 骨架', () => {
     await page.getByTestId('chat-send').click();
     await expect(page.getByTestId('chat-clarification')).toBeVisible();
     await page.getByText('占位口径A').click();
-    await expect(capture.parseBodies).toHaveLength(2);
+    await expect.poll(() => capture.parseBodies).toHaveLength(2);
     expect(capture.parseBodies[1]).toMatchObject({ queryText: '口径A' });
   });
 

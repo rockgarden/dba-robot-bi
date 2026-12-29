@@ -149,4 +149,27 @@ describe('数源编辑台', () => {
   it('fixture 自检:详情假密文为占位串(非真实密钥产物)', () => {
     expect(DETAIL_PASSWORD_CIPHERTEXT).toBe('c2FsdC1jaXBoZXI9');
   });
+
+  it('编辑态切换到新建态时重置全部表单字段', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+    });
+    const { rerender } = render(
+      <AntdApp>
+        <QueryClientProvider client={queryClient}>
+          <DatabaseEditorPanel target={{ mode: 'edit', id: 1 }} onSaved={() => {}} onClose={() => {}} />
+        </QueryClientProvider>
+      </AntdApp>,
+    );
+    expect(await screen.findByLabelText('连接名称')).toHaveValue('demo-mysql');
+    rerender(
+      <AntdApp>
+        <QueryClientProvider client={queryClient}>
+          <DatabaseEditorPanel target={{ mode: 'create' }} onSaved={() => {}} onClose={() => {}} />
+        </QueryClientProvider>
+      </AntdApp>,
+    );
+    expect(screen.getByLabelText('连接名称')).toHaveValue('');
+    expect(screen.getByLabelText('用户名')).toHaveValue('');
+  });
 });

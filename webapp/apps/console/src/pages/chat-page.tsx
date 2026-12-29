@@ -3,11 +3,14 @@
 // 外链形态经 auth.absorbTokenFromUrl 回收 URL token（SUPERSONIC_TOKEN 查询参数）。
 // agentId 深链：Chat 内部负责 localStorage AGENT_ID 与 history.replaceState（chat-sdk 同款）。
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { Chat } from '@supersonic/chat-ui';
 import { absorbTokenFromUrl, getToken } from '../app/auth';
+import { getCurrentUser } from '../shared/api/auth-api';
 
 export default function ChatPage({ standalone = false }: { standalone?: boolean }) {
+  const location = useLocation();
   const [params] = useSearchParams();
   const agentId = params.get('agentId');
 
@@ -17,9 +20,21 @@ export default function ChatPage({ standalone = false }: { standalone?: boolean 
     }
   }, [standalone]);
 
+  const userQuery = useQuery({
+    queryKey: ['agent', 'currentUser'],
+    queryFn: getCurrentUser,
+  });
+  const isDeveloper = Boolean(userQuery.data?.superAdmin || userQuery.data?.isAdmin === 1);
+  const forceMobile = location.pathname.endsWith('/chat/mobile');
+
   return (
     <div className={standalone ? 's2-chat-page s2-chat-page-standalone' : 's2-chat-page'}>
-      <Chat token={getToken() ?? ''} initialAgentId={agentId ? +agentId : undefined} isDeveloper />
+      <Chat
+        token={getToken() ?? ''}
+        initialAgentId={agentId ? +agentId : undefined}
+        isDeveloper={isDeveloper}
+        forceMobile={forceMobile}
+      />
     </div>
   );
 }

@@ -134,6 +134,8 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
     } catch {
       reportAction('metric.delete', 'fail');
       message.error(t('metric.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 

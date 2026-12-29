@@ -8,6 +8,8 @@ import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDomain } from '../../shared/i18n/zh-CN-domain';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import {
   createDomain,
@@ -132,6 +134,7 @@ export function DomainListPage() {
     setPermDraft(selected ? permDraftFromRow(selected) : null);
   }, [selected]);
   const permDirty = Boolean(selected && permDraft && permissionDiffers(selected, permDraft));
+  const unsaved = useUnsavedGuard(permDirty);
 
   // ---- 域新建/编辑模态与删除两步 ----
   const [modal, setModal] = useState<DomainModalState | null>(null);
@@ -219,6 +222,8 @@ export function DomainListPage() {
     } catch (error) {
       reportAction('domain.delete', 'fail');
       message.error(error instanceof Error ? error.message : t('domain.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -462,39 +467,56 @@ export function DomainListPage() {
         </div>
       )}
 
-      {pendingNav && (
-        <div className="s2-modal-mask" data-testid="domain-leave-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.leave.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.leave.title')}</p>
-              <p className="s2-json-hint">{t('domain.leave.body')}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="domain-leave-discard"
-                  onClick={() => {
-                    const next = pendingNav;
-                    setPendingNav(null);
-                    // 丢弃草稿=回到当前行基线(切域后由 [selected] effect 以新行基线重置)
-                    setPermDraft((prev) => (prev && selected ? permDraftFromRow(selected) : prev));
+      {unsaved.blockerNode}
+
+      {(pendingNav || unsaved.blocked) && (
+        <Modal
+          open
+          onClose={() => {
+            setPendingNav(null);
+            unsaved.stay();
+          }}
+          ariaLabel={t('domain.leave.title')}
+          testId="domain-leave-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.leave.title')}</p>
+            <p className="s2-json-hint">{t('domain.leave.body')}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="domain-leave-discard"
+                onClick={() => {
+                  const next = pendingNav;
+                  const viaBlocker = unsaved.blocked;
+                  setPendingNav(null);
+                  unsaved.bypass();
+                  // 丢弃草稿=回到当前行基线(切域后由 [selected] effect 以新行基线重置)
+                  setPermDraft((prev) => (prev && selected ? permDraftFromRow(selected) : prev));
+                  if (viaBlocker) {
+                    unsaved.proceed();
+                  } else if (next) {
                     next();
-                  }}
-                >
-                  {t('domain.leave.discard')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="domain-leave-stay"
-                  onClick={() => setPendingNav(null)}
-                >
-                  {t('domain.leave.stay')}
-                </button>
-              </div>
+                  }
+                }}
+              >
+                {t('domain.leave.discard')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="domain-leave-stay"
+                onClick={() => {
+                  setPendingNav(null);
+                  unsaved.stay();
+                }}
+              >
+                {t('domain.leave.stay')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

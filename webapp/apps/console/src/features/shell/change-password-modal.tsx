@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { App } from 'antd';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { resetPassword } from './api';
 import { encryptLoginPassword } from './crypto';
 import { isSamePassword, validatePasswordRule } from './shell-logic';
@@ -57,8 +58,7 @@ export function ChangePasswordModal({ onClose }: Props) {
   };
 
   return (
-    <div className="s2-modal-mask" data-testid="shell-password-modal">
-      <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('password.title')}>
+    <Modal open onClose={onClose} busy={submitting} ariaLabel={t('password.title')} testId="shell-password-modal">
         <div className="s2-modal-body">
           <p className="s2-sql-title">{t('password.title')}</p>
           <label className="s2-field">
@@ -97,7 +97,7 @@ export function ChangePasswordModal({ onClose }: Props) {
             </p>
           )}
           <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" onClick={onClose}>
+            <button type="button" className="s2-btn s2-btn-secondary" disabled={submitting} onClick={onClose}>
               {t('password.cancel')}
             </button>
             <button
@@ -111,7 +111,6 @@ export function ChangePasswordModal({ onClose }: Props) {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

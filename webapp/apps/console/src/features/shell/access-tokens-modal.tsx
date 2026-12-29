@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { App } from 'antd';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { deleteUserToken, generateToken, getUserTokens } from './api';
 import { buildExpireTime, maskToken } from './shell-logic';
 
@@ -20,6 +21,7 @@ export function AccessTokensModal({ onClose }: Props) {
   const [name, setName] = useState('');
   const [expireDate, setExpireDate] = useState('');
   const [formError, setFormError] = useState('');
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
@@ -45,12 +47,20 @@ export function AccessTokensModal({ onClose }: Props) {
       setFormError(t('tokens.form.expire.required'));
       return;
     }
+    const expireTime = buildExpireTime(expireDate);
+    if (!Number.isFinite(expireTime) || expireTime <= 0) {
+      setFormError('过期时间必须晚于当前时间');
+      return;
+    }
     setFormError('');
     setBusy(true);
     try {
-      await generateToken({ name: name.trim(), expireTime: buildExpireTime(expireDate) });
+      const created = await generateToken({ name: name.trim(), expireTime });
       reportAction('shell.token.create', 'success');
       message.success(t('userMgmt.save.success'));
+      if (created && typeof created === 'object' && typeof created.token === 'string' && created.token) {
+        setCreatedToken(created.token);
+      }
       setName('');
       setExpireDate('');
       setCreating(false);
@@ -80,10 +90,32 @@ export function AccessTokensModal({ onClose }: Props) {
   };
 
   return (
-    <div className="s2-modal-mask" data-testid="shell-tokens-modal">
-      <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('tokens.title')}>
+    <Modal open onClose={onClose} busy={busy} ariaLabel={t('tokens.title')} testId="shell-tokens-modal">
         <div className="s2-modal-body">
           <p className="s2-sql-title">{t('tokens.title')}</p>
+          {createdToken && (
+            <div className="s2-alert-info" data-testid="shell-tokens-created" role="status">
+              <p className="s2-hint">新令牌仅显示一次，请立即复制保存：</p>
+              <div className="s2-field-row">
+                <code className="s2-mono">{createdToken}</code>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="shell-tokens-created-copy"
+                  onClick={() => void copyToken(createdToken)}
+                >
+                  {t('tokens.copy')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-link"
+                  onClick={() => setCreatedToken(null)}
+                >
+                  {t('shell.modal.close')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="s2-filter-row">
             <button
               type="button"
@@ -152,14 +184,16 @@ export function AccessTokensModal({ onClose }: Props) {
                     <td>{token.name ?? '-'}</td>
                     <td className="s2-mono">
                       {maskToken(token.token)}
-                      <button
-                        type="button"
-                        className="s2-link"
-                        data-testid={`shell-tokens-copy-${token.id}`}
-                        onClick={() => void copyToken(token.token ?? '')}
-                      >
-                        {t('tokens.copy')}
-                      </button>
+                      {token.token && !token.token.includes('********') && (
+                        <button
+                          type="button"
+                          className="s2-link"
+                          data-testid={`shell-tokens-copy-${token.id}`}
+                          onClick={() => void copyToken(token.token ?? '')}
+                        >
+                          {t('tokens.copy')}
+                        </button>
+                      )}
                     </td>
                     <td>{token.expireDate ?? '-'}</td>
                     <td>{token.createDate ?? '-'}</td>
@@ -204,12 +238,11 @@ export function AccessTokensModal({ onClose }: Props) {
             </table>
           </div>
           <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" onClick={onClose}>
+            <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
               {t('shell.modal.close')}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

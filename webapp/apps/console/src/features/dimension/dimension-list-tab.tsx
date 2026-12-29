@@ -132,6 +132,8 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
     } catch {
       reportAction('dimension.delete', 'fail');
       message.error(t('dimension.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 

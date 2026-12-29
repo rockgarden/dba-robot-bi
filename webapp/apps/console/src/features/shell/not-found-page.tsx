@@ -11,13 +11,13 @@ export default function NotFoundPage() {
   const error = useRouteError();
   const navigate = useNavigate();
   const status = isRouteErrorResponse(error) ? error.status : null;
-  const is401 = status === 401;
+  const isNoPerm = status === 401 || status === 403;
 
   return (
-    <div className="s2-error-page" data-testid={is401 ? 'shell-err401' : 'shell-err404'}>
+    <div className="s2-error-page" data-testid={isNoPerm ? 'shell-err401' : 'shell-err404'}>
       <div className="s2-error-page-code s2-mono">{status ?? '404'}</div>
-      <h1 className="s2-error-page-title">{is401 ? t('shell.err401.title') : t('shell.err404.title')}</h1>
-      <p className="s2-error-page-desc">{is401 ? t('shell.err401.desc') : t('shell.err404.desc')}</p>
+      <h1 className="s2-error-page-title">{isNoPerm ? t('shell.err401.title') : t('shell.err404.title')}</h1>
+      <p className="s2-error-page-desc">{isNoPerm ? t('shell.err401.desc') : t('shell.err404.desc')}</p>
       <button type="button" className="s2-btn" data-testid="shell-err-back" onClick={() => navigate('/model')}>
         {t('shell.err.back')}
       </button>

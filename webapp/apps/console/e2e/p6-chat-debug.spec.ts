@@ -176,7 +176,7 @@ test.describe('P6-3 全链路调试瀑布', () => {
     await ask(page, '占位问题');
     await page.getByTestId('chat-debug').getByRole('button', { name: '全链路调试' }).click();
     await expect(page.getByTestId('chat-debug-panel')).toBeVisible();
-    expect(debugTraceUrls.some((u) => u.includes('/chat/query/9001/debugTrace'))).toBe(true);
+    await expect.poll(() => debugTraceUrls.some((u) => u.includes('/chat/query/9001/debugTrace'))).toBe(true);
     // 树:PHASE 行(问题理解)+LLM 子节点(displayName=运行时名,raw=类名)
     await expect(page.getByTestId('chat-debug-panel')).toContainText('问题理解');
     await expect(page.getByTestId('chat-debug-panel')).toContainText('占位多轮改写');

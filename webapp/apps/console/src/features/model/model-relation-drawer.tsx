@@ -143,6 +143,8 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
     } catch {
       reportAction('model.rela.delete', 'fail');
       message.error(t('model.rela.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 

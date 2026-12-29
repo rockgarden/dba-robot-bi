@@ -1,7 +1,7 @@
 // 客户端遥测采集（telemetry-plan.md P1 前端半场）。
 // 服务端只做通道（TelemetryController：JSON 行 + ipHash 信封 + 限流），
 // 脱敏红线在客户端 enforce：本模块是唯一上报入口。
-import { containsSensitive, REDACTED_MESSAGE } from './redact';
+import { containsSensitive, isSafeActionKey, REDACTED_MESSAGE } from './redact';
 
 export type TelemetryEvent = {
   type: 'error' | 'vitals' | 'action';
@@ -18,6 +18,7 @@ export type TelemetryEvent = {
 
 const ENDPOINT = '/api/telemetry/events';
 const DEDUP_WINDOW_MS = 5 * 60_000;
+const MAX_MESSAGE_CHARS = 200;
 const MAX_STACK_CHARS = 1000;
 
 declare const __APP_RELEASE__: string;
@@ -80,7 +81,7 @@ export function reportError(input: { message: string; stack?: string }): void {
   sendErrorEvent({
     ...baseFields(),
     type: 'error',
-    message: input.message,
+    message: input.message.slice(0, MAX_MESSAGE_CHARS),
     stack: input.stack ? input.stack.slice(0, MAX_STACK_CHARS) : undefined,
   });
 }
@@ -91,10 +92,15 @@ export function reportAction(
   status: 'success' | 'fail' | 'cancel',
   durationMs?: number,
 ): void {
+  const safeName = isSafeActionKey(name)
+    ? name
+    : containsSensitive(name)
+      ? REDACTED_MESSAGE
+      : name.slice(0, 80);
   send({
     ...baseFields(),
     type: 'action',
-    name: containsSensitive(name) ? REDACTED_MESSAGE : name,
+    name: safeName,
     status,
     ...(durationMs === undefined ? {} : { durationMs }),
   });

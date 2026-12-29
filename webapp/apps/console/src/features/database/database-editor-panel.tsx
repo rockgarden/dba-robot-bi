@@ -80,13 +80,24 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   });
   const paramsQuery = useQuery({ queryKey: ['database', 'params'], queryFn: getDatabaseParameters });
 
+  // 编辑态切换至新建态时完整重置，避免上一条记录残留进新建表单
+  useEffect(() => {
+    if (isEdit) {
+      return;
+    }
+    setFields(EMPTY_FIELDS);
+    setPasswordInput('');
+    setFieldErrors({});
+    baselineRef.current = null;
+  }, [isEdit]);
+
   // 详情回填:密码除外(红线①);响应里的密码字段(脱敏后为占位符)一律不进内存/DOM
   useEffect(() => {
     const detail = detailQuery.data;
-    if (!detail) {
+    if (!isEdit || !detail) {
       return;
     }
-    setFields({
+    const nextFields: FormFields = {
       ...EMPTY_FIELDS,
       name: detail.name ?? '',
       type: detail.type ?? '',
@@ -97,14 +108,29 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       schema: detail.schema ?? '',
       url: detail.url ?? '',
       description: detail.description ?? '',
-    });
+    };
+    const detailRecord = detail as Record<string, unknown>;
+    for (const [key, value] of Object.entries(detailRecord)) {
+      if (
+        key === 'password' ||
+        key in EMPTY_FIELDS ||
+        value === null ||
+        value === undefined ||
+        typeof value === 'object'
+      ) {
+        continue;
+      }
+      nextFields[key] = String(value);
+    }
+    setFields(nextFields);
     setPasswordInput('');
+    setFieldErrors({});
     baselineRef.current = {
       type: detail.type ?? '',
       username: detail.username ?? '',
       url: detail.url ?? '',
     };
-  }, [detailQuery.data]);
+  }, [isEdit, detailQuery.data]);
 
   // 加载失败埋点(详情)
   useEffect(() => {
@@ -181,8 +207,30 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       url: fields.url,
       description: fields.description,
     };
+    const bodyRecord = core as Record<string, unknown>;
+    for (const param of dynamicParams) {
+      const name = param.name;
+      if (name && name !== 'password' && fields[name] !== undefined && fields[name] !== '') {
+        bodyRecord[name] = fields[name];
+      }
+    }
     if (isEdit) {
+      const detail = detailQuery.data;
       core.id = (target as { id: number }).id;
+      if (detail) {
+        if (detail.admins !== undefined) {
+          core.admins = detail.admins;
+        }
+        if (detail.viewers !== undefined) {
+          core.viewers = detail.viewers;
+        }
+        if (detail.isOpen !== undefined) {
+          core.isOpen = detail.isOpen;
+        }
+        if (core.version === undefined && detail.version !== undefined) {
+          core.version = detail.version;
+        }
+      }
       // p2-fix-secrets-masking:前端不再持有旧密文,留空语义改由占位符 + 后端沿用承接
       core.password = passwordInput ? encryptPassword(passwordInput) : PASSWORD_MASK;
     } else if (passwordInput) {

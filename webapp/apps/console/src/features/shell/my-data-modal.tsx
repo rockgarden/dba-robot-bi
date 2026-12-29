@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { getMyDataList } from './api';
 import { filterMyData, groupMyData, type MyDataAdminFilter, type MyDataAuthFilter } from './shell-logic';
 
@@ -32,8 +33,7 @@ export function MyDataModal({ onClose }: Props) {
   };
 
   return (
-    <div className="s2-modal-mask" data-testid="shell-mydata-modal">
-      <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('myData.title')}>
+    <Modal open onClose={onClose} ariaLabel={t('myData.title')} testId="shell-mydata-modal">
         <div className="s2-modal-body">
           <p className="s2-sql-title">{t('myData.title')}</p>
           <div className="s2-filter-row">
@@ -137,7 +137,6 @@ export function MyDataModal({ onClose }: Props) {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

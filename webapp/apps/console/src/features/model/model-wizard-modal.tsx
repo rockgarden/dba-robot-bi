@@ -74,7 +74,7 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
   // ---- 阶段:类型卡(仅新建)→ 基本信息 → 字段配置 ----
   const [stage, setStage] = useState<'type' | 'basic' | 'fields'>(mode === 'edit' ? 'basic' : 'type');
   const [queryType, setQueryType] = useState<QueryType>('table_query');
-  const [basic, setBasic] = useState<WizardBasicDraft>({
+  const initialBasic: WizardBasicDraft = {
     name: baseline?.name ?? '',
     bizName: baseline?.bizName ?? '',
     description: baseline?.description ?? '',
@@ -82,7 +82,8 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
     catalog: '',
     dbName: '',
     tableName: '',
-  });
+  };
+  const [basic, setBasic] = useState<WizardBasicDraft>(initialBasic);
   const [sqlQuery, setSqlQuery] = useState('');
   const [sqlVariables, setSqlVariables] = useState<SqlParamItem[]>([]);
   const [fields, setFields] = useState<ModelDetailField[]>([]);
@@ -96,9 +97,12 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
   const [confirmCancel, setConfirmCancel] = useState(false);
   /** 详情加载完成后是否已初始化(编辑模式一次)。 */
   const [hydrated, setHydrated] = useState(mode === 'create');
-  /** 干净快照(取消守卫基线):mount/hydrate 时重置,当前态与之不同即 dirty——
-   * 编辑模式 fields 必非空,不能拿「与列表行基线是否相等」误判。 */
-  const [dirtySnapshot, setDirtySnapshot] = useState<string | null>(null);
+  /** 干净快照(取消守卫基线):与初始化状态同拍落定，避免跨 render 误把用户输入当成干净基线。 */
+  const [dirtySnapshot, setDirtySnapshot] = useState<string | null>(() =>
+    mode === 'create'
+      ? JSON.stringify({ basic: initialBasic, sqlQuery: '', sqlVariables: [], fields: [] })
+      : null,
+  );
 
   // ---- 编辑模式:详情基线(fields/queryType/sql)以 GET 结果为准 ----
   const detailQuery = useQuery({
@@ -112,8 +116,7 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
     }
     const detail = detailQuery.data.modelDetail ?? {};
     const nextQueryType = detail.queryType === 'sql_query' ? 'sql_query' : 'table_query';
-    setQueryType(nextQueryType);
-    setBasic({
+    const nextBasic: WizardBasicDraft = {
       name: detailQuery.data.name ?? '',
       bizName: detailQuery.data.bizName ?? '',
       description: detailQuery.data.description ?? '',
@@ -121,22 +124,25 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
       catalog: '',
       dbName: '',
       tableName: '',
-    });
-    setSqlQuery(detail.sqlQuery ?? '');
-    setSqlVariables(detail.sqlVariables ?? []);
-    setFields(detail.fields ?? []);
+    };
+    const nextSqlQuery = detail.sqlQuery ?? '';
+    const nextSqlVariables = detail.sqlVariables ?? [];
+    const nextFields = detail.fields ?? [];
+    setQueryType(nextQueryType);
+    setBasic(nextBasic);
+    setSqlQuery(nextSqlQuery);
+    setSqlVariables(nextSqlVariables);
+    setFields(nextFields);
+    setDirtySnapshot(
+      JSON.stringify({
+        basic: nextBasic,
+        sqlQuery: nextSqlQuery,
+        sqlVariables: nextSqlVariables,
+        fields: nextFields,
+      }),
+    );
     setHydrated(true);
-     
   }, [detailQuery.data, hydrated, mode]);
-
-  // 干净快照:mount(新建空白)与 hydrate(编辑详情)各设一次;快照函数不进依赖。
-  useEffect(() => {
-    if (!hydrated || dirtySnapshot !== null) {
-      return;
-    }
-    setDirtySnapshot(JSON.stringify({ basic, sqlQuery, sqlVariables, fields }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在初始化完成时取一次基线
-  }, [hydrated]);
 
   // ---- 快速模式级联:database → catalog → db → table → 列 ----
   const databasesQuery = useQuery({ queryKey: ['database', 'list'], queryFn: listDatabases });

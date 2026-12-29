@@ -585,6 +585,7 @@ test.describe('语义建模 /model 模型管理', () => {
 
     // dirty:确认弹层→继续编辑留在向导;放弃后关闭
     await page.getByTestId('model-edit-11').click();
+    await expect(page.getByTestId('model-wizard-name')).toHaveValue('占位模型甲');
     await page.getByTestId('model-wizard-name').fill('占位模型甲改');
     await page.getByTestId('model-wizard-cancel').click();
     await expect(page.getByTestId('model-wizard-cancel-modal')).toBeVisible();

@@ -14,6 +14,10 @@ describe('containsSensitive', () => {
     ['bearer'],
     ['prompt template too long'],
     ['PromptEngine error'],
+    ['missing api_key in header'],
+    ['invalid apiKey provided'],
+    ['leaked sk-1234567890abcdef'],
+    ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig'],
   ])('drops "%s"', (text) => {
     expect(containsSensitive(text)).toBe(true);
   });

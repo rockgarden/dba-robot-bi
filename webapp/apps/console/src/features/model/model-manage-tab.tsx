@@ -135,6 +135,8 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
     } catch {
       reportAction('model.delete', 'fail');
       message.error(t('model.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -265,6 +267,9 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                   }
                 }}
                 onEdgeClick={(edge) => {
+                  if (!editable) {
+                    return;
+                  }
                   const row = (relaQuery.data ?? []).find((item) => item.id === edge.relaId);
                   if (row) {
                     setRelation({ mode: 'edit', row });

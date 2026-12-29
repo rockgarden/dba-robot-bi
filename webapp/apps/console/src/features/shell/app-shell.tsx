@@ -1,12 +1,12 @@
 // 应用壳顶栏(切片 p5-2;功能对照表 #20;mockup Global Top Toolbar 锚点 223-283:
 // sticky 52px=logo+主导航七项+主题切换+账户菜单)。平台层独占,样式 s2-shell-* 不入业务 feature。
 // legacy 真源=Umi layout+AvatarDropdown.tsx(五项菜单,superAdmin 才有用户管理)。
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { getCurrentUser } from '../agent/api';
+import { getCurrentUser } from '../../shared/api/auth-api';
 import { reportAction } from '../telemetry/telemetry';
-import { TOKEN_KEY, getToken, redirectToLogin } from '../../app/auth';
+import { clearAuthSession, getToken, redirectToLogin } from '../../app/auth';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNShellAccount } from '../../shared/i18n/zh-CN-shell-account';
 import { useTheme } from '../../app/theme';
@@ -28,6 +28,7 @@ type MenuKey = 'userManagement' | 'myData' | 'accessToken' | 'changePassword' | 
 export default function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<MenuKey | null>(null);
@@ -73,7 +74,8 @@ export default function AppShell() {
     reportAction('shell.menu.open', 'success');
     if (key === 'logout') {
       reportAction('shell.logout', 'success');
-      localStorage.removeItem(TOKEN_KEY);
+      clearAuthSession();
+      queryClient.clear();
       redirectToLogin();
       return;
     }

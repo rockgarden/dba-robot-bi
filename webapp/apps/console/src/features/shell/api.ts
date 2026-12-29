@@ -89,9 +89,9 @@ export function getUserTokens(): Promise<UserTokenItem[]> {
   return request<UserTokenItem[]>('/api/auth/user/getUserTokens');
 }
 
-/** 生成令牌(POST generateToken;expireTime=毫秒差——legacy new Date(expireDate)-now)。 */
-export function generateToken(body: { expireTime: number; name: string }): Promise<boolean> {
-  return request<boolean>('/api/auth/user/generateToken', {
+/** 生成令牌(POST generateToken;expireTime=毫秒差——legacy new Date(expireDate)-now;返回含明文 token 的创建项仅展示一次)。 */
+export function generateToken(body: { expireTime: number; name: string }): Promise<UserTokenItem | boolean> {
+  return request<UserTokenItem | boolean>('/api/auth/user/generateToken', {
     method: 'POST',
     body,
   });

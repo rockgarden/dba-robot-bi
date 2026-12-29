@@ -94,6 +94,8 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
     } catch {
       reportAction('domain.dataset.delete', 'fail');
       message.error(t('domain.ds.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 

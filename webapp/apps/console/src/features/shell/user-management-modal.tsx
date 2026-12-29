@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { App } from 'antd';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { addUser, deleteUser, getUserList, updateUser, type UserItem } from './api';
 import { encryptLoginPassword } from './crypto';
 import { buildUserSaveBody, isSelf, isValidEmail, validatePasswordRule } from './shell-logic';
@@ -140,8 +141,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
   const formOpen = creating || editing !== null;
 
   return (
-    <div className="s2-modal-mask" data-testid="shell-usermgmt-modal">
-      <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('userMgmt.title')}>
+    <Modal open onClose={onClose} busy={busy} ariaLabel={t('userMgmt.title')} testId="shell-usermgmt-modal">
         <div className="s2-modal-body">
           <p className="s2-sql-title">{t('userMgmt.title')}</p>
           <div className="s2-filter-row">
@@ -340,12 +340,11 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
             </div>
           )}
           <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" onClick={onClose}>
+            <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
               {t('shell.modal.close')}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
