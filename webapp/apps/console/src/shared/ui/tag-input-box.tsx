@@ -14,6 +14,7 @@ export interface TagInputBoxProps {
   ariaLabel?: string;
   disabled?: boolean;
   allowCustom?: boolean;
+  emptyText?: string;
   removeLabelPrefix?: string;
   triggerTestId?: string;
   panelTestId?: string;
@@ -27,6 +28,7 @@ export function TagInputBox({
   ariaLabel,
   disabled = false,
   allowCustom = true,
+  emptyText,
   removeLabelPrefix = '移除',
   triggerTestId,
   panelTestId,
@@ -142,29 +144,33 @@ export function TagInputBox({
           />
         )}
       </div>
-      {open && !disabled && filteredOptions.length > 0 && (
+      {open && !disabled && (filteredOptions.length > 0 || (options.length > 0 && Boolean(emptyText))) && (
         <div role="listbox" data-testid={panelTestId} className={styles['tag-panel']}>
-          {filteredOptions.map((opt) => {
-            const active = selectedSet.has(opt.value);
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={active}
-                className={[
-                  styles['tag-option'],
-                  active ? styles['tag-option-active'] : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onClick={() => toggleValue(opt.value)}
-              >
-                <span>{opt.label ?? opt.value}</span>
-                {active && <span aria-hidden="true">✓</span>}
-              </button>
-            );
-          })}
+          {filteredOptions.length === 0 ? (
+            <div className={styles['tag-empty']}>{emptyText}</div>
+          ) : (
+            filteredOptions.map((opt) => {
+              const active = selectedSet.has(opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  className={[
+                    styles['tag-option'],
+                    active ? styles['tag-option-active'] : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => toggleValue(opt.value)}
+                >
+                  <span>{opt.label ?? opt.value}</span>
+                  {active && <span aria-hidden="true">✓</span>}
+                </button>
+              );
+            })
+          )}
         </div>
       )}
     </div>

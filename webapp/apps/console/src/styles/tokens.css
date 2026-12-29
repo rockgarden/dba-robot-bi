@@ -21,6 +21,7 @@
   --s2-color-brand-mark-bg-start: #ff4d4f;
   --s2-color-brand-mark-fg: #fff;
   --s2-toggle-off: #cfcac1;
+  --s2-toggle-thumb: #fff;
   --s2-line: #a8e6da;
   --s2-copilot-grad-end: #e11d48;
   --s2-color-error: #e5484d;
@@ -69,6 +70,7 @@
   --s2-color-brand-mark-bg-start: #ff4d4f;
   --s2-color-brand-mark-fg: #fff;
   --s2-toggle-off: #413d38;
+  --s2-toggle-thumb: #fff;
   --s2-line: rgb(45 212 191 / 40%);
   --s2-copilot-grad-end: #f43f5e;
   --s2-color-error: #f2666b;

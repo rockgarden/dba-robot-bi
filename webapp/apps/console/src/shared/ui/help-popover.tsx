@@ -8,7 +8,9 @@ export interface HelpPopoverProps {
 }
 
 export function HelpPopover({ content, ariaLabel, testId }: HelpPopoverProps) {
-  const [open, setOpen] = useState(false);
+  const [hoverOrFocus, setHoverOrFocus] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const open = hoverOrFocus || pinned;
   const tooltipId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
 
@@ -16,12 +18,14 @@ export function HelpPopover({ content, ariaLabel, testId }: HelpPopoverProps) {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        setHoverOrFocus(false);
+        setPinned(false);
       }
     };
     const onPointerDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
+        setHoverOrFocus(false);
+        setPinned(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -36,8 +40,8 @@ export function HelpPopover({ content, ariaLabel, testId }: HelpPopoverProps) {
     <span
       ref={rootRef}
       className={styles['help-popover']}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={() => setHoverOrFocus(true)}
+      onMouseLeave={() => setHoverOrFocus(false)}
     >
       <button
         type="button"
@@ -46,13 +50,21 @@ export function HelpPopover({ content, ariaLabel, testId }: HelpPopoverProps) {
         aria-describedby={open ? tooltipId : undefined}
         data-testid={testId}
         className={styles['help-trigger']}
-        onFocus={() => setOpen(true)}
+        onFocus={() => setHoverOrFocus(true)}
         onBlur={(e) => {
           if (!rootRef.current?.contains(e.relatedTarget as Node | null)) {
-            setOpen(false);
+            setHoverOrFocus(false);
           }
         }}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setPinned((prev) => {
+            const next = !prev;
+            if (!next) {
+              setHoverOrFocus(false);
+            }
+            return next;
+          });
+        }}
       >
         ?
       </button>

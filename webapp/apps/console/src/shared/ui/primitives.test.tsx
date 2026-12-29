@@ -103,14 +103,22 @@ describe('shared UI primitives (VA-F03)', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
-  it('HelpPopover opens on focus and closes on Escape', () => {
+  it('HelpPopover opens on focus, stays pinned when clicked after hover, and closes on Escape', () => {
     render(<HelpPopover ariaLabel="说明" testId="hp-1" content="字段帮助说明内容" />);
     const trigger = screen.getByTestId('hp-1');
     expect(screen.queryByRole('tooltip')).toBeNull();
 
+    // 悬停 + 聚焦后首次点击应钉住而非闪闭
+    fireEvent.mouseEnter(trigger);
     fireEvent.focus(trigger);
+    fireEvent.click(trigger);
     expect(screen.getByRole('tooltip')).toHaveTextContent('字段帮助说明内容');
 
+    // 移出鼠标后因已钉住仍可见
+    fireEvent.mouseLeave(trigger);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('字段帮助说明内容');
+
+    // 再次点击或按 Escape 关闭
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
@@ -122,6 +130,7 @@ describe('shared UI primitives (VA-F03)', () => {
         values={['alice']}
         onChange={onChange}
         ariaLabel="成员"
+        emptyText="无匹配候选"
         triggerTestId="tag-trigger"
         panelTestId="tag-panel"
         options={[
@@ -134,6 +143,9 @@ describe('shared UI primitives (VA-F03)', () => {
     const input = screen.getByLabelText('成员');
     fireEvent.focus(input);
     expect(screen.getByTestId('tag-panel')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(screen.getByText('无匹配候选')).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'bo' } });
     fireEvent.click(screen.getByRole('option', { name: 'Bob' }));

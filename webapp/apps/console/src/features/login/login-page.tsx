@@ -76,7 +76,11 @@ export default function LoginPage() {
           }}
         >
           <div className="s2-field">
+            <label htmlFor="s2-login-name" className="s2-login-label">
+              {t('login.name.placeholder')}
+            </label>
             <input
+              id="s2-login-name"
               className="s2-login-input"
               type="text"
               value={name}
@@ -88,7 +92,11 @@ export default function LoginPage() {
             {errors.name && <p className="s2-field-error">{t(errors.name)}</p>}
           </div>
           <div className="s2-field">
+            <label htmlFor="s2-login-password" className="s2-login-label">
+              {t('login.password.placeholder')}
+            </label>
             <input
+              id="s2-login-password"
               className="s2-login-input"
               type="password"
               value={password}

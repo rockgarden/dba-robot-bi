@@ -256,7 +256,7 @@ a:focus-visible,
 .s2-btn {
   padding: 4px 12px;
   font-size: 13px;
-  color: var(--s2-color-bg-container);
+  color: var(--s2-color-primary-fg);
   cursor: pointer;
   background: var(--s2-color-primary);
   border: none;
@@ -2642,6 +2642,14 @@ a:focus-visible,
   gap: 14px;
 }
 
+.s2-login-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--s2-fs-caption);
+  font-weight: 500;
+  color: var(--s2-color-text-secondary);
+}
+
 .s2-login-input {
   width: 100%;
   height: 40px;
@@ -3166,7 +3174,15 @@ a:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .s2-modal,
-  .s2-toast {
+  .s2-toast,
+  .s2-shell-menu,
+  .s2-login-card {
     animation: none;
+  }
+
+  .s2-shell-nav-item,
+  .s2-shell-icon-btn,
+  .s2-shell-caret {
+    transition: none;
   }
 }
