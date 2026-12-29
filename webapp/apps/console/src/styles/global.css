@@ -1291,21 +1291,111 @@ a:focus-visible,
 }
 
 
-/* ---- p3-3:基本信息两栏(表单 + ⓁⓀ 收口卡) ---- */
+/* ---- p3-3:基本信息两栏(表单 + ⓁⓀ 收口卡) + va-f12 顶栏与三卡 ---- */
+.s2-detail-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 0;
+  margin-bottom: 14px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-detail-bar-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-detail-tabs {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.s2-detail-tab-pill {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: var(--s2-fs-micro);
+  color: var(--s2-color-text-secondary);
+  background: var(--s2-color-bg-subtle);
+  border-radius: var(--s2-radius-pill);
+}
+
 .s2-basic-layout {
   display: grid;
-  grid-template-columns: minmax(360px, 8fr) minmax(240px, 3fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
   align-items: start;
 }
 
-@media (width <= 960px) {
+.s2-basic-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.s2-basic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.s2-basic-card-title {
+  padding-left: 10px;
+  margin: 0;
+  font-size: var(--s2-fs-body);
+  font-weight: 600;
+  border-left: 4px solid var(--s2-color-primary);
+}
+
+.s2-basic-label-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-basic-switch-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--s2-color-border);
+}
+
+.s2-basic-switch-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.s2-basic-switch-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.s2-basic-switch-title {
+  font-size: var(--s2-fs-body-s);
+  font-weight: 500;
+  color: var(--s2-color-text-primary);
+}
+
+@media (width <= 1024px) {
   .s2-basic-layout {
     grid-template-columns: 1fr;
   }
 }
 
 .s2-preview-aside {
+  position: sticky;
+  top: 68px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1313,9 +1403,46 @@ a:focus-visible,
 
 .s2-preview-head {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
-  margin-bottom: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.s2-preview-hero {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.s2-preview-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: var(--s2-fs-caption);
+  font-weight: 700;
+  color: var(--s2-color-text-inverse);
+  background: var(--s2-brand-gradient);
+  border-radius: 50%;
+}
+
+.s2-preview-hero-meta {
+  min-width: 0;
+}
+
+.s2-preview-mock-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
 }
 
 .s2-preview-badge {

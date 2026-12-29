@@ -23,26 +23,46 @@ export type AgentPreviewCardProps = {
 };
 
 export function AgentPreviewCard(props: AgentPreviewCardProps) {
-  const { name, description, examples, enableSearch, simpleMode, debugMode, summary, onGotoPerm, onChatTest } = props;
+  const { name, description, examples, enableSearch, simpleMode, debugMode, summary, onGotoPerm } = props;
   const shownExamples = examples.map((question) => question.trim()).filter((question) => question !== '');
+  const displayName = name || t('agent.preview.unnamed');
   return (
     <aside className="s2-preview-aside">
-      <div className="s2-card s2-preview" data-testid="agent-preview-card">
+      {summary && (
+        <div className="s2-card s2-preview" data-testid="agent-perm-summary-card">
+          <div className="s2-preview-head">
+            <span className="s2-badge s2-badge-primary">{t('agent.permSummary.badge')}</span>
+            <button type="button" className="s2-link" data-testid="agent-perm-summary-goto" onClick={onGotoPerm}>
+              {t('agent.permSummary.goto')} →
+            </button>
+          </div>
+          <p className="s2-preview-desc">
+            {summary.open
+              ? t('agent.permSummary.open')
+              : t('agent.permSummary.scoped', { n: summary.adminsCount, m: summary.viewersCount })}
+          </p>
+        </div>
+      )}
+
+      <div className="s2-card s2-preview s2-preview-chat" data-testid="agent-preview-card">
         <div className="s2-preview-head">
           <span className="s2-preview-badge">{t('agent.preview.badge')}</span>
-          {onChatTest && (
-            <button
-              type="button"
-              className="s2-btn s2-btn-secondary"
-              data-testid="agent-preview-chat-test"
-              onClick={onChatTest}
-            >
-              {t('agent.preview.chatTest')}
-            </button>
-          )}
+          <div className="s2-preview-tags">
+            <span className="s2-badge s2-badge-muted">{t('agent.preview.tag.confirm')}</span>
+            <span className="s2-badge s2-badge-primary">
+              {simpleMode ? t('agent.preview.tag.simple') : debugMode ? t('agent.preview.tag.debug') : t('agent.preview.tag.plain')}
+            </span>
+          </div>
         </div>
-        <div className="s2-preview-name">{name || t('agent.preview.unnamed')}</div>
-        {description && <p className="s2-preview-desc">{description}</p>}
+
+        <div className="s2-preview-hero">
+          <span className="s2-preview-avatar" aria-hidden="true">AI</span>
+          <div className="s2-preview-hero-meta">
+            <div className="s2-preview-name">{displayName}</div>
+            {description && <p className="s2-preview-desc">{description}</p>}
+          </div>
+        </div>
+
         {shownExamples.length > 0 && (
           <div className="s2-preview-examples">
             {shownExamples.map((question) => (
@@ -52,35 +72,17 @@ export function AgentPreviewCard(props: AgentPreviewCardProps) {
             ))}
           </div>
         )}
-        <div className="s2-preview-row">
-          <span className="s2-hint">{t('agent.preview.search')}</span>
-          <span className={enableSearch ? 's2-badge s2-badge-ok' : 's2-badge'}>
-            {enableSearch ? t('agent.preview.on') : t('agent.preview.off')}
-          </span>
-        </div>
-        <div className="s2-preview-tags">
-          <span className="s2-badge">{t('agent.preview.tag.confirm')}</span>
-          <span className="s2-badge">
-            {simpleMode ? t('agent.preview.tag.simple') : debugMode ? t('agent.preview.tag.debug') : t('agent.preview.tag.plain')}
-          </span>
+
+        <div className="s2-preview-mock-input">
+          <span className="s2-hint">{t('agent.preview.inputPlaceholder', { name: displayName })}</span>
+          <div className="s2-preview-row">
+            <span className="s2-hint">{t('agent.preview.search')}</span>
+            <span className={enableSearch ? 's2-badge s2-badge-success' : 's2-badge s2-badge-muted'}>
+              {enableSearch ? t('agent.preview.on') : t('agent.preview.off')}
+            </span>
+          </div>
         </div>
       </div>
-
-      {summary && (
-        <div className="s2-card s2-preview" data-testid="agent-perm-summary-card">
-          <div className="s2-preview-head">
-            <span className="s2-preview-badge">{t('agent.permSummary.badge')}</span>
-          </div>
-          <p className="s2-preview-desc">
-            {summary.open
-              ? t('agent.permSummary.open')
-              : t('agent.permSummary.scoped', { n: summary.adminsCount, m: summary.viewersCount })}
-          </p>
-          <button type="button" className="s2-link" data-testid="agent-perm-summary-goto" onClick={onGotoPerm}>
-            {t('agent.permSummary.goto')} →
-          </button>
-        </div>
-      )}
     </aside>
   );
 }

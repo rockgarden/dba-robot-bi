@@ -1,6 +1,6 @@
 # 切片任务包：VA-F12 助理详情页顶栏、五页签计数胶囊与「基本信息」双栏三卡布局
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 5 — 助理管理与详情五页签视觉对齐（第 2 刀）
 - **前置依赖**：`va-f02`、`va-f03`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §7 Task `F12`
@@ -65,6 +65,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/agent.spec.ts
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): align AgentDetailPage header, tab counters, and 2-column BasicInfo cards with Mockup`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（461/461 PASS） / `build` / `size`（助理详情 `22.05 kB / 30 kB`，首屏 `123.52 kB / 145 kB`） / Playwright `e2e/agent.spec.ts` + `e2e/p6-chat.spec.ts` 34/34 PASS。

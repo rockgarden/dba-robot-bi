@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { t, type MessageKey } from '../../shared/i18n';
 import { ApiError } from '../../shared/api/client';
+import { HelpPopover } from '../../shared/ui/help-popover';
 import { Modal } from '../../shared/ui/modal';
 import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
@@ -599,66 +600,110 @@ export function AgentDetailPage() {
   const qaSavingInFlight = qaSaving || saving;
   // 版本条按页签显隐(basic/qa/tools 显示;memory/perm 非版本化,旧版同款,任务包 §0.b-2)
   const versionBarEnabled = versionEditable && qaReady && (activeTab === 'basic' || activeTab === 'qa' || activeTab === 'tools');
+  const qaEnabledCount = qaDraft
+    ? Object.values(qaDraft.chatAppConfig).filter((app) => app.enable).length
+    : 0;
+  const qaTotalCount = scenarios.length;
+  const toolCount = toolsDraft?.length ?? 0;
+  const promptProfileVal = qaDraft?.promptProfile ?? '';
+  const promptProfileOpt = PROMPT_PROFILE_OPTIONS.find((opt) => opt.value === promptProfileVal);
+  const promptProfileLabel = promptProfileOpt ? t(promptProfileOpt.labelKey) : promptProfileVal;
 
   return (
     <div className="s2-db-page">
-      <header className="s2-db-toolbar">
-        <div className="s2-detail-head">
-          <button type="button" className="s2-btn s2-btn-secondary" onClick={onBack}>
-            {t('agent.detail.back')}
-          </button>
-          <h1 className="s2-db-title">{isCreate ? t('agent.create.title') : (agent?.name ?? '')}</h1>
-          {anyDirty && <span className="s2-badge s2-badge-warn">{t('agent.detail.unsaved')}</span>}
-        </div>
-        {!isCreate && agent && (
-          <div className="s2-db-filters">
-            <label className="s2-field-check">
-              <input
-                type="checkbox"
-                className="s2-toggle"
-                role="switch"
-                aria-label={t('agent.toggle.aria', { name: agent.name ?? '' })}
-                title={editable ? undefined : t('agent.toggle.noPerm')}
-                checked={agent.status === AGENT_STATUS_ENABLED}
-                disabled={toggling || !editable}
-                onChange={(event) => void onToggleStatus(event.target.checked)}
-              />
-              <span className="s2-field-label">
-                {agent.status === AGENT_STATUS_ENABLED
-                  ? t('agent.status.enabled')
-                  : t('agent.status.disabled')}
-              </span>
-            </label>
-          </div>
-        )}
-      </header>
-
-      <nav className="s2-tabs" role="tablist" aria-label={t('agent.detail.tabs')}>
-        {TAB_KEYS.map((key) => {
-          // p3-3:五页签全启用;qa 未就绪禁用,记忆/权限新建态禁用(需既有 agentId)
-          const disabled =
-            key === 'qa' ? !qaReady : key === 'tools' ? false : key === 'basic' ? false : isCreate;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              className={key === activeTab ? 's2-tab s2-tab-active' : 's2-tab'}
-              aria-selected={key === activeTab}
-              disabled={disabled}
-              title={disabled ? (isCreate && key !== 'qa' ? t('agent.perm.create.hint') : t('agent.tab.migrating')) : undefined}
-              onClick={() => setActiveTab(key)}
-            >
-              {t(TAB_LABEL[key])}
-              {key === 'qa' && (qaDirty?.count ?? 0) > 0 && (
-                <span className="s2-qa-tab-count">{qaDirty!.count}</span>
-              )}
-              {key === 'tools' && toolsDirty && <span className="s2-qa-tab-count">1</span>}
-              {key === 'perm' && permDirty && <span className="s2-qa-tab-count">1</span>}
+      <div className="s2-detail-bar">
+        <header className="s2-detail-bar-top">
+          <div className="s2-detail-head">
+            <button type="button" className="s2-btn s2-btn-secondary" onClick={onBack}>
+              {t('agent.detail.back')}
             </button>
-          );
-        })}
-      </nav>
+            <h1 className="s2-db-title">{isCreate ? t('agent.create.title') : (agent?.name ?? '')}</h1>
+            {!isCreate && agent && (
+              <label className="s2-field-check">
+                <input
+                  type="checkbox"
+                  className="s2-toggle"
+                  role="switch"
+                  aria-label={t('agent.toggle.aria', { name: agent.name ?? '' })}
+                  title={editable ? undefined : t('agent.toggle.noPerm')}
+                  checked={agent.status === AGENT_STATUS_ENABLED}
+                  disabled={toggling || !editable}
+                  onChange={(event) => void onToggleStatus(event.target.checked)}
+                />
+                <span className="s2-field-label">
+                  {agent.status === AGENT_STATUS_ENABLED
+                    ? t('agent.status.enabled')
+                    : t('agent.status.disabled')}
+                </span>
+              </label>
+            )}
+            {qaReady && qaDraft && (
+              <span className="s2-badge s2-badge-muted">{promptProfileLabel}</span>
+            )}
+          </div>
+          <div className="s2-db-filters">
+            {anyDirty && <span className="s2-badge s2-badge-warning">{t('agent.detail.unsaved')}</span>}
+            {!isCreate && agentId !== undefined && (
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="agent-preview-chat-test"
+                onClick={() => setChatTestOpen(true)}
+              >
+                {t('agent.preview.chatTest')}
+              </button>
+            )}
+            {activeTab === 'basic' && form && (isCreate || agent) && (
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="agent-basic-save"
+                disabled={!editable || saving || (isCreate ? !form.name.trim() : !dirty)}
+                onClick={() => void onSave()}
+              >
+                {saving ? t('agent.editor.saving') : t('agent.editor.save')}
+              </button>
+            )}
+          </div>
+        </header>
+
+        <nav className="s2-tabs s2-detail-tabs" role="tablist" aria-label={t('agent.detail.tabs')}>
+          {TAB_KEYS.map((key) => {
+            // p3-3:五页签全启用;qa 未就绪禁用,记忆/权限新建态禁用(需既有 agentId)
+            const disabled =
+              key === 'qa' ? !qaReady : key === 'tools' ? false : key === 'basic' ? false : isCreate;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                className={key === activeTab ? 's2-tab s2-tab-active' : 's2-tab'}
+                aria-selected={key === activeTab}
+                disabled={disabled}
+                title={disabled ? (isCreate && key !== 'qa' ? t('agent.perm.create.hint') : t('agent.tab.migrating')) : undefined}
+                onClick={() => setActiveTab(key)}
+              >
+                {t(TAB_LABEL[key])}
+                {key === 'qa' && qaReady && qaTotalCount > 0 && (
+                  <span className="s2-detail-tab-pill" aria-hidden="true">
+                    {qaEnabledCount}/{qaTotalCount}
+                  </span>
+                )}
+                {key === 'tools' && toolsDraft !== null && (
+                  <span className="s2-detail-tab-pill" aria-hidden="true">
+                    {toolCount}
+                  </span>
+                )}
+                {key === 'qa' && (qaDirty?.count ?? 0) > 0 && (
+                  <span className="s2-qa-tab-count">{qaDirty!.count}</span>
+                )}
+                {key === 'tools' && toolsDirty && <span className="s2-qa-tab-count">1</span>}
+                {key === 'perm' && permDirty && <span className="s2-qa-tab-count">1</span>}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
       {loading && (
         <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
@@ -789,150 +834,171 @@ export function AgentDetailPage() {
 
       {activeTab === 'basic' && form && (isCreate || agent) && (
         <div className="s2-basic-layout">
-        <div className="s2-card s2-editor" data-testid="agent-basic-form">
-          {!editable && <p className="s2-hint">{t('agent.editor.noPerm')}</p>}
-          <label className="s2-field">
-            <span className="s2-field-label">{t('agent.editor.field.name')} *</span>
-            <input
-              className="s2-input"
-              aria-label={t('agent.editor.field.name')}
-              value={form.name}
-              disabled={!editable || saving}
-              onChange={(event) => patchForm({ name: event.target.value })}
-            />
-          </label>
-          <label className="s2-field">
-            <span className="s2-field-label">{t('agent.editor.field.description')}</span>
-            <input
-              className="s2-input"
-              aria-label={t('agent.editor.field.description')}
-              value={form.description}
-              disabled={!editable || saving}
-              onChange={(event) => patchForm({ description: event.target.value })}
-            />
-          </label>
-          <label className="s2-field-check">
-            <input
-              type="checkbox"
-              checked={form.enableSearch}
-              disabled={!editable || saving}
-              aria-label={t('agent.editor.field.enableSearch')}
-              onChange={(event) => patchForm({ enableSearch: event.target.checked })}
-            />
-            <span className="s2-field-label">{t('agent.editor.field.enableSearch')}</span>
-          </label>
-          <label className="s2-field-check">
-            <input
-              type="checkbox"
-              checked={form.simpleMode}
-              disabled={!editable || saving}
-              aria-label={t('agent.editor.field.simpleMode')}
-              onChange={(event) => patchForm({ simpleMode: event.target.checked })}
-            />
-            <span className="s2-field-label">{t('agent.editor.field.simpleMode')}</span>
-          </label>
-          {!form.simpleMode && (
-            <label className="s2-field-check">
-              <input
-                type="checkbox"
-                checked={form.debugMode}
-                disabled={!editable || saving}
-                aria-label={t('agent.editor.field.debugMode')}
-                onChange={(event) => patchForm({ debugMode: event.target.checked })}
-              />
-              <span className="s2-field-label">{t('agent.editor.field.debugMode')}</span>
-            </label>
-          )}
-          <div className="s2-field">
-            <span className="s2-field-label">{t('agent.editor.field.examples')}</span>
-            {form.examples.map((question, index) => (
-              <div className="s2-field-row" key={index}>
-                <span className="s2-example-index">{index + 1}.</span>
+          <div className="s2-basic-cards" data-testid="agent-basic-form">
+            {!editable && <p className="s2-hint">{t('agent.editor.noPerm')}</p>}
+
+            <section className="s2-card s2-basic-card">
+              <h2 className="s2-basic-card-title">{t('agent.basic.card.general')}</h2>
+              <div className="s2-field-row">
+                <label className="s2-field">
+                  <span className="s2-basic-label-row">
+                    <span className="s2-field-label">{t('agent.editor.field.name')} *</span>
+                    <span className="s2-hint">{form.name.length}/30</span>
+                  </span>
+                  <input
+                    className="s2-input"
+                    aria-label={t('agent.editor.field.name')}
+                    value={form.name}
+                    disabled={!editable || saving}
+                    onChange={(event) => patchForm({ name: event.target.value })}
+                  />
+                </label>
+                {qaReady && qaDraft && (
+                  <div className="s2-field">
+                    <span className="s2-basic-label-row">
+                      <span className="s2-field-label">
+                        {t('agent.editor.field.promptProfile')}
+                        {qaDirty?.promptProfileDirty && (
+                          <span className="s2-badge s2-badge-warning">{t('agent.qa.dirty.tag')}</span>
+                        )}
+                      </span>
+                      <HelpPopover
+                        ariaLabel={t('agent.editor.field.promptProfile')}
+                        content={t('agent.editor.promptProfile.hint')}
+                      />
+                    </span>
+                    <select
+                      className="s2-input"
+                      aria-label={t('agent.editor.field.promptProfile')}
+                      data-testid="agent-prompt-profile"
+                      value={qaDraft.promptProfile}
+                      disabled={!editable || qaSavingInFlight}
+                      onChange={(event) =>
+                        setQaDraft((prev) => (prev ? { ...prev, promptProfile: event.target.value } : prev))
+                      }
+                    >
+                      {PROMPT_PROFILE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <label className="s2-field">
+                <span className="s2-basic-label-row">
+                  <span className="s2-field-label">{t('agent.editor.field.description')}</span>
+                  <span className="s2-hint">{form.description.length}/200</span>
+                </span>
                 <input
                   className="s2-input"
-                  value={question}
-                  placeholder={t('agent.editor.example.placeholder')}
-                  aria-label={t('agent.editor.example.aria', { n: index + 1 })}
+                  aria-label={t('agent.editor.field.description')}
+                  value={form.description}
                   disabled={!editable || saving}
-                  onChange={(event) => {
-                    const next = [...form.examples];
-                    next[index] = event.target.value;
-                    patchForm({ examples: next });
-                  }}
+                  onChange={(event) => patchForm({ description: event.target.value })}
                 />
-                <button
-                  type="button"
-                  className="s2-link s2-link-danger"
+              </label>
+            </section>
+
+            <section className="s2-card s2-basic-card">
+              <h2 className="s2-basic-card-title">{t('agent.basic.card.interaction')}</h2>
+              <label className="s2-basic-switch-row">
+                <span className="s2-basic-switch-info">
+                  <span className="s2-basic-switch-title">{t('agent.editor.field.enableSearch')}</span>
+                  <span className="s2-hint">{t('agent.basic.enableSearch.desc')}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="s2-toggle"
+                  checked={form.enableSearch}
                   disabled={!editable || saving}
-                  onClick={() =>
-                    patchForm({ examples: form.examples.filter((_, i) => i !== index) })
-                  }
-                >
-                  {t('agent.editor.example.remove')}
-                </button>
-              </div>
-            ))}
-            <div>
+                  aria-label={t('agent.editor.field.enableSearch')}
+                  onChange={(event) => patchForm({ enableSearch: event.target.checked })}
+                />
+              </label>
+              <label className="s2-basic-switch-row">
+                <span className="s2-basic-switch-info">
+                  <span className="s2-basic-switch-title">{t('agent.editor.field.simpleMode')}</span>
+                  <span className="s2-hint">{t('agent.basic.simpleMode.desc')}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="s2-toggle"
+                  checked={form.simpleMode}
+                  disabled={!editable || saving}
+                  aria-label={t('agent.editor.field.simpleMode')}
+                  onChange={(event) => patchForm({ simpleMode: event.target.checked })}
+                />
+              </label>
+              {!form.simpleMode && (
+                <label className="s2-basic-switch-row">
+                  <span className="s2-basic-switch-info">
+                    <span className="s2-basic-switch-title">{t('agent.editor.field.debugMode')}</span>
+                    <span className="s2-hint">{t('agent.basic.debugMode.desc')}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="s2-toggle"
+                    checked={form.debugMode}
+                    disabled={!editable || saving}
+                    aria-label={t('agent.editor.field.debugMode')}
+                    onChange={(event) => patchForm({ debugMode: event.target.checked })}
+                  />
+                </label>
+              )}
+            </section>
+
+            <section className="s2-card s2-basic-card">
+              <h2 className="s2-basic-card-title">{t('agent.basic.card.examples')}</h2>
+              {form.examples.map((question, index) => (
+                <div className="s2-field-row" key={index}>
+                  <span className="s2-badge s2-badge-muted s2-example-index">{index + 1}</span>
+                  <input
+                    className="s2-input"
+                    value={question}
+                    placeholder={t('agent.editor.example.placeholder')}
+                    aria-label={t('agent.editor.example.aria', { n: index + 1 })}
+                    disabled={!editable || saving}
+                    onChange={(event) => {
+                      const next = [...form.examples];
+                      next[index] = event.target.value;
+                      patchForm({ examples: next });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="s2-link s2-link-danger"
+                    disabled={!editable || saving}
+                    onClick={() =>
+                      patchForm({ examples: form.examples.filter((_, i) => i !== index) })
+                    }
+                  >
+                    {t('agent.editor.example.remove')}
+                  </button>
+                </div>
+              ))}
               <button
                 type="button"
-                className="s2-btn s2-btn-secondary"
+                className="s2-dashed-btn"
                 disabled={!editable || saving}
                 onClick={() => patchForm({ examples: [...form.examples, ''] })}
               >
                 {t('agent.editor.example.add')}
               </button>
-            </div>
+            </section>
           </div>
-          {qaReady && qaDraft && (
-            <div className="s2-field">
-              <span className="s2-field-label">
-                {t('agent.editor.field.promptProfile')}
-                {qaDirty?.promptProfileDirty && (
-                  <span className="s2-badge s2-badge-warn">{t('agent.qa.dirty.tag')}</span>
-                )}
-              </span>
-              <select
-                className="s2-input"
-                aria-label={t('agent.editor.field.promptProfile')}
-                data-testid="agent-prompt-profile"
-                value={qaDraft.promptProfile}
-                disabled={!editable || qaSavingInFlight}
-                onChange={(event) =>
-                  setQaDraft((prev) => (prev ? { ...prev, promptProfile: event.target.value } : prev))
-                }
-              >
-                {PROMPT_PROFILE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {t(opt.labelKey)}
-                  </option>
-                ))}
-              </select>
-              <p className="s2-hint">{t('agent.editor.promptProfile.hint')}</p>
-            </div>
-          )}
-          <div className="s2-editor-foot">
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="agent-basic-save"
-              disabled={!editable || saving || (isCreate ? !form.name.trim() : !dirty)}
-              onClick={() => void onSave()}
-            >
-              {saving ? t('agent.editor.saving') : t('agent.editor.save')}
-            </button>
-          </div>
-        </div>
-        <AgentPreviewCard
-          name={form.name}
-          description={form.description}
-          examples={form.examples}
-          enableSearch={form.enableSearch}
-          simpleMode={form.simpleMode}
-          debugMode={form.debugMode}
-          summary={permDraft ? buildPermSummary(permDraft.isOpen, permDraft.admins, permDraft.viewers) : null}
-          onGotoPerm={() => setActiveTab('perm')}
-          onChatTest={!isCreate && agentId !== undefined ? () => setChatTestOpen(true) : undefined}
-        />
+          <AgentPreviewCard
+            name={form.name}
+            description={form.description}
+            examples={form.examples}
+            enableSearch={form.enableSearch}
+            simpleMode={form.simpleMode}
+            debugMode={form.debugMode}
+            summary={permDraft ? buildPermSummary(permDraft.isOpen, permDraft.admins, permDraft.viewers) : null}
+            onGotoPerm={() => setActiveTab('perm')}
+            onChatTest={!isCreate && agentId !== undefined ? () => setChatTestOpen(true) : undefined}
+          />
         </div>
       )}
 

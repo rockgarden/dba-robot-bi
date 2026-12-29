@@ -107,6 +107,14 @@ export const zhCNAgent = {
   'agent.permSummary.open': '全员公开',
   'agent.permSummary.scoped': '指定范围({n} 管理员 · {m} 使用者)',
   'agent.permSummary.goto': '前往权限管理',
+  // ---- 基本信息三卡与实时预览(va-f12)----
+  'agent.basic.card.general': '基础设置',
+  'agent.basic.card.interaction': '交互与展示',
+  'agent.basic.card.examples': '示例问题',
+  'agent.basic.enableSearch.desc': '用户输入问题时自动联想匹配的指标与维度候选',
+  'agent.basic.simpleMode.desc': '隐藏中间解析步骤，仅向终端用户呈现最终回答与图表',
+  'agent.basic.debugMode.desc': '在问答结果卡片中附带全链路节点耗时与 SQL 调试信息',
+  'agent.preview.inputPlaceholder': '向 {name} 提问…',
   // ---- 对话测试模态(P6-1,签字点 4 内嵌入口)----
   'agent.preview.chatTest': '对话测试',
   'agent.chatTest.title': '对话测试（当前助理）',
