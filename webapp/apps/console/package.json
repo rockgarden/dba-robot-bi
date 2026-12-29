@@ -19,31 +19,25 @@
   },
   "size-limit": [
     {
-      "name": "首屏 JS 合计（entry + 4 vendor）",
+      "name": "首屏 JS 合计（entry + 3 vendor，零 AntD）",
       "path": [
         "dist/assets/index-*.js",
         "dist/assets/vendor-*.js"
       ],
       "gzip": true,
-      "limit": "272 KB"
+      "limit": "145 KB"
     },
     {
       "name": "entry 业务壳",
       "path": "dist/assets/index-*.js",
       "gzip": true,
-      "limit": "11 KB"
+      "limit": "12 KB"
     },
     {
       "name": "vendor-react",
       "path": "dist/assets/vendor-react-*.js",
       "gzip": true,
       "limit": "75 KB"
-    },
-    {
-      "name": "vendor-antd",
-      "path": "dist/assets/vendor-antd-*.js",
-      "gzip": true,
-      "limit": "155 KB"
     },
     {
       "name": "vendor-router",
@@ -265,7 +259,6 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.34.0",
     "@tanstack/react-query": "5.108.9",
-    "antd": "^6.0.0",
     "codemirror": "^6.0.2",
     "crypto-js": "^4.2.0",
     "dayjs": "^1.11.13",

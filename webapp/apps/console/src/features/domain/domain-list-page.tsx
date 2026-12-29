@@ -3,7 +3,7 @@
 // (模型管理页签随 P4b),数据集新建/编辑入口随 P4a-2——签字点 1/3;
 // 权限页签显式保存+dirty 离开守卫——签字点 4,守卫为页内拦截,P3-3 agent 同款无 router blocker)。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -54,7 +54,7 @@ type DomainDraft = { name: string; bizName: string; description: string };
 const emptyDraft: DomainDraft = { name: '', bizName: '', description: '' };
 
 export function DomainListPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 

@@ -5,7 +5,7 @@
 // 下钻关系模态=编辑态直落 updateMetric(P4b-2 同款,自写内联不动编辑台防回归);
 // 收藏星=collect create/delete;定义信息三清单按 metricDefineType 切换。
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -54,7 +54,7 @@ type FilterRowDraft = { dimensionBizName: string; operator: string; value: strin
 
 export function MetricExplorePage() {
   const params = useParams<'metricId'>();
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

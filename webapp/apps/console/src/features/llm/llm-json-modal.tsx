@@ -3,7 +3,7 @@
 // 不脱敏(§0.b-3)——渲染前前端替换为 "******" 占位,旧值仅存内存;保存时按 id 恢复
 // (用户改写为其他值视为新值;字段被删也恢复,防误清空)。前端不实现任何解密路径。
 import { useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -75,7 +75,7 @@ export function restoreSecretKeys(
 }
 
 export default function LlmJsonModal({ models, onSaved, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const initial = useMemo(() => serializeForEditor(models), [models]);
   const [text, setText] = useState(initial.text);

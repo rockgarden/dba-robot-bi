@@ -3,7 +3,7 @@
 // 模态内新增表单(交互等价:保存即生成+刷新列表)。手写提交态(禁 useMutation 红线)。
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
@@ -13,7 +13,7 @@ import { buildExpireTime, maskToken } from './shell-logic';
 type Props = { onClose: () => void };
 
 export function AccessTokensModal({ onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({ queryKey: ['shell', 'userTokens'], queryFn: getUserTokens });
   const tokens = tokensQuery.data ?? [];

@@ -4,7 +4,7 @@
 // 不迁;创建按钮 legacy 注释死代码不迁,创建入口=无——任务包签字点 2)。
 // 提交态手写(禁 useMutation);删除两步模态;invalidate 替代 legacy 硬刷。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -36,7 +36,7 @@ export type DimensionListTabProps = {
 };
 
 export function DimensionListTab({ domainId, modelId, editable }: DimensionListTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

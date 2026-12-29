@@ -3,7 +3,7 @@
 // + 载入编辑 + 设为当前生效(Modal 确认)。Mockup「待发布草稿/发布新版本」不实现(签字点 1:
 // 草稿概念不存在,后端只有不可变候选快照+激活);纯 s2-* 样式零 antd 组件。
 import { useEffect, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -31,7 +31,7 @@ export type AgentVersionDrawerProps = {
 
 export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
   const { agentId, open, activeVersion, llmOptions, onClose, onLoadVersion, onActivated } = props;
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [activating, setActivating] = useState<number | null>(null);
   const [confirmVersion, setConfirmVersion] = useState<number | null>(null);

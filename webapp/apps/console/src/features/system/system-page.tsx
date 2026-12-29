@@ -3,7 +3,7 @@
 // 组件零 antd(原生控件+手写 s2-system-*);message 走 App.useApp。
 // 真机红线:/system 只开不提交——保存按钮在 standalone 上 0 点击(任务包 §5)。
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNLoginSystem } from '../../shared/i18n/zh-CN-login-system';
@@ -30,7 +30,7 @@ import {
 registerMessages(zhCNLoginSystem);
 
 export default function SystemPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const configQuery = useQuery({ queryKey: ['system', 'config'], queryFn: getSystemConfig });
   const config = configQuery.data;

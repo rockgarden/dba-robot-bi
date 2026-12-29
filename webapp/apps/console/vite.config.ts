@@ -73,10 +73,6 @@ export default defineConfig(({ command }) => ({
           if (/node_modules\/(.pnpm\/)?@tanstack/.test(id)) {
             return 'vendor-query';
           }
-          // dayjs 已随 chat-ui 归组(见上),不进 vendor-antd。
-          if (/node_modules\/(.pnpm\/)?(antd|@rc-component|@ant-design|@emotion|stylis|clsx|is-mobile)@/.test(id)) {
-            return 'vendor-antd';
-          }
           // CodeMirror 归命名懒加载 chunk:被 SQL 抽屉与 JSON 模态等懒 chunk 共享,
           // 若跟随导入方会被 Rollup 提升为 index-*.js 共享块,污染首屏 size glob。
           // scoped 包在 pnpm 下的形态是 .pnpm/@codemirror+state@x/...node_modules/@codemirror/state/,

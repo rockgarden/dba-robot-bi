@@ -3,7 +3,7 @@
 // effectiveConfig(含 apiKeyConfigured/apiKeyMasked——后端已脱敏,可安全渲染)、
 // responsePreview、tokenUsage、suggestion。红线:prompt 输入与响应预览不采集遥测内容。
 import { useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
 import { debugConnection, type ChatModelDebugReq, type ChatModelDebugResp } from './api';
@@ -29,7 +29,7 @@ const ERROR_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function LlmDebugDrawer({ request, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const [prompt, setPrompt] = useState('');
   const [debugging, setDebugging] = useState(false);
   const [result, setResult] = useState<ChatModelDebugResp | null>(null);

@@ -1,7 +1,7 @@
 // 工具配置页签组件测试(切片 p3-3;受控视图,交互回调经 mock 断言;红线:断言不含工具 JSON 值)。
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentToolsTab, flattenDataSetTree, resolveDataSetNames } from './agent-tools-tab';
 import type { ToolDraft } from './tools-logic';
@@ -36,9 +36,9 @@ function renderTab(overrides?: Partial<Parameters<typeof AgentToolsTab>[0]>) {
     ...overrides,
   };
   return render(
-    <AntdApp>
+    <ToastProvider>
       <AgentToolsTab {...props} />
-    </AntdApp>,
+    </ToastProvider>,
   );
 }
 

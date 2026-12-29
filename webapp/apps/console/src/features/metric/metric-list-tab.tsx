@@ -4,7 +4,7 @@
 // 批量下载简化固定近 30 天 DAY 窗口(legacy 页面日期选择器不迁,§9 注记)。
 // 提交态手写(禁 useMutation);删除两步模态;invalidate 替代 legacy 硬刷。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -41,7 +41,7 @@ const daysAgoIso = (days: number): string =>
   new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
 export function MetricListTab({ domainId, modelId, editable }: MetricListTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

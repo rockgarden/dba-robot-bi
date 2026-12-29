@@ -33,6 +33,90 @@ a:focus-visible,
   border-radius: var(--s2-radius-card);
 }
 
+.s2-route-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+}
+
+.s2-toast-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.s2-toast {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 8px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--s2-color-text-primary);
+  pointer-events: auto;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+  box-shadow: var(--s2-shadow-lg);
+}
+
+.s2-toast-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.s2-toast-success {
+  border-color: var(--s2-color-success-border);
+}
+
+.s2-toast-success .s2-toast-icon {
+  color: var(--s2-color-success);
+  background: var(--s2-color-success-soft);
+}
+
+.s2-toast-error {
+  border-color: var(--s2-color-error-border);
+}
+
+.s2-toast-error .s2-toast-icon {
+  color: var(--s2-color-error);
+  background: var(--s2-color-error-soft);
+}
+
+.s2-toast-warning {
+  border-color: var(--s2-color-warning-border);
+}
+
+.s2-toast-warning .s2-toast-icon {
+  color: var(--s2-color-warning);
+  background: var(--s2-color-warning-soft);
+}
+
+.s2-toast-info {
+  border-color: var(--s2-color-primary-border);
+}
+
+.s2-toast-info .s2-toast-icon {
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

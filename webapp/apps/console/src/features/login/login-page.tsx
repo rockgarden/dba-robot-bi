@@ -3,7 +3,7 @@
 // 注册入口 legacy 已注释死代码不迁(任务包签字点 1);忘记密码同。
 // 组件零 antd(原生 input+手写 s2-login-*);message 走 App.useApp。
 import { useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useSearchParams } from 'react-router';
 import { TOKEN_KEY } from '../../app/auth';
 import { registerMessages, t, type MessageKey } from '../../shared/i18n';
@@ -18,7 +18,7 @@ registerMessages(zhCNLoginSystem);
 
 /** 登录成功落地:redirect 参数(已清洗)或缺省 /model。 */
 export default function LoginPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [name, setName] = useState('');

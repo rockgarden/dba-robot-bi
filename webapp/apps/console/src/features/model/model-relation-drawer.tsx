@@ -3,7 +3,7 @@
 // id 有无定 POST|PUT(saveModelRela 内分流);关联字段选项=两端模型详情 identifiers
 // (getModelDetail().modelDetail.identifiers);operator 六算子+joinType 四选)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
@@ -39,7 +39,7 @@ type RelaDraft = {
 };
 
 export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose }: ModelRelationDrawerProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<RelaDraft>(() => {
     if (mode === 'edit' && baseline) {

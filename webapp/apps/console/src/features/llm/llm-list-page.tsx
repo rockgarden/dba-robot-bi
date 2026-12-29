@@ -3,7 +3,7 @@
 // 表格/过滤为原生元素 + token 样式;message 走 App.useApp()。
 // p2-3:行点击 → 编辑台;删除走 usages 预检(有引用禁删并列 agents);调试/批量编辑入口。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -33,7 +33,7 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 }
 
 export function LlmListPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   /** 两步删除确认(P2-1 行内确认模式);预检结果阻断时置 blockedReason。 */

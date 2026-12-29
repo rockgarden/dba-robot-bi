@@ -2,7 +2,7 @@
 // 保存体恰五键{name,domainId,description,alias[,id]},搜索走后端 queryKey like;
 // relatedMetrics/relateDimensions 旧版 UI 未暴露,不写)。
 import { useEffect, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -27,7 +27,7 @@ type TermDraft = { name: string; aliasText: string; description: string };
 const emptyDraft: TermDraft = { name: '', aliasText: '', description: '' };
 
 export function TermTab({ domainId, editable }: TermTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [queryKey, setQueryKey] = useState('');
   const [quick, setQuick] = useState<TermDraft>(emptyDraft);

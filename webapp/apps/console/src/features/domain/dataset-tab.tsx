@@ -2,7 +2,7 @@
 // 新建/编辑入口移交 P4a-2,空态文案已告知;启停=整对象回传+status 切换,legacy DataSetTable 同语义;
 // 状态值契约 ONLINE=1/OFFLINE=2 见 domain-logic)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
@@ -26,7 +26,7 @@ export type DataSetTabProps = {
 };
 
 export function DataSetTab({ domainId, editable }: DataSetTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');

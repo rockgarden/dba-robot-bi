@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agentHandlers } from '../../mocks/handlers';
 import { modelAppListFixture } from '../../mocks/agent-fixtures';
@@ -56,9 +56,9 @@ function renderTab(overrides?: Partial<Parameters<typeof AgentQaTab>[0]>) {
     ...overrides,
   };
   return render(
-    <AntdApp>
+    <ToastProvider>
       <AgentQaTab {...props} />
-    </AntdApp>,
+    </ToastProvider>,
   );
 }
 

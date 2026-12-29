@@ -8,7 +8,7 @@
 // 列权限双清单(仅 sensitiveLevel=2 的维度/指标,bizName 数组)+行权限表达式。
 // 人员多选/组织树复用 domain/permission-tab PersonPicker+P3-3 契约;提交态手写禁 useMutation。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
@@ -61,7 +61,7 @@ const emptyGroupDraft = (): GroupDraft => ({
 });
 
 export function ModelPermissionTab({ modelId, editable }: { modelId: number; editable: boolean }) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
 
   // ---- 邀请成员卡(getModel 复用详情页缓存;显式保存)----

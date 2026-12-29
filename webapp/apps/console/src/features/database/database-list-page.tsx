@@ -4,7 +4,7 @@
 // 表格/过滤控件按 Mockup 的原生元素 + token 样式实现;message 走已入包的 App.useApp。
 // p2-2:行点击 → 编辑台联动(懒加载独立 chunk);无编辑权限行不进编辑台(§5 口径)。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -32,7 +32,7 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 }
 
 export function DatabaseListPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [typeFilter, setTypeFilter] = useState('');

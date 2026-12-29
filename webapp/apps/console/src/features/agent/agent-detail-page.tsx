@@ -7,7 +7,7 @@
 // 新建态 qa/工具页签可编辑,POST 路径携带草稿(buildCreateAgentPayload);记忆/权限页签新建态禁用。
 // 「对话测试」不渲染(P6 前);Mockup「待发布草稿/发布新版本」不实现(签字点 1:草稿不存在)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { t, type MessageKey } from '../../shared/i18n';
@@ -101,7 +101,7 @@ const PROMPT_PROFILE_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
 export function AgentDetailPage() {
   const params = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const isCreate = params.agentId === 'new';
   const agentId = isCreate ? undefined : Number(params.agentId);

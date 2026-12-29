@@ -4,7 +4,7 @@
 // 筛选修正(签字点 2):搜索词发 pattern 字段(后端 pattern 筛选自带 name OR pattern
 // 双搜语义);数据集筛选发 dataSet(旧版 model 死参从未生效);无权限降级(签字点 4)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNPlugin } from '../../shared/i18n/zh-CN-plugin';
@@ -46,7 +46,7 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 }
 
 export function PluginListPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');

@@ -1,7 +1,7 @@
-import { App as AntdApp } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { AntdConfigProvider, ThemeProvider } from './theme';
+import { ToastProvider } from '../shared/ui/toast';
+import { ThemeProvider } from './theme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,11 +16,9 @@ const queryClient = new QueryClient({
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
-      <AntdConfigProvider>
-        <AntdApp>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        </AntdApp>
-      </AntdConfigProvider>
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

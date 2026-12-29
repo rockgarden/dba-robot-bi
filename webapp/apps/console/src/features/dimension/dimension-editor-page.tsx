@@ -5,7 +5,7 @@
 // 单卡两节(基本信息/表达式)页内切换同挂共享草稿;expr 为 textarea(legacy SqlEditor 同 metric 结论)。
 // 提交态手写禁 useMutation。
 import { useEffect, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -50,7 +50,7 @@ type EditorErrors = {
 
 export function DimensionEditorPage() {
   const params = useParams<'domainId' | 'modelId' | 'dimensionId'>();
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

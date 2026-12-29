@@ -5,7 +5,7 @@
 // (knowledge/task/* 五接口)与维度值过滤规则模态(ruleList)——任务包 §3 记录。
 // 提交态手写(禁 useMutation)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -32,7 +32,7 @@ export type DimensionValueModalProps = {
 };
 
 export function DimensionValueModal({ dimension, editable, onClose }: DimensionValueModalProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const dimensionId = dimension.id as number;
 

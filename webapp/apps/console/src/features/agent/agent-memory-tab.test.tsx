@@ -2,7 +2,7 @@
 // 红线:断言不含 question/dbSchema/s2sql 值,telemetry payload 零记忆内容)。
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -25,9 +25,9 @@ function renderTab(editable = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AntdApp>
+      <ToastProvider>
         <AgentMemoryTab agentId={1} editable={editable} />
-      </AntdApp>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

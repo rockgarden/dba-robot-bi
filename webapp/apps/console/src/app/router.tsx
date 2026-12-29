@@ -1,6 +1,5 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
-import { Spin } from 'antd';
 import { t } from '../shared/i18n';
 import { MIGRATED_ROUTES } from './migrated-routes';
 
@@ -42,7 +41,17 @@ const LoginPage = lazy(() => import('../features/login/login-page'));
 // 组件面在 @supersonic/chat-ui 包,经 manualChunks 归入 chat-ui 共享懒 chunk)
 const ChatPage = lazy(() => import('../pages/chat-page'));
 
-const withSuspense = (page: React.ReactNode) => <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{page}</Suspense>;
+const withSuspense = (page: React.ReactNode) => (
+  <Suspense
+    fallback={
+      <div className="s2-route-loading" role="status" aria-label={t('common.loading')}>
+        <span className="s2-spinner" aria-hidden="true" />
+      </div>
+    }
+  >
+    {page}
+  </Suspense>
+);
 
 // 页面组合层只做组合；业务实现在 features/<domain>（计划 §3.1）。
 // P5-2 起业务路由收编进壳 children(顶栏+Outlet);壳 '/' 是布局层,不在 businessRoutes

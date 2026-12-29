@@ -4,7 +4,7 @@
 // 红线:question/dbSchema/s2sql 内容只进 DOM 与保存请求体,不进遥测(只上报固定事件名)。
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNAgent } from '../../shared/i18n/zh-CN-agent';
 import { reportAction } from '../telemetry/telemetry';
@@ -61,7 +61,7 @@ type CreateFormState = {
 };
 
 export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [current, setCurrent] = useState(1);
   const [pageSize, setPageSize] = useState(5);

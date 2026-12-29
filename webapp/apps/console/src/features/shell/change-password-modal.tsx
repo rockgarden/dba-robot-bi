@@ -2,7 +2,7 @@
 // POST user/resetPassword {newPassword,password};新密码 6-10 字符+两次一致)。
 // 手写提交态(红线:console 新代码禁 @tanstack/react-query useMutation)。
 import { useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
@@ -13,7 +13,7 @@ import { isSamePassword, validatePasswordRule } from './shell-logic';
 type Props = { onClose: () => void };
 
 export function ChangePasswordModal({ onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');

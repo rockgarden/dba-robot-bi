@@ -5,7 +5,7 @@
 // 编辑态留空 → 回传 "******" 占位(后端沿用库内密文)、新建态必填;不实现解密;
 // 新密码经 password.ts 的后端兼容 ECB 加密。
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -59,7 +59,7 @@ const EMPTY_FIELDS: FormFields = {
 const CORE_KEYS = new Set([...Object.keys(EMPTY_FIELDS), 'password']);
 
 export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
   const [passwordInput, setPasswordInput] = useState('');

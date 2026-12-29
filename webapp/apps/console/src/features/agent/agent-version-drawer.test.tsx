@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentHandlers, resetVersionRows } from '../../mocks/handlers';
@@ -32,11 +32,11 @@ function renderDrawer(overrides?: Partial<Parameters<typeof AgentVersionDrawer>[
     ...overrides,
   };
   const utils = render(
-    <AntdApp>
+    <ToastProvider>
       <QueryClientProvider client={queryClient}>
         <AgentVersionDrawer {...props} />
       </QueryClientProvider>
-    </AntdApp>,
+    </ToastProvider>,
   );
   return { ...utils, props };
 }

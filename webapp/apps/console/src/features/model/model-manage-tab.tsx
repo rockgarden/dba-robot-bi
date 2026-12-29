@@ -4,7 +4,7 @@
 // viewInfo 存量快照不叠加以免重复——任务包 §9 注记),点击模型节点开详情卡,点击 join 边开关系抽屉;
 // 创建/编辑统一走两步向导模态(legacy ModelCreateFormModal 175 行死代码不迁,类型卡在向导内)。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -40,7 +40,7 @@ type WizardState = { mode: 'create' } | { mode: 'edit'; row: ModelRow };
 type RelationState = { mode: 'create' } | { mode: 'edit'; row: ModelRelaRow };
 
 export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');

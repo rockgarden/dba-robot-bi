@@ -7,7 +7,7 @@
 // 动态参数即表单规范本体(getModelParameters 9 项):dataType 决定控件、candidateValues 渲染
 // 下拉、dependencies 按 provider 值显隐 + setDefaultValue 联动默认值(任务包 §6 用例 8)。
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t, type MessageKey } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -167,7 +167,7 @@ export function buildConfig(
 }
 
 export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const isEdit = target.mode === 'edit';
   const model = isEdit ? target.model : null;

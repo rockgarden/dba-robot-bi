@@ -4,7 +4,7 @@
 // 签字点 3;legacy localStorage 死形态不迁)。卡片点击→探索页;名称点击→编辑深链(legacy 同)。
 // mockup 右侧详情台 metInspector 排除(签字点 3);提交态手写禁 useMutation。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -51,7 +51,7 @@ const daysAgoIso = (days: number): string =>
 type DownloadDraft = { startDate: string; endDate: string; period: 'DAY' | 'MONTH' };
 
 export function MetricMarketPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();

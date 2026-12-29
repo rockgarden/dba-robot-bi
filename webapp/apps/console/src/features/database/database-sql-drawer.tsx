@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { basicSetup, EditorView } from 'codemirror';
 import { sql } from '@codemirror/lang-sql';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
 import { executeSql } from './api';
@@ -21,7 +21,7 @@ interface ResultState {
 }
 
 export default function DatabaseSqlDrawer({ id, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [running, setRunning] = useState(false);

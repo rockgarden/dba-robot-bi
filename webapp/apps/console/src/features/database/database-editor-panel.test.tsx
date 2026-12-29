@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseHandlers } from '../../mocks/handlers';
@@ -27,11 +27,11 @@ function renderPanel(target: EditorTarget) {
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return render(
-    <AntdApp>
+    <ToastProvider>
       <QueryClientProvider client={queryClient}>
         <DatabaseEditorPanel target={target} onSaved={() => {}} onClose={() => {}} />
       </QueryClientProvider>
-    </AntdApp>,
+    </ToastProvider>,
   );
 }
 
@@ -155,19 +155,19 @@ describe('数源编辑台', () => {
       defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
     });
     const { rerender } = render(
-      <AntdApp>
+      <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <DatabaseEditorPanel target={{ mode: 'edit', id: 1 }} onSaved={() => {}} onClose={() => {}} />
         </QueryClientProvider>
-      </AntdApp>,
+      </ToastProvider>,
     );
     expect(await screen.findByLabelText('连接名称')).toHaveValue('demo-mysql');
     rerender(
-      <AntdApp>
+      <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <DatabaseEditorPanel target={{ mode: 'create' }} onSaved={() => {}} onClose={() => {}} />
         </QueryClientProvider>
-      </AntdApp>,
+      </ToastProvider>,
     );
     expect(screen.getByLabelText('连接名称')).toHaveValue('');
     expect(screen.getByLabelText('用户名')).toHaveValue('');

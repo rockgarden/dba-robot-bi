@@ -5,7 +5,7 @@
 // (ModelController.java:78/47),真机验收只验按钮在场不真点——任务包红线;
 // SQL 编辑用 textarea 非 CM6:CM6 不在签字范围且避免向导 chunk 超预算——§9 注记)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
@@ -67,7 +67,7 @@ const SEMANTIC_OPTIONS = [
 ];
 
 export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }: ModelWizardModalProps) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const modelId = baseline?.id;
 

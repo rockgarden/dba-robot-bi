@@ -96,7 +96,7 @@ supersonic/
 
 **Backend:** Spring Boot 3.3.9, MyBatis-Plus 3.5.10.1, LangChain4j 0.36.2, JSqlParser 4.9, Calcite 1.38.0
 
-**Frontend (new console, sole frontend since P7):** React 19 + Vite 6 + Ant Design 6 + React Router 7 + TanStack Query at `webapp/apps/console`, shared chat components at `webapp/packages/chat-ui` — see `webapp/apps/console/AGENTS.md` for rules. Spring serves it as the single entry: `/webapp/**` navigation forwards to `/webapp-next/index.html` (WebConfig), static assets at `/webapp-next/assets/**` immutable-cached. The legacy app (`supersonic-fe`, `chat-sdk`) was deleted in P7 (2026-12-28); rollback = redeploy a previous build. Migration plan: [docs/plans/webapp-refactor-plan.md](docs/plans/webapp-refactor-plan.md).
+**Frontend (new console, sole frontend since P7):** React 19 + Vite 6 + React Router 7 + TanStack Query + zero-AntD design tokens at `webapp/apps/console`, shared chat components at `webapp/packages/chat-ui` — see `webapp/apps/console/AGENTS.md` for rules. Spring serves it as the single entry: `/webapp/**` navigation forwards to `/webapp-next/index.html` (WebConfig), static assets at `/webapp-next/assets/**` immutable-cached. The legacy app (`supersonic-fe`, `chat-sdk`) was deleted in P7 (2026-12-28); rollback = redeploy a previous build. Migration plan: [docs/plans/webapp-refactor-plan.md](docs/plans/webapp-refactor-plan.md).
 
 **Databases:** MySQL, PostgreSQL (with pgvector), H2, ClickHouse, StarRocks, Presto, Trino, DuckDB
 

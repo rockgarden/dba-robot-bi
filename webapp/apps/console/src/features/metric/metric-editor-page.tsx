@@ -6,7 +6,7 @@
 // SqlEditor,P4b-1 结论 SQL 场景 textarea 非 CM6)。AI 别名/口径=真 LLM 能力,ext.manualAlias/
 // manualDescription 锁定不覆盖(P4a-2 同款)。提交态手写禁 useMutation。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -57,7 +57,7 @@ type EditorErrors = { field: 'name' | 'bizName' | 'expr' | 'items'; message: str
 export function MetricEditorPage() {
   const params = useParams<'domainId' | 'modelId' | 'metricId'>();
   const location = useLocation();
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

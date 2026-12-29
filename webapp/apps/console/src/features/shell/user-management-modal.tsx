@@ -3,7 +3,7 @@
 // 删除两步+isSelf 禁删)。手写提交态(禁 useMutation 红线)。
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { reportAction } from '../telemetry/telemetry';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
@@ -16,7 +16,7 @@ type Props = { currentUser: { id?: number; name?: string } | null; onClose: () =
 const PAGE_SIZE = 10;
 
 export function UserManagementModal({ currentUser, onClose }: Props) {
-  const { message } = App.useApp();
+  const message = useMessage();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);

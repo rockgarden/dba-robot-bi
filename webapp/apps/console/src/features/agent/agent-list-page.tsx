@@ -4,7 +4,7 @@
 // 不走旧 saveAgent(PUT 整体会触发版本同步+示例 LLM 执行副作用)。
 // 卡片视图:名称/描述/状态/更新时间,点击进详情;「对话测试」入口不渲染(P6 前)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/i18n';
@@ -16,7 +16,7 @@ import type { Agent } from './api';
 import { formatUpdatedAt } from './format';
 
 export function AgentListPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');

@@ -6,7 +6,7 @@
 // 保存体 ext 原样透传互操作无损);查询设置仅真实载体 aggregateTypeDefaultConfig——签字点 4;
 // 保存体防覆盖在 domain-logic.buildDataSetSaveBody(GET 行基线 spread)。
 import { useEffect, useMemo, useState } from 'react';
-import { App } from 'antd';
+import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -68,7 +68,7 @@ const asRecordExt = (row: DataSetRow): Record<string, unknown> => {
 };
 
 export function DatasetEditorPage() {
-  const { message } = App.useApp();
+  const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const params = useParams();

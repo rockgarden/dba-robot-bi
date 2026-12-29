@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { App as AntdApp } from 'antd';
+import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { llmHandlers } from '../../mocks/handlers';
@@ -24,11 +24,11 @@ function renderPage() {
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return render(
-    <AntdApp>
+    <ToastProvider>
       <QueryClientProvider client={queryClient}>
         <LlmListPage />
       </QueryClientProvider>
-    </AntdApp>,
+    </ToastProvider>,
   );
 }
 
