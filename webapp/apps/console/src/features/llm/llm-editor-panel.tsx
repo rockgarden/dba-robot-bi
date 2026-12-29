@@ -288,7 +288,7 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
     setTesting(true);
     const start = Date.now();
     try {
-      const ok = await testConnection(buildBody().config ?? {});
+      const ok = await testConnection(buildBody().config ?? {}, isEdit ? model?.id : undefined);
       if (!ok) {
         throw new Error(t('llm.editor.test.fail'));
       }

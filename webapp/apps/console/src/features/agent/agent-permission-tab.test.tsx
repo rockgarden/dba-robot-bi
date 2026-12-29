@@ -84,6 +84,15 @@ describe('权限页签(显式保存/开关联动/选择器)', () => {
       { id: 13, name: 'Marketing', depth: 1 },
     ]);
   });
+
+  it('组织选择以组织 ID 字符串提交(与后端 userOrgId 语义对齐)', async () => {
+    const onPatch = vi.fn();
+    const user = userEvent.setup();
+    renderPerm({ onPatch });
+    const adminOrgsPicker = screen.getByTestId('agent-perm-admin-orgs');
+    await user.click(within(adminOrgsPicker).getByLabelText('Hr'));
+    expect(onPatch).toHaveBeenCalledWith({ adminOrgs: ['11'] });
+  });
 });
 
 describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半场)', () => {

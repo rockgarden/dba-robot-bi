@@ -50,9 +50,10 @@ export function getModelParameters(): Promise<Parameter[]> {
   return request<Parameter[]>('/api/chat/model/getModelParameters');
 }
 
-/** 连接测试(data=boolean;失败时信封 code!=200 抛 ApiError)。 */
-export function testConnection(config: ChatModelConfig): Promise<boolean> {
-  return request<boolean>('/api/chat/model/testConnection', {
+/** 连接测试(data=boolean;失败时信封 code!=200 抛 ApiError;编辑态透传 modelId 安全沿用已存密钥)。 */
+export function testConnection(config: ChatModelConfig, modelId?: number): Promise<boolean> {
+  const query = modelId != null ? `?modelId=${encodeURIComponent(String(modelId))}` : '';
+  return request<boolean>(`/api/chat/model/testConnection${query}`, {
     method: 'POST',
     body: JSON.stringify(config),
   });

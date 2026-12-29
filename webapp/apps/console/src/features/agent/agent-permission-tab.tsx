@@ -22,7 +22,7 @@ export type AgentPermissionTabProps = {
 };
 
 /** 组织树平铺(递归保序,depth 控制缩进层级;测试导出)。 */
-export type FlatOrgNode = { id: number; name: string; depth: number };
+export type FlatOrgNode = { id: number | string; name: string; depth: number };
 
 export function flattenOrgTree(nodes: Organization[], depth = 0): FlatOrgNode[] {
   const out: FlatOrgNode[] = [];
@@ -93,8 +93,9 @@ export function AgentPermissionTab(props: AgentPermissionTabProps) {
   const flatOrgs = useMemo(() => flattenOrgTree(orgTree), [orgTree]);
   const open = draft.isOpen === 1;
 
-  const toggle = (key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs', name: string, checked: boolean) => {
-    const next = checked ? [...draft[key], name] : draft[key].filter((item) => item !== name);
+  const toggle = (key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs', value: string, checked: boolean, legacyName?: string) => {
+    const cleaned = draft[key].filter((item) => item !== value && (legacyName === undefined || item !== legacyName));
+    const next = checked ? [...cleaned, value] : cleaned;
     onPatch({ [key]: next } as Partial<PermDraft>);
   };
 
@@ -151,18 +152,22 @@ export function AgentPermissionTab(props: AgentPermissionTabProps) {
           <div className="s2-field" data-testid="agent-perm-admin-orgs">
             <span className="s2-field-label">{t('agent.perm.field.adminOrgs')}</span>
             <div className="s2-perm-picker">
-              {flatOrgs.map((node) => (
-                <label key={node.id} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
-                  <input
-                    type="checkbox"
-                    aria-label={node.name}
-                    disabled={!editable || saving}
-                    checked={draft.adminOrgs.includes(node.name)}
-                    onChange={(event) => toggle('adminOrgs', node.name, event.target.checked)}
-                  />
-                  <span className="s2-field-label">{node.name}</span>
-                </label>
-              ))}
+              {flatOrgs.map((node) => {
+                const orgId = String(node.id);
+                const checked = draft.adminOrgs.includes(orgId) || draft.adminOrgs.includes(node.name);
+                return (
+                  <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
+                    <input
+                      type="checkbox"
+                      aria-label={node.name}
+                      disabled={!editable || saving}
+                      checked={checked}
+                      onChange={(event) => toggle('adminOrgs', orgId, event.target.checked, node.name)}
+                    />
+                    <span className="s2-field-label">{node.name}</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
 
@@ -179,18 +184,22 @@ export function AgentPermissionTab(props: AgentPermissionTabProps) {
               <div className="s2-field" data-testid="agent-perm-view-orgs">
                 <span className="s2-field-label">{t('agent.perm.field.viewOrgs')}</span>
                 <div className="s2-perm-picker">
-                  {flatOrgs.map((node) => (
-                    <label key={node.id} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
-                      <input
-                        type="checkbox"
-                        aria-label={node.name}
-                        disabled={!editable || saving}
-                        checked={draft.viewOrgs.includes(node.name)}
-                        onChange={(event) => toggle('viewOrgs', node.name, event.target.checked)}
-                      />
-                      <span className="s2-field-label">{node.name}</span>
-                    </label>
-                  ))}
+                  {flatOrgs.map((node) => {
+                    const orgId = String(node.id);
+                    const checked = draft.viewOrgs.includes(orgId) || draft.viewOrgs.includes(node.name);
+                    return (
+                      <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
+                        <input
+                          type="checkbox"
+                          aria-label={node.name}
+                          disabled={!editable || saving}
+                          checked={checked}
+                          onChange={(event) => toggle('viewOrgs', orgId, event.target.checked, node.name)}
+                        />
+                        <span className="s2-field-label">{node.name}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             </>

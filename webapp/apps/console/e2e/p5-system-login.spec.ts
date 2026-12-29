@@ -73,11 +73,17 @@ const SYSTEM_CONFIG = {
 type SystemCapture = {
   loginBodies: Record<string, unknown>[];
   saveBodies: Record<string, unknown>[];
+  adminSaveBodies: Record<string, unknown>[];
   parameterGets: number;
 };
 
 async function installLoginRoutes(page: Page): Promise<SystemCapture> {
-  const capture: SystemCapture = { loginBodies: [], saveBodies: [], parameterGets: 0 };
+  const capture: SystemCapture = {
+    loginBodies: [],
+    saveBodies: [],
+    adminSaveBodies: [],
+    parameterGets: 0,
+  };
   await page.route('**/api/auth/user/login', (route) => {
     capture.loginBodies.push((route.request().postDataJSON() ?? {}) as Record<string, unknown>);
     return route.fulfill({ json: envelope('token-占位') });
@@ -108,6 +114,13 @@ async function installSystemRoutes(
   await page.route('**/api/auth/user/getUserList*', (route) =>
     route.fulfill({ json: envelope(USERS) }),
   );
+  await page.route('**/api/semantic/parameter/admins', (route) => {
+    if (route.request().method() === 'POST') {
+      capture.adminSaveBodies.push((route.request().postDataJSON() ?? {}) as Record<string, unknown>);
+      return route.fulfill({ json: envelope(true) });
+    }
+    return route.fallback();
+  });
   await page.route('**/api/semantic/parameter', (route) => {
     if (route.request().method() === 'POST') {
       capture.saveBodies.push((route.request().postDataJSON() ?? {}) as Record<string, unknown>);
@@ -244,6 +257,7 @@ test.describe('P5-3 系统设置页', () => {
     expect(byName.get('s2.demo.mode')).toBe('simple');
     expect(byName.get('s2.demo.temperature')).toBe('0.5');
     expect(byName.get('s2.demo.apiKey')).toBe('占位密钥原文');
+    expect(capture.adminSaveBodies).toEqual([{ admins: ['占位管理员', '占位用户乙'] }]);
   });
 
   test('非 superAdmin 深链落 401 分流页', async ({ page }) => {

@@ -19,8 +19,8 @@ export type DomainPermissionTabProps = {
 };
 
 /** 组织树平铺(递归保序,depth 控制缩进层级;P3-3 flattenOrgTree 同款实现)。 */
-function flattenOrgTree(nodes: Organization[], depth = 0): { id: number; name: string; depth: number }[] {
-  const out: { id: number; name: string; depth: number }[] = [];
+function flattenOrgTree(nodes: Organization[], depth = 0): { id: number | string; name: string; depth: number }[] {
+  const out: { id: number | string; name: string; depth: number }[] = [];
   for (const node of nodes) {
     if (node.id !== undefined) {
       out.push({ id: node.id, name: node.name ?? `#${node.id}`, depth });
@@ -88,8 +88,9 @@ export function DomainPermissionTab(props: DomainPermissionTabProps) {
   const flatOrgs = useMemo(() => flattenOrgTree(orgTree), [orgTree]);
   const open = draft.isOpen === 1;
 
-  const toggle = (key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs', name: string, checked: boolean) => {
-    const next = checked ? [...draft[key], name] : draft[key].filter((item) => item !== name);
+  const toggle = (key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs', value: string, checked: boolean, legacyName?: string) => {
+    const cleaned = draft[key].filter((item) => item !== value && (legacyName === undefined || item !== legacyName));
+    const next = checked ? [...cleaned, value] : cleaned;
     onPatch({ [key]: next } as Partial<DomainPermDraft>);
   };
 
@@ -100,19 +101,23 @@ export function DomainPermissionTab(props: DomainPermissionTabProps) {
         {flatOrgs.length === 0 ? (
           <span className="s2-hint">{t('domain.perm.person.empty')}</span>
         ) : (
-          flatOrgs.map((org) => (
-            <label key={org.id} className="s2-field-check" style={org.depth > 0 ? { paddingLeft: org.depth * 16 } : undefined}>
-              <input
-                type="checkbox"
-                aria-label={org.name}
-                data-testid={`${testId}-opt-${org.id}`}
-                disabled={!editable}
-                checked={draft[key].includes(org.name)}
-                onChange={(event) => toggle(key, org.name, event.target.checked)}
-              />
-              <span className="s2-field-label">{org.name}</span>
-            </label>
-          ))
+          flatOrgs.map((org) => {
+            const orgId = String(org.id);
+            const checked = draft[key].includes(orgId) || draft[key].includes(org.name);
+            return (
+              <label key={orgId} className="s2-field-check" style={org.depth > 0 ? { paddingLeft: org.depth * 16 } : undefined}>
+                <input
+                  type="checkbox"
+                  aria-label={org.name}
+                  data-testid={`${testId}-opt-${org.id}`}
+                  disabled={!editable}
+                  checked={checked}
+                  onChange={(event) => toggle(key, orgId, event.target.checked, org.name)}
+                />
+                <span className="s2-field-label">{org.name}</span>
+              </label>
+            );
+          })
         )}
       </div>
     </div>

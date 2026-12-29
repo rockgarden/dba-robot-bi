@@ -49,3 +49,11 @@ export function saveSystemConfig(body: SystemConfig): Promise<boolean> {
     body,
   });
 }
+
+/** 系统管理员列表独立保存(POST /api/semantic/parameter/admins;SystemConfigController 仅由此端点落库 admins)。 */
+export function saveSystemAdmins(admins: string[]): Promise<boolean> {
+  return request<boolean>('/api/semantic/parameter/admins', {
+    method: 'POST',
+    body: { admins },
+  });
+}

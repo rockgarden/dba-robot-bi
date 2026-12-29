@@ -12,7 +12,7 @@ import { zhCNMarket } from '../../shared/i18n/zh-CN-market';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
-import { getCurrentUser } from '../agent/api';
+import { getCurrentUser } from '../../shared/api/auth-api';
 import {
   batchDownloadMetric,
   batchMetricPublish,
@@ -168,6 +168,8 @@ export function MetricMarketPage() {
     } catch {
       reportAction('metricMarket.delete', 'fail');
       message.error(t('metricMarket.delete.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -595,7 +597,7 @@ export function MetricMarketPage() {
                     type="button"
                     className="s2-link"
                     data-testid={`metric-market-name-${row.id}`}
-                    onClick={() => row.id != null && navigate(editHref(row.id))}
+                    onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}
                   >
                     {row.name || '-'}
                   </button>

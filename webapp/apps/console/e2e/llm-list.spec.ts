@@ -39,7 +39,7 @@ async function installLlmRoutes(page: Page) {
     const body = route.request().postDataJSON() as { prompt?: string };
     return route.fulfill({ json: envelope(llmDebugFixture(body.prompt)) });
   });
-  await page.route('**/api/chat/model/testConnection', (route) => {
+  await page.route('**/api/chat/model/testConnection*', (route) => {
     const body = route.request().postDataJSON() as { modelName?: string };
     if (body.modelName === TEST_CONN_FAIL_NAME) {
       return route.fulfill({ json: envelope(null, 500, '连接失败(fixture 模拟)') });
@@ -99,12 +99,19 @@ test('用例 2(e2e):行点击进编辑台;密钥盲输入(DOM 红线)', async ({
 
 test('用例 5(e2e):测试连接成功提示;调试抽屉 AUTH_ERROR 展示分类与建议', async ({ page }) => {
   await installLlmRoutes(page);
+  const testUrls: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/chat/model/testConnection')) {
+      testUrls.push(request.url());
+    }
+  });
   await page.goto('/llm');
   await page.getByText('demo-openai').click();
   const editor = page.getByTestId('llm-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
   await editor.getByRole('button', { name: '测试连接' }).click();
   await expect(page.getByText('连接测试通过')).toBeVisible();
+  expect(new URL(testUrls[0] ?? '').searchParams.get('modelId')).toBe('1');
 
   // 调试:prompt 含约定标记 → AUTH_ERROR(鉴权失败)+ suggestion
   await editor.getByRole('button', { name: '调试' }).click();

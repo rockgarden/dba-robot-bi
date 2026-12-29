@@ -143,6 +143,16 @@ export function MetricExplorePage() {
   const appliedRef = useRef<MetricStructQuery | null>(null);
   const autoRanRef = useRef(false);
 
+  // 路由切换至另一指标时重置探索状态与首查标记，避免沿用上一指标的筛选/下钻与查询结果
+  useEffect(() => {
+    autoRanRef.current = false;
+    appliedRef.current = null;
+    setQueryNonce(0);
+    setDrillBizNames([]);
+    setFilterRows([]);
+    setSuggestions({});
+  }, [metricId]);
+
   const dateRange = useMemo(() => buildRecentDateRange(rangeDays), [rangeDays]);
 
   const runQuery = () => {
@@ -447,14 +457,16 @@ export function MetricExplorePage() {
         <span className="s2-hint" data-testid="metric-explore-drill-count">
           {t('metricExplore.sider.drill')} {t('metricExplore.sider.drill.count').replace('{count}', String(drillCount))}
         </span>
-        <button
-          type="button"
-          className="s2-btn s2-btn-secondary"
-          data-testid="metric-explore-drill-open"
-          onClick={openDrillModal}
-        >
-          {t('metricExplore.sider.drill.open')}
-        </button>
+        {Boolean(row.hasAdminRes) && (
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary"
+            data-testid="metric-explore-drill-open"
+            onClick={openDrillModal}
+          >
+            {t('metricExplore.sider.drill.open')}
+          </button>
+        )}
         {gotoModel && (
           <button
             type="button"

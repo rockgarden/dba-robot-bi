@@ -11,6 +11,9 @@ import { App } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { t, type MessageKey } from '../../shared/i18n';
+import { ApiError } from '../../shared/api/client';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import {
   buildCreateAgentPayload,
@@ -115,8 +118,13 @@ export function AgentDetailPage() {
   // ---- 问答配置版本化状态(p3-2;详情页持有,qa 页签/抽屉为受控视图)----
   const [qaDraft, setQaDraft] = useState<QaDraft | null>(null);
   const [qaBaseline, setQaBaseline] = useState<QaDraft | null>(null);
-  /** 载入版本前的草稿/基线(「撤销」回退锚点)。 */
-  const [qaUndo, setQaUndo] = useState<{ draft: QaDraft; baseline: QaDraft } | null>(null);
+  /** 载入版本前的草稿/基线(「撤销」回退锚点,同步涵盖问答与工具草稿)。 */
+  const [qaUndo, setQaUndo] = useState<{
+    draft: QaDraft;
+    baseline: QaDraft;
+    toolsDraft: ToolDraft[] | null;
+    toolsBaseline: ToolDraft[] | null;
+  } | null>(null);
   /** 本地基线生效版本(并发检查对照;自身保存/激活后推进)。 */
   const [baselineActiveVersion, setBaselineActiveVersion] = useState<number | undefined>(undefined);
   const [loadedFromVersion, setLoadedFromVersion] = useState<number | undefined>(undefined);
@@ -185,14 +193,18 @@ export function AgentDetailPage() {
     [listQuery.data, agentId],
   );
   const editable = isCreate || (agent ? canEditAgent(agent, userQuery.data) : false);
-  // 版本五接口 requireAdmin(任务包 §0.b-9):非 admin 一律只读降级,不发版本请求
-  const versionEditable = editable && !isCreate && userQuery.data?.isAdmin === 1;
+  // 版本五接口后端校验助理级管理权(superAdmin/createdBy/admins/adminOrgs),不要求全局 isAdmin===1;
+  // 若后端仍返回 403 则自动只读降级。
+  const canTryVersion = editable && !isCreate;
 
   const versionsQuery = useQuery({
     queryKey: ['agent', 'versions', agentId],
     queryFn: () => listAgentVersions(agentId!),
-    enabled: versionEditable && agentId !== undefined,
+    enabled: canTryVersion && agentId !== undefined,
   });
+  const versionForbidden =
+    versionsQuery.error instanceof ApiError && versionsQuery.error.code === 403;
+  const versionEditable = canTryVersion && !versionForbidden;
 
   // 仅在助理切换/首载/进入新建态时重置表单;保存后的列表 refetch 不打断编辑
   const agentKey = isCreate ? 'new' : (agentId ?? null);
@@ -287,6 +299,7 @@ export function AgentDetailPage() {
   /** 版本化未保存计数(qa 场景数 + 工具并 1;签字点 2:工具并入整包版本管道)。 */
   const versionedDirtyCount = (qaDirty?.count ?? 0) + (toolsDirty ? 1 : 0);
   const anyDirty = dirty || versionedDirtyCount > 0 || permDirty;
+  const unsaved = useUnsavedGuard(anyDirty);
 
   const patchForm = (patch: Partial<BasicFields>) => {
     setForm((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -384,12 +397,21 @@ export function AgentDetailPage() {
     if (qaUndo) {
       setQaDraft(qaUndo.draft);
       setQaBaseline(qaUndo.baseline);
+      if (qaUndo.toolsDraft !== null) {
+        setToolsDraft(qaUndo.toolsDraft);
+      }
+      if (qaUndo.toolsBaseline !== null) {
+        setToolsBaseline(qaUndo.toolsBaseline);
+      }
       setQaUndo(null);
       setLoadedFromVersion(undefined);
       return;
     }
     if (qaBaseline) {
       setQaDraft(qaBaseline);
+    }
+    if (toolsBaseline) {
+      setToolsDraft(toolsBaseline);
     }
   };
 
@@ -398,7 +420,10 @@ export function AgentDetailPage() {
     const modelAppList = modelAppListQuery.data ?? {};
     const draft = snapshotToQaDraft(snapshot, modelAppList);
     setQaUndo((prev) =>
-      prev ?? (qaDraft && qaBaseline ? { draft: qaDraft, baseline: qaBaseline } : null),
+      prev ??
+      (qaDraft && qaBaseline
+        ? { draft: qaDraft, baseline: qaBaseline, toolsDraft, toolsBaseline }
+        : null),
     );
     setQaDraft(draft);
     setQaBaseline(draft);
@@ -480,6 +505,7 @@ export function AgentDetailPage() {
         reportAction('agent.create', 'success', Date.now() - start);
         void message.success(t('agent.create.success', { version: created.configVersion ?? 1 }));
         await queryClient.refetchQueries({ queryKey: ['agent', 'list'] });
+        unsaved.bypass();
         navigate(`/agent/${created.id}`, { replace: true });
       } else {
         await saveBasic(form, start);
@@ -536,6 +562,9 @@ export function AgentDetailPage() {
       reportAction('agent.qa_save', 'success', Date.now() - start);
       void message.success(t(SAVE_OUTCOME_KEY[outcome], { version: created.version ?? 0 }));
       setQaBaseline(qaDraft);
+      if (toolsDraft) {
+        setToolsBaseline(toolsDraft);
+      }
       setQaUndo(null);
       setLoadedFromVersion(undefined);
       setRemark('');
@@ -982,49 +1011,64 @@ export function AgentDetailPage() {
         </div>
       )}
 
-      {leaveOpen && (
-        <div
-          className="s2-modal-mask"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('agent.leave.title')}
+      {unsaved.blockerNode}
+
+      {(leaveOpen || unsaved.blocked) && (
+        <Modal
+          open
+          onClose={() => {
+            setLeaveOpen(false);
+            unsaved.stay();
+          }}
+          ariaLabel={t('agent.leave.title')}
+          dialogTestId="agent-leave-modal"
         >
-          <div className="s2-modal" data-testid="agent-leave-modal">
-            <header className="s2-sql-head">
-              <h2 className="s2-sql-title">{t('agent.leave.title')}</h2>
-              <button
-                type="button"
-                className="s2-link"
-                onClick={() => setLeaveOpen(false)}
-                aria-label={t('database.action.cancel')}
-              >
-                ✕
-              </button>
-            </header>
-            <div className="s2-modal-body">
-              <p className="s2-json-hint">{t('agent.leave.body')}</p>
-            </div>
-            <footer className="s2-editor-foot">
-              <button
-                type="button"
-                className="s2-btn"
-                onClick={() => {
-                  setLeaveOpen(false);
-                  navigate('/agent');
-                }}
-              >
-                {t('agent.leave.discard')}
-              </button>
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                onClick={() => setLeaveOpen(false)}
-              >
-                {t('agent.leave.stay')}
-              </button>
-            </footer>
+          <header className="s2-sql-head">
+            <h2 className="s2-sql-title">{t('agent.leave.title')}</h2>
+            <button
+              type="button"
+              className="s2-link"
+              onClick={() => {
+                setLeaveOpen(false);
+                unsaved.stay();
+              }}
+              aria-label={t('database.action.cancel')}
+            >
+              ✕
+            </button>
+          </header>
+          <div className="s2-modal-body">
+            <p className="s2-json-hint">{t('agent.leave.body')}</p>
           </div>
-        </div>
+          <footer className="s2-editor-foot">
+            <button
+              type="button"
+              className="s2-btn"
+              onClick={() => {
+                const viaBlocker = unsaved.blocked;
+                setLeaveOpen(false);
+                unsaved.bypass();
+                if (viaBlocker) {
+                  unsaved.proceed();
+                } else {
+                  navigate('/agent');
+                }
+              }}
+            >
+              {t('agent.leave.discard')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              onClick={() => {
+                setLeaveOpen(false);
+                unsaved.stay();
+              }}
+            >
+              {t('agent.leave.stay')}
+            </button>
+          </footer>
+        </Modal>
       )}
     </div>
   );

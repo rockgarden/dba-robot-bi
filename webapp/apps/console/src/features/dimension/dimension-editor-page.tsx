@@ -10,6 +10,8 @@ import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDimension } from '../../shared/i18n/zh-CN-dimension';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
 import {
@@ -84,6 +86,14 @@ export function DimensionEditorPage() {
   const [baseRow, setBaseRow] = useState<DimensionRow | null>(null);
   const [baseSnapshot, setBaseSnapshot] = useState('');
 
+  // 维度 ID 切换时重置草稿，避免残留上一维度状态
+  useEffect(() => {
+    setDraft(null);
+    setBaseRow(null);
+    setBaseSnapshot('');
+    setErrors(null);
+  }, [dimensionId]);
+
   useEffect(() => {
     if (draft) {
       return;
@@ -106,6 +116,7 @@ export function DimensionEditorPage() {
   }, [detailQuery.data, detailQuery.isError]);
 
   const dirty = draft != null && dirtySnapshot(draft) !== baseSnapshot;
+  const unsaved = useUnsavedGuard(dirty);
 
   // ---- 离开守卫(dataset-editor/metric-editor 先例)----
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
@@ -140,6 +151,7 @@ export function DimensionEditorPage() {
       reportAction('dimension.save', 'success');
       message.success(t('dimension.save.success'));
       await queryClient.invalidateQueries({ queryKey: ['dimension', 'list'] });
+      unsaved.bypass();
       backToList();
     } catch {
       reportAction('dimension.save', 'fail');
@@ -441,37 +453,54 @@ export function DimensionEditorPage() {
         </div>
       </div>
 
-      {pendingNav && (
-        <div className="s2-modal-mask" data-testid="dimension-editor-leave-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.leave.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.leave.title')}</p>
-              <p className="s2-json-hint">{t('domain.leave.body')}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dimension-editor-leave-stay"
-                  onClick={() => setPendingNav(null)}
-                >
-                  {t('domain.leave.stay')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="dimension-editor-leave-discard"
-                  onClick={() => {
-                    const next = pendingNav;
-                    setPendingNav(null);
+      {unsaved.blockerNode}
+
+      {(pendingNav || unsaved.blocked) && (
+        <Modal
+          open
+          onClose={() => {
+            setPendingNav(null);
+            unsaved.stay();
+          }}
+          ariaLabel={t('domain.leave.title')}
+          testId="dimension-editor-leave-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.leave.title')}</p>
+            <p className="s2-json-hint">{t('domain.leave.body')}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="dimension-editor-leave-stay"
+                onClick={() => {
+                  setPendingNav(null);
+                  unsaved.stay();
+                }}
+              >
+                {t('domain.leave.stay')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="dimension-editor-leave-discard"
+                onClick={() => {
+                  const next = pendingNav;
+                  const viaBlocker = unsaved.blocked;
+                  setPendingNav(null);
+                  unsaved.bypass();
+                  if (viaBlocker) {
+                    unsaved.proceed();
+                  } else if (next) {
                     next();
-                  }}
-                >
-                  {t('domain.leave.discard')}
-                </button>
-              </div>
+                  }
+                }}
+              >
+                {t('domain.leave.discard')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

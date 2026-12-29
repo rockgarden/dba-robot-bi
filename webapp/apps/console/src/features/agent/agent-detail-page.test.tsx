@@ -212,6 +212,21 @@ describe('p3-2 问答配置页签与版本闭环(阅读型用例)', () => {
     const scene = screen.getByTestId('agent-qa-scene-S2SQL_PARSER');
     expect(scene.querySelector('.s2-toggle')).toBeDisabled();
   });
+
+  it('助理级管理员(isAdmin=0 且在 admins 内)可编辑问答与版本', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/auth/user/getCurrentUser', () =>
+        HttpResponse.json(envelope({ id: 3, name: 'jack', displayName: 'Jack', isAdmin: 0, superAdmin: false })),
+      ),
+    );
+    renderAt('/agent/1');
+    await screen.findByTestId('agent-basic-form');
+    expect(await screen.findByTestId('agent-qa-versionbar')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /问答配置/ }));
+    const scene = await screen.findByTestId('agent-qa-scene-S2SQL_PARSER');
+    expect(scene.querySelector('.s2-toggle')).toBeEnabled();
+  });
 });
 
 describe('p3-2 版本闭环(变更型用例,置后)', () => {

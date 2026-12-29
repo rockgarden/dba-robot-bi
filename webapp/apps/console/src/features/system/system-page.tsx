@@ -8,9 +8,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNLoginSystem } from '../../shared/i18n/zh-CN-login-system';
 import { ApiError } from '../../shared/api/client';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { getUserList } from '../shell/api';
 import { reportAction } from '../telemetry/telemetry';
-import { getSystemConfig, saveSystemConfig } from './api';
+import { getSystemConfig, saveSystemAdmins, saveSystemConfig } from './api';
 import type { ConfigParameter } from './api';
 import {
   buildSaveBody,
@@ -34,7 +36,9 @@ export default function SystemPage() {
   const config = configQuery.data;
 
   const [values, setValues] = useState<Record<string, string>>({});
+  const [baselineValues, setBaselineValues] = useState<Record<string, string>>({});
   const [admins, setAdmins] = useState<string[]>([]);
+  const [baselineAdmins, setBaselineAdmins] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -44,10 +48,33 @@ export default function SystemPage() {
     if (config && !hydrated) {
       const state = initFormState(config);
       setValues(state.values);
+      setBaselineValues(state.values);
       setAdmins(state.admins);
+      setBaselineAdmins(state.admins);
       setHydrated(true);
     }
   }, [config, hydrated]);
+
+  const dirty = useMemo(() => {
+    if (!hydrated) {
+      return false;
+    }
+    const adminsDirty =
+      admins.length !== baselineAdmins.length ||
+      admins.some((name, index) => name !== baselineAdmins[index]);
+    if (adminsDirty) {
+      return true;
+    }
+    const keys = new Set([...Object.keys(values), ...Object.keys(baselineValues)]);
+    for (const key of keys) {
+      if ((values[key] ?? '') !== (baselineValues[key] ?? '')) {
+        return true;
+      }
+    }
+    return false;
+  }, [hydrated, values, baselineValues, admins, baselineAdmins]);
+
+  const unsaved = useUnsavedGuard(dirty);
 
   const groups = useMemo(
     () => (config ? groupByModule(config.parameters ?? []) : []),
@@ -72,9 +99,21 @@ export default function SystemPage() {
       message.error(t('system.save.invalid'));
       return;
     }
+    const adminsChanged =
+      admins.length !== baselineAdmins.length ||
+      admins.some((name, index) => name !== baselineAdmins[index]);
+    if (adminsChanged && admins.length === 0) {
+      message.error(t('system.admins.placeholder'));
+      return;
+    }
     setSaving(true);
     try {
       await saveSystemConfig(buildSaveBody(config, values, admins));
+      if (adminsChanged) {
+        await saveSystemAdmins(admins);
+        setBaselineAdmins(admins);
+      }
+      setBaselineValues(values);
       reportAction('system.save', 'success');
       message.success(t('system.save.success'));
       await queryClient.invalidateQueries({ queryKey: ['system', 'config'] });
@@ -160,6 +199,23 @@ export default function SystemPage() {
           </a>
         ))}
       </aside>
+      {unsaved.blockerNode}
+      {unsaved.blocked && (
+        <Modal open onClose={unsaved.stay} ariaLabel={t('system.title')} testId="system-leave-modal">
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">未保存的更改</p>
+            <p className="s2-json-hint">系统设置尚未保存，确认放弃修改并离开当前页面？</p>
+            <div className="s2-editor-foot">
+              <button type="button" className="s2-btn s2-btn-secondary" onClick={unsaved.stay}>
+                留在当前页
+              </button>
+              <button type="button" className="s2-btn s2-btn-danger" onClick={unsaved.proceed}>
+                放弃并离开
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

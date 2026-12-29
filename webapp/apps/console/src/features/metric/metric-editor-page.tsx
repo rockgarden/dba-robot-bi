@@ -7,13 +7,15 @@
 // manualDescription 锁定不覆盖(P4a-2 同款)。提交态手写禁 useMutation。
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import { getModel } from '../model/api';
-import { queryDimensionList } from '../domain/api';
+import { getDomainList, queryDimensionList } from '../domain/api';
 import {
   createMetric,
   getDrillDownDimension,
@@ -54,6 +56,7 @@ type EditorErrors = { field: 'name' | 'bizName' | 'expr' | 'items'; message: str
 
 export function MetricEditorPage() {
   const params = useParams<'domainId' | 'modelId' | 'metricId'>();
+  const location = useLocation();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -81,6 +84,14 @@ export function MetricEditorPage() {
   const [draft, setDraft] = useState<MetricDraft | null>(null);
   const [baseRow, setBaseRow] = useState<MetricRow | null>(null);
   const [baseSnapshot, setBaseSnapshot] = useState('');
+
+  // 路由参数切换时重置草稿，避免残留上一指标状态
+  useEffect(() => {
+    setDraft(null);
+    setBaseRow(null);
+    setBaseSnapshot('');
+    setErrors(null);
+  }, [metricIdRaw]);
 
   // 别名深链兜底(P5-1 /model/metric/edit/:metricId、/metric/detail/edit/:metricId 无 domainId/
   // modelId 段):getMetric 详情行自带 domainId/modelId,legacy Edit.tsx:86-87 metircData?.modelId
@@ -122,6 +133,7 @@ export function MetricEditorPage() {
   }, [mode, detailQuery.data, drillQuery.data, drillQuery.isSuccess, drillQuery.isError]);
 
   const dirty = draft != null && dirtySnapshot(draft) !== baseSnapshot;
+  const unsaved = useUnsavedGuard(dirty);
 
   // ---- 清单源(modelDetail 复用 model 域缓存;measures 后端返回但 model api 类型未列,Record 兜底)----
   const modelQuery = useQuery({
@@ -161,11 +173,30 @@ export function MetricEditorPage() {
   });
   const dimensionOptions = dimensionQuery.data?.list ?? [];
 
+  // 门控：优先采用指标详情 hasAdminRes，缺省时回退到所属主题域 hasEditPermission
+  const domainQuery = useQuery({
+    queryKey: ['domain', 'list'],
+    queryFn: getDomainList,
+    enabled: effectiveDomainId != null,
+    staleTime: 30_000,
+  });
+  const domainRow = domainQuery.data?.find((item) => item.id === effectiveDomainId);
+  const editable =
+    mode === 'edit' && baseRow?.hasAdminRes !== undefined
+      ? Boolean(baseRow.hasAdminRes)
+      : domainRow?.hasEditPermission !== false;
+
   // ---- 离开守卫(dataset-editor 先例:页内导航 guarded 挂起+modal 丢弃/留下)----
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
   const [activeSection, setActiveSection] = useState<'basic' | 'expr'>('basic');
-  const backToList = () =>
+  const fromExploreEdit = location.pathname.startsWith('/metric/detail/edit/');
+  const backToList = () => {
+    if (fromExploreEdit && metricId != null) {
+      navigate(`/metric/detail/${metricId}`);
+      return;
+    }
     navigate(`/model/model/${effectiveDomainId ?? ''}/${effectiveModelId ?? ''}?tab=metric`);
+  };
   const guarded = (next: () => void) => {
     if (dirty) {
       setPendingNav(() => next);
@@ -179,7 +210,7 @@ export function MetricEditorPage() {
   const [errors, setErrors] = useState<EditorErrors>(null);
 
   const doSave = async () => {
-    if (!draft || submitting || effectiveModelId == null) {
+    if (!draft || submitting || effectiveModelId == null || !editable) {
       return;
     }
     const invalid = validateMetricDraft(draft);
@@ -203,7 +234,17 @@ export function MetricEditorPage() {
       }
       reportAction('metric.save', 'success');
       message.success(t('metric.save.success'));
-      await queryClient.invalidateQueries({ queryKey: ['metric', 'list'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['metric', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: ['metric', 'market'] }),
+        ...(metricId != null
+          ? [
+              queryClient.invalidateQueries({ queryKey: ['metric', 'detail', metricId] }),
+              queryClient.invalidateQueries({ queryKey: ['metric', 'drillDown', metricId] }),
+            ]
+          : []),
+      ]);
+      unsaved.bypass();
       backToList();
     } catch {
       reportAction('metric.save', 'fail');
@@ -346,7 +387,7 @@ export function MetricEditorPage() {
   };
 
   const confirmDrill = async () => {
-    if (!draft) {
+    if (!draft || !editable) {
       return;
     }
     if (mode === 'create') {
@@ -372,8 +413,12 @@ export function MetricEditorPage() {
       setDraft({ ...draft, drillDownDimensions: drillDraft });
       setBaseRow({ ...baseRow, relateDimension: { ...(baseRow.relateDimension || {}), drillDownDimensions: drillDraft } });
       setDrillModalOpen(false);
-      await queryClient.invalidateQueries({ queryKey: ['metric', 'list'] });
-      await queryClient.invalidateQueries({ queryKey: ['metric', 'detail', metricId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['metric', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: ['metric', 'market'] }),
+        queryClient.invalidateQueries({ queryKey: ['metric', 'detail', metricId] }),
+        queryClient.invalidateQueries({ queryKey: ['metric', 'drillDown', metricId] }),
+      ]);
     } catch {
       reportAction('metric.drill.save', 'fail');
       message.error(t('metric.drill.fail'));
@@ -434,15 +479,17 @@ export function MetricEditorPage() {
               >
                 {t('database.action.cancel')}
               </button>
-              <button
-                type="button"
-                className="s2-btn"
-                data-testid="metric-editor-save"
-                disabled={submitting || !dirty}
-                onClick={() => void doSave()}
-              >
-                {submitting ? t('metric.editor.saving') : t('metric.editor.save')}
-              </button>
+              {editable && (
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="metric-editor-save"
+                  disabled={submitting || !dirty}
+                  onClick={() => void doSave()}
+                >
+                  {submitting ? t('metric.editor.saving') : t('metric.editor.save')}
+                </button>
+              )}
             </span>
           </div>
 
@@ -477,6 +524,7 @@ export function MetricEditorPage() {
                 id="metric-editor-name"
                 className="s2-input"
                 data-testid="metric-editor-name"
+                disabled={!editable}
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
@@ -488,7 +536,7 @@ export function MetricEditorPage() {
                 id="metric-editor-bizname"
                 className="s2-input"
                 data-testid="metric-editor-bizname"
-                disabled={mode === 'edit'}
+                disabled={mode === 'edit' || !editable}
                 value={draft.bizName}
                 onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
               />
@@ -503,10 +551,11 @@ export function MetricEditorPage() {
                   className="s2-input"
                   data-testid="metric-editor-alias"
                   placeholder={t('metric.editor.alias.placeholder')}
+                  disabled={!editable}
                   value={draft.aliasText}
                   onChange={(event) => setDraft({ ...draft, aliasText: event.target.value })}
                 />
-                {mode === 'edit' && (
+                {mode === 'edit' && editable && (
                   <button
                     type="button"
                     className="s2-btn s2-btn-secondary"
@@ -526,6 +575,7 @@ export function MetricEditorPage() {
                 id="metric-editor-sensitive"
                 className="s2-input"
                 data-testid="metric-editor-sensitive"
+                disabled={!editable}
                 value={draft.sensitiveLevel}
                 onChange={(event) => setDraft({ ...draft, sensitiveLevel: Number(event.target.value) })}
               >
@@ -543,6 +593,7 @@ export function MetricEditorPage() {
                 className="s2-input"
                 data-testid="metric-editor-classifications"
                 placeholder={t('metric.editor.classifications.placeholder')}
+                disabled={!editable}
                 value={draft.classificationsText}
                 onChange={(event) => setDraft({ ...draft, classificationsText: event.target.value })}
               />
@@ -554,20 +605,23 @@ export function MetricEditorPage() {
                 className="s2-input s2-textarea"
                 data-testid="metric-editor-description"
                 rows={3}
+                disabled={!editable}
                 value={draft.description}
                 onChange={(event) => setDraft({ ...draft, description: event.target.value })}
               />
-              <div className="s2-field-row s2-field-row-end">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-editor-ai-desc"
-                  disabled={descLoading || descLocked}
-                  onClick={() => void doDesc()}
-                >
-                  {descLoading ? t('metric.ai.loading') : t('metric.ai.desc')}
-                </button>
-              </div>
+              {editable && (
+                <div className="s2-field-row s2-field-row-end">
+                  <button
+                    type="button"
+                    className="s2-btn s2-btn-secondary"
+                    data-testid="metric-editor-ai-desc"
+                    disabled={descLoading || descLocked}
+                    onClick={() => void doDesc()}
+                  >
+                    {descLoading ? t('metric.ai.loading') : t('metric.ai.desc')}
+                  </button>
+                </div>
+              )}
               {descLocked && <p className="s2-hint">{t('metric.ai.desc.locked')}</p>}
             </div>
           </div>
@@ -584,6 +638,7 @@ export function MetricEditorPage() {
                     className={`s2-btn s2-btn-secondary${draft.metricDefineType === type ? ' s2-view-btn-active' : ''}`}
                     data-testid={`metric-editor-define-${type.toLowerCase()}`}
                     aria-pressed={draft.metricDefineType === type}
+                    disabled={!editable}
                     onClick={() => setDraft({ ...draft, metricDefineType: type })}
                   >
                     {t(`metric.define.${type.toLowerCase()}` as 'metric.define.measure')}
@@ -601,6 +656,7 @@ export function MetricEditorPage() {
                   (item) => item.bizName || '',
                 )}
                 selected={draft.exprState.MEASURE.measures}
+                disabled={!editable}
                 onToggle={toggleMeasure}
                 onConstraint={setMeasureConstraint}
               />
@@ -613,6 +669,7 @@ export function MetricEditorPage() {
                   (item) => item.bizName || '',
                 )}
                 selected={draft.exprState.METRIC.metrics}
+                disabled={!editable}
                 onToggle={toggleMetric}
               />
             )}
@@ -624,6 +681,7 @@ export function MetricEditorPage() {
                   (item) => item.fieldName,
                 )}
                 selected={draft.exprState.FIELD.fields}
+                disabled={!editable}
                 onToggle={toggleField}
               />
             )}
@@ -635,6 +693,7 @@ export function MetricEditorPage() {
                 className="s2-input s2-textarea s2-mono"
                 data-testid="metric-editor-expr"
                 rows={4}
+                disabled={!editable}
                 value={activeGroup?.expr ?? ''}
                 onChange={(event) =>
                   setExprState({
@@ -653,14 +712,16 @@ export function MetricEditorPage() {
                 <span className="s2-hint" data-testid="metric-editor-drill-count">
                   {t('metric.editor.drill.count').replace('{count}', String(draft.drillDownDimensions.length))}
                 </span>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-editor-drill-open"
-                  onClick={openDrillModal}
-                >
-                  {t('metric.editor.drill.open')}
-                </button>
+                {editable && (
+                  <button
+                    type="button"
+                    className="s2-btn s2-btn-secondary"
+                    data-testid="metric-editor-drill-open"
+                    onClick={openDrillModal}
+                  >
+                    {t('metric.editor.drill.open')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -674,6 +735,7 @@ export function MetricEditorPage() {
                     className={`s2-btn s2-btn-secondary${draft.dataFormatType === choice ? ' s2-view-btn-active' : ''}`}
                     data-testid={`metric-editor-format-${choice || 'none'}`}
                     aria-pressed={draft.dataFormatType === choice}
+                    disabled={!editable}
                     onClick={() => setDraft({ ...draft, dataFormatType: choice })}
                   >
                     {t(`metric.format.${choice || 'none'}` as 'metric.format.none')}
@@ -690,6 +752,7 @@ export function MetricEditorPage() {
                     min={0}
                     max={6}
                     data-testid="metric-editor-decimals"
+                    disabled={!editable}
                     value={draft.decimalPlaces}
                     onChange={(event) =>
                       setDraft({ ...draft, decimalPlaces: Number(event.target.value) || 0 })
@@ -700,6 +763,7 @@ export function MetricEditorPage() {
                       <input
                         type="checkbox"
                         data-testid="metric-editor-multiply100"
+                        disabled={!editable}
                         checked={draft.needMultiply100}
                         onChange={(event) =>
                           setDraft({ ...draft, needMultiply100: event.target.checked })
@@ -714,37 +778,54 @@ export function MetricEditorPage() {
           </div>
         </div>
 
-        {pendingNav && (
-          <div className="s2-modal-mask" data-testid="metric-leave-modal">
-            <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.leave.title')}>
-              <div className="s2-modal-body">
-                <p className="s2-sql-title">{t('domain.leave.title')}</p>
-                <p className="s2-json-hint">{t('domain.leave.body')}</p>
-                <div className="s2-editor-foot">
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid="metric-leave-stay"
-                    onClick={() => setPendingNav(null)}
-                  >
-                    {t('domain.leave.stay')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-danger"
-                    data-testid="metric-leave-discard"
-                    onClick={() => {
-                      const next = pendingNav;
-                      setPendingNav(null);
+        {unsaved.blockerNode}
+
+        {(pendingNav || unsaved.blocked) && (
+          <Modal
+            open
+            onClose={() => {
+              setPendingNav(null);
+              unsaved.stay();
+            }}
+            ariaLabel={t('domain.leave.title')}
+            testId="metric-leave-modal"
+          >
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('domain.leave.title')}</p>
+              <p className="s2-json-hint">{t('domain.leave.body')}</p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="metric-leave-stay"
+                  onClick={() => {
+                    setPendingNav(null);
+                    unsaved.stay();
+                  }}
+                >
+                  {t('domain.leave.stay')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="metric-leave-discard"
+                  onClick={() => {
+                    const next = pendingNav;
+                    const viaBlocker = unsaved.blocked;
+                    setPendingNav(null);
+                    unsaved.bypass();
+                    if (viaBlocker) {
+                      unsaved.proceed();
+                    } else if (next) {
                       next();
-                    }}
-                  >
-                    {t('domain.leave.discard')}
-                  </button>
-                </div>
+                    }
+                  }}
+                >
+                  {t('domain.leave.discard')}
+                </button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         {drillModalOpen && (
@@ -807,6 +888,7 @@ export function MetricEditorPage() {
 function MeasureTable(props: {
   list: MeasureItem[];
   selected: MeasureItem[];
+  disabled?: boolean;
   onToggle: (bizName: string, checked: boolean, full?: MeasureItem) => void;
   onConstraint: (bizName: string, constraint: string) => void;
 }) {
@@ -835,6 +917,7 @@ function MeasureTable(props: {
                 <input
                   type="checkbox"
                   data-testid={`metric-measure-check-${bizName}`}
+                  disabled={props.disabled}
                   checked={checked}
                   onChange={(event) => props.onToggle(bizName, event.target.checked, item)}
                 />
@@ -846,7 +929,7 @@ function MeasureTable(props: {
                   className="s2-input s2-textarea"
                   data-testid={`metric-measure-constraint-${bizName}`}
                   rows={1}
-                  disabled={!checked}
+                  disabled={props.disabled || !checked}
                   placeholder={t('metric.editor.constraint.placeholder')}
                   value={constraint}
                   onChange={(event) => props.onConstraint(bizName, event.target.value)}
@@ -863,6 +946,7 @@ function MeasureTable(props: {
 function DeriveMetricTable(props: {
   list: (MetricDefineParamsItem & { bizName: string })[];
   selected: MetricDefineParamsItem[];
+  disabled?: boolean;
   onToggle: (item: MetricDefineParamsItem, checked: boolean) => void;
 }) {
   const selectedSet = useMemo(
@@ -885,6 +969,7 @@ function DeriveMetricTable(props: {
               <input
                 type="checkbox"
                 data-testid={`metric-derive-check-${item.bizName}`}
+                disabled={props.disabled}
                 checked={selectedSet.has(item.bizName)}
                 onChange={(event) => props.onToggle(item, event.target.checked)}
               />
@@ -901,6 +986,7 @@ function DeriveMetricTable(props: {
 function FieldTable(props: {
   list: FieldDefineParamsItem[];
   selected: FieldDefineParamsItem[];
+  disabled?: boolean;
   onToggle: (fieldName: string, checked: boolean) => void;
 }) {
   const selectedSet = useMemo(
@@ -923,6 +1009,7 @@ function FieldTable(props: {
               <input
                 type="checkbox"
                 data-testid={`metric-field-check-${item.fieldName}`}
+                disabled={props.disabled}
                 checked={selectedSet.has(item.fieldName)}
                 onChange={(event) => props.onToggle(item.fieldName, event.target.checked)}
               />

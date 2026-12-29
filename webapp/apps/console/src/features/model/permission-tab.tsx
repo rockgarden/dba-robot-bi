@@ -196,6 +196,8 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
     } catch {
       reportAction('permission.group.remove', 'fail');
       message.error(t('model.permission.remove.fail'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -316,9 +318,13 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
     </div>
   );
 
-  /** 组织多选(P3-3 契约 getOrganizationTree;depth 缩进同 domain perm)。 */
-  const orgCheckList = (selected: string[], testId: string, onToggle: (name: string, checked: boolean) => void) => {
-    const flat: { id: number; name: string; depth: number }[] = [];
+  /** 组织多选(P3-3 契约 getOrganizationTree;后端按组织 ID 字符串匹配,兼容历史名称回填)。 */
+  const orgCheckList = (
+    selected: string[],
+    testId: string,
+    onToggle: (orgId: string, checked: boolean, legacyName?: string) => void,
+  ) => {
+    const flat: { id: number | string; name: string; depth: number }[] = [];
     const walk = (nodes: Organization[], depth: number) => {
       for (const node of nodes) {
         if (node.id !== undefined) {
@@ -337,31 +343,41 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
           {flat.length === 0 ? (
             <span className="s2-hint">{t('model.permission.group.list.empty')}</span>
           ) : (
-            flat.map((org) => (
-              <label key={org.id} className="s2-check-row" style={org.depth > 0 ? { paddingLeft: org.depth * 16 } : undefined}>
-                <input
-                  type="checkbox"
-                  data-testid={`${testId}-opt-${org.id}`}
-                  disabled={!editable}
-                  checked={selected.includes(org.name)}
-                  onChange={(event) => onToggle(org.name, event.target.checked)}
-                />
-                <span className="s2-field-label">{org.name}</span>
-              </label>
-            ))
+            flat.map((org) => {
+              const orgId = String(org.id);
+              const checked = selected.includes(orgId) || selected.includes(org.name);
+              return (
+                <label key={orgId} className="s2-check-row" style={org.depth > 0 ? { paddingLeft: org.depth * 16 } : undefined}>
+                  <input
+                    type="checkbox"
+                    data-testid={`${testId}-opt-${org.id}`}
+                    disabled={!editable}
+                    checked={checked}
+                    onChange={(event) => onToggle(orgId, event.target.checked, org.name)}
+                  />
+                  <span className="s2-field-label">{org.name}</span>
+                </label>
+              );
+            })
           )}
         </div>
       </div>
     );
   };
 
-  const togglePerm = (key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs', name: string, checked: boolean) => {
+  const togglePerm = (
+    key: 'admins' | 'adminOrgs' | 'viewers' | 'viewOrgs',
+    value: string,
+    checked: boolean,
+    legacyName?: string,
+  ) => {
     if (!permDraft) {
       return;
     }
-    const next = checked
-      ? [...permDraft[key], name]
-      : permDraft[key].filter((item) => item !== name);
+    const cleaned = permDraft[key].filter(
+      (item) => item !== value && (legacyName === undefined || item !== legacyName),
+    );
+    const next = checked ? [...cleaned, value] : cleaned;
     setPermDraft({ ...permDraft, [key]: next });
   };
 
@@ -405,8 +421,8 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
               testId="permission-invite-admins"
               onToggle={(name, checked) => togglePerm('admins', name, checked)}
             />
-            {orgCheckList(permDraft.adminOrgs, 'permission-invite-admin-orgs', (name, checked) =>
-              togglePerm('adminOrgs', name, checked),
+            {orgCheckList(permDraft.adminOrgs, 'permission-invite-admin-orgs', (orgId, checked, legacyName) =>
+              togglePerm('adminOrgs', orgId, checked, legacyName),
             )}
             <label className="s2-field-check" data-testid="permission-invite-open">
               <input
@@ -433,8 +449,8 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
                   testId="permission-invite-viewers"
                   onToggle={(name, checked) => togglePerm('viewers', name, checked)}
                 />
-                {orgCheckList(permDraft.viewOrgs, 'permission-invite-view-orgs', (name, checked) =>
-                  togglePerm('viewOrgs', name, checked),
+                {orgCheckList(permDraft.viewOrgs, 'permission-invite-view-orgs', (orgId, checked, legacyName) =>
+                  togglePerm('viewOrgs', orgId, checked, legacyName),
                 )}
               </>
             )}
@@ -550,14 +566,15 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
                   })
                 }
               />
-              {orgCheckList(groupDraft.authorizedDepartmentIds, 'permission-group-orgs', (name, checked) =>
+              {orgCheckList(groupDraft.authorizedDepartmentIds, 'permission-group-orgs', (orgId, checked, legacyName) => {
+                const cleaned = groupDraft.authorizedDepartmentIds.filter(
+                  (item) => item !== orgId && (legacyName === undefined || item !== legacyName),
+                );
                 setGroupDraft({
                   ...groupDraft,
-                  authorizedDepartmentIds: checked
-                    ? [...groupDraft.authorizedDepartmentIds, name]
-                    : groupDraft.authorizedDepartmentIds.filter((item) => item !== name),
-                }),
-              )}
+                  authorizedDepartmentIds: checked ? [...cleaned, orgId] : cleaned,
+                });
+              })}
               {checkList('dimensions', sensitiveDims, 'permission-group-dims')}
               {checkList('metrics', sensitiveMets, 'permission-group-mets')}
               <p className="s2-hint">{t('model.permission.group.perm.hint')}</p>
