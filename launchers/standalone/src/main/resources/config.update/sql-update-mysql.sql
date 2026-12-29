@@ -447,3 +447,7 @@ ALTER TABLE s2_agent_version ADD COLUMN `remark` varchar(500) DEFAULT NULL;
 ALTER TABLE s2_agent_version ADD COLUMN `content_hash` varchar(64) DEFAULT NULL;
 ALTER TABLE s2_agent_version ADD COLUMN `active_flag` tinyint GENERATED ALWAYS AS (IF(`status` = 'active', 1, NULL)) STORED;
 ALTER TABLE s2_agent_version ADD CONSTRAINT `uk_agent_version_active` UNIQUE (`agent_id`, `active_flag`);
+
+--20261229
+ALTER TABLE s2_domain ADD COLUMN `description` varchar(500) DEFAULT NULL COMMENT '主题域描述';
+ALTER TABLE s2_domain ADD COLUMN `icon` varchar(64) DEFAULT NULL COMMENT '主题域图标';

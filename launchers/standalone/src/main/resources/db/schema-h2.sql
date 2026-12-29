@@ -151,6 +151,8 @@ CREATE TABLE IF NOT EXISTS `s2_domain` (
     `is_open` TINYINT DEFAULT NULL  , -- whether the domain is public
     `viewer` varchar(3000) DEFAULT NULL  , -- domain available users
     `view_org` varchar(3000) DEFAULT NULL  , -- domain available organization
+    `description` varchar(500) DEFAULT NULL  , -- domain description
+    `icon` varchar(64) DEFAULT NULL  , -- domain icon
     PRIMARY KEY (`id`)
     );
 COMMENT ON TABLE s2_domain IS 'domain basic information';

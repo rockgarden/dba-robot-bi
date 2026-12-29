@@ -231,7 +231,9 @@ CREATE TABLE IF NOT EXISTS s2_domain (
     is_open smallint DEFAULT NULL,
     viewer varchar(3000) DEFAULT NULL,
     view_org varchar(3000) DEFAULT NULL,
-    entity varchar(500) DEFAULT NULL
+    entity varchar(500) DEFAULT NULL,
+    description varchar(500) DEFAULT NULL,
+    icon varchar(64) DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS s2_metric (

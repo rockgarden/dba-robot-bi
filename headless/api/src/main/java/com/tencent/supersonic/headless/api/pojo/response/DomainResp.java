@@ -29,6 +29,18 @@ public class DomainResp extends SchemaItem {
 
     private boolean hasModel;
 
+    private String icon;
+
+    private Integer datasetCount = 0;
+
+    private Integer modelCount = 0;
+
+    private Integer metricCount = 0;
+
+    private Integer dimensionCount = 0;
+
+    private Integer termCount = 0;
+
     public boolean openToAll() {
         return isOpen != null && isOpen == 1;
     }

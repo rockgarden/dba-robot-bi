@@ -1,6 +1,6 @@
 # 切片任务包：VA-B01 主题域 `description` / `icon` 持久化补齐与域级五维规模统计
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29，待提交 commit）
 - **阶段归属**：Phase 1 — 后端改造与契约同步（第 1 刀）
 - **前置依赖**：无
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §3 Task `B01`
@@ -107,6 +107,8 @@ mvn -B -pl headless/api,headless/server test
 
 ## 5. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
+- 完工状态：已完工（2026-12-29）
+- Commit：待提交（建议 `feat(headless): persist domain description/icon and populate domain resource counts`）
 - 门禁执行摘要：
+  - `mvn -B -pl headless/api,headless/server test` → **Tests run: 144, Failures: 0, Errors: 0, Skipped: 0**（BUILD SUCCESS）
+  - 说明：`schema-*-demo.sql` 不包含 `s2_domain` 建表语句，仅同步了 4 份全量 DDL（`schema-h2.sql` / `schema-mysql.sql` / `schema-postgres.sql` / `semantic-schema-h2.sql`）与 `sql-update-mysql.sql`；`DomainServiceImpl` 直接通过 5 个 `BaseMapper` 做仅投影 `id`/`domain_id`/`model_id` 的批量查询（零 N+1、零循环依赖、零大 JSON 列读取）。

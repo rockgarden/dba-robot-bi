@@ -52,4 +52,10 @@ public class DomainDO {
 
     /** 主题域可用组织 */
     private String viewOrg;
+
+    /** 主题域描述 */
+    private String description;
+
+    /** 主题域图标 */
+    private String icon;
 }

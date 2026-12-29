@@ -13,6 +13,8 @@ public class DomainReq extends SchemaItem {
 
     private Integer isOpen = 0;
 
+    private String icon;
+
     private List<String> viewers = new ArrayList<>();
 
     private List<String> viewOrgs = new ArrayList<>();

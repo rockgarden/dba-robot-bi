@@ -23,6 +23,8 @@ public class DomainConvert {
         domainDO.setAdminOrg(domainReq.getAdminOrgs() == null ? "" : String.join(",", domainReq.getAdminOrgs()));
         domainDO.setViewer(domainReq.getViewers() == null ? "" : String.join(",", domainReq.getViewers()));
         domainDO.setViewOrg(domainReq.getViewOrgs() == null ? "" : String.join(",", domainReq.getViewOrgs()));
+        domainDO.setDescription(domainReq.getDescription());
+        domainDO.setIcon(domainReq.getIcon());
         return domainDO;
     }
 
@@ -32,6 +34,8 @@ public class DomainConvert {
         }
         DomainResp domainResp = new DomainResp();
         BeanUtils.copyProperties(domainDO, domainResp);
+        domainResp.setDescription(domainDO.getDescription());
+        domainResp.setIcon(domainDO.getIcon());
         domainResp.setFullPath(domainFullPathMap.get(domainDO.getId()));
         domainResp.setAdmins(StringUtils.isBlank(domainDO.getAdmin()) ? Lists.newArrayList()
                 : Arrays.asList(domainDO.getAdmin().split(",")));

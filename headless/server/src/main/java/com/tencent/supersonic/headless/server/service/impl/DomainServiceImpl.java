@@ -1,27 +1,41 @@
 package com.tencent.supersonic.headless.server.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.pojo.enums.StatusEnum;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.util.BeanMapper;
 import com.tencent.supersonic.headless.api.pojo.request.DomainReq;
 import com.tencent.supersonic.headless.api.pojo.request.DomainUpdateReq;
 import com.tencent.supersonic.headless.api.pojo.response.DomainResp;
 import com.tencent.supersonic.headless.api.pojo.response.ModelResp;
+import com.tencent.supersonic.headless.server.persistence.dataobject.DataSetDO;
+import com.tencent.supersonic.headless.server.persistence.dataobject.DimensionDO;
 import com.tencent.supersonic.headless.server.persistence.dataobject.DomainDO;
+import com.tencent.supersonic.headless.server.persistence.dataobject.MetricDO;
+import com.tencent.supersonic.headless.server.persistence.dataobject.ModelDO;
+import com.tencent.supersonic.headless.server.persistence.dataobject.TermDO;
+import com.tencent.supersonic.headless.server.persistence.mapper.DataSetDOMapper;
+import com.tencent.supersonic.headless.server.persistence.mapper.DimensionDOMapper;
+import com.tencent.supersonic.headless.server.persistence.mapper.MetricDOMapper;
+import com.tencent.supersonic.headless.server.persistence.mapper.ModelDOMapper;
+import com.tencent.supersonic.headless.server.persistence.mapper.TermMapper;
 import com.tencent.supersonic.headless.server.persistence.repository.DomainRepository;
 import com.tencent.supersonic.headless.server.service.DomainService;
 import com.tencent.supersonic.headless.server.service.ModelService;
 import com.tencent.supersonic.headless.server.utils.DomainConvert;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -37,19 +51,35 @@ import java.util.stream.Collectors;
 @Slf4j
 public class DomainServiceImpl implements DomainService {
 
+    private static final int MAX_ICON_LENGTH = 64;
+
     private final DomainRepository domainRepository;
     private final ModelService modelService;
     private final UserService userService;
+    private final DataSetDOMapper dataSetDOMapper;
+    private final ModelDOMapper modelDOMapper;
+    private final MetricDOMapper metricDOMapper;
+    private final DimensionDOMapper dimensionDOMapper;
+    private final TermMapper termMapper;
 
+    @Autowired
     public DomainServiceImpl(DomainRepository domainRepository, @Lazy ModelService modelService,
-            UserService userService) {
+            UserService userService, DataSetDOMapper dataSetDOMapper, ModelDOMapper modelDOMapper,
+            MetricDOMapper metricDOMapper, DimensionDOMapper dimensionDOMapper,
+            TermMapper termMapper) {
         this.domainRepository = domainRepository;
         this.modelService = modelService;
         this.userService = userService;
+        this.dataSetDOMapper = dataSetDOMapper;
+        this.modelDOMapper = modelDOMapper;
+        this.metricDOMapper = metricDOMapper;
+        this.dimensionDOMapper = dimensionDOMapper;
+        this.termMapper = termMapper;
     }
 
     @Override
     public DomainResp createDomain(DomainReq domainReq, User user) {
+        domainReq.setIcon(sanitizeAndValidateIcon(domainReq.getIcon()));
         DomainDO domainDO = DomainConvert.convert(domainReq, user);
         domainDO.setStatus(StatusEnum.ONLINE.getCode());
         domainRepository.createDomain(domainDO);
@@ -59,8 +89,16 @@ public class DomainServiceImpl implements DomainService {
     @Override
     public DomainResp updateDomain(DomainUpdateReq domainUpdateReq, User user) {
         domainUpdateReq.updatedBy(user.getName());
+        String sanitizedIcon = sanitizeAndValidateIcon(domainUpdateReq.getIcon());
+        domainUpdateReq.setIcon(sanitizedIcon);
         DomainDO domainDO = getDomainDO(domainUpdateReq.getId());
         BeanMapper.mapper(domainUpdateReq, domainDO);
+        if (domainUpdateReq.getDescription() != null) {
+            domainDO.setDescription(domainUpdateReq.getDescription());
+        }
+        if (sanitizedIcon != null) {
+            domainDO.setIcon(sanitizedIcon);
+        }
         if (domainUpdateReq.getAdmins() != null) {
             domainDO.setAdmin(String.join(",", domainUpdateReq.getAdmins()));
         }
@@ -166,7 +204,11 @@ public class DomainServiceImpl implements DomainService {
     @Override
     public DomainResp getDomain(Long id) {
         Map<Long, String> fullDomainPathMap = getDomainFullPathMap();
-        return DomainConvert.convert(getDomainDO(id), fullDomainPathMap);
+        DomainResp domainResp = DomainConvert.convert(getDomainDO(id), fullDomainPathMap);
+        if (domainResp != null) {
+            populateDomainCounts(Collections.singletonList(domainResp));
+        }
+        return domainResp;
     }
 
     @Override
@@ -180,9 +222,145 @@ public class DomainServiceImpl implements DomainService {
             return domainDescs;
         }
         Map<Long, String> fullDomainPathMap = getDomainFullPath();
-        return domainDOS.stream()
+        List<DomainResp> domainResps = domainDOS.stream()
                 .map(domainDO -> DomainConvert.convert(domainDO, fullDomainPathMap))
                 .collect(Collectors.toList());
+        populateDomainCounts(domainResps);
+        return domainResps;
+    }
+
+    private String sanitizeAndValidateIcon(String icon) {
+        if (icon == null) {
+            return null;
+        }
+        String trimmed = icon.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        if (trimmed.length() > MAX_ICON_LENGTH
+                || trimmed.indexOf('<') >= 0
+                || trimmed.indexOf('>') >= 0
+                || trimmed.indexOf('"') >= 0
+                || trimmed.indexOf('\'') >= 0
+                || trimmed.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidArgumentException("主题域图标格式非法");
+        }
+        return trimmed;
+    }
+
+    private void populateDomainCounts(List<DomainResp> domainResps) {
+        if (CollectionUtils.isEmpty(domainResps)) {
+            return;
+        }
+        List<Long> domainIds = domainResps.stream()
+                .map(DomainResp::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (domainIds.isEmpty()) {
+            return;
+        }
+
+        Map<Long, Integer> datasetCountMap = new HashMap<>();
+        Map<Long, Integer> modelCountMap = new HashMap<>();
+        Map<Long, Integer> metricCountMap = new HashMap<>();
+        Map<Long, Integer> dimensionCountMap = new HashMap<>();
+        Map<Long, Integer> termCountMap = new HashMap<>();
+
+        if (dataSetDOMapper != null) {
+            QueryWrapper<DataSetDO> dsQuery = new QueryWrapper<DataSetDO>()
+                    .select("domain_id")
+                    .in("domain_id", domainIds)
+                    .ne("status", StatusEnum.DELETED.getCode());
+            List<DataSetDO> dataSets = dataSetDOMapper.selectList(dsQuery);
+            if (!CollectionUtils.isEmpty(dataSets)) {
+                for (DataSetDO ds : dataSets) {
+                    if (ds != null && ds.getDomainId() != null) {
+                        datasetCountMap.merge(ds.getDomainId(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+
+        Map<Long, Long> modelIdToDomainId = new HashMap<>();
+        if (modelDOMapper != null) {
+            QueryWrapper<ModelDO> modelQuery = new QueryWrapper<ModelDO>()
+                    .select("id", "domain_id")
+                    .in("domain_id", domainIds)
+                    .ne("status", StatusEnum.DELETED.getCode());
+            List<ModelDO> models = modelDOMapper.selectList(modelQuery);
+            if (!CollectionUtils.isEmpty(models)) {
+                for (ModelDO model : models) {
+                    if (model != null && model.getDomainId() != null) {
+                        modelCountMap.merge(model.getDomainId(), 1, Integer::sum);
+                        if (model.getId() != null) {
+                            modelIdToDomainId.put(model.getId(), model.getDomainId());
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!modelIdToDomainId.isEmpty()) {
+            Set<Long> modelIds = modelIdToDomainId.keySet();
+            if (metricDOMapper != null) {
+                QueryWrapper<MetricDO> metricQuery = new QueryWrapper<MetricDO>()
+                        .select("model_id")
+                        .in("model_id", modelIds)
+                        .ne("status", StatusEnum.DELETED.getCode());
+                List<MetricDO> metrics = metricDOMapper.selectList(metricQuery);
+                if (!CollectionUtils.isEmpty(metrics)) {
+                    for (MetricDO metric : metrics) {
+                        if (metric != null && metric.getModelId() != null) {
+                            Long domainId = modelIdToDomainId.get(metric.getModelId());
+                            if (domainId != null) {
+                                metricCountMap.merge(domainId, 1, Integer::sum);
+                            }
+                        }
+                    }
+                }
+            }
+            if (dimensionDOMapper != null) {
+                QueryWrapper<DimensionDO> dimQuery = new QueryWrapper<DimensionDO>()
+                        .select("model_id")
+                        .in("model_id", modelIds)
+                        .ne("status", StatusEnum.DELETED.getCode());
+                List<DimensionDO> dimensions = dimensionDOMapper.selectList(dimQuery);
+                if (!CollectionUtils.isEmpty(dimensions)) {
+                    for (DimensionDO dimension : dimensions) {
+                        if (dimension != null && dimension.getModelId() != null) {
+                            Long domainId = modelIdToDomainId.get(dimension.getModelId());
+                            if (domainId != null) {
+                                dimensionCountMap.merge(domainId, 1, Integer::sum);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (termMapper != null) {
+            QueryWrapper<TermDO> termQuery = new QueryWrapper<TermDO>()
+                    .select("domain_id")
+                    .in("domain_id", domainIds);
+            List<TermDO> terms = termMapper.selectList(termQuery);
+            if (!CollectionUtils.isEmpty(terms)) {
+                for (TermDO term : terms) {
+                    if (term != null && term.getDomainId() != null) {
+                        termCountMap.merge(term.getDomainId(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+
+        for (DomainResp resp : domainResps) {
+            Long did = resp.getId();
+            resp.setDatasetCount(did == null ? 0 : datasetCountMap.getOrDefault(did, 0));
+            resp.setModelCount(did == null ? 0 : modelCountMap.getOrDefault(did, 0));
+            resp.setMetricCount(did == null ? 0 : metricCountMap.getOrDefault(did, 0));
+            resp.setDimensionCount(did == null ? 0 : dimensionCountMap.getOrDefault(did, 0));
+            resp.setTermCount(did == null ? 0 : termCountMap.getOrDefault(did, 0));
+        }
     }
 
     @Override

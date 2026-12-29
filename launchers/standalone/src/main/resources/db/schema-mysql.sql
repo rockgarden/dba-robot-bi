@@ -251,6 +251,8 @@ CREATE TABLE IF NOT EXISTS `s2_domain` (
     `viewer` varchar(3000) DEFAULT NULL COMMENT '主题域可用用户',
     `view_org` varchar(3000) DEFAULT NULL COMMENT '主题域可用组织',
     `entity` varchar(500) DEFAULT NULL COMMENT '主题域实体信息',
+    `description` varchar(500) DEFAULT NULL COMMENT '主题域描述',
+    `icon` varchar(64) DEFAULT NULL COMMENT '主题域图标',
     PRIMARY KEY (`id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='主题域基础信息表';
 
