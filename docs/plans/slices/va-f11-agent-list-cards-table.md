@@ -1,6 +1,6 @@
 # 切片任务包：VA-F11 助理列表页 `/agent` 统一页头、状态分段筛选与富卡片/高密度表格对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 5 — 助理管理与详情五页签视觉对齐（第 1 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §7 Task `F11`
@@ -63,6 +63,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/agent.spec.ts
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): align AgentListPage header, status filter, rich cards, and table columns with Mockup`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（461/461 PASS） / `build` / `size`（助理列表 `2.84 kB / 12 kB`，首屏 `123.48 kB / 145 kB`） / Playwright `e2e/agent.spec.ts` 19/19 PASS。

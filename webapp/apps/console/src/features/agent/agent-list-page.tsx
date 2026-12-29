@@ -5,6 +5,8 @@
 // 卡片视图:名称/描述/状态/更新时间,点击进详情;「对话测试」入口不渲染(P6 前)。
 import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { PageHeader } from '../../shared/ui/page-header';
+import { Segmented } from '../../shared/ui/segmented';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/i18n';
@@ -16,11 +18,24 @@ import { deleteAgent, getCurrentUser, getAgentList, updateAgentNonVersionedField
 import type { Agent } from './api';
 import { formatUpdatedAt } from './format';
 
+function countTools(toolConfig?: string): number {
+  if (!toolConfig) {
+    return 0;
+  }
+  try {
+    const parsed = JSON.parse(toolConfig) as { tools?: unknown[] };
+    return Array.isArray(parsed.tools) ? parsed.tools.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function AgentListPage() {
   const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   /** 视图切换(Ⓥ):表格/卡片,默认表格。 */
   const [view, setView] = useState<'table' | 'cards'>('table');
   /** 两步删除确认:第一步点「删除」弹级联确认层(文案如实告知级联范围),第二步确认。 */
@@ -43,15 +58,27 @@ export function AgentListPage() {
     }
   }, [listQuery.isError]);
 
+  const enabledCount = useMemo(
+    () => rows.filter((row) => row.status === AGENT_STATUS_ENABLED).length,
+    [rows],
+  );
+
   const visibleRows = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return rows.filter(
-      (row) =>
+    return rows.filter((row) => {
+      if (statusFilter === 'enabled' && row.status !== AGENT_STATUS_ENABLED) {
+        return false;
+      }
+      if (statusFilter === 'disabled' && row.status === AGENT_STATUS_ENABLED) {
+        return false;
+      }
+      return (
         !kw ||
         row.name?.toLowerCase().includes(kw) ||
-        row.description?.toLowerCase().includes(kw),
-    );
-  }, [rows, keyword]);
+        row.description?.toLowerCase().includes(kw)
+      );
+    });
+  }, [rows, keyword, statusFilter]);
 
   const onToggle = async (row: Agent, next: boolean) => {
     if (row.id === undefined || togglingId !== null) {
@@ -104,46 +131,55 @@ export function AgentListPage() {
 
   return (
     <div className="s2-db-page">
-      <header className="s2-db-toolbar">
-        <div>
-          <h1 className="s2-db-title">{t('agent.title')}</h1>
-          {listQuery.isSuccess && (
-            <span className="s2-badge">{t('agent.count', { n: rows.length })}</span>
-          )}
-        </div>
-        <div className="s2-db-filters">
-          <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
-            {t('agent.action.create')}
-          </button>
-          <input
-            className="s2-input"
-            placeholder={t('agent.search.placeholder')}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            aria-label={t('agent.search.placeholder')}
-          />
-          <div className="s2-view-toggle" role="group" aria-label={t('agent.view.toggle')}>
-            <button
-              type="button"
-              className={view === 'table' ? 's2-btn s2-view-btn-active' : 's2-btn'}
-              data-testid="agent-view-table"
-              aria-pressed={view === 'table'}
-              onClick={() => setView('table')}
-            >
-              {t('agent.view.table')}
-            </button>
-            <button
-              type="button"
-              className={view === 'cards' ? 's2-btn s2-view-btn-active' : 's2-btn'}
-              data-testid="agent-view-cards"
-              aria-pressed={view === 'cards'}
-              onClick={() => setView('cards')}
-            >
-              {t('agent.view.cards')}
+      <PageHeader
+        title={t('agent.title')}
+        badge={
+          listQuery.isSuccess ? (
+            <span className="s2-agent-header-badges">
+              <span className="s2-badge s2-badge-primary">{t('agent.count', { n: rows.length })}</span>
+              <span className="s2-badge s2-badge-success">
+                {t('agent.enabledCount', { n: enabledCount })}
+              </span>
+            </span>
+          ) : undefined
+        }
+        subtitle={t('agent.subtitle')}
+        actions={
+          <div className="s2-db-filters">
+            <input
+              className="s2-input"
+              placeholder={t('agent.search.placeholder')}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              aria-label={t('agent.search.placeholder')}
+            />
+            <Segmented
+              value={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel={t('agent.filter.status')}
+              size="sm"
+              options={[
+                { value: 'all', label: t('agent.filter.all'), testId: 'agent-status-all' },
+                { value: 'enabled', label: t('agent.status.enabled'), testId: 'agent-status-enabled' },
+                { value: 'disabled', label: t('agent.status.disabled'), testId: 'agent-status-disabled' },
+              ]}
+            />
+            <Segmented
+              value={view}
+              onChange={setView}
+              ariaLabel={t('agent.view.toggle')}
+              size="sm"
+              options={[
+                { value: 'table', label: t('agent.view.table'), testId: 'agent-view-table' },
+                { value: 'cards', label: t('agent.view.cards'), testId: 'agent-view-cards' },
+              ]}
+            />
+            <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
+              {t('agent.action.create')}
             </button>
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {listQuery.isPending && (
         <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
@@ -177,6 +213,8 @@ export function AgentListPage() {
                 {visibleRows.map((row) => {
                   const editable = canEditAgent(row, userQuery.data);
                   const enabled = row.status === AGENT_STATUS_ENABLED;
+                  const toolCount = countTools(row.toolConfig);
+                  const isPublic = row.isOpen === 1;
                   return (
                     <div
                       key={row.id}
@@ -196,7 +234,17 @@ export function AgentListPage() {
                       }}
                     >
                       <div className="s2-agent-card-head">
-                        <strong>{row.name}</strong>
+                        <div className="s2-agent-card-title-wrap">
+                          <span className="s2-agent-avatar" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
+                              <rect x="4" y="8" width="16" height="11" rx="3" />
+                              <path d="M12 4v4" />
+                              <circle cx="9" cy="13.5" r="1" fill="currentColor" />
+                              <circle cx="15" cy="13.5" r="1" fill="currentColor" />
+                            </svg>
+                          </span>
+                          <strong className="s2-agent-name">{row.name}</strong>
+                        </div>
                         <input
                           type="checkbox"
                           className="s2-toggle"
@@ -210,23 +258,44 @@ export function AgentListPage() {
                         />
                       </div>
                       <p className="s2-agent-card-desc">{row.description}</p>
-                      <div className="s2-agent-card-foot">
-                        <span className="s2-status-text">
-                          {enabled ? t('agent.status.enabled') : t('agent.status.disabled')}
+                      <div className="s2-agent-card-chips">
+                        <span className="s2-badge s2-badge-muted">
+                          {t('agent.toolsCount', { n: toolCount })}
                         </span>
-                        <span className="s2-hint">{formatUpdatedAt(row.updatedAt)}</span>
-                        <button
-                          type="button"
-                          className="s2-link s2-link-danger"
-                          title={editable ? undefined : t('agent.toggle.noPerm')}
-                          disabled={!editable || deletingId === row.id}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setDeleteTarget(row);
-                          }}
-                        >
-                          {t('agent.delete.label')}
-                        </button>
+                        <span className={`s2-badge ${isPublic ? 's2-badge-success' : 's2-badge-primary'}`}>
+                          {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
+                        </span>
+                      </div>
+                      <div className="s2-agent-card-foot">
+                        <span className="s2-hint">
+                          {row.updatedBy ?? '-'} · {formatUpdatedAt(row.updatedAt)}
+                        </span>
+                        <div className="s2-agent-card-actions">
+                          <button
+                            type="button"
+                            className="s2-link"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (row.id !== undefined) {
+                                navigate(`/agent/${row.id}`);
+                              }
+                            }}
+                          >
+                            {t('agent.action.configure')}
+                          </button>
+                          <button
+                            type="button"
+                            className="s2-link s2-link-danger"
+                            title={editable ? undefined : t('agent.toggle.noPerm')}
+                            disabled={!editable || deletingId === row.id}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleteTarget(row);
+                            }}
+                          >
+                            {t('agent.delete.label')}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -239,6 +308,7 @@ export function AgentListPage() {
                     <th className="s2-col-id">ID</th>
                     <th>{t('agent.col.name')}</th>
                     <th>{t('agent.col.description')}</th>
+                    <th>{t('agent.col.capabilities')}</th>
                     <th>{t('agent.col.status')}</th>
                     <th>{t('agent.col.updatedBy')}</th>
                     <th>{t('agent.col.updatedAt')}</th>
@@ -249,6 +319,8 @@ export function AgentListPage() {
                   {visibleRows.map((row) => {
                     const editable = canEditAgent(row, userQuery.data);
                     const enabled = row.status === AGENT_STATUS_ENABLED;
+                    const toolCount = countTools(row.toolConfig);
+                    const isPublic = row.isOpen === 1;
                     return (
                       <tr
                         key={row.id}
@@ -260,8 +332,18 @@ export function AgentListPage() {
                         }}
                       >
                         <td className="s2-col-id">{row.id}</td>
-                        <td>{row.name}</td>
+                        <td className="s2-agent-name">{row.name}</td>
                         <td className="s2-col-desc">{row.description}</td>
+                        <td>
+                          <div className="s2-agent-card-chips">
+                            <span className="s2-badge s2-badge-muted">
+                              {t('agent.toolsCount', { n: toolCount })}
+                            </span>
+                            <span className={`s2-badge ${isPublic ? 's2-badge-success' : 's2-badge-primary'}`}>
+                              {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
+                            </span>
+                          </div>
+                        </td>
                         <td>
                           <input
                             type="checkbox"

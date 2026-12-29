@@ -65,6 +65,21 @@ describe('助理列表', () => {
     expect(screen.getByText('客服助手')).toBeInTheDocument();
   });
 
+  it('状态分段筛选:全部 / 已启用 / 已禁用过滤行', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('数据分析师');
+    await user.click(screen.getByTestId('agent-status-disabled'));
+    expect(screen.getByText('客服助手')).toBeInTheDocument();
+    expect(screen.queryByText('数据分析师')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('agent-status-enabled'));
+    expect(screen.getByText('数据分析师')).toBeInTheDocument();
+    expect(screen.queryByText('客服助手')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('agent-status-all'));
+    expect(screen.getByText('客服助手')).toBeInTheDocument();
+    expect(screen.getByText('数据分析师')).toBeInTheDocument();
+  });
+
   it('p3-2 卡片视图(Ⓥ):切换后渲染卡片,点击进详情;置于变更型用例前(有状态副本)', async () => {
     const user = userEvent.setup();
     renderPage();

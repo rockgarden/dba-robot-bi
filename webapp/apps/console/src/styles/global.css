@@ -708,27 +708,39 @@ a:focus-visible,
   border-color: var(--s2-color-primary);
 }
 
+.s2-agent-header-badges {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.s2-agent-name {
+  font-weight: 600;
+}
+
 .s2-agent-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-  padding: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px;
 }
 
 .s2-agent-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 14px;
   cursor: pointer;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
   border-radius: var(--s2-radius-card);
-  transition: border-color 0.2s;
+  transition: transform var(--s2-motion-fast), border-color var(--s2-motion-fast), box-shadow var(--s2-motion-fast);
 }
 
 .s2-agent-card:hover {
-  border-color: var(--s2-color-primary);
+  transform: translateY(-2px);
+  border-color: var(--s2-color-primary-border);
+  box-shadow: var(--s2-shadow-lg);
 }
 
 .s2-agent-card-head {
@@ -736,6 +748,25 @@ a:focus-visible,
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+}
+
+.s2-agent-card-title-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.s2-agent-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+  border-radius: var(--s2-radius-card);
 }
 
 .s2-agent-card-desc {
@@ -748,11 +779,38 @@ a:focus-visible,
   -webkit-line-clamp: 2;
 }
 
+.s2-agent-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .s2-agent-card-foot {
   display: flex;
   gap: 8px;
   align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
   margin-top: auto;
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.s2-agent-card-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (width <= 1100px) {
+  .s2-agent-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 720px) {
+  .s2-agent-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* === 问答配置页签(切片 p3-2):流水线/场景卡片/编辑器/依赖提示/版本条/diff === */
