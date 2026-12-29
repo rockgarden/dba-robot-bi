@@ -1,6 +1,6 @@
 # 切片任务包：VA-F09 系统设置 `/system` 页头过滤（搜索 / 仅看已修改 / 显示 Key）与左 Sticky 模块导航
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 4 — 系统设置页视觉与体验升级（第 1 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §6 Task `F09`
@@ -60,6 +60,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-system-log
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): add search, dirty-only filter, key toggle, and sticky left module nav to SystemPage`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（460/460 PASS，含 `matchesParameterFilter` 与 `countDirtyByModule` 新单测） / Playwright `e2e/p5-system-login.spec.ts` 9/9 PASS。

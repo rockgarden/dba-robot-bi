@@ -4,6 +4,7 @@
 // 真机红线:/system 只开不提交——保存按钮在 standalone 上 0 点击(任务包 §5)。
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { PageHeader } from '../../shared/ui/page-header';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNLoginSystem } from '../../shared/i18n/zh-CN-login-system';
@@ -17,11 +18,13 @@ import type { ConfigParameter } from './api';
 import {
   buildSaveBody,
   cascadedDefaults,
+  countDirtyByModule,
   groupByModule,
   initFormState,
   isLegacyNotRecommended,
   isVisible,
   listOptions,
+  matchesParameterFilter,
   showSelfConsistencyTip,
   sliderBounds,
   validateRequired,
@@ -42,6 +45,9 @@ export default function SystemPage() {
   const [hydrated, setHydrated] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [onlyDirty, setOnlyDirty] = useState(false);
+  const [showKey, setShowKey] = useState(true);
 
   // 回填一次(legacy setInitData);保存后 invalidate 重拉不改写已 hydrated 表单
   useEffect(() => {
@@ -55,13 +61,18 @@ export default function SystemPage() {
     }
   }, [config, hydrated]);
 
+  const adminsDirty = useMemo(
+    () =>
+      hydrated &&
+      (admins.length !== baselineAdmins.length ||
+        admins.some((name, index) => name !== baselineAdmins[index])),
+    [hydrated, admins, baselineAdmins],
+  );
+
   const dirty = useMemo(() => {
     if (!hydrated) {
       return false;
     }
-    const adminsDirty =
-      admins.length !== baselineAdmins.length ||
-      admins.some((name, index) => name !== baselineAdmins[index]);
     if (adminsDirty) {
       return true;
     }
@@ -72,7 +83,7 @@ export default function SystemPage() {
       }
     }
     return false;
-  }, [hydrated, values, baselineValues, admins, baselineAdmins]);
+  }, [hydrated, adminsDirty, values, baselineValues]);
 
   const unsaved = useUnsavedGuard(dirty);
 
@@ -80,6 +91,27 @@ export default function SystemPage() {
     () => (config ? groupByModule(config.parameters ?? []) : []),
     [config],
   );
+  const dirtyByModule = useMemo(
+    () => countDirtyByModule(groups, values, baselineValues),
+    [groups, values, baselineValues],
+  );
+  const filterActive = Boolean(keyword.trim() || onlyDirty);
+  const visibleGroups = useMemo(() => {
+    const mapped = groups.map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          isVisible(item, values) &&
+          matchesParameterFilter(item, {
+            keyword,
+            onlyDirty,
+            currentValue: values[item.name],
+            baselineValue: baselineValues[item.name],
+          }),
+      ),
+    }));
+    return filterActive ? mapped.filter((group) => group.items.length > 0) : mapped;
+  }, [groups, values, baselineValues, keyword, onlyDirty, filterActive]);
 
   const setValue = (name: string, value: string) => {
     setValues((prev) => {
@@ -143,10 +175,39 @@ export default function SystemPage() {
 
   return (
     <div className="s2-system">
-      <div className="s2-system-main">
-        <section className="s2-system-card">
-          <header className="s2-system-head">
-            <h2 className="s2-system-title">{t('system.title')}</h2>
+      <PageHeader
+        title={t('system.title')}
+        badge={<span className="s2-badge s2-badge-primary">{t('system.badge.global')}</span>}
+        subtitle={t('system.subtitle')}
+        actions={
+          <div className="s2-system-toolbar">
+            <input
+              className="s2-input s2-search-narrow"
+              type="search"
+              data-testid="system-search"
+              placeholder={t('system.filter.search')}
+              aria-label={t('system.filter.search')}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+            <label className={`s2-system-toggle-chip${onlyDirty ? ' s2-selected' : ''}`}>
+              <input
+                type="checkbox"
+                data-testid="system-only-dirty"
+                checked={onlyDirty}
+                onChange={(event) => setOnlyDirty(event.target.checked)}
+              />
+              <span>{t('system.filter.onlyDirty')}</span>
+            </label>
+            <label className={`s2-system-toggle-chip${showKey ? ' s2-selected' : ''}`}>
+              <input
+                type="checkbox"
+                data-testid="system-show-key"
+                checked={showKey}
+                onChange={(event) => setShowKey(event.target.checked)}
+              />
+              <span>{t('system.filter.showKey')}</span>
+            </label>
             <button
               type="button"
               className="s2-btn"
@@ -156,50 +217,82 @@ export default function SystemPage() {
             >
               {t('system.save')}
             </button>
-          </header>
-          <div className="s2-system-form">
-            <AdminsField value={admins} onChange={setAdmins} />
-            {groups.map((group) => (
-              <section
-                key={group.module}
-                className="s2-system-group"
-                id={`system-module-${group.module}`}
-                data-testid="system-group"
-              >
-                <h3 className="s2-system-group-title">{group.module}</h3>
-                {group.items
-                  .filter((item) => isVisible(item, values))
-                  .map((item) => (
-                    <SystemField
-                      key={item.name}
-                      item={item}
-                      value={values[item.name] ?? ''}
-                      error={fieldErrors[item.name]}
-                      onChange={setValue}
-                    />
-                  ))}
-              </section>
-            ))}
           </div>
-        </section>
-      </div>
-      <aside className="s2-system-anchor" data-testid="system-anchor" aria-label={t('system.title')}>
-        {groups.map((group) => (
+        }
+      />
+
+      <div className="s2-system-layout">
+        <aside className="s2-system-anchor" data-testid="system-anchor" aria-label={t('system.nav.title')}>
+          <div className="s2-system-anchor-title">{t('system.nav.title')}</div>
           <a
-            key={group.module}
-            href={`#system-module-${group.module}`}
+            href="#system-admins"
             className="s2-system-anchor-link"
             onClick={(event) => {
               event.preventDefault();
-              document
-                .getElementById(`system-module-${group.module}`)
-                ?.scrollIntoView({ behavior: 'smooth' });
+              document.getElementById('system-admins')?.scrollIntoView({ behavior: 'smooth' });
             }}
           >
-            {group.module}
+            <span>{t('system.admins')}</span>
+            {adminsDirty && <span className="s2-system-anchor-dot" aria-hidden="true" />}
           </a>
-        ))}
-      </aside>
+          {groups.map((group) => {
+            const modDirty = dirtyByModule.get(group.module) ?? 0;
+            return (
+              <a
+                key={group.module}
+                href={`#system-module-${group.module}`}
+                className="s2-system-anchor-link"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document
+                    .getElementById(`system-module-${group.module}`)
+                    ?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                <span className="s2-system-anchor-name">{group.module}</span>
+                <span className="s2-system-anchor-meta">
+                  {modDirty > 0 ? (
+                    <span className="s2-badge s2-badge-primary">
+                      {t('system.nav.dirtyCount', { n: String(modDirty) })}
+                    </span>
+                  ) : (
+                    <span className="s2-hint">{group.items.length}</span>
+                  )}
+                </span>
+              </a>
+            );
+          })}
+        </aside>
+
+        <div className="s2-system-main">
+          <section className="s2-system-card" id="system-admins">
+            <AdminsField value={admins} onChange={setAdmins} />
+          </section>
+          {visibleGroups.map((group) => (
+            <section
+              key={group.module}
+              className="s2-system-card s2-system-group"
+              id={`system-module-${group.module}`}
+              data-testid="system-group"
+            >
+              <h3 className="s2-system-group-title">{group.module}</h3>
+              {group.items.map((item) => (
+                <SystemField
+                  key={item.name}
+                  item={item}
+                  value={values[item.name] ?? ''}
+                  error={fieldErrors[item.name]}
+                  showKey={showKey}
+                  onChange={setValue}
+                />
+              ))}
+            </section>
+          ))}
+          {filterActive && visibleGroups.length === 0 && (
+            <div className="s2-system-card s2-system-state">{t('system.filter.empty')}</div>
+          )}
+        </div>
+      </div>
       {unsaved.blockerNode}
       {unsaved.blocked && (
         <Modal open onClose={unsaved.stay} ariaLabel={t('system.leave.title')} testId="system-leave-modal">
@@ -345,11 +438,13 @@ function SystemField({
   item,
   value,
   error,
+  showKey,
   onChange,
 }: {
   item: ConfigParameter;
   value: string;
   error?: string;
+  showKey: boolean;
   onChange: (name: string, value: string) => void;
 }) {
   const [reveal, setReveal] = useState(false);
@@ -492,17 +587,20 @@ function SystemField({
 
   return (
     <div className="s2-field s2-system-field">
-      <label className="s2-field-label" title={item.description || undefined}>
-        {item.comment}
-        {item.require ? (
-          <span className="s2-field-required" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-        {isLegacyNotRecommended(item.name) ? (
-          <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
-        ) : null}
-      </label>
+      <div className="s2-system-field-head">
+        <label className="s2-field-label" title={item.description || undefined}>
+          {item.comment}
+          {item.require ? (
+            <span className="s2-field-required" aria-hidden="true">
+              *
+            </span>
+          ) : null}
+          {isLegacyNotRecommended(item.name) ? (
+            <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
+          ) : null}
+        </label>
+        {showKey && <code className="s2-mono s2-system-key-pill">{item.name}</code>}
+      </div>
       {control}
       {showSelfConsistencyTip(item, value) && (
         <p className="s2-system-tip" data-testid="system-self-consistency-tip">

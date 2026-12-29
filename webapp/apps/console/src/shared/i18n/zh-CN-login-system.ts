@@ -11,6 +11,14 @@ export const zhCNLoginSystem = {
 
   // ---- 系统设置页(#17 本体) ----
   'system.title': '系统设置',
+  'system.subtitle': '全局运行参数与超级管理员配置，保存后立即对平台生效',
+  'system.badge.global': '全局生效',
+  'system.filter.search': '搜索参数名、说明或 Key',
+  'system.filter.onlyDirty': '仅看已修改',
+  'system.filter.showKey': '显示参数 Key',
+  'system.filter.empty': '没有匹配当前筛选条件的参数',
+  'system.nav.title': '配置分组',
+  'system.nav.dirtyCount': '{n} 处修改',
   'system.save': '保存',
   'system.save.success': '保存成功',
   'system.save.fail': '保存失败',

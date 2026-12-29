@@ -161,3 +161,46 @@ export function listOptions(item: ConfigParameter): Array<{ label: string; value
     return { label, value };
   });
 }
+
+/** 参数列表筛选（仅作用于 UI 渲染层；依赖显隐与保存体仍基于全量参数与全量 values）。 */
+export function matchesParameterFilter(
+  param: ConfigParameter,
+  opts: {
+    keyword: string;
+    onlyDirty: boolean;
+    currentValue: string | undefined;
+    baselineValue: string | undefined;
+  },
+): boolean {
+  if (opts.onlyDirty && String(opts.currentValue ?? '') === String(opts.baselineValue ?? '')) {
+    return false;
+  }
+  const kw = opts.keyword.trim().toLowerCase();
+  if (!kw) {
+    return true;
+  }
+  return (
+    (param.comment ?? '').toLowerCase().includes(kw) ||
+    (param.name ?? '').toLowerCase().includes(kw) ||
+    (param.description ?? '').toLowerCase().includes(kw)
+  );
+}
+
+/** 统计每个模块下值相对基线发生变更的参数个数。 */
+export function countDirtyByModule(
+  groups: Array<{ module: string; items: ConfigParameter[] }>,
+  values: Record<string, string>,
+  baselineValues: Record<string, string>,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const group of groups) {
+    let dirtyCount = 0;
+    for (const item of group.items) {
+      if (String(values[item.name] ?? '') !== String(baselineValues[item.name] ?? '')) {
+        dirtyCount += 1;
+      }
+    }
+    counts.set(group.module, dirtyCount);
+  }
+  return counts;
+}

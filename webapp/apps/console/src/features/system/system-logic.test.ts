@@ -4,11 +4,13 @@ import type { ConfigParameter, SystemConfig } from './api';
 import {
   buildSaveBody,
   cascadedDefaults,
+  countDirtyByModule,
   groupByModule,
   initFormState,
   isLegacyNotRecommended,
   isVisible,
   listOptions,
+  matchesParameterFilter,
   showSelfConsistencyTip,
   sliderBounds,
   validateRequired,
@@ -198,5 +200,36 @@ describe('字段渲染特例', () => {
       { label: '乙标签', value: '乙值' },
     ]);
     expect(listOptions(param({ candidateValues: undefined }))).toEqual([]);
+  });
+});
+
+describe('matchesParameterFilter 与 countDirtyByModule', () => {
+  it('keyword 大小写不敏感匹配 comment/name/description', () => {
+    const p = param({ name: 's2.demo.Temp', comment: '采样温度', description: '控制 LLM 随机度' });
+    expect(matchesParameterFilter(p, { keyword: 'temp', onlyDirty: false, currentValue: '0.5', baselineValue: '0.5' })).toBe(true);
+    expect(matchesParameterFilter(p, { keyword: '温度', onlyDirty: false, currentValue: '0.5', baselineValue: '0.5' })).toBe(true);
+    expect(matchesParameterFilter(p, { keyword: 'llm', onlyDirty: false, currentValue: '0.5', baselineValue: '0.5' })).toBe(true);
+    expect(matchesParameterFilter(p, { keyword: '不匹配', onlyDirty: false, currentValue: '0.5', baselineValue: '0.5' })).toBe(false);
+  });
+
+  it('onlyDirty 仅保留相对基线有变更的参数', () => {
+    const p = param({ name: 'a' });
+    expect(matchesParameterFilter(p, { keyword: '', onlyDirty: true, currentValue: '1', baselineValue: '1' })).toBe(false);
+    expect(matchesParameterFilter(p, { keyword: '', onlyDirty: true, currentValue: '2', baselineValue: '1' })).toBe(true);
+  });
+
+  it('countDirtyByModule 按模块统计脏修改数量', () => {
+    const groups = groupByModule([
+      param({ name: 'a', module: '甲' }),
+      param({ name: 'b', module: '甲' }),
+      param({ name: 'c', module: '乙' }),
+    ]);
+    const counts = countDirtyByModule(
+      groups,
+      { a: '2', b: '1', c: '9' },
+      { a: '1', b: '1', c: '9' },
+    );
+    expect(counts.get('甲')).toBe(1);
+    expect(counts.get('乙')).toBe(0);
   });
 });
