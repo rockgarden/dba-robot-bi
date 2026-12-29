@@ -1,6 +1,6 @@
 # 切片任务包：VA-B03 `PromptController` 只读模板目录对已登录用户放开（保留重载/干跑超管门控）
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 1 — 后端改造与契约同步（第 3 刀）
 - **前置依赖**：无
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §3 Task `B03`
@@ -68,6 +68,6 @@ mvn -B -pl chat/server test -Dtest=PromptControllerTest
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(chat): allow authenticated users to read prompt catalog while keeping reload/preview superAdmin-only`
+- 门禁执行摘要：`mvn -B -pl chat/server test -Dtest=PromptControllerTest` → **Tests run: 1, Failures: 0, Errors: 0, Skipped: 0**（BUILD SUCCESS）

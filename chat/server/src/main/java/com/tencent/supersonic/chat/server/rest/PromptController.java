@@ -53,7 +53,8 @@ public class PromptController {
             @RequestParam(value = "profile", required = false) String profile,
             @RequestParam(value = "includeTemplate", defaultValue = "false") boolean includeTemplate,
             HttpServletRequest request, HttpServletResponse response) {
-        requireAdmin(request, response);
+        User user = UserHolder.findUser(request, response);
+        UserHolder.requireRealUser(user);
         PromptRegistry registry = resolveRegistry();
         String effectiveProfile =
                 StringUtils.isBlank(profile) ? registry.getDefaultProfile() : profile.trim();
@@ -184,7 +185,8 @@ public class PromptController {
 
     private void requireAdmin(HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
-        if (user == null || !user.isSuperAdmin()) {
+        UserHolder.requireRealUser(user);
+        if (!user.isSuperAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Super admin permission required");
         }
