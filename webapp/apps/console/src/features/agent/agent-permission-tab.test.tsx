@@ -93,6 +93,16 @@ describe('权限页签(显式保存/开关联动/选择器)', () => {
     await user.click(within(adminOrgsPicker).getByLabelText('Hr'));
     expect(onPatch).toHaveBeenCalledWith({ adminOrgs: ['11'] });
   });
+
+  it('右侧权限生效总览卡实时展示策略与名单', () => {
+    renderPerm();
+    const overview = screen.getByTestId('agent-perm-overview');
+    expect(overview).toHaveTextContent('指定范围');
+    expect(overview).toHaveTextContent('Jack');
+    cleanup();
+    renderPerm({ draft: { ...draft, isOpen: 1 } });
+    expect(screen.getByTestId('agent-perm-overview')).toHaveTextContent('全员公开');
+  });
 });
 
 describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半场)', () => {

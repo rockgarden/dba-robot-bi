@@ -1876,7 +1876,134 @@ a:focus-visible,
   padding-left: 16px;
 }
 
-/* ---- p3-3:记忆页签(筛选行 + 分页器) ---- */
+/* ---- p3-3:记忆页签(筛选行 + 分页器) + va-f16 主从审核工作台 ---- */
+.s2-memory {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.s2-memory-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.s2-memory-header-top,
+.s2-memory-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-memory-status-group,
+.s2-memory-filter-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-memory-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--s2-color-primary-soft);
+  border: 1px solid var(--s2-color-primary-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-memory-batch-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-memory-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 480px;
+  gap: 16px;
+  align-items: start;
+}
+
+.s2-memory-list-col {
+  min-width: 0;
+}
+
+.s2-memory-q {
+  font-weight: 500;
+}
+
+.s2-memory-sql-snippet {
+  max-width: 340px;
+  overflow: hidden;
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s2-memory-review-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.s2-memory-inspector {
+  position: sticky;
+  top: 68px;
+}
+
+.s2-memory-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.s2-memory-panel-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-memory-panel-question {
+  padding: 8px 10px;
+  margin: 0;
+  font-size: var(--s2-fs-body-s);
+  font-weight: 500;
+  background: var(--s2-color-bg-subtle);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-memory-llm-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-memory-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 24px;
+  text-align: center;
+}
+
 .s2-memory-filters {
   display: flex;
   flex-wrap: wrap;
@@ -1899,7 +2026,70 @@ a:focus-visible,
   width: 84px;
 }
 
-/* ---- p3-3:权限页签(选择器) ---- */
+/* ---- p3-3:权限页签(选择器) + va-f16 双栏总览 ---- */
+.s2-agent-perm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.s2-agent-perm-card-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-agent-perm-access-title {
+  border-left-color: var(--s2-color-success);
+}
+
+.s2-agent-perm-public-banner {
+  padding: 10px 12px;
+  font-size: var(--s2-fs-body-s);
+  color: var(--s2-color-success);
+  background: var(--s2-color-success-soft);
+  border: 1px solid var(--s2-color-success-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-agent-perm-overview {
+  position: sticky;
+  top: 68px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.s2-agent-perm-summary-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (width <= 1200px) {
+  .s2-memory-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .s2-memory-inspector {
+    position: static;
+  }
+}
+
+@media (width <= 1024px) {
+  .s2-agent-perm-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .s2-agent-perm-overview {
+    position: static;
+  }
+}
+
 .s2-perm-layout {
   max-width: 720px;
 }

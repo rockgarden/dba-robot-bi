@@ -119,6 +119,24 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     await waitFor(() => expect(screen.getByText('第 1/1 页,共 5 条')).toBeInTheDocument());
   });
 
+  it('批量启用/禁用调用 batchUpdateStatus 并刷新列表', async () => {
+    const user = userEvent.setup();
+    const bodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post('/api/chat/memory/batchUpdateStatus', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ code: 200, msg: 'success', data: 1 });
+      }),
+    );
+    renderTab();
+    await waitForTable();
+    const checkboxes = screen.getAllByLabelText(/选择记忆/);
+    await user.click(checkboxes[0]!);
+    await user.click(screen.getByTestId('agent-memory-batch-disable'));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ agentId: 1, status: 'DISABLED' });
+  });
+
   it('新增记忆:必填问题校验;创建后刷新(管理员评估默认通过的文案)', async () => {
     const user = userEvent.setup();
     renderTab();

@@ -295,6 +295,36 @@ export function createMemory(body: {
   });
 }
 
+export type MemoryStatusCounts = {
+  total?: number;
+  pending?: number;
+  enabled?: number;
+  disabled?: number;
+};
+
+/** 记忆状态分布计数（va-b04/va-f16；接口未挂载或异常时静默返回 null，绝不阻塞列表渲染）。 */
+export async function getMemoryStatusCounts(agentId: number): Promise<MemoryStatusCounts | null> {
+  try {
+    return await request<MemoryStatusCounts>(
+      `/api/chat/memory/statusCounts?agentId=${encodeURIComponent(agentId)}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** 批量更新记忆状态（va-b04/va-f16；后端自动同步向量库）。 */
+export function batchUpdateMemoryStatus(body: {
+  agentId: number;
+  ids: number[];
+  status: 'PENDING' | 'ENABLED' | 'DISABLED';
+}): Promise<number> {
+  return request<number>('/api/chat/memory/batchUpdateStatus', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export type PromptCatalogEntry = {
   promptId?: string;
   appKey?: string;

@@ -99,112 +99,187 @@ export function AgentPermissionTab(props: AgentPermissionTabProps) {
     onPatch({ [key]: next } as Partial<PermDraft>);
   };
 
+  const userNameMap = useMemo(
+    () => new Map(users.map((u) => [u.name ?? '', u.displayName || u.name || ''])),
+    [users],
+  );
+  const orgNameMap = useMemo(
+    () => new Map(flatOrgs.map((o) => [String(o.id), o.name])),
+    [flatOrgs],
+  );
+
   return (
     <div className="s2-perm" data-testid="agent-permission-tab">
       {!editable && <p className="s2-hint">{t('agent.perm.readonly')}</p>}
-      <div className="s2-qa-toolbar">
-        <div>
-          <h2 className="s2-qa-title">{t('agent.perm.title')}</h2>
-          <p className="s2-hint">{t('agent.perm.hint')}</p>
-        </div>
-        {editable && (
-          <div className="s2-qa-filters">
-            {dirty && <span className="s2-badge s2-badge-warn">{t('agent.perm.dirty.tag')}</span>}
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="agent-perm-save"
-              disabled={saving || !dirty}
-              onClick={onSave}
-            >
-              {saving ? t('agent.editor.saving') : t('agent.perm.save')}
-            </button>
-          </div>
-        )}
-      </div>
 
-      <div className="s2-perm-layout">
+      <div className="s2-agent-perm-layout">
         <div className="s2-perm-main">
-          <label className="s2-field-check">
-            <input
-              type="checkbox"
-              className="s2-toggle"
-              role="switch"
-              data-testid="agent-perm-open"
-              aria-label={t('agent.perm.field.isOpen')}
-              checked={open}
+          <section className="s2-card s2-basic-card">
+            <h2 className="s2-basic-card-title">{t('agent.perm.card.manage')}</h2>
+            <PersonPicker
+              label={t('agent.perm.field.admins')}
+              users={users}
+              selected={draft.admins}
               disabled={!editable || saving}
-              onChange={(event) => onPatch({ isOpen: event.target.checked ? 1 : 0 })}
+              testId="agent-perm-admins"
+              onToggle={(name, checked) => toggle('admins', name, checked)}
             />
-            <span className="s2-field-label">{t('agent.perm.field.isOpen')}</span>
-          </label>
-          <p className="s2-hint">{t('agent.perm.isOpen.hint')}</p>
+            <div className="s2-field" data-testid="agent-perm-admin-orgs">
+              <span className="s2-field-label">{t('agent.perm.field.adminOrgs')}</span>
+              <div className="s2-perm-picker">
+                {flatOrgs.map((node) => {
+                  const orgId = String(node.id);
+                  const checked = draft.adminOrgs.includes(orgId) || draft.adminOrgs.includes(node.name);
+                  return (
+                    <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
+                      <input
+                        type="checkbox"
+                        aria-label={node.name}
+                        disabled={!editable || saving}
+                        checked={checked}
+                        onChange={(event) => toggle('adminOrgs', orgId, event.target.checked, node.name)}
+                      />
+                      <span className="s2-field-label">{node.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
 
-          <PersonPicker
-            label={t('agent.perm.field.admins')}
-            users={users}
-            selected={draft.admins}
-            disabled={!editable || saving}
-            testId="agent-perm-admins"
-            onToggle={(name, checked) => toggle('admins', name, checked)}
-          />
+          <section className="s2-card s2-basic-card">
+            <div className="s2-agent-perm-card-head">
+              <h2 className="s2-basic-card-title s2-agent-perm-access-title">{t('agent.perm.card.access')}</h2>
+              <label className="s2-field-check">
+                <input
+                  type="checkbox"
+                  className="s2-toggle"
+                  role="switch"
+                  data-testid="agent-perm-open"
+                  aria-label={t('agent.perm.field.isOpen')}
+                  checked={open}
+                  disabled={!editable || saving}
+                  onChange={(event) => onPatch({ isOpen: event.target.checked ? 1 : 0 })}
+                />
+                <span className="s2-field-label">{t('agent.perm.field.isOpen')}</span>
+              </label>
+            </div>
+            <p className="s2-hint">{t('agent.perm.isOpen.hint')}</p>
 
-          <div className="s2-field" data-testid="agent-perm-admin-orgs">
-            <span className="s2-field-label">{t('agent.perm.field.adminOrgs')}</span>
-            <div className="s2-perm-picker">
-              {flatOrgs.map((node) => {
-                const orgId = String(node.id);
-                const checked = draft.adminOrgs.includes(orgId) || draft.adminOrgs.includes(node.name);
-                return (
-                  <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
-                    <input
-                      type="checkbox"
-                      aria-label={node.name}
-                      disabled={!editable || saving}
-                      checked={checked}
-                      onChange={(event) => toggle('adminOrgs', orgId, event.target.checked, node.name)}
-                    />
-                    <span className="s2-field-label">{node.name}</span>
-                  </label>
-                );
-              })}
+            {open ? (
+              <div className="s2-agent-perm-public-banner" role="status">
+                {t('agent.perm.publicBanner')}
+              </div>
+            ) : (
+              <>
+                <PersonPicker
+                  label={t('agent.perm.field.viewers')}
+                  users={users}
+                  selected={draft.viewers}
+                  disabled={!editable || saving}
+                  testId="agent-perm-viewers"
+                  onToggle={(name, checked) => toggle('viewers', name, checked)}
+                />
+                <div className="s2-field" data-testid="agent-perm-view-orgs">
+                  <span className="s2-field-label">{t('agent.perm.field.viewOrgs')}</span>
+                  <div className="s2-perm-picker">
+                    {flatOrgs.map((node) => {
+                      const orgId = String(node.id);
+                      const checked = draft.viewOrgs.includes(orgId) || draft.viewOrgs.includes(node.name);
+                      return (
+                        <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
+                          <input
+                            type="checkbox"
+                            aria-label={node.name}
+                            disabled={!editable || saving}
+                            checked={checked}
+                            onChange={(event) => toggle('viewOrgs', orgId, event.target.checked, node.name)}
+                          />
+                          <span className="s2-field-label">{node.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+
+        <aside className="s2-card s2-agent-perm-overview" data-testid="agent-perm-overview">
+          <div className="s2-agent-perm-card-head">
+            <h3 className="s2-qa-title">{t('agent.perm.overview.title')}</h3>
+            {dirty && <span className="s2-badge s2-badge-warning">{t('agent.perm.dirty.tag')}</span>}
+          </div>
+          <p className="s2-hint">{t('agent.perm.hint')}</p>
+
+          <div className="s2-agent-perm-summary-row">
+            <span className="s2-field-label">{t('agent.perm.overview.policy')}</span>
+            <span className={`s2-badge ${open ? 's2-badge-success' : 's2-badge-primary'}`}>
+              {open ? t('agent.permSummary.open') : t('agent.scope.restricted')}
+            </span>
+          </div>
+
+          <div className="s2-field">
+            <span className="s2-field-label">{t('agent.perm.field.admins')}</span>
+            <div className="s2-agent-card-chips">
+              {draft.admins.length === 0 && draft.adminOrgs.length === 0 ? (
+                <span className="s2-hint">{t('agent.perm.overview.none')}</span>
+              ) : (
+                <>
+                  {draft.admins.map((name) => (
+                    <span key={name} className="s2-badge s2-badge-primary">
+                      {userNameMap.get(name) || name}
+                    </span>
+                  ))}
+                  {draft.adminOrgs.map((org) => (
+                    <span key={org} className="s2-badge s2-badge-muted">
+                      {orgNameMap.get(org) || org}
+                    </span>
+                  ))}
+                </>
+              )}
             </div>
           </div>
 
           {!open && (
-            <>
-              <PersonPicker
-                label={t('agent.perm.field.viewers')}
-                users={users}
-                selected={draft.viewers}
-                disabled={!editable || saving}
-                testId="agent-perm-viewers"
-                onToggle={(name, checked) => toggle('viewers', name, checked)}
-              />
-              <div className="s2-field" data-testid="agent-perm-view-orgs">
-                <span className="s2-field-label">{t('agent.perm.field.viewOrgs')}</span>
-                <div className="s2-perm-picker">
-                  {flatOrgs.map((node) => {
-                    const orgId = String(node.id);
-                    const checked = draft.viewOrgs.includes(orgId) || draft.viewOrgs.includes(node.name);
-                    return (
-                      <label key={orgId} className="s2-field-check" style={{ paddingLeft: node.depth * 16 }}>
-                        <input
-                          type="checkbox"
-                          aria-label={node.name}
-                          disabled={!editable || saving}
-                          checked={checked}
-                          onChange={(event) => toggle('viewOrgs', orgId, event.target.checked, node.name)}
-                        />
-                        <span className="s2-field-label">{node.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+            <div className="s2-field">
+              <span className="s2-field-label">{t('agent.perm.field.viewers')}</span>
+              <div className="s2-agent-card-chips">
+                {draft.viewers.length === 0 && draft.viewOrgs.length === 0 ? (
+                  <span className="s2-hint">{t('agent.perm.overview.none')}</span>
+                ) : (
+                  <>
+                    {draft.viewers.map((name) => (
+                      <span key={name} className="s2-badge s2-badge-success">
+                        {userNameMap.get(name) || name}
+                      </span>
+                    ))}
+                    {draft.viewOrgs.map((org) => (
+                      <span key={org} className="s2-badge s2-badge-muted">
+                        {orgNameMap.get(org) || org}
+                      </span>
+                    ))}
+                  </>
+                )}
               </div>
-            </>
+            </div>
           )}
-        </div>
+
+          {editable && (
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="agent-perm-save"
+                disabled={saving || !dirty}
+                onClick={onSave}
+              >
+                {saving ? t('agent.editor.saving') : t('agent.perm.save')}
+              </button>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );
