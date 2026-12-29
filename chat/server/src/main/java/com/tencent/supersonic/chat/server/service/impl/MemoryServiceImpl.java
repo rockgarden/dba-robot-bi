@@ -6,10 +6,12 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryReviewResult;
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryStatus;
+import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryDeleteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
 import com.tencent.supersonic.chat.api.pojo.request.PageMemoryReq;
+import com.tencent.supersonic.chat.api.pojo.response.MemoryStatusCountResp;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatMemoryDO;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatMemoryMapper;
 import com.tencent.supersonic.chat.server.persistence.repository.ChatMemoryRepository;
@@ -241,6 +243,67 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
         }
         List<ChatMemoryDO> chatMemoryDOS = chatMemoryRepository.getMemories(queryWrapper);
         return chatMemoryDOS.stream().map(this::getMemory).collect(Collectors.toList());
+    }
+
+    @Override
+    public MemoryStatusCountResp getStatusCounts(Integer agentId) {
+        if (agentId == null) {
+            throw new InvalidArgumentException("agentId is required");
+        }
+        QueryWrapper<ChatMemoryDO> queryWrapper = new QueryWrapper<ChatMemoryDO>()
+                .select("status")
+                .eq("agent_id", agentId);
+        List<ChatMemoryDO> rows = chatMemoryMapper.selectList(queryWrapper);
+        long pending = 0;
+        long enabled = 0;
+        long disabled = 0;
+        if (!CollectionUtils.isEmpty(rows)) {
+            for (ChatMemoryDO row : rows) {
+                if (row == null || row.getStatus() == null) {
+                    continue;
+                }
+                String st = row.getStatus().trim();
+                if (MemoryStatus.PENDING.toString().equalsIgnoreCase(st)) {
+                    pending++;
+                } else if (MemoryStatus.ENABLED.toString().equalsIgnoreCase(st)) {
+                    enabled++;
+                } else if (MemoryStatus.DISABLED.toString().equalsIgnoreCase(st)) {
+                    disabled++;
+                }
+            }
+        }
+        long total = CollectionUtils.isEmpty(rows) ? 0 : rows.size();
+        return MemoryStatusCountResp.builder()
+                .total(total)
+                .pending(pending)
+                .enabled(enabled)
+                .disabled(disabled)
+                .build();
+    }
+
+    @Override
+    public int batchUpdateStatus(ChatMemoryBatchStatusReq req, User user) {
+        if (req == null || CollectionUtils.isEmpty(req.getIds()) || req.getStatus() == null) {
+            throw new InvalidArgumentException("ids and status are required");
+        }
+        int updated = 0;
+        List<Long> distinctIds = req.getIds().stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        for (Long id : distinctIds) {
+            ChatMemoryDO existing = chatMemoryRepository.getMemory(id);
+            if (existing == null) {
+                continue;
+            }
+            ChatMemoryUpdateReq updateReq = ChatMemoryUpdateReq.builder()
+                    .id(id)
+                    .status(req.getStatus())
+                    .build();
+            updateMemory(updateReq, user);
+            updated++;
+        }
+        return updated;
     }
 
     public void enableMemory(ChatMemoryDO memory) {

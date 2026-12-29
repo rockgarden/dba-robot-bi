@@ -1,10 +1,12 @@
 package com.tencent.supersonic.chat.server.service;
 
 import com.github.pagehelper.PageInfo;
+import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryDeleteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryFilter;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
 import com.tencent.supersonic.chat.api.pojo.request.PageMemoryReq;
+import com.tencent.supersonic.chat.api.pojo.response.MemoryStatusCountResp;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.common.pojo.User;
 
@@ -24,4 +26,7 @@ public interface MemoryService {
 
     List<ChatMemory> getMemories(ChatMemoryFilter chatMemoryFilter);
 
+    MemoryStatusCountResp getStatusCounts(Integer agentId);
+
+    int batchUpdateStatus(ChatMemoryBatchStatusReq req, User user);
 }

@@ -1,6 +1,6 @@
 # 切片任务包：VA-B04 记忆管理状态分片统计与批量启停接口（含向量库同步与助理级鉴权）
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 1 — 后端改造与契约同步（第 4 刀）
 - **前置依赖**：无
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §3 Task `B04`
@@ -92,6 +92,6 @@ mvn -B -pl chat/api,chat/server test -Dtest=MemoryControllerTest
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `feat(chat): add memory statusCounts and batchUpdateStatus endpoints with admin checks`
+- 门禁执行摘要：`mvn -B -pl chat/api install -DskipTests && mvn -B -pl chat/server test -Dtest=MemoryControllerTest` → **Tests run: 3, Failures: 0, Errors: 0, Skipped: 0**（BUILD SUCCESS）

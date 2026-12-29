@@ -3,24 +3,32 @@ package com.tencent.supersonic.chat.server.rest;
 import com.github.pagehelper.PageInfo;
 import com.tencent.supersonic.auth.api.authentication.utils.UserHolder;
 import com.tencent.supersonic.chat.api.pojo.enums.MemoryReviewResult;
+import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryCreateReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryDeleteReq;
 import com.tencent.supersonic.chat.api.pojo.request.ChatMemoryUpdateReq;
 import com.tencent.supersonic.chat.api.pojo.request.PageMemoryReq;
+import com.tencent.supersonic.chat.api.pojo.response.MemoryStatusCountResp;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.service.AgentVersionPermissionService;
 import com.tencent.supersonic.chat.server.service.MemoryService;
 import com.tencent.supersonic.common.pojo.User;
+import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
 
 @RestController
 @RequestMapping({"/api/chat/memory"})
@@ -82,5 +90,44 @@ public class MemoryController {
         }
         memoryService.batchDelete(chatMemoryDeleteReq, user);
         return true;
+    }
+
+    @GetMapping("/statusCounts")
+    public MemoryStatusCountResp statusCounts(@RequestParam("agentId") Integer agentId,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = UserHolder.findUser(request, response);
+        UserHolder.requireRealUser(user);
+        return memoryService.getStatusCounts(agentId);
+    }
+
+    @PostMapping("/batchUpdateStatus")
+    public Integer batchUpdateStatus(@RequestBody ChatMemoryBatchStatusReq req,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = UserHolder.findUser(request, response);
+        UserHolder.requireRealUser(user);
+        if (req == null || CollectionUtils.isEmpty(req.getIds())
+                || req.getIds().size() > 100 || req.getStatus() == null) {
+            throw new InvalidArgumentException("ids (1-100) and status are required");
+        }
+        Set<Integer> targetAgentIds = new LinkedHashSet<>();
+        if (req.getAgentId() != null) {
+            targetAgentIds.add(req.getAgentId());
+        }
+        for (Long id : req.getIds()) {
+            if (id == null) {
+                continue;
+            }
+            ChatMemory memory = memoryService.getMemoryById(id);
+            if (memory != null && memory.getAgentId() != null) {
+                if (req.getAgentId() != null && !Objects.equals(req.getAgentId(), memory.getAgentId())) {
+                    throw new InvalidArgumentException("memory does not belong to specified agentId");
+                }
+                targetAgentIds.add(memory.getAgentId());
+            }
+        }
+        for (Integer agentId : targetAgentIds) {
+            agentVersionPermissionService.requireAdmin(agentId, user);
+        }
+        return memoryService.batchUpdateStatus(req, user);
     }
 }
