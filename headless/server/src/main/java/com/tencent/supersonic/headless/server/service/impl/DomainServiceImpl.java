@@ -52,6 +52,7 @@ import java.util.stream.Collectors;
 public class DomainServiceImpl implements DomainService {
 
     private static final int MAX_ICON_LENGTH = 64;
+    private static final int MAX_DESCRIPTION_LENGTH = 500;
 
     private final DomainRepository domainRepository;
     private final ModelService modelService;
@@ -79,6 +80,7 @@ public class DomainServiceImpl implements DomainService {
 
     @Override
     public DomainResp createDomain(DomainReq domainReq, User user) {
+        validateDescription(domainReq.getDescription());
         domainReq.setIcon(sanitizeAndValidateIcon(domainReq.getIcon()));
         DomainDO domainDO = DomainConvert.convert(domainReq, user);
         domainDO.setStatus(StatusEnum.ONLINE.getCode());
@@ -89,6 +91,7 @@ public class DomainServiceImpl implements DomainService {
     @Override
     public DomainResp updateDomain(DomainUpdateReq domainUpdateReq, User user) {
         domainUpdateReq.updatedBy(user.getName());
+        validateDescription(domainUpdateReq.getDescription());
         String sanitizedIcon = sanitizeAndValidateIcon(domainUpdateReq.getIcon());
         domainUpdateReq.setIcon(sanitizedIcon);
         DomainDO domainDO = getDomainDO(domainUpdateReq.getId());
@@ -112,7 +115,11 @@ public class DomainServiceImpl implements DomainService {
             domainDO.setViewOrg(String.join(",", domainUpdateReq.getViewOrgs()));
         }
         domainRepository.updateDomain(domainDO);
-        return DomainConvert.convert(domainDO);
+        DomainResp updated = DomainConvert.convert(domainDO);
+        if (updated != null) {
+            populateDomainCounts(Collections.singletonList(updated));
+        }
+        return updated;
     }
 
     @Override
@@ -121,7 +128,7 @@ public class DomainServiceImpl implements DomainService {
         if (!CollectionUtils.isEmpty(modelResps)) {
             throw new RuntimeException("该主题域下还存在模型, 暂不能删除, 请确认");
         }
-        List<DomainResp> domainList = getDomainList();
+        List<DomainResp> domainList = getDomainListRaw();
         for (DomainResp domainResp : domainList) {
             if (id.equals(domainResp.getParentId())) {
                 throw new RuntimeException("该主题域下还存在子主题域, 暂不能删除, 请确认");
@@ -132,41 +139,57 @@ public class DomainServiceImpl implements DomainService {
 
     @Override
     public List<DomainResp> getDomainList() {
-        return convertList(domainRepository.getDomainList());
+        List<DomainResp> domainResps = getDomainListRaw();
+        populateDomainCounts(domainResps);
+        return domainResps;
     }
 
     @Override
     public List<DomainResp> getDomainList(List<Long> domainIds) {
-        return getDomainList().stream().filter(domainDO -> domainIds.contains(domainDO.getId()))
+        List<DomainResp> filtered = getDomainListRaw().stream()
+                .filter(domainDO -> domainIds.contains(domainDO.getId()))
                 .collect(Collectors.toList());
+        populateDomainCounts(filtered);
+        return filtered;
     }
 
     @Override
     public List<DomainResp> getDomainListWithAdminAuth(User user) {
-        Set<DomainResp> domainWithAuthAll = getDomainAuthSet(user, AuthType.ADMIN);
+        List<DomainResp> allDomains = getDomainListRaw();
+        Map<Long, DomainResp> rawDomainMap = allDomains.stream()
+                .collect(Collectors.toMap(DomainResp::getId, a -> a, (k1, k2) -> k1));
+        Set<DomainResp> domainWithAuthAll = getDomainAuthSetRaw(allDomains, user, AuthType.ADMIN);
         if (!CollectionUtils.isEmpty(domainWithAuthAll)) {
             List<Long> domainIds =
                     domainWithAuthAll.stream().map(DomainResp::getId).collect(Collectors.toList());
-            domainWithAuthAll.addAll(getParentDomain(domainIds));
+            domainWithAuthAll.addAll(getParentDomain(domainIds, rawDomainMap));
         }
         List<ModelResp> modelResps = modelService.getModelAuthList(user, null, AuthType.ADMIN);
         List<Long> domainIdsFromModel =
                 modelResps.stream().map(ModelResp::getDomainId).collect(Collectors.toList());
         if (!CollectionUtils.isEmpty(modelResps)) {
-            domainWithAuthAll.addAll(getParentDomain(domainIdsFromModel));
+            domainWithAuthAll.addAll(getParentDomain(domainIdsFromModel, rawDomainMap));
         }
         for (DomainResp domainResp : domainWithAuthAll) {
             if (domainIdsFromModel.contains(domainResp.getId())) {
                 domainResp.setHasModel(true);
             }
         }
-        return new ArrayList<>(domainWithAuthAll).stream()
+        List<DomainResp> result = new ArrayList<>(domainWithAuthAll).stream()
                 .sorted(Comparator.comparingLong(DomainResp::getId)).collect(Collectors.toList());
+        populateDomainCounts(result);
+        return result;
     }
 
     @Override
     public Set<DomainResp> getDomainAuthSet(User user, AuthType authTypeEnum) {
-        List<DomainResp> domainResps = getDomainList();
+        Set<DomainResp> domainWithAuth = getDomainAuthSetRaw(getDomainListRaw(), user, authTypeEnum);
+        populateDomainCounts(new ArrayList<>(domainWithAuth));
+        return domainWithAuth;
+    }
+
+    private Set<DomainResp> getDomainAuthSetRaw(List<DomainResp> domainResps, User user,
+            AuthType authTypeEnum) {
         Set<String> orgIds = userService.getUserAllOrgId(user.getName());
         Set<DomainResp> domainWithAuth = Sets.newHashSet();
         if (authTypeEnum.equals(AuthType.ADMIN)) {
@@ -185,12 +208,11 @@ public class DomainServiceImpl implements DomainService {
         return domainWithAuth;
     }
 
-    private Set<DomainResp> getParentDomain(List<Long> ids) {
+    private Set<DomainResp> getParentDomain(List<Long> ids, Map<Long, DomainResp> domainRespMap) {
         Set<DomainResp> domainSet = new HashSet<>();
         if (CollectionUtils.isEmpty(ids)) {
             return Sets.newHashSet(domainSet);
         }
-        Map<Long, DomainResp> domainRespMap = getDomainMap();
         for (Long domainId : ids) {
             DomainResp domainResp = domainRespMap.get(domainId);
             while (domainResp != null) {
@@ -216,17 +238,26 @@ public class DomainServiceImpl implements DomainService {
         return getDomainFullPathMap();
     }
 
+    private List<DomainResp> getDomainListRaw() {
+        return convertList(domainRepository.getDomainList());
+    }
+
     private List<DomainResp> convertList(List<DomainDO> domainDOS) {
         List<DomainResp> domainDescs = Lists.newArrayList();
         if (CollectionUtils.isEmpty(domainDOS)) {
             return domainDescs;
         }
         Map<Long, String> fullDomainPathMap = getDomainFullPath();
-        List<DomainResp> domainResps = domainDOS.stream()
+        return domainDOS.stream()
                 .map(domainDO -> DomainConvert.convert(domainDO, fullDomainPathMap))
                 .collect(Collectors.toList());
-        populateDomainCounts(domainResps);
-        return domainResps;
+    }
+
+    private void validateDescription(String description) {
+        if (description != null && description.length() > MAX_DESCRIPTION_LENGTH) {
+            throw new InvalidArgumentException(
+                    "主题域描述长度不能超过 " + MAX_DESCRIPTION_LENGTH + " 个字符");
+        }
     }
 
     private String sanitizeAndValidateIcon(String icon) {

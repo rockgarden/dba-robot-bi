@@ -246,9 +246,18 @@ public class MemoryServiceImpl implements MemoryService, CommandLineRunner {
     }
 
     @Override
-    public MemoryStatusCountResp getStatusCounts(Integer agentId) {
+    public MemoryStatusCountResp getStatusCounts(Integer agentId, User user) {
         if (agentId == null) {
             throw new InvalidArgumentException("agentId is required");
+        }
+        // 与 pageMemories 保持一致的 B3-2 助理可见性隔离：非超管不可探测无权限私有助理的记忆统计
+        if (user == null || !user.isSuperAdmin()) {
+            boolean visible = agentService.getAgents(user, null).stream()
+                    .anyMatch(agent -> Objects.equals(agent.getId(), agentId));
+            if (!visible) {
+                return MemoryStatusCountResp.builder()
+                        .total(0).pending(0).enabled(0).disabled(0).build();
+            }
         }
         QueryWrapper<ChatMemoryDO> queryWrapper = new QueryWrapper<ChatMemoryDO>()
                 .select("status")

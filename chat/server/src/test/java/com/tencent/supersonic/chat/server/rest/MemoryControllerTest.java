@@ -58,7 +58,7 @@ class MemoryControllerTest {
     void statusCountsReturnsAggregatedCountsForAuthenticatedUser() {
         MemoryStatusCountResp expected = MemoryStatusCountResp.builder()
                 .total(6).pending(2).enabled(3).disabled(1).build();
-        when(memoryService.getStatusCounts(10)).thenReturn(expected);
+        when(memoryService.getStatusCounts(10, adminUser)).thenReturn(expected);
 
         try (MockedStatic<UserHolder> holder =
                 mockStatic(UserHolder.class, Mockito.CALLS_REAL_METHODS)) {
@@ -116,11 +116,17 @@ class MemoryControllerTest {
                     () -> controller.batchUpdateStatus(unauthReq, request, response));
             verify(memoryService, never()).batchUpdateStatus(unauthReq, nonAdmin);
 
-            // 2. 空 ids 与超 100 条均被 400 InvalidArgumentException 拦截
+            // 2. 空 ids、仅含 null 元素、超 100 条均被 400 InvalidArgumentException 拦截
             ChatMemoryBatchStatusReq emptyReq = ChatMemoryBatchStatusReq.builder()
                     .agentId(10).ids(Collections.emptyList()).status(MemoryStatus.ENABLED).build();
             assertThrows(InvalidArgumentException.class,
                     () -> controller.batchUpdateStatus(emptyReq, request, response));
+
+            ChatMemoryBatchStatusReq onlyNullReq = ChatMemoryBatchStatusReq.builder()
+                    .agentId(10).ids(Collections.singletonList(null)).status(MemoryStatus.ENABLED)
+                    .build();
+            assertThrows(InvalidArgumentException.class,
+                    () -> controller.batchUpdateStatus(onlyNullReq, request, response));
 
             List<Long> tooMany = LongStream.rangeClosed(1, 101).boxed().collect(Collectors.toList());
             ChatMemoryBatchStatusReq overLimitReq = ChatMemoryBatchStatusReq.builder()

@@ -70,7 +70,9 @@ public class PromptController {
             item.put("defaultEnable", def.isDefaultEnable());
             item.put("profile", def.getProfile());
             item.put("source", def.getSource());
-            item.put("location", def.getLocation());
+            if (user.isSuperAdmin()) {
+                item.put("location", def.getLocation());
+            }
             item.put("revision", def.getRevision());
             item.put("contentHash", def.getContentHash());
             item.put("fingerprint", def.fingerprint());

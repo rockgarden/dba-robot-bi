@@ -26,7 +26,7 @@ public interface MemoryService {
 
     List<ChatMemory> getMemories(ChatMemoryFilter chatMemoryFilter);
 
-    MemoryStatusCountResp getStatusCounts(Integer agentId);
+    MemoryStatusCountResp getStatusCounts(Integer agentId, User user);
 
     int batchUpdateStatus(ChatMemoryBatchStatusReq req, User user);
 }

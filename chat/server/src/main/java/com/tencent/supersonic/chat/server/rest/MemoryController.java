@@ -25,10 +25,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping({"/api/chat/memory"})
@@ -97,7 +100,7 @@ public class MemoryController {
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
         UserHolder.requireRealUser(user);
-        return memoryService.getStatusCounts(agentId);
+        return memoryService.getStatusCounts(agentId, user);
     }
 
     @PostMapping("/batchUpdateStatus")
@@ -105,18 +108,19 @@ public class MemoryController {
             HttpServletRequest request, HttpServletResponse response) {
         User user = UserHolder.findUser(request, response);
         UserHolder.requireRealUser(user);
-        if (req == null || CollectionUtils.isEmpty(req.getIds())
-                || req.getIds().size() > 100 || req.getStatus() == null) {
+        List<Long> validIds = (req == null || CollectionUtils.isEmpty(req.getIds()))
+                ? Collections.emptyList()
+                : req.getIds().stream().filter(Objects::nonNull).distinct()
+                        .collect(Collectors.toList());
+        if (validIds.isEmpty() || validIds.size() > 100 || req.getStatus() == null) {
             throw new InvalidArgumentException("ids (1-100) and status are required");
         }
+        req.setIds(validIds);
         Set<Integer> targetAgentIds = new LinkedHashSet<>();
         if (req.getAgentId() != null) {
             targetAgentIds.add(req.getAgentId());
         }
-        for (Long id : req.getIds()) {
-            if (id == null) {
-                continue;
-            }
+        for (Long id : validIds) {
             ChatMemory memory = memoryService.getMemoryById(id);
             if (memory != null && memory.getAgentId() != null) {
                 if (req.getAgentId() != null && !Objects.equals(req.getAgentId(), memory.getAgentId())) {

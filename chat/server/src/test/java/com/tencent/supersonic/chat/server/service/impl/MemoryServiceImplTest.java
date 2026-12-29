@@ -245,4 +245,64 @@ class MemoryServiceImplTest {
         org.junit.jupiter.api.Assertions.assertFalse(
                 query.getValue().getSqlSegment().contains("agent_id IN"));
     }
+
+    @Test
+    void getStatusCountsEnforcesAgentVisibilityForNonAdmin() {
+        com.tencent.supersonic.chat.server.agent.Agent visible =
+                new com.tencent.supersonic.chat.server.agent.Agent();
+        visible.setId(7);
+        com.tencent.supersonic.chat.server.service.AgentService agentService =
+                mock(com.tencent.supersonic.chat.server.service.AgentService.class);
+        when(agentService.getAgents(any(), any())).thenReturn(List.of(visible));
+        ReflectionTestUtils.setField(memoryService, "agentService", agentService);
+
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+        // 不可见私有助理 99 → 直接返回全 0 且不查库
+        com.tencent.supersonic.chat.api.pojo.response.MemoryStatusCountResp hidden =
+                memoryService.getStatusCounts(99, jack);
+        assertEquals(0, hidden.getTotal());
+        assertEquals(0, hidden.getPending());
+        assertEquals(0, hidden.getEnabled());
+        assertEquals(0, hidden.getDisabled());
+        verify(chatMemoryMapper, never()).selectList(any());
+
+        // 可见助理 7 → 正常聚合统计
+        ChatMemoryDO r1 = ChatMemoryDO.builder().status(" PENDING ").build();
+        ChatMemoryDO r2 = ChatMemoryDO.builder().status("ENABLED").build();
+        ChatMemoryDO r3 = ChatMemoryDO.builder().status("DISABLED").build();
+        when(chatMemoryMapper.selectList(any())).thenReturn(List.of(r1, r2, r3));
+
+        com.tencent.supersonic.chat.api.pojo.response.MemoryStatusCountResp visibleCounts =
+                memoryService.getStatusCounts(7, jack);
+        assertEquals(3, visibleCounts.getTotal());
+        assertEquals(1, visibleCounts.getPending());
+        assertEquals(1, visibleCounts.getEnabled());
+        assertEquals(1, visibleCounts.getDisabled());
+    }
+
+    @Test
+    void batchUpdateStatusSyncsVectorStoreOnEnableAndDisable() {
+        ChatMemoryDO m1 = ChatMemoryDO.builder()
+                .id(101L).agentId(1).question("问题A").dbSchema("Table=[A]").s2sql("SELECT 1")
+                .status(MemoryStatus.PENDING.name()).build();
+        ChatMemoryDO m2 = ChatMemoryDO.builder()
+                .id(102L).agentId(1).question("问题B").dbSchema("Table=[B]").s2sql("SELECT 2")
+                .status(MemoryStatus.ENABLED.name()).build();
+        when(chatMemoryRepository.getMemory(101L)).thenReturn(m1);
+        when(chatMemoryRepository.getMemory(102L)).thenReturn(m2);
+
+        com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq enableReq =
+                com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq.builder()
+                        .agentId(1).ids(List.of(101L)).status(MemoryStatus.ENABLED).build();
+        int enabledCount = memoryService.batchUpdateStatus(enableReq, User.getDefaultUser());
+        assertEquals(1, enabledCount);
+        verify(exemplarService).storeExemplar(eq("agent_1"), any(Text2SQLExemplar.class));
+
+        com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq disableReq =
+                com.tencent.supersonic.chat.api.pojo.request.ChatMemoryBatchStatusReq.builder()
+                        .agentId(1).ids(List.of(102L)).status(MemoryStatus.DISABLED).build();
+        int disabledCount = memoryService.batchUpdateStatus(disableReq, User.getDefaultUser());
+        assertEquals(1, disabledCount);
+        verify(exemplarService).removeExemplar(eq("agent_1"), any(Text2SQLExemplar.class));
+    }
 }

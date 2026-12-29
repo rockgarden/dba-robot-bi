@@ -61,6 +61,7 @@ class PromptControllerTest {
             assertNotNull(normalPrompts.get(0).get("template"));
             assertNotNull(normalPrompts.get(0).get("requiredVariables"));
             assertNotNull(normalPrompts.get(0).get("optionalVariables"));
+            assertFalse(normalPrompts.get(0).containsKey("location"));
 
             ResponseStatusException reloadForbidden = assertThrows(ResponseStatusException.class,
                     () -> controller.reload(req, resp));
@@ -80,6 +81,7 @@ class PromptControllerTest {
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> prompts = (List<Map<String, Object>>) catalog.get("prompts");
             assertTrue(prompts.size() >= 9);
+            assertNotNull(prompts.get(0).get("location"));
 
             PromptController.PromptPreviewReq previewReq = new PromptController.PromptPreviewReq();
             previewReq.setPromptId("INTENT_ANALYSIS");

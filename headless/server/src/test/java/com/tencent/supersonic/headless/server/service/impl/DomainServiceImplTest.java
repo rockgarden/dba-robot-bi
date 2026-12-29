@@ -123,6 +123,13 @@ class DomainServiceImplTest {
         badUpdate.setIcon("bad\"icon");
         Assertions.assertThrows(InvalidArgumentException.class,
                 () -> domainService.updateDomain(badUpdate, admin));
+
+        DomainReq longDescReq = new DomainReq();
+        longDescReq.setName("域C");
+        longDescReq.setBizName("domain_c");
+        longDescReq.setDescription("x".repeat(501));
+        Assertions.assertThrows(InvalidArgumentException.class,
+                () -> domainService.createDomain(longDescReq, admin));
     }
 
     @Test
@@ -225,5 +232,45 @@ class DomainServiceImplTest {
         Assertions.assertEquals(5, single.getMetricCount());
         Assertions.assertEquals(4, single.getDimensionCount());
         Assertions.assertEquals(3, single.getTermCount());
+    }
+
+    @Test
+    void getDomainListWithAdminAuthPopulatesCountsOnceAndDeleteSkipsCounts() {
+        User admin = new User(1L, "admin", "Admin", "admin@example.com", 1, null);
+        DomainDO parent = new DomainDO();
+        parent.setId(1L);
+        parent.setName("父域");
+        parent.setBizName("parent_d");
+        parent.setParentId(0L);
+        parent.setCreatedBy("admin");
+
+        DomainDO child = new DomainDO();
+        child.setId(2L);
+        child.setName("子域");
+        child.setBizName("child_d");
+        child.setParentId(1L);
+        child.setCreatedBy("admin");
+
+        when(domainRepository.getDomainList()).thenReturn(Arrays.asList(parent, child));
+        when(userService.getUserAllOrgId("admin")).thenReturn(Collections.emptySet());
+        when(modelService.getModelAuthList(admin, null,
+                com.tencent.supersonic.common.pojo.enums.AuthType.ADMIN))
+                .thenReturn(Collections.emptyList());
+
+        List<DomainResp> authList = domainService.getDomainListWithAdminAuth(admin);
+        Assertions.assertEquals(2, authList.size());
+        // 单次 getDomainListWithAdminAuth 仅执行 1 轮资源统计，绝不重复 3 轮
+        verify(dataSetDOMapper, times(1)).selectList(any());
+        verify(modelDOMapper, times(1)).selectList(any());
+        verify(termMapper, times(1)).selectList(any());
+
+        // deleteDomain 仅校验子域，不触发资源统计 SQL
+        when(modelService.getModelByDomainIds(Collections.singletonList(2L)))
+                .thenReturn(Collections.emptyList());
+        domainService.deleteDomain(2L);
+        verify(domainRepository).deleteDomain(2L);
+        verify(dataSetDOMapper, times(1)).selectList(any());
+        verify(modelDOMapper, times(1)).selectList(any());
+        verify(termMapper, times(1)).selectList(any());
     }
 }
