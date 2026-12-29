@@ -1,5 +1,6 @@
 {
 	"scripts": {
+		"dev": "pnpm --dir apps/console run dev",
 		"audit:ci": "node scripts/audit-gate.mjs"
 	}
 }

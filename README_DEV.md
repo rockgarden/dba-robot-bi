@@ -126,17 +126,20 @@ mvn test -pl launchers/standalone "-Dspotless.skip=true"
 
 ### 前端
 
-要求：Node.js 20，pnpm 10.34.10。前端为 `webapp/apps/console`（新控制台，React 19 + Vite；P7 起为唯一前端，旧 `supersonic-fe` 已删除）。
+要求：Node.js 22.18+，pnpm 10。前端为 `webapp/apps/console`（新控制台，React 19 + Vite）。
 
 ```bash
 cd webapp
 pnpm install
-pnpm --dir apps/console run dev
+# 启动开发服务器（推荐：跳过 verify-deps 检查，避免每次重新链接 node_modules）
+pnpm --config.verify-deps-before-run=false run dev
 ```
 
-前端 dev server 运行后访问 <http://localhost:8794>，接口代理到后端 9080。
+> **说明**：`pnpm dev` 等同于 `pnpm --dir apps/console run dev`，但会触发 workspace 的 `verify-deps` 检查，导致每次运行都重新链接 `node_modules`，非常慢。建议始终添加 `--config.verify-deps-before-run=false` 参数。
 
-注意：`webapp/package.json` 只是 workspace 根配置，实际前端代码在 `webapp/apps/console/`；质量门禁（typecheck/lint/test/build/size/e2e）见 `webapp/apps/console/AGENTS.md`。
+前端 dev server 运行后访问 <http://localhost:8794>，`/api/**` 请求自动代理到后端 9080（需在 `webapp/apps/console/vite.config.ts` 中配置 proxy）。
+
+注意：`webapp/package.json` 是 workspace 根配置，实际前端代码在 `webapp/apps/console/`；质量门禁（typecheck/lint/test/build/size/e2e）见 `webapp/apps/console/AGENTS.md`。
 
 ## 提示词（Prompt）配置与使用
 
