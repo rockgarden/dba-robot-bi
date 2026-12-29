@@ -94,5 +94,11 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     port: 8794,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:9080',
+        changeOrigin: true,
+      },
+    },
   },
 }));
