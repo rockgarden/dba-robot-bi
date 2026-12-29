@@ -4,17 +4,20 @@
 // 密码红线(任务包 §2;p2-fix-secrets-masking 更新语义):不回显、不持有旧密文;
 // 编辑态留空 → 回传 "******" 占位(后端沿用库内密文)、新建态必填;不实现解密;
 // 新密码经 password.ts 的后端兼容 ECB 加密。
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { TagInputBox } from '../../shared/ui/tag-input-box';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
 import {
+  getDatabaseCandidateUsers,
   getDatabaseDetail,
   getDatabaseParameters,
   saveDatabase,
   testConnect,
   type DatabaseReq,
+  type DatabaseResp,
 } from './api';
 import { encryptPassword } from './password';
 import { PASSWORD_MASK } from './constants';
@@ -25,6 +28,7 @@ export type EditorTarget = { mode: 'create' } | { mode: 'edit'; id: number };
 
 interface Props {
   target: EditorTarget;
+  connections?: Array<{ id?: number; name?: string; type?: string }>;
   onSaved: () => void;
   onClose: () => void;
 }
@@ -35,6 +39,7 @@ interface FormFields {
   type: string;
   host: string;
   port: string;
+  version: string;
   username: string;
   database: string;
   schema: string;
@@ -48,6 +53,7 @@ const EMPTY_FIELDS: FormFields = {
   type: '',
   host: '',
   port: '',
+  version: '',
   username: '',
   database: '',
   schema: '',
@@ -58,10 +64,42 @@ const EMPTY_FIELDS: FormFields = {
 /** 核心字段集:动态参数里同名的不再渲染(值由核心表单承载;密码独立管理,也属核心)。 */
 const CORE_KEYS = new Set([...Object.keys(EMPTY_FIELDS), 'password']);
 
-export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props) {
+function buildFieldsFromDetail(detail: DatabaseResp): FormFields {
+  const nextFields: FormFields = {
+    ...EMPTY_FIELDS,
+    name: detail.name ?? '',
+    type: detail.type ?? '',
+    host: detail.host ?? '',
+    port: detail.port ?? '',
+    version: detail.version ?? '',
+    username: detail.username ?? '',
+    database: detail.database ?? '',
+    schema: detail.schema ?? '',
+    url: detail.url ?? '',
+    description: detail.description ?? '',
+  };
+  const detailRecord = detail as Record<string, unknown>;
+  for (const [key, value] of Object.entries(detailRecord)) {
+    if (
+      key === 'password' ||
+      key in EMPTY_FIELDS ||
+      value === null ||
+      value === undefined ||
+      typeof value === 'object'
+    ) {
+      continue;
+    }
+    nextFields[key] = String(value);
+  }
+  return nextFields;
+}
+
+export default function DatabaseEditorPanel({ target, connections, onSaved, onClose }: Props) {
   const message = useMessage();
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<FormFields>(EMPTY_FIELDS);
+  const [admins, setAdmins] = useState<string[]>([]);
+  const [viewers, setViewers] = useState<string[]>([]);
   const [passwordInput, setPasswordInput] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
@@ -80,48 +118,37 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
     enabled: isEdit,
   });
   const paramsQuery = useQuery({ queryKey: ['database', 'params'], queryFn: getDatabaseParameters });
+  const usersQuery = useQuery({
+    queryKey: ['database', 'candidateUsers'],
+    queryFn: getDatabaseCandidateUsers,
+    staleTime: 60_000,
+  });
+  const userOptions = useMemo(
+    () =>
+      (usersQuery.data ?? [])
+        .filter((u): u is { name: string; displayName?: string } => Boolean(u.name))
+        .map((u) => ({
+          value: u.name,
+          label: u.displayName ? `${u.displayName} (${u.name})` : u.name,
+        })),
+    [usersQuery.data],
+  );
 
   // 切换新建/不同数源行时立即重置表单与密码基线，避免加载中或失败态残留上一数源字段
   useEffect(() => {
     setFields(EMPTY_FIELDS);
+    setAdmins([]);
+    setViewers([]);
     setPasswordInput('');
     setFieldErrors({});
     setSqlOpen(false);
     baselineRef.current = null;
   }, [isEdit, editId]);
 
-  // 详情回填:密码除外(红线①);响应里的密码字段(脱敏后为占位符)一律不进内存/DOM
-  useEffect(() => {
-    const detail = detailQuery.data;
-    if (!isEdit || !detail) {
-      return;
-    }
-    const nextFields: FormFields = {
-      ...EMPTY_FIELDS,
-      name: detail.name ?? '',
-      type: detail.type ?? '',
-      host: detail.host ?? '',
-      port: detail.port ?? '',
-      username: detail.username ?? '',
-      database: detail.database ?? '',
-      schema: detail.schema ?? '',
-      url: detail.url ?? '',
-      description: detail.description ?? '',
-    };
-    const detailRecord = detail as Record<string, unknown>;
-    for (const [key, value] of Object.entries(detailRecord)) {
-      if (
-        key === 'password' ||
-        key in EMPTY_FIELDS ||
-        value === null ||
-        value === undefined ||
-        typeof value === 'object'
-      ) {
-        continue;
-      }
-      nextFields[key] = String(value);
-    }
-    setFields(nextFields);
+  const applyDetail = useCallback((detail: DatabaseResp) => {
+    setFields(buildFieldsFromDetail(detail));
+    setAdmins(detail.admins ?? []);
+    setViewers(detail.viewers ?? []);
     setPasswordInput('');
     setFieldErrors({});
     baselineRef.current = {
@@ -129,7 +156,28 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       username: detail.username ?? '',
       url: detail.url ?? '',
     };
-  }, [isEdit, detailQuery.data]);
+  }, []);
+
+  // 详情回填:密码除外(红线①);响应里的密码字段(脱敏后为占位符)一律不进内存/DOM
+  useEffect(() => {
+    const detail = detailQuery.data;
+    if (!isEdit || !detail) {
+      return;
+    }
+    applyDetail(detail);
+  }, [isEdit, detailQuery.data, applyDetail]);
+
+  const onReset = () => {
+    if (isEdit && detailQuery.data) {
+      applyDetail(detailQuery.data);
+      return;
+    }
+    setFields(EMPTY_FIELDS);
+    setAdmins([]);
+    setViewers([]);
+    setPasswordInput('');
+    setFieldErrors({});
+  };
 
   // 加载失败埋点(详情)
   useEffect(() => {
@@ -200,12 +248,19 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       type: fields.type,
       host: fields.host,
       port: fields.port,
+      version: fields.version,
       username: fields.username,
       database: fields.database,
       schema: fields.schema,
       url: fields.url,
       description: fields.description,
     };
+    if (admins.length > 0 || (isEdit && detailQuery.data?.admins !== undefined)) {
+      core.admins = admins;
+    }
+    if (viewers.length > 0 || (isEdit && detailQuery.data?.viewers !== undefined)) {
+      core.viewers = viewers;
+    }
     const bodyRecord = core as Record<string, unknown>;
     for (const param of dynamicParams) {
       const name = param.name;
@@ -216,19 +271,8 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
     if (isEdit) {
       const detail = detailQuery.data;
       core.id = (target as { id: number }).id;
-      if (detail) {
-        if (detail.admins !== undefined) {
-          core.admins = detail.admins;
-        }
-        if (detail.viewers !== undefined) {
-          core.viewers = detail.viewers;
-        }
-        if (detail.isOpen !== undefined) {
-          core.isOpen = detail.isOpen;
-        }
-        if (core.version === undefined && detail.version !== undefined) {
-          core.version = detail.version;
-        }
+      if (detail && detail.isOpen !== undefined) {
+        core.isOpen = detail.isOpen;
       }
       // p2-fix-secrets-masking:前端不再持有旧密文,留空语义改由占位符 + 后端沿用承接
       core.password = passwordInput ? encryptPassword(passwordInput) : PASSWORD_MASK;
@@ -282,12 +326,12 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   const renderInput = (
     key: string,
     label: string,
-    opts: { type?: string; placeholder?: string; error?: string } = {},
+    opts: { type?: string; placeholder?: string; error?: string; mono?: boolean } = {},
   ) => (
     <label className="s2-field">
       <span className="s2-field-label">{label}</span>
       <input
-        className="s2-input"
+        className={opts.mono ? 's2-input s2-mono' : 's2-input'}
         type={opts.type ?? 'text'}
         value={fields[key] ?? ''}
         placeholder={opts.placeholder}
@@ -301,11 +345,18 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   const busy = testing || saving || (isEdit && (detailQuery.isPending || detailQuery.isError));
 
   return (
-    <aside className="s2-editor" data-testid="database-editor">
+    <aside className="s2-editor s2-db-editor" data-testid="database-editor">
       <header className="s2-editor-head">
-        <h2 className="s2-editor-title">
-          {isEdit ? t('database.editor.edit.title') : t('database.editor.create.title')}
-        </h2>
+        <div className="s2-db-editor-head-title">
+          {isEdit && fields.name && (
+            <span className="s2-badge s2-badge-primary">{t('database.editor.edit.title')}</span>
+          )}
+          <h2 className="s2-editor-title">
+            {isEdit
+              ? (fields.name || t('database.editor.edit.title'))
+              : t('database.editor.create.title')}
+          </h2>
+        </div>
         <button type="button" className="s2-link" onClick={onClose} aria-label={t('database.sql.close')}>
           ✕
         </button>
@@ -330,55 +381,89 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
       {(detailQuery.data || !isEdit) && (
         <>
           <div className="s2-editor-body">
-            {renderInput('name', t('database.editor.field.name'), {
-              error: fieldErrors.name,
-            })}
-            <label className="s2-field">
-              <span className="s2-field-label">{t('database.editor.field.type')}</span>
-              <select
-                className="s2-input"
-                value={fields.type}
-                aria-label={t('database.editor.field.type')}
-                onChange={(event) => setField('type', event.target.value)}
-              >
-                <option value="">--</option>
-                {(isEdit && fields.type && !typeOptions.includes(fields.type)
-                  ? [fields.type, ...typeOptions]
-                  : typeOptions
-                ).map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.type && <span className="s2-field-error">{fieldErrors.type}</span>}
-            </label>
             <div className="s2-field-row">
+              {renderInput('name', t('database.editor.field.name'), {
+                error: fieldErrors.name,
+              })}
+              <label className="s2-field">
+                <span className="s2-field-label">{t('database.editor.field.type')}</span>
+                <select
+                  className="s2-input"
+                  value={fields.type}
+                  aria-label={t('database.editor.field.type')}
+                  onChange={(event) => setField('type', event.target.value)}
+                >
+                  <option value="">--</option>
+                  {(isEdit && fields.type && !typeOptions.includes(fields.type)
+                    ? [fields.type, ...typeOptions]
+                    : typeOptions
+                  ).map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.type && <span className="s2-field-error">{fieldErrors.type}</span>}
+              </label>
+            </div>
+
+            <div className="s2-db-row-3">
               {renderInput('host', t('database.editor.field.host'))}
               {renderInput('port', t('database.editor.field.port'))}
+              {renderInput('version', t('database.editor.field.version'))}
             </div>
-            {renderInput('username', t('database.editor.field.username'))}
-            {/* 密码:永不回显;placeholder 提示留空保原 */}
-            <label className="s2-field">
-              <span className="s2-field-label">{t('database.editor.field.password')}</span>
-              <input
-                className="s2-input"
-                type="password"
-                value={passwordInput}
-                placeholder={isEdit ? t('database.editor.password.placeholder') : ''}
-                aria-label={t('database.editor.field.password')}
-                autoComplete="new-password"
-                ref={passwordInputRef}
-                onChange={(event) => setPasswordInput(event.target.value)}
-              />
-              {fieldErrors.password && (
-                <span className="s2-field-error">{fieldErrors.password}</span>
-              )}
-            </label>
-            {renderInput('database', t('database.editor.field.database'))}
-            {renderInput('schema', t('database.editor.field.schema'))}
-            {renderInput('url', t('database.editor.field.url'))}
+
+            <div className="s2-field-row">
+              {renderInput('database', t('database.editor.field.database'))}
+              {renderInput('schema', t('database.editor.field.schema'))}
+            </div>
+
+            {renderInput('url', t('database.editor.field.url'), { mono: true })}
+
+            <div className="s2-field-row">
+              {renderInput('username', t('database.editor.field.username'))}
+              {/* 密码:永不回显;placeholder 提示留空保原 */}
+              <label className="s2-field">
+                <span className="s2-field-label">{t('database.editor.field.password')}</span>
+                <input
+                  className="s2-input"
+                  type="password"
+                  value={passwordInput}
+                  placeholder={isEdit ? t('database.editor.password.placeholder') : ''}
+                  aria-label={t('database.editor.field.password')}
+                  autoComplete="new-password"
+                  ref={passwordInputRef}
+                  onChange={(event) => setPasswordInput(event.target.value)}
+                />
+                {fieldErrors.password && (
+                  <span className="s2-field-error">{fieldErrors.password}</span>
+                )}
+              </label>
+            </div>
+
             {renderInput('description', t('database.editor.field.description'))}
+
+            <div className="s2-field">
+              <span className="s2-field-label">{t('database.editor.field.admins')}</span>
+              <TagInputBox
+                values={admins}
+                onChange={setAdmins}
+                options={userOptions}
+                placeholder={t('database.editor.admins.placeholder')}
+                ariaLabel={t('database.editor.field.admins')}
+              />
+            </div>
+
+            <div className="s2-field">
+              <span className="s2-field-label">{t('database.editor.field.viewers')}</span>
+              <TagInputBox
+                values={viewers}
+                onChange={setViewers}
+                options={userOptions}
+                placeholder={t('database.editor.viewers.placeholder')}
+                ariaLabel={t('database.editor.field.viewers')}
+              />
+            </div>
 
             {dynamicParams.length > 0 && (
               <fieldset className="s2-params">
@@ -406,29 +491,40 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
             )}
           </div>
 
-          <footer className="s2-editor-foot">
-            {isEdit && (
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                onClick={() => setSqlOpen(true)}
-              >
-                {t('database.sql.open')}
+          <footer className="s2-editor-foot s2-db-editor-foot">
+            <div className="s2-db-editor-foot-group">
+              {isEdit && (
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  onClick={() => setSqlOpen(true)}
+                >
+                  {t('database.sql.open')}
+                </button>
+              )}
+              <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => void onTest()}>
+                {testing ? t('database.editor.testing') : t('database.editor.test')}
               </button>
-            )}
-            <button type="button" className="s2-btn" disabled={busy} onClick={() => void onTest()}>
-              {testing ? t('database.editor.testing') : t('database.editor.test')}
-            </button>
-            <button type="button" className="s2-btn" disabled={busy} onClick={() => void onSave()}>
-              {saving ? t('database.editor.saving') : t('database.editor.save')}
-            </button>
+            </div>
+            <div className="s2-db-editor-foot-group">
+              <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onReset}>
+                {t('database.editor.reset')}
+              </button>
+              <button type="button" className="s2-btn" disabled={busy} onClick={() => void onSave()}>
+                {saving ? t('database.editor.saving') : t('database.editor.save')}
+              </button>
+            </div>
           </footer>
         </>
       )}
 
       {sqlOpen && isEdit && (
         <Suspense fallback={null}>
-          <SqlDrawer id={(target as { id: number }).id} onClose={() => setSqlOpen(false)} />
+          <SqlDrawer
+            id={(target as { id: number }).id}
+            connections={connections}
+            onClose={() => setSqlOpen(false)}
+          />
         </Suspense>
       )}
     </aside>

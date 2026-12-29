@@ -5,6 +5,7 @@
 // p2-2:行点击 → 编辑台联动(懒加载独立 chunk);无编辑权限行不进编辑台(§5 口径)。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { PageHeader } from '../../shared/ui/page-header';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -13,6 +14,7 @@ import type { DatabaseResp } from './api';
 import type { EditorTarget } from './database-editor-panel';
 
 const DatabaseEditorPanel = lazy(() => import('./database-editor-panel'));
+const DatabaseSqlDrawer = lazy(() => import('./database-sql-drawer'));
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -41,10 +43,15 @@ export function DatabaseListPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   /** p2-2 编辑台目标:null=空闲;create=新建;edit=行点击进编辑。 */
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
+  const [sqlDrawerId, setSqlDrawerId] = useState<number | null>(null);
 
   const listQuery = useQuery({ queryKey: ['database', 'list'], queryFn: getDatabaseList });
   // useMemo 稳定引用:避免下方两个 useMemo 因每次渲染新数组而失效(exhaustive-deps)
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const editableRows = useMemo(
+    () => rows.filter((row): row is DatabaseResp & { id: number } => Boolean(row.hasEditPermission && row.id !== undefined)),
+    [rows],
+  );
 
   useEffect(() => {
     // 加载失败埋点（telemetry-plan §2 action；DoD「错误上报检查」）
@@ -92,45 +99,66 @@ export function DatabaseListPage() {
     }
   };
 
+  const openTopSqlDrawer = () => {
+    if (editorTarget?.mode === 'edit') {
+      setSqlDrawerId(editorTarget.id);
+      return;
+    }
+    if (editableRows[0]?.id !== undefined) {
+      setSqlDrawerId(editableRows[0].id);
+    }
+  };
+
   return (
     <div className="s2-db-page">
-      <header className="s2-db-toolbar">
-        <div>
-          <h1 className="s2-db-title">{t('database.title')}</h1>
-          {listQuery.isSuccess && (
-            <span className="s2-badge">{t('database.count', { n: rows.length })}</span>
-          )}
-        </div>
-        <div className="s2-db-filters">
-          <button
-            type="button"
-            className="s2-btn"
-            onClick={() => setEditorTarget({ mode: 'create' })}
-          >
-            {t('database.action.create')}
-          </button>
-          <input
-            className="s2-input"
-            placeholder={t('database.search.placeholder')}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            aria-label={t('database.search.placeholder')}
-          />
-          <select
-            className="s2-input"
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value)}
-            aria-label={t('database.col.type')}
-          >
-            <option value="">{t('database.filter.all')}</option>
-            {types.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
+      <PageHeader
+        title={t('database.title')}
+        badge={
+          listQuery.isSuccess ? (
+            <span className="s2-badge s2-badge-primary">{t('database.count', { n: rows.length })}</span>
+          ) : undefined
+        }
+        subtitle={t('database.subtitle')}
+        actions={
+          <div className="s2-db-filters">
+            <input
+              className="s2-input"
+              placeholder={t('database.search.placeholder')}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              aria-label={t('database.search.placeholder')}
+            />
+            <select
+              className="s2-input"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              aria-label={t('database.col.type')}
+            >
+              <option value="">{t('database.filter.all')}</option>
+              {types.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              disabled={editableRows.length === 0}
+              onClick={openTopSqlDrawer}
+            >
+              {t('database.sql.open')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              onClick={() => setEditorTarget({ mode: 'create' })}
+            >
+              {t('database.action.create')}
+            </button>
+          </div>
+        }
+      />
 
       {listQuery.isPending && (
         <div className="s2-card s2-skeleton" role="status" aria-label={t('common.loading')}>
@@ -168,10 +196,18 @@ export function DatabaseListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row) => (
+                  {visibleRows.map((row) => {
+                    const active = editorTarget?.mode === 'edit' && editorTarget.id === row.id;
+                    const rowClass = [
+                      row.hasEditPermission ? 's2-row-clickable' : '',
+                      active ? 's2-row-active' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    return (
                     <tr
                       key={row.id}
-                      className={row.hasEditPermission ? 's2-row-clickable' : undefined}
+                      className={rowClass || undefined}
                       onClick={() => {
                         // p2-2:行点击进编辑台;无编辑权限行不响应(§5 口径)
                         if (row.hasEditPermission && row.id !== undefined) {
@@ -181,7 +217,9 @@ export function DatabaseListPage() {
                     >
                       <td className="s2-col-id">{row.id}</td>
                       <td>{row.name}</td>
-                      <td>{row.type}</td>
+                      <td>
+                        <span className="s2-badge s2-badge-muted">{row.type}</span>
+                      </td>
                       <td className="s2-col-desc">{row.description}</td>
                       <td>{row.createdBy}</td>
                       <td>{formatUpdatedAt(row.updatedAt)}</td>
@@ -226,7 +264,8 @@ export function DatabaseListPage() {
                         ) : null}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}
@@ -245,12 +284,23 @@ export function DatabaseListPage() {
             >
               <DatabaseEditorPanel
                 target={editorTarget}
+                connections={editableRows}
                 onSaved={() => setEditorTarget(null)}
                 onClose={() => setEditorTarget(null)}
               />
             </Suspense>
           )}
         </div>
+      )}
+
+      {sqlDrawerId !== null && (
+        <Suspense fallback={null}>
+          <DatabaseSqlDrawer
+            id={sqlDrawerId}
+            connections={editableRows}
+            onClose={() => setSqlDrawerId(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

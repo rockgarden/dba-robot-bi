@@ -12,6 +12,7 @@ import { executeSql } from './api';
 
 interface Props {
   id: number;
+  connections?: Array<{ id?: number; name?: string; type?: string }>;
   onClose: () => void;
 }
 
@@ -20,19 +21,35 @@ interface ResultState {
   rows: Record<string, unknown>[];
 }
 
-export default function DatabaseSqlDrawer({ id, onClose }: Props) {
+const TEMPLATE_VARS = ['{{ds}}', '{{metric}}', '{{dimension}}', '{{where}}', '{{date}}'] as const;
+
+export default function DatabaseSqlDrawer({ id, connections, onClose }: Props) {
   const message = useMessage();
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const [activeId, setActiveId] = useState(id);
   const [running, setRunning] = useState(false);
+  const [stats, setStats] = useState({ lines: 1, chars: 0 });
   const [result, setResult] = useState<ResultState | null>(null);
+
+  useEffect(() => {
+    setActiveId(id);
+  }, [id]);
 
   useEffect(() => {
     if (!editorRef.current) {
       return undefined;
     }
     const view = new EditorView({
-      extensions: [basicSetup, sql()],
+      extensions: [
+        basicSetup,
+        sql(),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            setStats({ lines: update.state.doc.lines, chars: update.state.doc.length });
+          }
+        }),
+      ],
       parent: editorRef.current,
     });
     viewRef.current = view;
@@ -42,6 +59,19 @@ export default function DatabaseSqlDrawer({ id, onClose }: Props) {
     };
   }, []);
 
+  const insertVar = (token: string) => {
+    const view = viewRef.current;
+    if (!view) {
+      return;
+    }
+    const { from, to } = view.state.selection.main;
+    view.dispatch({
+      changes: { from, to, insert: token },
+      selection: { anchor: from + token.length },
+    });
+    view.focus();
+  };
+
   const onRun = async () => {
     const sqlText = viewRef.current?.state.doc.toString().trim() ?? '';
     if (running || !sqlText) {
@@ -50,7 +80,7 @@ export default function DatabaseSqlDrawer({ id, onClose }: Props) {
     setRunning(true);
     const start = Date.now();
     try {
-      const resp = await executeSql({ id, sql: sqlText, limit: 100 });
+      const resp = await executeSql({ id: activeId, sql: sqlText, limit: 100 });
       const columns = (resp.columns ?? []).map((column) => column.nameEn ?? column.name ?? '');
       setResult({ columns, rows: resp.resultList ?? [] });
       reportAction('database.sql', 'success', Date.now() - start);
@@ -63,42 +93,98 @@ export default function DatabaseSqlDrawer({ id, onClose }: Props) {
   };
 
   return (
-    <div className="s2-sql-drawer" role="dialog" aria-label={t('database.sql.title')}>
-      <header className="s2-sql-head">
-        <h3 className="s2-sql-title">{t('database.sql.title')}</h3>
-        <div className="s2-sql-actions">
-          <button type="button" className="s2-btn" disabled={running} onClick={() => void onRun()}>
-            {running ? t('database.sql.running') : t('database.sql.run')}
-          </button>
-          <button type="button" className="s2-link" onClick={onClose}>
-            {t('database.sql.close')}
-          </button>
+    <div className="s2-sql-drawer-mask" onClick={onClose}>
+      <div
+        className="s2-sql-drawer s2-db-sql-drawer"
+        role="dialog"
+        aria-label={t('database.sql.title')}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="s2-sql-head">
+          <div className="s2-db-sql-head-left">
+            <h3 className="s2-sql-title">{t('database.sql.title')}</h3>
+            {connections && connections.length > 0 && (
+              <select
+                className="s2-input s2-qa-select"
+                aria-label={t('database.sql.target')}
+                value={activeId}
+                onChange={(event) => setActiveId(Number(event.target.value))}
+              >
+                {connections.map((conn) =>
+                  conn.id !== undefined ? (
+                    <option key={conn.id} value={conn.id}>
+                      {conn.name ?? `#${conn.id}`}
+                      {conn.type ? ` (${conn.type})` : ''}
+                    </option>
+                  ) : null,
+                )}
+              </select>
+            )}
+          </div>
+          <div className="s2-sql-actions">
+            <button type="button" className="s2-btn" disabled={running} onClick={() => void onRun()}>
+              {running ? t('database.sql.running') : t('database.sql.run')}
+            </button>
+            <button type="button" className="s2-link" onClick={onClose}>
+              {t('database.sql.close')}
+            </button>
+          </div>
+        </header>
+
+        <div className="s2-db-sql-bar">
+          <div className="s2-db-sql-vars">
+            <span className="s2-hint">{t('database.sql.vars')}</span>
+            {TEMPLATE_VARS.map((token) => (
+              <button
+                key={token}
+                type="button"
+                className="s2-chip s2-mono"
+                onClick={() => insertVar(token)}
+              >
+                {token}
+              </button>
+            ))}
+          </div>
+          <span className="s2-hint">
+            {t('database.sql.stats', { lines: stats.lines, chars: stats.chars })} · {t('database.sql.shortcut')}
+          </span>
         </div>
-      </header>
-      <div className="s2-sql-editor" ref={editorRef} aria-label={t('database.sql.placeholder')} />
-      <div className="s2-sql-result">
-        {result ? (
-          <table className="s2-table">
-            <thead>
-              <tr>
-                {result.columns.map((column) => (
-                  <th key={column}>{column}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
+
+        <div
+          className="s2-sql-editor"
+          ref={editorRef}
+          aria-label={t('database.sql.placeholder')}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+              event.preventDefault();
+              void onRun();
+            }
+          }}
+        />
+        <div className="s2-sql-result">
+          {result ? (
+            <table className="s2-table">
+              <thead>
+                <tr>
                   {result.columns.map((column) => (
-                    <td key={column}>{String(row[column] ?? '')}</td>
+                    <th key={column}>{column}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <div className="s2-empty">{t('database.sql.empty')}</div>
-        )}
+              </thead>
+              <tbody>
+                {result.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {result.columns.map((column) => (
+                      <td key={column}>{String(row[column] ?? '')}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="s2-empty">{t('database.sql.empty')}</div>
+          )}
+        </div>
       </div>
     </div>
   );

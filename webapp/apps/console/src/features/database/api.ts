@@ -53,3 +53,19 @@ export function executeSql(body: SqlExecuteReq): Promise<SemanticQueryResp> {
     body: JSON.stringify(body),
   });
 }
+
+export type DatabaseUserOption = {
+  id?: number;
+  name?: string;
+  displayName?: string;
+};
+
+/** 候选用户列表（供管理员/使用者胶囊点选器使用；接口未挂载或鉴权受限时优雅降级为空列表）。 */
+export async function getDatabaseCandidateUsers(): Promise<DatabaseUserOption[]> {
+  try {
+    const data = await request<DatabaseUserOption[]>('/api/auth/user/getUserList');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}

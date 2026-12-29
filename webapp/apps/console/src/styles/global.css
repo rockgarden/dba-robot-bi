@@ -3377,3 +3377,71 @@ a:focus-visible,
     border-left: 0;
   }
 }
+
+/* ---- va-f06:数源编辑台三列网格 / 底栏 / 720px 右侧 SQL 抽屉 ---- */
+.s2-db-editor-head-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.s2-db-row-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.s2-db-editor-foot {
+  justify-content: space-between;
+  padding-top: 10px;
+  margin-top: 4px;
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.s2-db-editor-foot-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-sql-drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--s2-color-overlay);
+}
+
+.s2-db-sql-drawer {
+  inset: 0 0 0 auto;
+  width: min(720px, 94vw);
+  border-top: 0;
+  border-left: 1px solid var(--s2-color-border);
+  box-shadow: var(--s2-shadow-md);
+}
+
+.s2-db-sql-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.s2-db-sql-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-db-sql-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}

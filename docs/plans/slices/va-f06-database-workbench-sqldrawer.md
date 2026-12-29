@@ -1,6 +1,6 @@
 # 切片任务包：VA-F06 数源配置 `/database` 列表、编辑台与 `720px` SQL 抽屉视觉对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 3 — 账户四弹窗与连接配置三域（第 2 刀）
 - **前置依赖**：`va-b02`、`va-b05`、`va-f02`、`va-f03`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §5 Task `F06`
@@ -66,6 +66,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/database-list
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 git log（`feat(console): align Database connections workbench, admins/viewers pickers, and SQL drawer with Mockup`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40 文件全绿 / `build` / `size`（数源列表 `2.8 kB / 20 kB`、数源编辑台 `4.18 kB / 15 kB`、SQL 抽屉 `1.49 kB / 3 kB`、首屏 `123.23 kB / 145 kB`） / Playwright `e2e/database-list.spec.ts` 5/5 PASS。
