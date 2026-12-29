@@ -58,59 +58,80 @@ export function ChangePasswordModal({ onClose }: Props) {
   };
 
   return (
-    <Modal open onClose={onClose} busy={submitting} ariaLabel={t('password.title')} testId="shell-password-modal">
-        <div className="s2-modal-body">
-          <p className="s2-sql-title">{t('password.title')}</p>
-          <label className="s2-field">
-            <span className="s2-field-label">{t('password.old')}</span>
-            <input
-              type="password"
-              className="s2-input"
-              data-testid="shell-password-old"
-              value={oldPassword}
-              onChange={(event) => setOldPassword(event.target.value)}
-            />
-          </label>
-          <label className="s2-field">
-            <span className="s2-field-label">{t('password.new')}</span>
-            <input
-              type="password"
-              className="s2-input"
-              data-testid="shell-password-new"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-            />
-          </label>
-          <label className="s2-field">
-            <span className="s2-field-label">{t('password.confirm')}</span>
-            <input
-              type="password"
-              className="s2-input"
-              data-testid="shell-password-confirm"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </label>
-          {error && (
-            <p className="s2-field-error" data-testid="shell-password-error">
-              {error}
-            </p>
-          )}
-          <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" disabled={submitting} onClick={onClose}>
-              {t('password.cancel')}
-            </button>
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="shell-password-submit"
-              disabled={submitting}
-              onClick={() => void submit()}
-            >
-              {t('password.submit')}
-            </button>
-          </div>
+    <Modal
+      open
+      onClose={onClose}
+      busy={submitting}
+      ariaLabel={t('password.title')}
+      testId="shell-password-modal"
+      dialogClassName="s2-modal s2-acct-modal s2-acct-modal-password"
+    >
+      <div className="s2-acct-head">
+        <div className="s2-acct-head-title">
+          <h2 className="s2-acct-title">{t('password.title')}</h2>
         </div>
+        <button
+          type="button"
+          className="s2-acct-close"
+          aria-label={t('shell.modal.close')}
+          disabled={submitting}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+      <div className="s2-modal-body">
+        <p className="s2-acct-rule-hint">{t('password.ruleHint')}</p>
+        <label className="s2-field">
+          <span className="s2-field-label">{t('password.old')}</span>
+          <input
+            type="password"
+            className="s2-input"
+            data-testid="shell-password-old"
+            value={oldPassword}
+            onChange={(event) => setOldPassword(event.target.value)}
+          />
+        </label>
+        <label className="s2-field">
+          <span className="s2-field-label">{t('password.new')}</span>
+          <input
+            type="password"
+            className="s2-input"
+            data-testid="shell-password-new"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+          />
+        </label>
+        <label className="s2-field">
+          <span className="s2-field-label">{t('password.confirm')}</span>
+          <input
+            type="password"
+            className="s2-input"
+            data-testid="shell-password-confirm"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="s2-field-error" data-testid="shell-password-error">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="s2-acct-foot">
+        <button type="button" className="s2-btn s2-btn-secondary" disabled={submitting} onClick={onClose}>
+          {t('password.cancel')}
+        </button>
+        <button
+          type="button"
+          className="s2-btn"
+          data-testid="shell-password-submit"
+          disabled={submitting}
+          onClick={() => void submit()}
+        >
+          {t('password.submit')}
+        </button>
+      </div>
     </Modal>
   );
 }

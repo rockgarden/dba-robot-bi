@@ -32,6 +32,9 @@ export const zhCNShellAccount = {
 
   // ---- 用户管理 ----
   'userMgmt.title': '用户管理',
+  'userMgmt.count': '共 {count} 个用户',
+  'userMgmt.idle.title': '用户编辑工作台',
+  'userMgmt.idle.desc': '点击左侧任意用户的「编辑」查看与调整角色，或点击右上角「新增用户」创建账号。',
   'userMgmt.search': '搜索用户名',
   'userMgmt.col.id': 'ID',
   'userMgmt.col.name': '用户名',
@@ -93,6 +96,7 @@ export const zhCNShellAccount = {
 
   // ---- 访问令牌 ----
   'tokens.title': '访问令牌',
+  'tokens.count': '共 {count} 个令牌',
   'tokens.col.name': '名称',
   'tokens.col.token': '访问令牌',
   'tokens.col.expire': '过期时间',
@@ -118,6 +122,7 @@ export const zhCNShellAccount = {
 
   // ---- 修改密码 ----
   'password.title': '修改密码',
+  'password.ruleHint': '新密码长度须为 6-10 个字符，修改成功后下次登录生效。',
   'password.old': '原密码',
   'password.new': '新密码',
   'password.confirm': '确认密码',

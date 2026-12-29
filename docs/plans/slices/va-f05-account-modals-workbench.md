@@ -1,6 +1,6 @@
 # 切片任务包：VA-F05 账户四弹窗（用户管理双栏工作台 / 我的数据 / 访问令牌 / 修改密码）视觉对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 3 — 账户四弹窗与连接配置三域（第 1 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §5 Task `F05`
@@ -64,6 +64,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-shell-acco
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 git log（`feat(console): align UserManagement 2-column workbench and account modals with Mockup`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40 文件全绿 / `build` / `size`（应用壳 chunk `7.34 kB / 10 kB`，首屏 `123.04 kB / 145 kB`） / Playwright `e2e/p5-shell-account.spec.ts` 11/11 PASS。

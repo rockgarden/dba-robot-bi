@@ -33,110 +33,118 @@ export function MyDataModal({ onClose }: Props) {
   };
 
   return (
-    <Modal open onClose={onClose} ariaLabel={t('myData.title')} testId="shell-mydata-modal">
-        <div className="s2-modal-body">
-          <p className="s2-sql-title">{t('myData.title')}</p>
-          <div className="s2-filter-row">
-            <input
-              className="s2-input s2-search-narrow"
-              data-testid="shell-mydata-search"
-              placeholder={t('myData.search')}
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-            />
-            <select
-              className="s2-input s2-qa-select"
-              data-testid="shell-mydata-auth-filter"
-              value={authFilter}
-              onChange={(event) => setAuthFilter(event.target.value as MyDataAuthFilter)}
-            >
-              <option value="all">{t('myData.auth.all')}</option>
-              <option value="authorized">{t('myData.auth.authorized')}</option>
-              <option value="unauthorized">{t('myData.auth.unauthorized')}</option>
-            </select>
-            <select
-              className="s2-input s2-qa-select"
-              data-testid="shell-mydata-admin-filter"
-              value={adminFilter}
-              onChange={(event) => setAdminFilter(event.target.value as MyDataAdminFilter)}
-            >
-              <option value="all">{t('myData.admin.all')}</option>
-              <option value="admin">{t('myData.admin.admin')}</option>
-              <option value="viewer">{t('myData.admin.viewer')}</option>
-            </select>
-            <span className="s2-hint" data-testid="shell-mydata-summary">
-              {t('myData.summary')
-                .replace('{total}', String(filtered.length))
-                .replace('{authorized}', String(authorizedCount))}
-            </span>
-          </div>
-          {grouped.length === 0 ? (
-            <p className="s2-empty" data-testid="shell-mydata-empty">
-              {t('myData.empty')}
-            </p>
-          ) : (
-            grouped.map(([domainName, items]) => (
-              <section key={domainName} className="s2-group-block" data-testid={`shell-mydata-group-${domainName}`}>
-                <div className="s2-group-head">
-                  <span>{domainName}</span>
-                  <span className="s2-hint">
-                    {t('myData.group.count').replace('{count}', String(items.length))}
-                  </span>
-                </div>
-                <div className="s2-table-scroll">
-                  <table className="s2-table">
-                    <thead>
-                      <tr>
-                        <th>{t('myData.col.name')}</th>
-                        <th>{t('myData.col.bizName')}</th>
-                        <th>{t('myData.col.authorized')}</th>
-                        <th>{t('myData.col.admin')}</th>
-                        <th>{t('myData.col.action')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((item) => (
-                        <tr key={item.id} title={item.description ?? undefined}>
-                          <td>{item.name}</td>
-                          <td className="s2-mono">{item.bizName}</td>
-                          <td>
-                            <span className={`s2-tag${item.authorized ? ' s2-tag-ok' : ''}`}>
-                              {item.authorized ? t('myData.authTag.yes') : t('myData.authTag.no')}
-                            </span>
-                          </td>
-                          <td>
-                            <span className={`s2-tag${item.adminPermission ? ' s2-tag-info' : ''}`}>
-                              {item.adminPermission ? t('myData.adminTag.admin') : t('myData.adminTag.viewer')}
-                            </span>
-                          </td>
-                          <td>
-                            {item.adminPermission ? (
-                              <button
-                                type="button"
-                                className="s2-link"
-                                data-testid={`shell-mydata-edit-${item.id}`}
-                                onClick={() => gotoDataset(item.domainId, item.id)}
-                              >
-                                {t('myData.action.edit')}
-                              </button>
-                            ) : (
-                              <span className="s2-hint">{t('myData.action.none')}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ))
-          )}
-          <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" onClick={onClose}>
-              {t('shell.modal.close')}
-            </button>
-          </div>
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel={t('myData.title')}
+      testId="shell-mydata-modal"
+      dialogClassName="s2-modal s2-acct-modal s2-acct-modal-mydata"
+    >
+      <div className="s2-acct-head">
+        <div className="s2-acct-head-title">
+          <h2 className="s2-acct-title">{t('myData.title')}</h2>
+          <span className="s2-badge-primary" data-testid="shell-mydata-summary">
+            {t('myData.summary')
+              .replace('{total}', String(filtered.length))
+              .replace('{authorized}', String(authorizedCount))}
+          </span>
         </div>
+        <button type="button" className="s2-acct-close" aria-label={t('shell.modal.close')} onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <div className="s2-modal-body">
+        <div className="s2-filter-row">
+          <input
+            className="s2-input s2-search-narrow"
+            data-testid="shell-mydata-search"
+            placeholder={t('myData.search')}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+          <select
+            className="s2-input s2-qa-select"
+            data-testid="shell-mydata-auth-filter"
+            value={authFilter}
+            onChange={(event) => setAuthFilter(event.target.value as MyDataAuthFilter)}
+          >
+            <option value="all">{t('myData.auth.all')}</option>
+            <option value="authorized">{t('myData.auth.authorized')}</option>
+            <option value="unauthorized">{t('myData.auth.unauthorized')}</option>
+          </select>
+          <select
+            className="s2-input s2-qa-select"
+            data-testid="shell-mydata-admin-filter"
+            value={adminFilter}
+            onChange={(event) => setAdminFilter(event.target.value as MyDataAdminFilter)}
+          >
+            <option value="all">{t('myData.admin.all')}</option>
+            <option value="admin">{t('myData.admin.admin')}</option>
+            <option value="viewer">{t('myData.admin.viewer')}</option>
+          </select>
+        </div>
+        {grouped.length === 0 ? (
+          <p className="s2-empty" data-testid="shell-mydata-empty">
+            {t('myData.empty')}
+          </p>
+        ) : (
+          grouped.map(([domainName, items]) => (
+            <section key={domainName} className="s2-group-block" data-testid={`shell-mydata-group-${domainName}`}>
+              <div className="s2-group-head">
+                <span>{domainName}</span>
+                <span className="s2-badge-muted">
+                  {t('myData.group.count').replace('{count}', String(items.length))}
+                </span>
+              </div>
+              <div className="s2-table-scroll">
+                <table className="s2-table">
+                  <thead>
+                    <tr>
+                      <th>{t('myData.col.name')}</th>
+                      <th>{t('myData.col.bizName')}</th>
+                      <th>{t('myData.col.authorized')}</th>
+                      <th>{t('myData.col.admin')}</th>
+                      <th>{t('myData.col.action')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={item.id} title={item.description ?? undefined}>
+                        <td>{item.name}</td>
+                        <td className="s2-mono">{item.bizName}</td>
+                        <td>
+                          <span className={item.authorized ? 's2-badge-success' : 's2-badge-muted'}>
+                            {item.authorized ? t('myData.authTag.yes') : t('myData.authTag.no')}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={item.adminPermission ? 's2-badge-primary' : 's2-badge-muted'}>
+                            {item.adminPermission ? t('myData.adminTag.admin') : t('myData.adminTag.viewer')}
+                          </span>
+                        </td>
+                        <td>
+                          {item.adminPermission ? (
+                            <button
+                              type="button"
+                              className="s2-link"
+                              data-testid={`shell-mydata-edit-${item.id}`}
+                              onClick={() => gotoDataset(item.domainId, item.id)}
+                            >
+                              {t('myData.action.edit')}
+                            </button>
+                          ) : (
+                            <span className="s2-hint">{t('myData.action.none')}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))
+        )}
+      </div>
     </Modal>
   );
 }

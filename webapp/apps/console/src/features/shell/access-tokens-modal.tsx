@@ -90,159 +90,181 @@ export function AccessTokensModal({ onClose }: Props) {
   };
 
   return (
-    <Modal open onClose={onClose} busy={busy} ariaLabel={t('tokens.title')} testId="shell-tokens-modal">
-        <div className="s2-modal-body">
-          <p className="s2-sql-title">{t('tokens.title')}</p>
-          {createdToken && (
-            <div className="s2-alert-info" data-testid="shell-tokens-created" role="status">
-              <p className="s2-hint">{t('tokens.created.onceHint')}</p>
-              <div className="s2-field-row">
-                <code className="s2-mono">{createdToken}</code>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="shell-tokens-created-copy"
-                  onClick={() => void copyToken(createdToken)}
-                >
-                  {t('tokens.copy')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-link"
-                  onClick={() => setCreatedToken(null)}
-                >
-                  {t('shell.modal.close')}
-                </button>
-              </div>
+    <Modal
+      open
+      onClose={onClose}
+      busy={busy}
+      ariaLabel={t('tokens.title')}
+      testId="shell-tokens-modal"
+      dialogClassName="s2-acct-modal s2-acct-modal-tokens"
+    >
+      <div className="s2-acct-head">
+        <div className="s2-acct-head-title">
+          <h3 className="s2-acct-title">{t('tokens.title')}</h3>
+          <span className="s2-badge s2-badge-primary">
+            {t('tokens.count', { count: String(tokens.length) })}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="s2-acct-close"
+          disabled={busy}
+          aria-label={t('shell.modal.close')}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="s2-modal-body">
+        {createdToken && (
+          <div className="s2-alert-info" data-testid="shell-tokens-created" role="status">
+            <p className="s2-hint">{t('tokens.created.onceHint')}</p>
+            <div className="s2-field-row">
+              <code className="s2-mono s2-tokens-code">{createdToken}</code>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="shell-tokens-created-copy"
+                onClick={() => void copyToken(createdToken)}
+              >
+                {t('tokens.copy')}
+              </button>
+              <button type="button" className="s2-link" onClick={() => setCreatedToken(null)}>
+                {t('shell.modal.close')}
+              </button>
             </div>
-          )}
-          <div className="s2-filter-row">
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="shell-tokens-create"
-              onClick={() => setCreating((prev) => !prev)}
-            >
-              {t('tokens.create')}
-            </button>
           </div>
-          {creating && (
-            <fieldset className="s2-params" data-testid="shell-tokens-form">
-              <legend>{t('tokens.create')}</legend>
-              <div className="s2-field-row">
-                <label className="s2-field">
-                  <span className="s2-field-label">{t('tokens.form.name')}</span>
-                  <input
-                    className="s2-input"
-                    data-testid="shell-tokens-name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </label>
-                <label className="s2-field">
-                  <span className="s2-field-label">{t('tokens.form.expire')}</span>
-                  <input
-                    type="date"
-                    className="s2-input"
-                    data-testid="shell-tokens-expire"
-                    value={expireDate}
-                    onChange={(event) => setExpireDate(event.target.value)}
-                  />
-                </label>
-              </div>
-              {formError && <p className="s2-field-error">{formError}</p>}
-              <div className="s2-editor-foot">
-                <button type="button" className="s2-btn s2-btn-secondary" onClick={() => setCreating(false)}>
-                  {t('tokens.form.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="shell-tokens-confirm"
-                  disabled={busy}
-                  onClick={() => void submitCreate()}
-                >
-                  {t('tokens.form.confirm')}
-                </button>
-              </div>
-            </fieldset>
-          )}
-          <div className="s2-table-scroll">
-            <table className="s2-table" data-testid="shell-tokens-table">
-              <thead>
-                <tr>
-                  <th>{t('tokens.col.name')}</th>
-                  <th>{t('tokens.col.token')}</th>
-                  <th>{t('tokens.col.expire')}</th>
-                  <th>{t('tokens.col.create')}</th>
-                  <th>{t('tokens.col.action')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tokens.map((token) => (
-                  <tr key={token.id}>
-                    <td>{token.name ?? '-'}</td>
-                    <td className="s2-mono">
-                      {maskToken(token.token)}
-                      {token.token && !token.token.includes('********') && (
-                        <button
-                          type="button"
-                          className="s2-link"
-                          data-testid={`shell-tokens-copy-${token.id}`}
-                          onClick={() => void copyToken(token.token ?? '')}
-                        >
-                          {t('tokens.copy')}
-                        </button>
-                      )}
-                    </td>
-                    <td>{token.expireDate ?? '-'}</td>
-                    <td>{token.createDate ?? '-'}</td>
-                    <td>
-                      {deletingId === token.id ? (
-                        <span className="s2-confirm-inline">
-                          {t('tokens.delete.modal')}
-                          <button
-                            type="button"
-                            className="s2-link s2-link-danger"
-                            data-testid={`shell-tokens-delete-confirm-${token.id}`}
-                            disabled={busy}
-                            onClick={() => void confirmDelete(token.id)}
-                          >
-                            {t('userMgmt.delete.ok')}
-                          </button>
-                          <button type="button" className="s2-link" onClick={() => setDeletingId(null)}>
-                            {t('userMgmt.delete.cancel')}
-                          </button>
-                        </span>
-                      ) : (
+        )}
+
+        <div className="s2-table-scroll">
+          <table className="s2-table" data-testid="shell-tokens-table">
+            <thead>
+              <tr>
+                <th>{t('tokens.col.name')}</th>
+                <th>{t('tokens.col.token')}</th>
+                <th>{t('tokens.col.expire')}</th>
+                <th>{t('tokens.col.create')}</th>
+                <th>{t('tokens.col.action')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tokens.map((token) => (
+                <tr key={token.id}>
+                  <td>{token.name ?? '-'}</td>
+                  <td className="s2-mono">
+                    {maskToken(token.token)}
+                    {token.token && !token.token.includes('********') && (
+                      <button
+                        type="button"
+                        className="s2-link"
+                        data-testid={`shell-tokens-copy-${token.id}`}
+                        onClick={() => void copyToken(token.token ?? '')}
+                      >
+                        {t('tokens.copy')}
+                      </button>
+                    )}
+                  </td>
+                  <td>{token.expireDate ?? '-'}</td>
+                  <td>{token.createDate ?? '-'}</td>
+                  <td>
+                    {deletingId === token.id ? (
+                      <span className="s2-confirm-inline">
+                        {t('tokens.delete.modal')}
                         <button
                           type="button"
                           className="s2-link s2-link-danger"
-                          data-testid={`shell-tokens-delete-${token.id}`}
-                          onClick={() => setDeletingId(token.id)}
+                          data-testid={`shell-tokens-delete-confirm-${token.id}`}
+                          disabled={busy}
+                          onClick={() => void confirmDelete(token.id)}
                         >
-                          {t('tokens.delete')}
+                          {t('userMgmt.delete.ok')}
                         </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {tokens.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="s2-empty-cell" data-testid="shell-tokens-empty">
-                      {t('tokens.empty')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
-              {t('shell.modal.close')}
-            </button>
-          </div>
+                        <button type="button" className="s2-link" onClick={() => setDeletingId(null)}>
+                          {t('userMgmt.delete.cancel')}
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="s2-link s2-link-danger"
+                        data-testid={`shell-tokens-delete-${token.id}`}
+                        onClick={() => setDeletingId(token.id)}
+                      >
+                        {t('tokens.delete')}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {tokens.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="s2-empty-cell" data-testid="shell-tokens-empty">
+                    {t('tokens.empty')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
+
+        <button
+          type="button"
+          className="s2-dashed-btn"
+          data-testid="shell-tokens-create"
+          onClick={() => setCreating((prev) => !prev)}
+        >
+          + {t('tokens.create')}
+        </button>
+
+        {creating && (
+          <fieldset className="s2-params" data-testid="shell-tokens-form">
+            <legend>{t('tokens.create')}</legend>
+            <div className="s2-field-row">
+              <label className="s2-field">
+                <span className="s2-field-label">{t('tokens.form.name')}</span>
+                <input
+                  className="s2-input"
+                  data-testid="shell-tokens-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+              <label className="s2-field">
+                <span className="s2-field-label">{t('tokens.form.expire')}</span>
+                <input
+                  type="date"
+                  className="s2-input"
+                  data-testid="shell-tokens-expire"
+                  value={expireDate}
+                  onChange={(event) => setExpireDate(event.target.value)}
+                />
+              </label>
+            </div>
+            {formError && <p className="s2-field-error">{formError}</p>}
+            <div className="s2-editor-foot">
+              <button type="button" className="s2-btn s2-btn-secondary" onClick={() => setCreating(false)}>
+                {t('tokens.form.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="shell-tokens-confirm"
+                disabled={busy}
+                onClick={() => void submitCreate()}
+              >
+                {t('tokens.form.confirm')}
+              </button>
+            </div>
+          </fieldset>
+        )}
+      </div>
+
+      <div className="s2-acct-foot">
+        <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
+          {t('shell.modal.close')}
+        </button>
+      </div>
     </Modal>
   );
 }

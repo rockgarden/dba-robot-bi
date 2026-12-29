@@ -141,100 +141,49 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
   const formOpen = creating || editing !== null;
 
   return (
-    <Modal open onClose={onClose} busy={busy} ariaLabel={t('userMgmt.title')} testId="shell-usermgmt-modal">
-        <div className="s2-modal-body">
-          <p className="s2-sql-title">{t('userMgmt.title')}</p>
-          <div className="s2-filter-row">
-            <input
-              className="s2-input s2-search-narrow"
-              data-testid="shell-usermgmt-search"
-              placeholder={t('userMgmt.search')}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(0);
-              }}
-            />
-            <button type="button" className="s2-btn" data-testid="shell-usermgmt-create" onClick={openCreate}>
-              {t('userMgmt.create')}
-            </button>
-          </div>
-          {formOpen && (
-            <fieldset className="s2-params" data-testid="shell-usermgmt-form">
-              <legend>{editing ? t('userMgmt.edit.modalTitle') : t('userMgmt.create.modalTitle')}</legend>
-              <div className="s2-field-row">
-                <label className="s2-field">
-                  <span className="s2-field-label">{t('userMgmt.form.name')}</span>
-                  <input
-                    className="s2-input"
-                    data-testid="shell-usermgmt-name"
-                    disabled={editing !== null}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </label>
-                {!editing && (
-                  <label className="s2-field">
-                    <span className="s2-field-label">{t('userMgmt.form.password')}</span>
-                    <input
-                      type="password"
-                      className="s2-input"
-                      data-testid="shell-usermgmt-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                  </label>
-                )}
-                <label className="s2-field">
-                  <span className="s2-field-label">{t('userMgmt.form.displayName')}</span>
-                  <input
-                    className="s2-input"
-                    data-testid="shell-usermgmt-displayname"
-                    value={displayName}
-                    onChange={(event) => setDisplayName(event.target.value)}
-                  />
-                </label>
-                <label className="s2-field">
-                  <span className="s2-field-label">{t('userMgmt.form.email')}</span>
-                  <input
-                    className="s2-input"
-                    data-testid="shell-usermgmt-email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </label>
-                {editing && (
-                  <label className="s2-field">
-                    <span className="s2-field-label">{t('userMgmt.form.isAdmin')}</span>
-                    <select
-                      className="s2-input s2-qa-select"
-                      data-testid="shell-usermgmt-isadmin"
-                      value={isAdmin}
-                      onChange={(event) => setIsAdmin(event.target.value === '1' ? 1 : 0)}
-                    >
-                      <option value={0}>{t('userMgmt.isAdmin.no')}</option>
-                      <option value={1}>{t('userMgmt.isAdmin.yes')}</option>
-                    </select>
-                  </label>
-                )}
-              </div>
-              {formError && <p className="s2-field-error">{formError}</p>}
-              <div className="s2-editor-foot">
-                <button type="button" className="s2-btn s2-btn-secondary" data-testid="shell-usermgmt-form-cancel" onClick={closeForm}>
-                  {t('userMgmt.form.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="shell-usermgmt-confirm"
-                  disabled={busy}
-                  onClick={() => void submitForm()}
-                >
-                  {t('userMgmt.form.confirm')}
-                </button>
-              </div>
-            </fieldset>
-          )}
+    <Modal
+      open
+      onClose={onClose}
+      busy={busy}
+      ariaLabel={t('userMgmt.title')}
+      testId="shell-usermgmt-modal"
+      dialogClassName="s2-acct-modal s2-acct-modal-usermgmt"
+    >
+      <div className="s2-acct-head">
+        <div className="s2-acct-head-title">
+          <h3 className="s2-acct-title">{t('userMgmt.title')}</h3>
+          <span className="s2-badge s2-badge-primary">
+            {t('userMgmt.count', { count: String(users.length) })}
+          </span>
+        </div>
+        <div className="s2-acct-head-actions">
+          <input
+            className="s2-input s2-search-narrow"
+            data-testid="shell-usermgmt-search"
+            placeholder={t('userMgmt.search')}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }}
+          />
+          <button type="button" className="s2-btn" data-testid="shell-usermgmt-create" onClick={openCreate}>
+            {t('userMgmt.create')}
+          </button>
+          <button
+            type="button"
+            className="s2-acct-close"
+            disabled={busy}
+            aria-label={t('shell.modal.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div className="s2-usermgmt-workbench">
+        <div className="s2-usermgmt-main">
           <div className="s2-table-scroll">
             <table className="s2-table" data-testid="shell-usermgmt-table">
               <thead>
@@ -251,14 +200,19 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               <tbody>
                 {pageRows.map((user) => {
                   const self = isSelf(user, currentUser);
+                  const active = editing?.id === user.id;
                   return (
-                    <tr key={user.id} data-testid={`shell-usermgmt-row-${user.id}`}>
+                    <tr
+                      key={user.id}
+                      data-testid={`shell-usermgmt-row-${user.id}`}
+                      className={active ? 's2-row-active' : undefined}
+                    >
                       <td className="s2-mono">{user.id}</td>
                       <td>{user.name}</td>
                       <td>{user.displayName ?? '-'}</td>
                       <td>{user.email ?? '-'}</td>
                       <td>
-                        <span className={`s2-tag${user.isAdmin === 1 ? ' s2-tag-info' : ''}`}>
+                        <span className={`s2-badge ${user.isAdmin === 1 ? 's2-badge-primary' : 's2-badge-muted'}`}>
                           {user.isAdmin === 1 ? t('userMgmt.isAdmin.yes') : t('userMgmt.isAdmin.no')}
                         </span>
                       </td>
@@ -339,12 +293,107 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               </button>
             </div>
           )}
-          <div className="s2-editor-foot">
-            <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
-              {t('shell.modal.close')}
-            </button>
-          </div>
         </div>
+
+        <aside className="s2-usermgmt-side">
+          {formOpen ? (
+            <div className="s2-usermgmt-form" data-testid="shell-usermgmt-form">
+              <div className="s2-usermgmt-side-head">
+                <h4 className="s2-acct-title">
+                  {editing ? t('userMgmt.edit.modalTitle') : t('userMgmt.create.modalTitle')}
+                </h4>
+              </div>
+              <label className="s2-field">
+                <span className="s2-field-label">{t('userMgmt.form.name')}</span>
+                <input
+                  className="s2-input"
+                  data-testid="shell-usermgmt-name"
+                  disabled={editing !== null}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+              {!editing && (
+                <label className="s2-field">
+                  <span className="s2-field-label">{t('userMgmt.form.password')}</span>
+                  <input
+                    type="password"
+                    className="s2-input"
+                    data-testid="shell-usermgmt-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+              )}
+              <label className="s2-field">
+                <span className="s2-field-label">{t('userMgmt.form.displayName')}</span>
+                <input
+                  className="s2-input"
+                  data-testid="shell-usermgmt-displayname"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                />
+              </label>
+              <label className="s2-field">
+                <span className="s2-field-label">{t('userMgmt.form.email')}</span>
+                <input
+                  className="s2-input"
+                  data-testid="shell-usermgmt-email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </label>
+              {editing && (
+                <div className="s2-usermgmt-role-card">
+                  <label className="s2-field">
+                    <span className="s2-field-label">{t('userMgmt.form.isAdmin')}</span>
+                    <select
+                      className="s2-input s2-qa-select"
+                      data-testid="shell-usermgmt-isadmin"
+                      value={isAdmin}
+                      onChange={(event) => setIsAdmin(event.target.value === '1' ? 1 : 0)}
+                    >
+                      <option value={0}>{t('userMgmt.isAdmin.no')}</option>
+                      <option value={1}>{t('userMgmt.isAdmin.yes')}</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              {formError && <p className="s2-field-error">{formError}</p>}
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="shell-usermgmt-form-cancel"
+                  onClick={closeForm}
+                >
+                  {t('userMgmt.form.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="shell-usermgmt-confirm"
+                  disabled={busy}
+                  onClick={() => void submitForm()}
+                >
+                  {t('userMgmt.form.confirm')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="s2-usermgmt-idle">
+              <p className="s2-usermgmt-idle-title">{t('userMgmt.idle.title')}</p>
+              <p className="s2-hint">{t('userMgmt.idle.desc')}</p>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <div className="s2-acct-foot">
+        <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
+          {t('shell.modal.close')}
+        </button>
+      </div>
     </Modal>
   );
 }

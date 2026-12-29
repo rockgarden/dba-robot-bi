@@ -3186,3 +3186,194 @@ a:focus-visible,
     transition: none;
   }
 }
+
+/* ===== 账户四弹窗工作台样式（VA-F05） ===== */
+.s2-acct-modal {
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-2xl);
+  box-shadow: var(--s2-shadow-lg);
+}
+
+.s2-acct-modal-usermgmt {
+  width: min(1080px, 94vw);
+}
+
+.s2-acct-modal-mydata {
+  width: min(960px, 94vw);
+}
+
+.s2-acct-modal-tokens {
+  width: min(880px, 94vw);
+}
+
+.s2-acct-modal-password {
+  width: min(440px, 94vw);
+}
+
+.s2-acct-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--s2-color-border);
+}
+
+.s2-acct-head-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-acct-title {
+  margin: 0;
+  font-size: var(--s2-fs-title);
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-acct-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-acct-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--s2-color-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-acct-close:hover {
+  color: var(--s2-color-text-primary);
+  background: var(--s2-color-bg-subtle);
+}
+
+.s2-acct-modal > .s2-modal-body {
+  padding: 16px 20px;
+}
+
+.s2-acct-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 12px 20px;
+  background: var(--s2-color-bg-subtle);
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.s2-acct-rule-hint {
+  padding: 8px 10px;
+  margin: 0 0 4px;
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
+  background: var(--s2-color-bg-subtle);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-usermgmt-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 440px;
+}
+
+.s2-usermgmt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 20px;
+}
+
+.s2-usermgmt-side {
+  padding: 16px 20px;
+  background: var(--s2-color-bg-subtle);
+  border-left: 1px solid var(--s2-color-border);
+}
+
+.s2-usermgmt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.s2-usermgmt-side-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.s2-usermgmt-role-card {
+  padding: 10px 12px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-usermgmt-idle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 220px;
+  padding: 20px;
+  text-align: center;
+}
+
+.s2-usermgmt-idle-title {
+  margin: 0;
+  font-size: var(--s2-fs-body);
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-dashed-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: var(--s2-fs-body-s);
+  font-weight: 500;
+  color: var(--s2-color-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 1px dashed var(--s2-color-primary-border);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-dashed-btn:hover {
+  background: var(--s2-color-primary-soft);
+  border-color: var(--s2-color-primary);
+}
+
+.s2-tokens-code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (width <= 960px) {
+  .s2-usermgmt-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .s2-usermgmt-side {
+    border-top: 1px solid var(--s2-color-border);
+    border-left: 0;
+  }
+}
