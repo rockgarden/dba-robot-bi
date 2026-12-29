@@ -1,6 +1,6 @@
 # 切片任务包：VA-B05 重抓 OpenAPI 契约并同步前端生成类型
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-29）
 - **阶段归属**：Phase 1 — 后端改造与契约同步（第 5 刀 · Phase 1 收官）
 - **前置依赖**：`va-b01`、`va-b02`、`va-b03`、`va-b04` 全部已完成
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §3 Task `B05`
@@ -74,6 +74,9 @@ pnpm --config.verify-deps-before-run=false run test
 
 ## 4. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
+- 完工状态：已完工（2026-12-29）
+- Commit：见 `chore(console): sync OpenAPI schema and generated TypeScript types for mockup alignment`
 - 门禁执行摘要：
+  - `standalone+H2` 真机拉取 `/v3/api-docs` → `check-contract-drift.mjs` 键排序归一化零漂移 + `check-live-smoke.mjs` 探针全过
+  - `mvn -B -pl launchers/standalone test -Dtest=OpenApiAuthConfigTest` → **5/5 PASS**
+  - `pnpm run gen:api` + `typecheck` + `lint` + `test`（Node `v22.19.0`）→ **39/39 文件、451/451 用例全绿**

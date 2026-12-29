@@ -31,7 +31,7 @@
 | 02 | `B02` | `docs/plans/slices/va-b02-database-connectinfo-fields.md` | — | `ConnectInfo` 与 `DatabaseConverter` 补齐 `host`/`port`/`schema` 往返序列化 | `[x] 已完工` |
 | 03 | `B03` | `docs/plans/slices/va-b03-prompt-catalog-auth.md` | — | `GET /api/chat/prompt/catalog` 对已登录真实用户放开（`reload`/`preview` 保持超管） | `[x] 已完工` |
 | 04 | `B04` | `docs/plans/slices/va-b04-memory-counts-batch-status.md` | — | `GET /memory/statusCounts` + `POST /memory/batchUpdateStatus`（含向量库同步与鉴权） | `[x] 已完工` |
-| 05 | `B05` | `docs/plans/slices/va-b05-openapi-contract-sync.md` | `B01`–`B04` | 真机 H2 重抓 `openapi.json`、通过漂移/冒烟探针并生成 `openapi.d.ts` | `[ ] 待开工` |
+| 05 | `B05` | `docs/plans/slices/va-b05-openapi-contract-sync.md` | `B01`–`B04` | 真机 H2 重抓 `openapi.json`、通过漂移/冒烟探针并生成 `openapi.d.ts` | `[x] 已完工` |
 
 ### Phase 2 — 设计系统 Token、通用视觉原语与壳层（须按序完成）
 

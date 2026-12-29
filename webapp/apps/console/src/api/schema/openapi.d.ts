@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/memory/batchUpdateStatus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["batchUpdateStatus_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/memory/createMemory": {
         parameters: {
             query?: never;
@@ -754,6 +770,22 @@ export interface paths {
         options: operations["pageMemories_6"];
         head: operations["pageMemories_1"];
         patch: operations["pageMemories_4"];
+        trace?: never;
+    };
+    "/api/chat/memory/statusCounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["statusCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/chat/memory/updateMemory": {
@@ -4023,6 +4055,13 @@ export interface components {
             updatedAt?: string;
             updatedBy?: string;
         };
+        ChatMemoryBatchStatusReq: {
+            /** Format: int32 */
+            agentId?: number;
+            ids?: number[];
+            /** @enum {string} */
+            status?: "PENDING" | "ENABLED" | "DISABLED";
+        };
         ChatMemoryCreateReq: {
             /** Format: int32 */
             agentId?: number;
@@ -4878,6 +4917,7 @@ export interface components {
             createdAt?: string;
             createdBy?: string;
             description?: string;
+            icon?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int32 */
@@ -4906,14 +4946,23 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             createdBy?: string;
+            /** Format: int32 */
+            datasetCount?: number;
             description?: string;
+            /** Format: int32 */
+            dimensionCount?: number;
             fullPath?: string;
             hasEditPermission?: boolean;
             hasModel?: boolean;
+            icon?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int32 */
             isOpen?: number;
+            /** Format: int32 */
+            metricCount?: number;
+            /** Format: int32 */
+            modelCount?: number;
             name?: string;
             /** Format: int64 */
             parentId?: number;
@@ -4921,6 +4970,8 @@ export interface components {
             sensitiveLevel?: number;
             /** Format: int32 */
             status?: number;
+            /** Format: int32 */
+            termCount?: number;
             /** @enum {string} */
             typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
             /** Format: date-time */
@@ -4946,6 +4997,7 @@ export interface components {
             createdAt?: string;
             createdBy?: string;
             description?: string;
+            icon?: string;
             /** Format: int64 */
             id?: number;
             /** Format: int32 */
@@ -5158,6 +5210,16 @@ export interface components {
             isCreateMetric?: number;
             name?: string;
             unit?: string;
+        };
+        MemoryStatusCountResp: {
+            /** Format: int64 */
+            disabled?: number;
+            /** Format: int64 */
+            enabled?: number;
+            /** Format: int64 */
+            pending?: number;
+            /** Format: int64 */
+            total?: number;
         };
         MetaBatchReq: {
             bizNames?: string[];
@@ -8735,6 +8797,39 @@ export interface operations {
             };
         };
     };
+    batchUpdateStatus_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMemoryBatchStatusReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int32 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
     createMemory: {
         parameters: {
             query?: never;
@@ -8980,6 +9075,36 @@ export interface operations {
                         /** Format: int32 */
                         code?: number;
                         data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    statusCounts: {
+        parameters: {
+            query: {
+                agentId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MemoryStatusCountResp"];
                         msg?: string;
                         /** Format: int64 */
                         timestamp?: number;

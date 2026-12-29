@@ -1309,6 +1309,30 @@
         },
         "type": "object"
       },
+      "ChatMemoryBatchStatusReq": {
+        "properties": {
+          "agentId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "ENABLED",
+              "DISABLED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ChatMemoryCreateReq": {
         "properties": {
           "agentId": {
@@ -3992,6 +4016,9 @@
           "description": {
             "type": "string"
           },
+          "icon": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -4080,8 +4107,16 @@
           "createdBy": {
             "type": "string"
           },
+          "datasetCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "description": {
             "type": "string"
+          },
+          "dimensionCount": {
+            "format": "int32",
+            "type": "integer"
           },
           "fullPath": {
             "type": "string"
@@ -4092,11 +4127,22 @@
           "hasModel": {
             "type": "boolean"
           },
+          "icon": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
           },
           "isOpen": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "metricCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "modelCount": {
             "format": "int32",
             "type": "integer"
           },
@@ -4112,6 +4158,10 @@
             "type": "integer"
           },
           "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "termCount": {
             "format": "int32",
             "type": "integer"
           },
@@ -4203,6 +4253,9 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          },
+          "icon": {
             "type": "string"
           },
           "id": {
@@ -4909,6 +4962,27 @@
           },
           "unit": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MemoryStatusCountResp": {
+        "properties": {
+          "disabled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "enabled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -13114,6 +13188,56 @@
         ]
       }
     },
+    "/api/chat/memory/batchUpdateStatus": {
+      "post": {
+        "operationId": "batchUpdateStatus_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatMemoryBatchStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "data": {
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "memory-controller"
+        ]
+      }
+    },
     "/api/chat/memory/createMemory": {
       "post": {
         "operationId": "createMemory",
@@ -13470,6 +13594,56 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/PageInfoChatMemory"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "memory-controller"
+        ]
+      }
+    },
+    "/api/chat/memory/statusCounts": {
+      "get": {
+        "operationId": "statusCounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agentId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MemoryStatusCountResp"
                     },
                     "msg": {
                       "type": "string"
