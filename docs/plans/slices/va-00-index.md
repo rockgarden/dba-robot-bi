@@ -56,7 +56,7 @@
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 14 | `F09` | `docs/plans/slices/va-f09-system-filters-sidenav.md` | `F02` | `/system` 搜索 / `仅看已修改` / `显示 Key` + 左 `240px` Sticky 模块导航 | `[x] 已完工` |
-| 15 | `F10` | `docs/plans/slices/va-f10-system-dirty-savebar.md` | `F03`,`F09` | 参数默认值展示、单项恢复默认、`.s2-system-row-dirty` 高亮 + 底部 `FloatingSaveBar` | `[ ] 待开工` |
+| 15 | `F10` | `docs/plans/slices/va-f10-system-dirty-savebar.md` | `F03`,`F09` | 参数默认值展示、单项恢复默认、`.s2-system-row-dirty` 高亮 + 底部 `FloatingSaveBar` | `[x] 已完工` |
 
 ### Phase 5 — 助理管理与详情五页签
 

@@ -1,6 +1,6 @@
 # 切片任务包：VA-F10 系统设置 `/system` 参数行默认值/单项恢复/脏高亮与底部 `FloatingSaveBar`
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 4 — 系统设置页视觉与体验升级（第 2 刀 · Phase 4 收官）
 - **前置依赖**：`va-f03`、`va-f09`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §6 Task `F10`
@@ -62,6 +62,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-system-log
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): add per-parameter default reset, dirty highlight, and FloatingSaveBar to SystemPage`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（460/460 PASS） / `build` / `size`（系统设置 `5.29 kB / 15 kB`，首屏 `123.3 kB / 145 kB`） / Playwright `e2e/p5-system-login.spec.ts` 9/9 PASS。

@@ -4,7 +4,9 @@
 // 真机红线:/system 只开不提交——保存按钮在 standalone 上 0 点击(任务包 §5)。
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useMessage } from '../../shared/ui/toast';
+import { FloatingSaveBar } from '../../shared/ui/floating-save-bar';
 import { PageHeader } from '../../shared/ui/page-header';
+import { Switch } from '../../shared/ui/switch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNLoginSystem } from '../../shared/i18n/zh-CN-login-system';
@@ -69,21 +71,36 @@ export default function SystemPage() {
     [hydrated, admins, baselineAdmins],
   );
 
-  const dirty = useMemo(() => {
+  const dirtyItems = useMemo(() => {
     if (!hydrated) {
-      return false;
+      return [];
     }
+    const names: string[] = [];
     if (adminsDirty) {
-      return true;
+      names.push(t('system.admins'));
     }
-    const keys = new Set([...Object.keys(values), ...Object.keys(baselineValues)]);
-    for (const key of keys) {
-      if ((values[key] ?? '') !== (baselineValues[key] ?? '')) {
-        return true;
+    for (const item of config?.parameters ?? []) {
+      if ((values[item.name] ?? '') !== (baselineValues[item.name] ?? '')) {
+        names.push(item.comment || item.name);
       }
     }
-    return false;
-  }, [hydrated, adminsDirty, values, baselineValues]);
+    return names;
+  }, [hydrated, adminsDirty, config, values, baselineValues]);
+
+  const dirty = dirtyItems.length > 0;
+  const dirtySummary = useMemo(() => {
+    if (dirtyItems.length <= 3) {
+      return dirtyItems.join('、');
+    }
+    return t('system.savebar.summaryMore', { names: dirtyItems.slice(0, 3).join('、') });
+  }, [dirtyItems]);
+
+  const onDiscard = () => {
+    setValues(baselineValues);
+    setAdmins(baselineAdmins);
+    setFieldErrors({});
+    setOnlyDirty(false);
+  };
 
   const unsaved = useUnsavedGuard(dirty);
 
@@ -265,8 +282,11 @@ export default function SystemPage() {
         </aside>
 
         <div className="s2-system-main">
-          <section className="s2-system-card" id="system-admins">
-            <AdminsField value={admins} onChange={setAdmins} />
+          <section
+            className={`s2-system-card${adminsDirty ? ' s2-system-row-dirty' : ''}`}
+            id="system-admins"
+          >
+            <AdminsField value={admins} dirty={adminsDirty} onChange={setAdmins} />
           </section>
           {visibleGroups.map((group) => (
             <section
@@ -281,6 +301,7 @@ export default function SystemPage() {
                   key={item.name}
                   item={item}
                   value={values[item.name] ?? ''}
+                  dirty={(values[item.name] ?? '') !== (baselineValues[item.name] ?? '')}
                   error={fieldErrors[item.name]}
                   showKey={showKey}
                   onChange={setValue}
@@ -293,6 +314,40 @@ export default function SystemPage() {
           )}
         </div>
       </div>
+
+      <FloatingSaveBar
+        visible={dirty}
+        testId="system-floating-savebar"
+        title={t('system.savebar.title', { n: String(dirtyItems.length) })}
+        summary={dirtySummary}
+        actions={
+          <>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              onClick={() => setOnlyDirty((prev) => !prev)}
+            >
+              {t('system.filter.onlyDirty')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              disabled={saving}
+              onClick={onDiscard}
+            >
+              {t('system.savebar.discard')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              disabled={saving}
+              onClick={() => void onSave()}
+            >
+              {t('system.save')}
+            </button>
+          </>
+        }
+      />
       {unsaved.blockerNode}
       {unsaved.blocked && (
         <Modal open onClose={unsaved.stay} ariaLabel={t('system.leave.title')} testId="system-leave-modal">
@@ -315,7 +370,15 @@ export default function SystemPage() {
 }
 
 /** 管理员多选(legacy SelectTMEPerson 等价:数据源 getUserList,搜索+复选+已选 chips 可移除)。 */
-function AdminsField({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+function AdminsField({
+  value,
+  dirty,
+  onChange,
+}: {
+  value: string[];
+  dirty: boolean;
+  onChange: (next: string[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -354,7 +417,23 @@ function AdminsField({ value, onChange }: { value: string[]; onChange: (next: st
 
   return (
     <div className="s2-field s2-system-field" ref={wrapRef}>
-      <label className="s2-field-label">{t('system.admins')}</label>
+      <div className="s2-system-admins-head">
+        <div className="s2-system-admins-title-wrap">
+          <span className="s2-system-admins-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <div>
+            <label className="s2-field-label s2-system-admins-label">{t('system.admins')}</label>
+            <p className="s2-system-field-desc">{t('system.admins.subtitle')}</p>
+          </div>
+        </div>
+        {dirty && <span className="s2-badge s2-badge-primary">{t('system.dirty.tag')}</span>}
+      </div>
       <div className="s2-system-admins" data-testid="system-admins">
         <button
           type="button"
@@ -437,12 +516,14 @@ function AdminsField({ value, onChange }: { value: string[]; onChange: (next: st
 function SystemField({
   item,
   value,
+  dirty,
   error,
   showKey,
   onChange,
 }: {
   item: ConfigParameter;
   value: string;
+  dirty: boolean;
   error?: string;
   showKey: boolean;
   onChange: (name: string, value: string) => void;
@@ -543,17 +624,12 @@ function SystemField({
     case 'bool':
       // wire 值恒字符串 'true'/'false'(legacy getValueFromEvent/getValueProps 映射)
       control = (
-        <label className="s2-system-switch">
-          <input
-            type="checkbox"
-            checked={value === 'true'}
-            data-testid={testid}
-            onChange={(event) => onChange(item.name, event.target.checked ? 'true' : 'false')}
-          />
-          <span className="s2-system-switch-track" aria-hidden="true">
-            <span className="s2-system-switch-thumb" />
-          </span>
-        </label>
+        <Switch
+          checked={value === 'true'}
+          ariaLabel={item.comment || item.name}
+          testId={testid}
+          onChange={(checked) => onChange(item.name, checked ? 'true' : 'false')}
+        />
       );
       break;
     case 'list':
@@ -585,10 +661,16 @@ function SystemField({
       );
   }
 
+  const isSensitive = item.dataType === 'password' || /password|apikey|secret/i.test(item.name);
+  const defaultVal =
+    !isSensitive && item.defaultValue !== undefined && item.defaultValue !== null && String(item.defaultValue) !== ''
+      ? String(item.defaultValue)
+      : null;
+
   return (
-    <div className="s2-field s2-system-field">
+    <div className={`s2-field s2-system-field s2-system-row${dirty ? ' s2-system-row-dirty' : ''}`}>
       <div className="s2-system-field-head">
-        <label className="s2-field-label" title={item.description || undefined}>
+        <label className="s2-field-label">
           {item.comment}
           {item.require ? (
             <span className="s2-field-required" aria-hidden="true">
@@ -600,8 +682,24 @@ function SystemField({
           ) : null}
         </label>
         {showKey && <code className="s2-mono s2-system-key-pill">{item.name}</code>}
+        {dirty && <span className="s2-badge s2-badge-primary">{t('system.dirty.tag')}</span>}
       </div>
+      {item.description && <p className="s2-system-field-desc">{item.description}</p>}
       {control}
+      {defaultVal !== null && (
+        <div className="s2-system-field-meta">
+          <span className="s2-hint">{t('system.field.default', { value: defaultVal })}</span>
+          {value !== defaultVal && (
+            <button
+              type="button"
+              className="s2-link"
+              onClick={() => onChange(item.name, defaultVal)}
+            >
+              {t('system.field.resetDefault')}
+            </button>
+          )}
+        </div>
+      )}
       {showSelfConsistencyTip(item, value) && (
         <p className="s2-system-tip" data-testid="system-self-consistency-tip">
           {t('system.selfConsistency.tip', { count: String(Number(value)) })}
