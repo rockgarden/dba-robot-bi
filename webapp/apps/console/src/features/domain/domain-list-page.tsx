@@ -49,9 +49,39 @@ type DomainModalState =
   | { mode: 'create' }
   | { mode: 'edit'; row: DomainRow };
 
-type DomainDraft = { name: string; bizName: string; description: string };
+type DomainDraft = { name: string; bizName: string; description: string; icon: string };
 
-const emptyDraft: DomainDraft = { name: '', bizName: '', description: '' };
+const emptyDraft: DomainDraft = { name: '', bizName: '', description: '', icon: '' };
+
+const DOMAIN_ICONS = ['📊', '📈', '💰', '🛒', '👥', '🏭', '🌐', '🧩', '📦', '🏦', '🛡️', '⚡'] as const;
+
+/** 构建当前域祖先链（从顶层到当前域，防环路最多 8 层）。 */
+function buildDomainPath(rows: DomainRow[], current: DomainRow | undefined): DomainRow[] {
+  if (!current) {
+    return [];
+  }
+  const byId = new Map<number, DomainRow>();
+  for (const row of rows) {
+    if (row.id != null) {
+      byId.set(row.id, row);
+    }
+  }
+  const chain: DomainRow[] = [];
+  const seen = new Set<number>();
+  let cursor: DomainRow | undefined = current;
+  while (cursor && chain.length < 8) {
+    chain.unshift(cursor);
+    if (cursor.id != null) {
+      seen.add(cursor.id);
+    }
+    const parentId = cursor.parentId;
+    if (parentId == null || parentId === 0 || seen.has(parentId)) {
+      break;
+    }
+    cursor = byId.get(parentId);
+  }
+  return chain;
+}
 
 export function DomainListPage() {
   const message = useMessage();
@@ -143,8 +173,22 @@ export function DomainListPage() {
   const [modalSaving, setModalSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DomainRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [treeDrawerOpen, setTreeDrawerOpen] = useState(false);
   /** dirty 离开守卫的挂起动作(切域/切页签)。 */
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!treeDrawerOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setTreeDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [treeDrawerOpen]);
 
   const guarded = (next: () => void) => {
     if (permDirty) {
@@ -173,7 +217,8 @@ export function DomainListPage() {
     setModalSaving(true);
     try {
       if (modal.mode === 'create') {
-        const created = await createDomain(domainSaveBody({ ...draft, parentId: 0 }));
+        const base = domainSaveBody({ ...draft, parentId: 0 });
+        const created = await createDomain(draft.icon ? { ...base, icon: draft.icon } : base);
         reportAction('domain.create', 'success');
         message.success(t('domain.create.success'));
         setModal(null);
@@ -190,6 +235,7 @@ export function DomainListPage() {
           name: draft.name.trim(),
           bizName: draft.bizName.trim(),
           description: draft.description.trim(),
+          ...(draft.icon || row.icon ? { icon: draft.icon } : {}),
         };
         await updateDomain(body);
         reportAction('domain.update', 'success');
@@ -233,7 +279,8 @@ export function DomainListPage() {
     }
     setPermSaving(true);
     try {
-      await updateDomain(permissionBody(selected, permDraft));
+      const base = permissionBody(selected, permDraft);
+      await updateDomain(selected.icon ? { ...base, icon: selected.icon } : base);
       reportAction('domain.perm.save', 'success');
       message.success(t('domain.perm.save.success'));
       await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
@@ -255,18 +302,99 @@ export function DomainListPage() {
       : TAB_KEYS.filter((key) => key !== 'permissonSetting');
   // 子域选中时 search params 仍是 tab=overview(树选择固定回填),此时强制按 modelManage 渲染。
   const effectiveTab: TabKey = isChild && !visibleTabs.includes(tab) ? 'modelManage' : tab;
+  const domainPath = useMemo(() => buildDomainPath(rows, selected), [rows, selected]);
+
+  const datasetCount = datasetsQuery.data?.length ?? selected?.datasetCount;
+  const hasMultiCounts =
+    selected != null &&
+    (selected.modelCount != null ||
+      selected.metricCount != null ||
+      selected.dimensionCount != null);
+  const headStatsText = useMemo(() => {
+    if (!selected) {
+      return null;
+    }
+    if (hasMultiCounts) {
+      const parts: string[] = [];
+      if (datasetCount != null) {
+        parts.push(t('domain.header.datasets').replace('{n}', String(datasetCount)));
+      }
+      if (selected.modelCount != null) {
+        parts.push(t('domain.header.models').replace('{n}', String(selected.modelCount)));
+      }
+      if (selected.metricCount != null) {
+        parts.push(t('domain.header.metrics').replace('{n}', String(selected.metricCount)));
+      }
+      if (selected.dimensionCount != null) {
+        parts.push(t('domain.header.dimensions').replace('{n}', String(selected.dimensionCount)));
+      }
+      return parts.join(' · ');
+    }
+    if (tab === 'overview' && !isChild && datasetsQuery.data) {
+      return t('domain.header.datasets').replace('{n}', String(datasetsQuery.data.length));
+    }
+    return null;
+  }, [selected, hasMultiCounts, datasetCount, tab, isChild, datasetsQuery.data]);
+
+  const tabCountFor = (key: TabKey): number | undefined => {
+    if (key === 'overview') {
+      return datasetCount;
+    }
+    if (key === 'modelManage') {
+      return selected?.modelCount;
+    }
+    if (key === 'termManage') {
+      return selected?.termCount;
+    }
+    return undefined;
+  };
 
   return (
     <div className="s2-db-page" data-testid="domain-page">
-      <header className="s2-db-toolbar s2-domain-head-top">
-        <div>
-          <h1 className="s2-db-title">{t('domain.title')}</h1>
-          <p className="s2-hint">{t('domain.hint')}</p>
-        </div>
-        <span className="s2-badge" data-testid="domain-count">
-          {t('domain.count').replace('{n}', String(rows.length))}
-        </span>
-      </header>
+      <nav className="s2-domain-crumbs" aria-label={t('domain.crumbs.aria')} data-testid="domain-breadcrumbs">
+        <button
+          type="button"
+          className="s2-link"
+          onClick={() => {
+            const firstTop = tree[0]?.row;
+            if (firstTop?.id != null && firstTop.id !== selectedId) {
+              guarded(() => updateParams({ domainId: firstTop.id, tab: 'overview' }));
+            }
+          }}
+        >
+          {t('domain.title')}
+        </button>
+        {domainPath.map((node, idx) => {
+          const isLast = idx === domainPath.length - 1;
+          return (
+            <span key={node.id ?? node.name} className="s2-domain-crumb-seg">
+              <span className="s2-domain-crumb-sep" aria-hidden="true">/</span>
+              {isLast ? (
+                <span className="s2-domain-crumb-current">{node.name || '-'}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="s2-link"
+                  onClick={() =>
+                    node.id != null &&
+                    guarded(() => updateParams({ domainId: node.id, tab: 'overview' }))
+                  }
+                >
+                  {node.name || '-'}
+                </button>
+              )}
+            </span>
+          );
+        })}
+        {selected && (
+          <span className="s2-domain-crumb-seg">
+            <span className="s2-domain-crumb-sep" aria-hidden="true">/</span>
+            <span className="s2-domain-crumb-current">
+              {t(`domain.tab.${effectiveTab}` as 'domain.tab.overview')}
+            </span>
+          </span>
+        )}
+      </nav>
 
       {listQuery.isLoading ? (
         <p className="s2-empty">{t('common.loading')}</p>
@@ -274,10 +402,20 @@ export function DomainListPage() {
         <p className="s2-empty">{t('domain.load.error')}</p>
       ) : (
         <div className="s2-domain-layout">
+          {treeDrawerOpen && (
+            <div
+              className="s2-domain-tree-backdrop"
+              aria-hidden="true"
+              onClick={() => setTreeDrawerOpen(false)}
+            />
+          )}
           <DomainTree
             tree={tree}
+            totalCount={rows.length}
             selectedId={selectedId}
             loading={listQuery.isLoading}
+            drawerOpen={treeDrawerOpen}
+            onCloseDrawer={() => setTreeDrawerOpen(false)}
             onSelect={(row) =>
               row.id != null &&
               guarded(() => updateParams({ domainId: row.id, tab: 'overview' }))
@@ -293,6 +431,7 @@ export function DomainListPage() {
                 name: row.name ?? '',
                 bizName: row.bizName ?? '',
                 description: row.description ?? '',
+                icon: row.icon ?? '',
               });
               setModal({ mode: 'edit', row });
             }}
@@ -301,39 +440,80 @@ export function DomainListPage() {
 
           <section className="s2-domain-workspace">
             {!selected ? (
-              <p className="s2-empty" data-testid="domain-workspace-empty">{t('domain.header.noDomain')}</p>
+              <div className="s2-card s2-domain-empty-card">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary s2-domain-tree-toggle"
+                  onClick={() => setTreeDrawerOpen(true)}
+                >
+                  {t('domain.tree.toggle')}
+                </button>
+                <p className="s2-empty" data-testid="domain-workspace-empty">{t('domain.header.noDomain')}</p>
+              </div>
             ) : (
               <>
-                <div className="s2-domain-head" data-testid="domain-head">
-                  <div>
-                    <h2 className="s2-qa-title">{selected.name || '-'}</h2>
-                    <p className="s2-hint">{selected.description || selected.bizName || '-'}</p>
+                <div className="s2-domain-header-card">
+                  <div className="s2-domain-head" data-testid="domain-head">
+                    <div className="s2-domain-head-main">
+                      <button
+                        type="button"
+                        className="s2-btn s2-btn-secondary s2-domain-tree-toggle"
+                        onClick={() => setTreeDrawerOpen(true)}
+                      >
+                        {t('domain.tree.toggle')}
+                      </button>
+                      <span
+                        className={`s2-domain-hero-icon${selected.icon ? ' s2-domain-hero-icon-emoji' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {selected.icon || (selected.name || '?').trim().slice(0, 1)}
+                      </span>
+                      <div className="s2-domain-head-info">
+                        <div className="s2-domain-head-title-row">
+                          <h1 className="s2-domain-head-title">{selected.name || '-'}</h1>
+                          {selected.bizName && (
+                            <code className="s2-mono s2-domain-bizname">{selected.bizName}</code>
+                          )}
+                          {headStatsText && (
+                            <span className="s2-badge s2-badge-primary" data-testid="domain-head-count">
+                              {headStatsText}
+                            </span>
+                          )}
+                        </div>
+                        <p className="s2-hint s2-domain-head-desc">
+                          {selected.description || selected.bizName || '-'}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  {tab === 'overview' && !isChild && datasetsQuery.data && (
-                    <span className="s2-badge" data-testid="domain-head-count">
-                      {t('domain.header.datasets').replace('{n}', String(datasetsQuery.data.length))}
-                    </span>
+
+                  {visibleTabs.length > 0 && (
+                    <nav className="s2-tabs s2-domain-tabs" data-testid="domain-tabbar">
+                      {visibleTabs.map((key) => {
+                        const cnt = tabCountFor(key);
+                        const isActive = effectiveTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`s2-tab${isActive ? ' s2-tab-active' : ''}`}
+                            data-testid={`domain-tab-${key}`}
+                            onClick={() => guarded(() => updateParams({ tab: key }))}
+                          >
+                            <span>{t(`domain.tab.${key}` as 'domain.tab.overview')}</span>
+                            {cnt != null && (
+                              <span
+                                className={`s2-badge ${isActive ? 's2-badge-primary' : 's2-badge-muted'}`}
+                              >
+                                {cnt}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </nav>
                   )}
                 </div>
-
-                {visibleTabs.length > 0 && (
-                  <div className="s2-tabs" data-testid="domain-tabbar">
-                    {visibleTabs.map((key) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className={`s2-tab${effectiveTab === key ? ' s2-tab-active' : ''}`}
-                        data-testid={`domain-tab-${key}`}
-                        onClick={() => guarded(() => updateParams({ tab: key }))}
-                      >
-                        {t(`domain.tab.${key}` as 'domain.tab.overview')}
-                        {key === 'overview' && datasetsQuery.data && (
-                          <span className="s2-badge">{datasetsQuery.data.length}</span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
 
                 {effectiveTab === 'modelManage' ? (
                   <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
@@ -413,6 +593,31 @@ export function DomainListPage() {
                 value={draft.description}
                 onChange={(event) => setDraft({ ...draft, description: event.target.value })}
               />
+            </div>
+            <div className="s2-field">
+              <span className="s2-field-label">{t('domain.field.icon')}</span>
+              <div className="s2-domain-icon-grid" data-testid="domain-icon-picker">
+                <button
+                  type="button"
+                  className={`s2-domain-icon-btn s2-domain-icon-btn-default${draft.icon === '' ? ' s2-selected' : ''}`}
+                  aria-pressed={draft.icon === ''}
+                  onClick={() => setDraft({ ...draft, icon: '' })}
+                >
+                  {t('domain.field.icon.default')}
+                </button>
+                {DOMAIN_ICONS.map((icon) => (
+                  <button
+                    key={icon}
+                    type="button"
+                    className={`s2-domain-icon-btn${draft.icon === icon ? ' s2-selected' : ''}`}
+                    aria-pressed={draft.icon === icon}
+                    onClick={() => setDraft({ ...draft, icon })}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
+              <p className="s2-hint">{t('domain.field.icon.hint')}</p>
             </div>
             <div className="s2-editor-foot">
               <button

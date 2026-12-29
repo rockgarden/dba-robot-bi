@@ -1,6 +1,6 @@
 # 切片任务包：VA-F17 语义建模主框架 `/model`（面包屑 + 含图标响应式目录树 + 统一主题域圆角头卡）
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 6 — 语义建模工作台全家族视觉对齐（第 1 刀）
 - **前置依赖**：`va-b01`、`va-b05`、`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §8 Task `F17`
@@ -63,6 +63,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/domain.spec.t
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工
+- Commit：随本切片提交（见 `git log`）
+- 门禁执行摘要：`typecheck` / `lint`（0 error）/ `vitest`（40 文件 465 用例全绿）/ `build` / `size-limit`（语义建模页 `7.37 kB` / 限 20 kB）/ Playwright `e2e/domain.spec.ts` + `e2e/model-directory.spec.ts`（18/18 passed）

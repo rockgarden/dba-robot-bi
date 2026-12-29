@@ -17,6 +17,7 @@ export type DomainRow = {
   name?: string;
   bizName?: string;
   description?: string;
+  icon?: string;
   parentId?: number;
   fullPath?: string;
   viewers?: string[];
@@ -26,6 +27,11 @@ export type DomainRow = {
   isOpen?: number;
   hasEditPermission?: boolean;
   hasModel?: boolean;
+  datasetCount?: number;
+  modelCount?: number;
+  metricCount?: number;
+  dimensionCount?: number;
+  termCount?: number;
   createdBy?: string;
   createdAt?: string;
   updatedBy?: string;
@@ -37,12 +43,13 @@ export function getDomainList(): Promise<DomainRow[]> {
   return request<DomainRow[]>('/api/semantic/domain/getDomainList');
 }
 
-/** 新建体(POST createDomain;恰四键——parentId=0 顶层,后端置 createdBy/createdAt)。 */
+/** 新建体(POST createDomain;默认四键,选中图标时附带 icon——parentId=0 顶层,后端置 createdBy/createdAt)。 */
 export type DomainCreateBody = {
   name: string;
   bizName: string;
   description: string;
   parentId: number;
+  icon?: string;
 };
 
 /** 新建主题域(POST /api/semantic/domain/createDomain;返回 DomainResp 含 id)。 */
@@ -62,6 +69,7 @@ export type DomainUpdateBody = {
   name: string;
   bizName: string;
   description: string;
+  icon?: string;
   parentId: number;
   isOpen: number;
   viewers: string[];
