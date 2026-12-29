@@ -4,7 +4,7 @@
 export const REDACTED_MESSAGE = '[telemetry:redacted]';
 
 const SENSITIVE_PATTERN =
-  /token|password|secret|bearer|prompt|api[_-]?key|sk-[a-z0-9_-]{12,}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+/i;
+  /token|password|secret|bearer|prompt|api[_-]?key|sk-[a-z0-9_-]{12,}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+|[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@|jdbc:[^\s]*(?:user|pass|pwd)=/i;
 
 const ACTION_KEY_PATTERN = /^[a-zA-Z0-9._-]{1,80}$/;
 const SECRET_VALUE_PATTERN = /sk-[a-z0-9_-]{12,}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+/i;

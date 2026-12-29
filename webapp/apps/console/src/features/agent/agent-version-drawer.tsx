@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import {
   activateAgentVersion,
@@ -104,9 +105,15 @@ export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
   };
 
   return (
-    <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.qa.drawer.title')}>
-      <div className="s2-modal s2-qa-drawer" data-testid="agent-version-drawer">
-        <header className="s2-sql-head">
+    <Modal
+      open
+      onClose={onClose}
+      busy={activating !== null || loadingVersion}
+      ariaLabel={t('agent.qa.drawer.title')}
+      dialogTestId="agent-version-drawer"
+      dialogClassName="s2-modal s2-qa-drawer"
+    >
+      <header className="s2-sql-head">
           <h2 className="s2-sql-title">{t('agent.qa.drawer.title')}</h2>
           <button type="button" className="s2-link" onClick={onClose} aria-label={t('database.action.cancel')}>
             ✕
@@ -238,52 +245,53 @@ export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
             </div>
           )}
         </div>
-      </div>
 
       {confirmVersion !== null && (
-        <div
-          className="s2-modal-mask"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('agent.qa.drawer.activateConfirm.title', { version: confirmVersion })}
+        <Modal
+          open
+          onClose={() => setConfirmVersion(null)}
+          busy={activating !== null}
+          ariaLabel={t('agent.qa.drawer.activateConfirm.title', { version: confirmVersion })}
+          dialogTestId="agent-activate-modal"
         >
-          <div className="s2-modal" data-testid="agent-activate-modal">
-            <header className="s2-sql-head">
-              <h2 className="s2-sql-title">
-                {t('agent.qa.drawer.activateConfirm.title', { version: confirmVersion })}
-              </h2>
-              <button
-                type="button"
-                className="s2-link"
-                onClick={() => setConfirmVersion(null)}
-                aria-label={t('database.action.cancel')}
-              >
-                ✕
-              </button>
-            </header>
-            <div className="s2-modal-body">
-              <p className="s2-json-hint">{t('agent.qa.drawer.activateConfirm.body')}</p>
-            </div>
-            <footer className="s2-editor-foot">
-              <button
-                type="button"
-                className="s2-btn"
-                onClick={() => void onActivate(confirmVersion)}
-              >
-                {t('agent.qa.drawer.activateConfirm.ok')}
-              </button>
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                onClick={() => setConfirmVersion(null)}
-              >
-                {t('database.action.cancel')}
-              </button>
-            </footer>
+          <header className="s2-sql-head">
+            <h2 className="s2-sql-title">
+              {t('agent.qa.drawer.activateConfirm.title', { version: confirmVersion })}
+            </h2>
+            <button
+              type="button"
+              className="s2-link"
+              disabled={activating !== null}
+              onClick={() => setConfirmVersion(null)}
+              aria-label={t('database.action.cancel')}
+            >
+              ✕
+            </button>
+          </header>
+          <div className="s2-modal-body">
+            <p className="s2-json-hint">{t('agent.qa.drawer.activateConfirm.body')}</p>
           </div>
-        </div>
+          <footer className="s2-editor-foot">
+            <button
+              type="button"
+              className="s2-btn"
+              disabled={activating !== null}
+              onClick={() => void onActivate(confirmVersion)}
+            >
+              {t('agent.qa.drawer.activateConfirm.ok')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              disabled={activating !== null}
+              onClick={() => setConfirmVersion(null)}
+            >
+              {t('database.action.cancel')}
+            </button>
+          </footer>
+        </Modal>
       )}
-    </div>
+    </Modal>
   );
 }
 

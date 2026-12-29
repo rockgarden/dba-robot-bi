@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteTerms, getTermList, saveTerm } from './api';
 import type { TermRow } from './api';
@@ -308,98 +309,106 @@ export function TermTab({ domainId, editable }: TermTabProps) {
       )}
 
       {editing && (
-        <div className="s2-modal-mask" data-testid="term-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.term.modal.edit')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.term.modal.edit')}</p>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="term-modal-name">{t('domain.term.field.name')}</label>
-                <input
-                  id="term-modal-name"
-                  className="s2-input"
-                  type="text"
-                  data-testid="term-modal-name"
-                  value={editing.draft.name}
-                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })}
-                />
-                {modalError.name && <p className="s2-field-error">{t('domain.term.field.name.required')}</p>}
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="term-modal-alias">{t('domain.term.field.alias')}</label>
-                <input
-                  id="term-modal-alias"
-                  className="s2-input"
-                  type="text"
-                  data-testid="term-modal-alias"
-                  value={editing.draft.aliasText}
-                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, aliasText: event.target.value } })}
-                />
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="term-modal-desc">{t('domain.term.field.desc')}</label>
-                <input
-                  id="term-modal-desc"
-                  className="s2-input"
-                  type="text"
-                  data-testid="term-modal-desc"
-                  value={editing.draft.description}
-                  onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, description: event.target.value } })}
-                />
-              </div>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="term-modal-save"
-                  disabled={saving}
-                  onClick={submitModal}
-                >
-                  {t('database.action.confirm')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="term-modal-cancel"
-                  disabled={saving}
-                  onClick={() => setEditing(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setEditing(null)}
+          busy={saving}
+          ariaLabel={t('domain.term.modal.edit')}
+          testId="term-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.term.modal.edit')}</p>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="term-modal-name">{t('domain.term.field.name')}</label>
+              <input
+                id="term-modal-name"
+                className="s2-input"
+                type="text"
+                data-testid="term-modal-name"
+                value={editing.draft.name}
+                onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, name: event.target.value } })}
+              />
+              {modalError.name && <p className="s2-field-error">{t('domain.term.field.name.required')}</p>}
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="term-modal-alias">{t('domain.term.field.alias')}</label>
+              <input
+                id="term-modal-alias"
+                className="s2-input"
+                type="text"
+                data-testid="term-modal-alias"
+                value={editing.draft.aliasText}
+                onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, aliasText: event.target.value } })}
+              />
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="term-modal-desc">{t('domain.term.field.desc')}</label>
+              <input
+                id="term-modal-desc"
+                className="s2-input"
+                type="text"
+                data-testid="term-modal-desc"
+                value={editing.draft.description}
+                onChange={(event) => setEditing({ ...editing, draft: { ...editing.draft, description: event.target.value } })}
+              />
+            </div>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="term-modal-save"
+                disabled={saving}
+                onClick={submitModal}
+              >
+                {t('database.action.confirm')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="term-modal-cancel"
+                disabled={saving}
+                onClick={() => setEditing(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="term-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.term.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.term.delete.title')}</p>
-              <p className="s2-json-hint">{t('domain.term.delete.body').replace('{n}', String(deleteTarget.count))}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="term-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="term-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void doDelete()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('domain.term.delete.title')}
+          testId="term-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.term.delete.title')}</p>
+            <p className="s2-json-hint">{t('domain.term.delete.body').replace('{n}', String(deleteTarget.count))}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="term-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="term-delete-confirm"
+                disabled={deleting}
+                onClick={() => void doDelete()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

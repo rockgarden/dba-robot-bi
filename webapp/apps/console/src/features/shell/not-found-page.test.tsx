@@ -32,6 +32,13 @@ describe('NotFoundPage 401/404 分流', () => {
     expect(screen.getByText('当前账号没有访问该页面的权限。')).toBeInTheDocument();
   });
 
+  it('loader 抛 403 → 无权限标题与 403 码', async () => {
+    renderErrorPage(403);
+    expect(await screen.findByTestId('shell-err401')).toBeInTheDocument();
+    expect(screen.getByText('403')).toBeInTheDocument();
+    expect(screen.getByText('无权限访问该页')).toBeInTheDocument();
+  });
+
   it('loader 抛 404 → 页面不存在标题与 404 码', async () => {
     renderErrorPage(404);
     expect(await screen.findByTestId('shell-err404')).toBeInTheDocument();

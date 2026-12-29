@@ -7,6 +7,7 @@ import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteModelRela, getModel, saveModelRela } from './api';
 import type { ModelRelaRow, ModelRow } from './api';
@@ -283,34 +284,38 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
         </div>
 
         {confirmDelete && (
-          <div className="s2-modal-mask" data-testid="model-relation-delete-modal">
-            <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('model.rela.delete.title')}>
-              <div className="s2-modal-body">
-                <p className="s2-sql-title">{t('model.rela.delete.title')}</p>
-                <p className="s2-json-hint">{t('model.rela.delete.body')}</p>
-                <div className="s2-editor-foot">
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid="model-relation-delete-cancel"
-                    disabled={deleting}
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    {t('database.action.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-danger"
-                    data-testid="model-relation-delete-confirm"
-                    disabled={deleting}
-                    onClick={() => void doDelete()}
-                  >
-                    {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                  </button>
-                </div>
+          <Modal
+            open
+            onClose={() => setConfirmDelete(false)}
+            busy={deleting}
+            ariaLabel={t('model.rela.delete.title')}
+            testId="model-relation-delete-modal"
+          >
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('model.rela.delete.title')}</p>
+              <p className="s2-json-hint">{t('model.rela.delete.body')}</p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="model-relation-delete-cancel"
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  {t('database.action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="model-relation-delete-confirm"
+                  disabled={deleting}
+                  onClick={() => void doDelete()}
+                >
+                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+                </button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
       </aside>
     </div>

@@ -8,6 +8,7 @@ import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { AGENT_STATUS_DISABLED, AGENT_STATUS_ENABLED } from './constants';
 import { canEditAgent } from './permission';
@@ -304,44 +305,49 @@ export function AgentListPage() {
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.delete.title')}>
-          <div className="s2-modal" data-testid="agent-delete-modal">
-            <header className="s2-sql-head">
-              <h2 className="s2-sql-title">{t('agent.delete.title')}</h2>
-              <button
-                type="button"
-                className="s2-link"
-                onClick={() => setDeleteTarget(null)}
-                aria-label={t('database.action.cancel')}
-              >
-                ✕
-              </button>
-            </header>
-            <div className="s2-modal-body">
-              <p className="s2-json-hint">
-                {t('agent.delete.cascade', { name: deleteTarget.name ?? '' })}
-              </p>
-            </div>
-            <footer className="s2-editor-foot">
-              <button
-                type="button"
-                className="s2-btn s2-btn-danger"
-                disabled={deletingId !== null}
-                onClick={() => void onDelete()}
-              >
-                {deletingId !== null ? t('agent.delete.doing') : t('agent.delete.confirm')}
-              </button>
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                disabled={deletingId !== null}
-                onClick={() => setDeleteTarget(null)}
-              >
-                {t('database.action.cancel')}
-              </button>
-            </footer>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deletingId !== null}
+          ariaLabel={t('agent.delete.title')}
+          dialogTestId="agent-delete-modal"
+        >
+          <header className="s2-sql-head">
+            <h2 className="s2-sql-title">{t('agent.delete.title')}</h2>
+            <button
+              type="button"
+              className="s2-link"
+              disabled={deletingId !== null}
+              onClick={() => setDeleteTarget(null)}
+              aria-label={t('database.action.cancel')}
+            >
+              ✕
+            </button>
+          </header>
+          <div className="s2-modal-body">
+            <p className="s2-json-hint">
+              {t('agent.delete.cascade', { name: deleteTarget.name ?? '' })}
+            </p>
           </div>
-        </div>
+          <footer className="s2-editor-foot">
+            <button
+              type="button"
+              className="s2-btn s2-btn-danger"
+              disabled={deletingId !== null}
+              onClick={() => void onDelete()}
+            >
+              {deletingId !== null ? t('agent.delete.doing') : t('agent.delete.confirm')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              disabled={deletingId !== null}
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t('database.action.cancel')}
+            </button>
+          </footer>
+        </Modal>
       )}
     </div>
   );

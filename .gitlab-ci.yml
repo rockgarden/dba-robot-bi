@@ -116,6 +116,7 @@ contract-drift:
     - if [ "$code" != "200" ]; then echo "::error::standalone 未在 450s 内就绪(HTTP $code)"; grep -n -m8 "Caused by\|Application run failed\|Error starting ApplicationContext\|APPLICATION FAILED" logs/boot.log || true; sed -n "/Application run failed/,\$p" logs/boot.log | head -400; exit 1; fi
     - curl -s http://127.0.0.1:9080/v3/api-docs -o /tmp/openapi-fetched.json
     - node "$CI_PROJECT_DIR/webapp/apps/console/scripts/check-contract-drift.mjs" /tmp/openapi-fetched.json "$CI_PROJECT_DIR/webapp/apps/console/openapi/openapi.json"
+    - node "$CI_PROJECT_DIR/webapp/apps/console/scripts/check-live-smoke.mjs" http://127.0.0.1:9080
 
 # console 六门禁(P2-3 §8 收官项;六门禁=typecheck/lint/test/build/size/manifest 漂移)。
 # runner 的 node 家底未证实(env-probe 只跑了旧版流水线),照 contract-drift 处理 JDK 的

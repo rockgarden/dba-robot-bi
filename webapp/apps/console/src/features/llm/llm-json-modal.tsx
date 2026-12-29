@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import CodemirrorJsonEditor from '../code-editor/codemirror-json-editor';
 import { API_KEY_MASK, saveChatModelJsonConfig, type ChatModel } from './api';
@@ -126,38 +127,42 @@ export default function LlmJsonModal({ models, onSaved, onClose }: Props) {
   };
 
   return (
-    <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('llm.json.title')}>
-      <div className="s2-modal" data-testid="llm-json-modal">
-        <header className="s2-sql-head">
-          <h2 className="s2-sql-title">{t('llm.json.title')}</h2>
-          <button type="button" className="s2-link" onClick={onClose} aria-label={t('llm.close')}>
-            ✕
-          </button>
-        </header>
-        <div className="s2-modal-body">
-          <p className="s2-json-hint">{t('llm.json.hint')}</p>
-          <CodemirrorJsonEditor value={text} onChange={onChangeText} />
-          {syntaxError && (
-            <p className="s2-field-error" role="alert" data-testid="llm-json-syntax-error">
-              {t('llm.json.error.prefix')}
-              {syntaxError}
-            </p>
-          )}
-        </div>
-        <footer className="s2-editor-foot">
-          <button
-            type="button"
-            className="s2-btn"
-            disabled={saving || Boolean(syntaxError)}
-            onClick={() => void onSave()}
-          >
-            {saving ? t('llm.editor.saving') : t('llm.editor.save')}
-          </button>
-          <button type="button" className="s2-link" onClick={onClose}>
-            {t('database.action.cancel')}
-          </button>
-        </footer>
+    <Modal
+      open
+      onClose={onClose}
+      busy={saving}
+      ariaLabel={t('llm.json.title')}
+      dialogTestId="llm-json-modal"
+    >
+      <header className="s2-sql-head">
+        <h2 className="s2-sql-title">{t('llm.json.title')}</h2>
+        <button type="button" className="s2-link" disabled={saving} onClick={onClose} aria-label={t('llm.close')}>
+          ✕
+        </button>
+      </header>
+      <div className="s2-modal-body">
+        <p className="s2-json-hint">{t('llm.json.hint')}</p>
+        <CodemirrorJsonEditor value={text} onChange={onChangeText} />
+        {syntaxError && (
+          <p className="s2-field-error" role="alert" data-testid="llm-json-syntax-error">
+            {t('llm.json.error.prefix')}
+            {syntaxError}
+          </p>
+        )}
       </div>
-    </div>
+      <footer className="s2-editor-foot">
+        <button
+          type="button"
+          className="s2-btn"
+          disabled={saving || Boolean(syntaxError)}
+          onClick={() => void onSave()}
+        >
+          {saving ? t('llm.editor.saving') : t('llm.editor.save')}
+        </button>
+        <button type="button" className="s2-link" disabled={saving} onClick={onClose}>
+          {t('database.action.cancel')}
+        </button>
+      </footer>
+    </Modal>
   );
 }

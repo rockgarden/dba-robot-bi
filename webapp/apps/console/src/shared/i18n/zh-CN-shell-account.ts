@@ -104,6 +104,8 @@ export const zhCNShellAccount = {
   'tokens.form.name.required': '请输入令牌名称',
   'tokens.form.expire': '过期日期',
   'tokens.form.expire.required': '请选择过期日期',
+  'tokens.form.expire.future': '过期时间必须晚于当前时间',
+  'tokens.created.onceHint': '新令牌仅显示一次，请立即复制保存：',
   'tokens.form.confirm': '生成',
   'tokens.form.cancel': '取消',
   'tokens.delete': '删除',

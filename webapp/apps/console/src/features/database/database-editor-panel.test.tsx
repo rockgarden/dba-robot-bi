@@ -172,4 +172,33 @@ describe('数源编辑台', () => {
     expect(screen.getByLabelText('连接名称')).toHaveValue('');
     expect(screen.getByLabelText('用户名')).toHaveValue('');
   });
+
+  it('编辑 A 库直接切换到编辑 B 库时立即重置旧字段且加载失败不残留 A 库数据', async () => {
+    server.use(
+      http.get('/api/semantic/database/2', () =>
+        HttpResponse.json({ code: 500, msg: '加载失败', data: null }),
+      ),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+    });
+    const { rerender } = render(
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>
+          <DatabaseEditorPanel target={{ mode: 'edit', id: 1 }} onSaved={() => {}} onClose={() => {}} />
+        </QueryClientProvider>
+      </ToastProvider>,
+    );
+    expect(await screen.findByLabelText('连接名称')).toHaveValue('demo-mysql');
+
+    rerender(
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>
+          <DatabaseEditorPanel target={{ mode: 'edit', id: 2 }} onSaved={() => {}} onClose={() => {}} />
+        </QueryClientProvider>
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('demo-mysql')).not.toBeInTheDocument();
+  });
 });

@@ -366,105 +366,113 @@ export function DomainListPage() {
       )}
 
       {modal && (
-        <div className="s2-modal-mask" data-testid="domain-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">
-                {modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}
-              </p>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="domain-field-name">{t('domain.field.name')}</label>
-                <input
-                  id="domain-field-name"
-                  className="s2-input"
-                  type="text"
-                  data-testid="domain-field-name"
-                  value={draft.name}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-                {draftErrors.name && <p className="s2-field-error">{t('domain.field.name.required')}</p>}
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="domain-field-bizname">{t('domain.field.bizName')}</label>
-                <input
-                  id="domain-field-bizname"
-                  className="s2-input"
-                  type="text"
-                  placeholder={t('domain.field.bizName.placeholder')}
-                  data-testid="domain-field-bizname"
-                  value={draft.bizName}
-                  onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
-                />
-                {draftErrors.bizName && <p className="s2-field-error">{t('domain.field.bizName.required')}</p>}
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="domain-field-description">{t('domain.field.description')}</label>
-                <input
-                  id="domain-field-description"
-                  className="s2-input"
-                  type="text"
-                  placeholder={t('domain.field.description.placeholder')}
-                  data-testid="domain-field-description"
-                  value={draft.description}
-                  onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-                />
-              </div>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="domain-modal-submit"
-                  disabled={modalSaving}
-                  onClick={() => void submitDomainModal()}
-                >
-                  {modal.mode === 'create' ? t('domain.modal.submit.create') : t('domain.modal.submit.save')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="domain-modal-cancel"
-                  disabled={modalSaving}
-                  onClick={() => setModal(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setModal(null)}
+          busy={modalSaving}
+          ariaLabel={modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}
+          testId="domain-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">
+              {modal.mode === 'create' ? t('domain.modal.create') : t('domain.modal.edit')}
+            </p>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="domain-field-name">{t('domain.field.name')}</label>
+              <input
+                id="domain-field-name"
+                className="s2-input"
+                type="text"
+                data-testid="domain-field-name"
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
+              {draftErrors.name && <p className="s2-field-error">{t('domain.field.name.required')}</p>}
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="domain-field-bizname">{t('domain.field.bizName')}</label>
+              <input
+                id="domain-field-bizname"
+                className="s2-input"
+                type="text"
+                placeholder={t('domain.field.bizName.placeholder')}
+                data-testid="domain-field-bizname"
+                value={draft.bizName}
+                onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
+              />
+              {draftErrors.bizName && <p className="s2-field-error">{t('domain.field.bizName.required')}</p>}
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="domain-field-description">{t('domain.field.description')}</label>
+              <input
+                id="domain-field-description"
+                className="s2-input"
+                type="text"
+                placeholder={t('domain.field.description.placeholder')}
+                data-testid="domain-field-description"
+                value={draft.description}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+            </div>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="domain-modal-submit"
+                disabled={modalSaving}
+                onClick={() => void submitDomainModal()}
+              >
+                {modal.mode === 'create' ? t('domain.modal.submit.create') : t('domain.modal.submit.save')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="domain-modal-cancel"
+                disabled={modalSaving}
+                onClick={() => setModal(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="domain-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.delete.title')}</p>
-              <p className="s2-json-hint">
-                {t('domain.delete.body').replace('{name}', deleteTarget.name ?? '')}
-              </p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="domain-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="domain-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void onDeleteDomainConfirm()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('domain.delete.title')}
+          testId="domain-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.delete.title')}</p>
+            <p className="s2-json-hint">
+              {t('domain.delete.body').replace('{name}', deleteTarget.name ?? '')}
+            </p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="domain-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="domain-delete-confirm"
+                disabled={deleting}
+                onClick={() => void onDeleteDomainConfirm()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {unsaved.blockerNode}

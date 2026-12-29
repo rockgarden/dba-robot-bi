@@ -18,6 +18,8 @@ describe('containsSensitive', () => {
     ['invalid apiKey provided'],
     ['leaked sk-1234567890abcdef'],
     ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig'],
+    ['connect failed: mysql://root:s3cr3t@10.0.0.1:3306/db'],
+    ['jdbc:mysql://127.0.0.1:3306/s2?user=admin&pwd=123'],
   ])('drops "%s"', (text) => {
     expect(containsSensitive(text)).toBe(true);
   });

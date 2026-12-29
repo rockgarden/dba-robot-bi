@@ -957,58 +957,56 @@ export function AgentDetailPage() {
       )}
 
       {conflictActive !== null && (
-        <div
-          className="s2-modal-mask"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('agent.qa.conflict.title')}
+        <Modal
+          open
+          onClose={() => setConflictActive(null)}
+          ariaLabel={t('agent.qa.conflict.title')}
+          dialogTestId="agent-qa-conflict-modal"
         >
-          <div className="s2-modal" data-testid="agent-qa-conflict-modal">
-            <header className="s2-sql-head">
-              <h2 className="s2-sql-title">{t('agent.qa.conflict.title')}</h2>
-              <button
-                type="button"
-                className="s2-link"
-                onClick={() => setConflictActive(null)}
-                aria-label={t('database.action.cancel')}
-              >
-                ✕
-              </button>
-            </header>
-            <div className="s2-modal-body">
-              <p className="s2-json-hint">
-                {t('agent.qa.conflict.body', {
-                  base: baselineActiveVersion ?? '—',
-                  latest: conflictActive,
-                })}
-              </p>
-            </div>
-            <footer className="s2-editor-foot">
-              <button
-                type="button"
-                className="s2-btn"
-                data-testid="agent-qa-conflict-proceed"
-                onClick={() => {
-                  const latest = conflictActive;
-                  setConflictActive(null);
-                  if (latest !== null) {
-                    setBaselineActiveVersion(latest);
-                    void onSaveQa(true, true);
-                  }
-                }}
-              >
-                {t('agent.qa.conflict.proceed')}
-              </button>
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                onClick={() => setConflictActive(null)}
-              >
-                {t('agent.qa.conflict.cancel')}
-              </button>
-            </footer>
+          <header className="s2-sql-head">
+            <h2 className="s2-sql-title">{t('agent.qa.conflict.title')}</h2>
+            <button
+              type="button"
+              className="s2-link"
+              onClick={() => setConflictActive(null)}
+              aria-label={t('database.action.cancel')}
+            >
+              ✕
+            </button>
+          </header>
+          <div className="s2-modal-body">
+            <p className="s2-json-hint">
+              {t('agent.qa.conflict.body', {
+                base: baselineActiveVersion ?? '—',
+                latest: conflictActive,
+              })}
+            </p>
           </div>
-        </div>
+          <footer className="s2-editor-foot">
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="agent-qa-conflict-proceed"
+              onClick={() => {
+                const latest = conflictActive;
+                setConflictActive(null);
+                if (latest !== null) {
+                  setBaselineActiveVersion(latest);
+                  void onSaveQa(true, true);
+                }
+              }}
+            >
+              {t('agent.qa.conflict.proceed')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              onClick={() => setConflictActive(null)}
+            >
+              {t('agent.qa.conflict.cancel')}
+            </button>
+          </footer>
+        </Modal>
       )}
 
       {unsaved.blockerNode}

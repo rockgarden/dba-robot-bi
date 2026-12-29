@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMessage } from '../../shared/ui/toast';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNAgent } from '../../shared/i18n/zh-CN-agent';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import {
   MEMORY_REVIEW_NEGATIVE,
@@ -412,9 +413,14 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
       </div>
 
       {editing && (
-        <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.memory.editModal.title')}>
-          <div className="s2-modal" data-testid="agent-memory-edit-modal">
-            <header className="s2-sql-head">
+        <Modal
+          open
+          onClose={() => setEditing(null)}
+          busy={busy}
+          ariaLabel={t('agent.memory.editModal.title')}
+          dialogTestId="agent-memory-edit-modal"
+        >
+          <header className="s2-sql-head">
               <h2 className="s2-sql-title">{t('agent.memory.editModal.title')}</h2>
               <button
                 type="button"
@@ -526,18 +532,22 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               >
                 {busy ? t('agent.editor.saving') : t('agent.editor.save')}
               </button>
-              <button type="button" className="s2-btn s2-btn-secondary" onClick={() => setEditing(null)}>
+              <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => setEditing(null)}>
                 {t('database.action.cancel')}
               </button>
             </footer>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {creating && (
-        <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.memory.createModal.title')}>
-          <div className="s2-modal" data-testid="agent-memory-create-modal">
-            <header className="s2-sql-head">
+        <Modal
+          open
+          onClose={() => setCreating(null)}
+          busy={busy}
+          ariaLabel={t('agent.memory.createModal.title')}
+          dialogTestId="agent-memory-create-modal"
+        >
+          <header className="s2-sql-head">
               <h2 className="s2-sql-title">{t('agent.memory.createModal.title')}</h2>
               <button
                 type="button"
@@ -610,18 +620,22 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               >
                 {busy ? t('agent.editor.saving') : t('agent.editor.save')}
               </button>
-              <button type="button" className="s2-btn s2-btn-secondary" onClick={() => setCreating(null)}>
+              <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => setCreating(null)}>
                 {t('database.action.cancel')}
               </button>
             </footer>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {deleteOpen && (
-        <div className="s2-modal-mask" role="dialog" aria-modal="true" aria-label={t('agent.memory.deleteModal.title')}>
-          <div className="s2-modal" data-testid="agent-memory-delete-modal">
-            <header className="s2-sql-head">
+        <Modal
+          open
+          onClose={() => setDeleteOpen(false)}
+          busy={busy}
+          ariaLabel={t('agent.memory.deleteModal.title')}
+          dialogTestId="agent-memory-delete-modal"
+        >
+          <header className="s2-sql-head">
               <h2 className="s2-sql-title">{t('agent.memory.deleteModal.title')}</h2>
               <button
                 type="button"
@@ -645,12 +659,11 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
               >
                 {t('database.action.delete')}
               </button>
-              <button type="button" className="s2-btn s2-btn-secondary" onClick={() => setDeleteOpen(false)}>
+              <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => setDeleteOpen(false)}>
                 {t('database.action.cancel')}
               </button>
             </footer>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

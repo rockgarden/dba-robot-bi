@@ -11,6 +11,17 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/** 活跃模态栈：嵌套弹窗打开时，优先以 DOM 最内层叶子弹窗为栈顶，同级按打开先后取最后一项。 */
+const activeModalStack: HTMLDivElement[] = [];
+
+function isTopModal(dialog: HTMLDivElement): boolean {
+  const leaves = activeModalStack.filter(
+    (candidate) =>
+      !activeModalStack.some((other) => other !== candidate && candidate.contains(other)),
+  );
+  return leaves[leaves.length - 1] === dialog;
+}
+
 export type ModalProps = {
   open?: boolean;
   onClose: () => void;
@@ -47,6 +58,9 @@ export function Modal({
     }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
+    if (dialog) {
+      activeModalStack.push(dialog);
+    }
     // 若焦点尚未进入弹窗，聚焦首个可交互元素或对话框本身
     if (dialog && !dialog.contains(document.activeElement)) {
       const firstFocusable = dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
@@ -54,6 +68,9 @@ export function Modal({
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (dialog && !isTopModal(dialog)) {
+        return;
+      }
       if (event.key === 'Escape') {
         if (!busyRef.current) {
           event.stopPropagation();
@@ -87,6 +104,12 @@ export function Modal({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      if (dialog) {
+        const idx = activeModalStack.lastIndexOf(dialog);
+        if (idx >= 0) {
+          activeModalStack.splice(idx, 1);
+        }
+      }
       if (previous && previous.isConnected) {
         previous.focus({ preventScroll: true });
       }

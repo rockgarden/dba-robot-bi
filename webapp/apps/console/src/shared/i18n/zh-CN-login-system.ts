@@ -27,6 +27,10 @@ export const zhCNLoginSystem = {
   'system.bool.legacyTag': '历史兼容 · 不推荐',
   'system.slider.low': '精确',
   'system.slider.high': '随机',
+  'system.leave.title': '未保存的更改',
+  'system.leave.body': '系统设置尚未保存，确认放弃修改并离开当前页面？',
+  'system.leave.stay': '留在当前页',
+  'system.leave.discard': '放弃并离开',
   'system.selfConsistency.tip':
     '多路投票需依赖采样差异：若缺少多样 few-shot 样例且模型 Temperature 为 0，多次输出可能一致。建议前往「助理管理」（选中目标助理 → 问答配置 → SQL 生成与修正 → 语义SQL解析）单独覆盖 self-consistency 执行个数或将 Temperature 设为 0.2～0.5，或在「模型配置」（编辑对应模型 → Temperature）调整模型连接；同时注意 Token 消耗约为设定值的 {count} 倍。',
 } as const;

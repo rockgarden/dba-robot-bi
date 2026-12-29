@@ -829,55 +829,60 @@ export function MetricEditorPage() {
         )}
 
         {drillModalOpen && (
-          <div className="s2-modal-mask" data-testid="metric-drill-modal">
-            <div className="s2-modal s2-modal-wide" role="dialog" aria-modal="true" aria-label={t('metric.drill.title')}>
-              <div className="s2-modal-body">
-                <p className="s2-sql-title">{t('metric.drill.title')}</p>
-                {dimensionQuery.isLoading ? (
-                  <p className="s2-empty">{t('common.loading')}</p>
-                ) : dimensionOptions.length === 0 ? (
-                  <p className="s2-empty">{t('metric.drill.empty')}</p>
-                ) : (
-                  <div className="s2-check-list">
-                    {dimensionOptions.map((item) => (
-                      <label key={item.id} className="s2-check-row">
-                        <input
-                          type="checkbox"
-                          data-testid={`metric-drill-dim-${item.id}`}
-                          checked={drillDraft.some((drill) => drill.dimensionId === item.id)}
-                          disabled={item.id == null}
-                          onChange={(event) =>
-                            item.id != null && toggleDrill(item.id, event.target.checked)
-                          }
-                        />
-                        <span>{item.name || item.bizName || item.id}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-                <div className="s2-editor-foot">
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid="metric-drill-cancel"
-                    disabled={drillSaving}
-                    onClick={() => setDrillModalOpen(false)}
-                  >
-                    {t('database.action.cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn"
-                    data-testid="metric-drill-confirm"
-                    disabled={drillSaving}
-                    onClick={() => void confirmDrill()}
-                  >
-                    {drillSaving ? t('metric.editor.saving') : t('database.action.confirm')}
-                  </button>
+          <Modal
+            open
+            onClose={() => setDrillModalOpen(false)}
+            busy={drillSaving}
+            ariaLabel={t('metric.drill.title')}
+            testId="metric-drill-modal"
+            dialogClassName="s2-modal s2-modal-wide"
+          >
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('metric.drill.title')}</p>
+              {dimensionQuery.isLoading ? (
+                <p className="s2-empty">{t('common.loading')}</p>
+              ) : dimensionOptions.length === 0 ? (
+                <p className="s2-empty">{t('metric.drill.empty')}</p>
+              ) : (
+                <div className="s2-check-list">
+                  {dimensionOptions.map((item) => (
+                    <label key={item.id} className="s2-check-row">
+                      <input
+                        type="checkbox"
+                        data-testid={`metric-drill-dim-${item.id}`}
+                        checked={drillDraft.some((drill) => drill.dimensionId === item.id)}
+                        disabled={item.id == null}
+                        onChange={(event) =>
+                          item.id != null && toggleDrill(item.id, event.target.checked)
+                        }
+                      />
+                      <span>{item.name || item.bizName || item.id}</span>
+                    </label>
+                  ))}
                 </div>
+              )}
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="metric-drill-cancel"
+                  disabled={drillSaving}
+                  onClick={() => setDrillModalOpen(false)}
+                >
+                  {t('database.action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="metric-drill-confirm"
+                  disabled={drillSaving}
+                  onClick={() => void confirmDrill()}
+                >
+                  {drillSaving ? t('metric.editor.saving') : t('database.action.confirm')}
+                </button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
       </div>
   );

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import {
   createDictConfig,
@@ -193,9 +194,15 @@ export function DimensionValueModal({ dimension, editable, onClose }: DimensionV
   const whiteSet = new Set(config?.config?.whiteList ?? []);
 
   return (
-    <div className="s2-modal-mask" data-testid="dimension-value-modal">
-      <div className="s2-modal s2-modal-wide" role="dialog" aria-modal="true" aria-label={t('dimension.value.modal.title')}>
-        <div className="s2-modal-body">
+    <Modal
+      open
+      onClose={onClose}
+      busy={configBusy || aliasSaving}
+      ariaLabel={t('dimension.value.modal.title')}
+      testId="dimension-value-modal"
+      dialogClassName="s2-modal s2-modal-wide"
+    >
+      <div className="s2-modal-body">
           <p className="s2-sql-title">
             {t('dimension.value.modal.title').replace('{name}', dimension.name ?? '')}
           </p>
@@ -436,14 +443,14 @@ export function DimensionValueModal({ dimension, editable, onClose }: DimensionV
               type="button"
               className="s2-btn s2-btn-secondary"
               data-testid="dimension-value-close"
+              disabled={configBusy || aliasSaving}
               onClick={onClose}
             >
               {t('database.action.cancel')}
             </button>
           </div>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

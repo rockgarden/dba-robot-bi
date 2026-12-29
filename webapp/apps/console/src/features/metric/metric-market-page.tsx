@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMarket } from '../../shared/i18n/zh-CN-market';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
 import { getCurrentUser } from '../../shared/api/auth-api';
@@ -645,206 +646,222 @@ export function MetricMarketPage() {
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="metric-market-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('metricMarket.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('metricMarket.delete.title')}</p>
-              <p className="s2-json-hint">
-                {t('metricMarket.delete.body').replace('{name}', deleteTarget.name ?? '')}
-              </p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-market-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="metric-market-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void doDelete()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('metricMarket.delete.title')}
+          testId="metric-market-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('metricMarket.delete.title')}</p>
+            <p className="s2-json-hint">
+              {t('metricMarket.delete.body').replace('{name}', deleteTarget.name ?? '')}
+            </p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="metric-market-delete-confirm"
+                disabled={deleting}
+                onClick={() => void doDelete()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {batchDeleteOpen && (
-        <div className="s2-modal-mask" data-testid="metric-market-batch-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('metricMarket.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('metricMarket.delete.title')}</p>
-              <p className="s2-json-hint">
-                {t('metricMarket.batch.selected').replace('{count}', String(selectedIds.length))}
-              </p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-market-batch-delete-cancel"
-                  disabled={batchBusy}
-                  onClick={() => setBatchDeleteOpen(false)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="metric-market-batch-delete-confirm"
-                  disabled={batchBusy}
-                  onClick={() => void doBatchDelete()}
-                >
-                  {batchBusy ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setBatchDeleteOpen(false)}
+          busy={batchBusy}
+          ariaLabel={t('metricMarket.delete.title')}
+          testId="metric-market-batch-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('metricMarket.delete.title')}</p>
+            <p className="s2-json-hint">
+              {t('metricMarket.batch.selected').replace('{count}', String(selectedIds.length))}
+            </p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-batch-delete-cancel"
+                disabled={batchBusy}
+                onClick={() => setBatchDeleteOpen(false)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="metric-market-batch-delete-confirm"
+                disabled={batchBusy}
+                onClick={() => void doBatchDelete()}
+              >
+                {batchBusy ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {downloadOpen && (
-        <div className="s2-modal-mask" data-testid="metric-market-download-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('metricMarket.download.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('metricMarket.download.title')}</p>
-              <div className="s2-field-row">
-                <label className="s2-hint" htmlFor="metric-market-download-start">{t('metricMarket.download.start')}</label>
-                <input
-                  id="metric-market-download-start"
-                  type="date"
-                  className="s2-input"
-                  data-testid="metric-market-download-start"
-                  value={downloadDraft.startDate}
-                  onChange={(event) =>
-                    setDownloadDraft({ ...downloadDraft, startDate: event.target.value })
-                  }
-                />
-                <label className="s2-hint" htmlFor="metric-market-download-end">{t('metricMarket.download.end')}</label>
-                <input
-                  id="metric-market-download-end"
-                  type="date"
-                  className="s2-input"
-                  data-testid="metric-market-download-end"
-                  value={downloadDraft.endDate}
-                  onChange={(event) =>
-                    setDownloadDraft({ ...downloadDraft, endDate: event.target.value })
-                  }
-                />
-                <label className="s2-hint" htmlFor="metric-market-download-period">{t('metricMarket.download.period')}</label>
-                <select
-                  id="metric-market-download-period"
-                  className="s2-input"
-                  data-testid="metric-market-download-period"
-                  value={downloadDraft.period}
-                  onChange={(event) =>
-                    setDownloadDraft({
-                      ...downloadDraft,
-                      period: event.target.value === 'MONTH' ? 'MONTH' : 'DAY',
-                    })
-                  }
-                >
-                  <option value="DAY">{t('metricMarket.download.period.day')}</option>
-                  <option value="MONTH">{t('metricMarket.download.period.month')}</option>
-                </select>
-              </div>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-market-download-cancel"
-                  disabled={batchBusy}
-                  onClick={() => setDownloadOpen(false)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="metric-market-download-confirm"
-                  disabled={batchBusy}
-                  onClick={() => {
-                    setDownloadOpen(false);
-                    void onBatchDownload();
-                  }}
-                >
-                  {t('metricMarket.download.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDownloadOpen(false)}
+          busy={batchBusy}
+          ariaLabel={t('metricMarket.download.title')}
+          testId="metric-market-download-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('metricMarket.download.title')}</p>
+            <div className="s2-field-row">
+              <label className="s2-hint" htmlFor="metric-market-download-start">{t('metricMarket.download.start')}</label>
+              <input
+                id="metric-market-download-start"
+                type="date"
+                className="s2-input"
+                data-testid="metric-market-download-start"
+                value={downloadDraft.startDate}
+                onChange={(event) =>
+                  setDownloadDraft({ ...downloadDraft, startDate: event.target.value })
+                }
+              />
+              <label className="s2-hint" htmlFor="metric-market-download-end">{t('metricMarket.download.end')}</label>
+              <input
+                id="metric-market-download-end"
+                type="date"
+                className="s2-input"
+                data-testid="metric-market-download-end"
+                value={downloadDraft.endDate}
+                onChange={(event) =>
+                  setDownloadDraft({ ...downloadDraft, endDate: event.target.value })
+                }
+              />
+              <label className="s2-hint" htmlFor="metric-market-download-period">{t('metricMarket.download.period')}</label>
+              <select
+                id="metric-market-download-period"
+                className="s2-input"
+                data-testid="metric-market-download-period"
+                value={downloadDraft.period}
+                onChange={(event) =>
+                  setDownloadDraft({
+                    ...downloadDraft,
+                    period: event.target.value === 'MONTH' ? 'MONTH' : 'DAY',
+                  })
+                }
+              >
+                <option value="DAY">{t('metricMarket.download.period.day')}</option>
+                <option value="MONTH">{t('metricMarket.download.period.month')}</option>
+              </select>
+            </div>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-download-cancel"
+                disabled={batchBusy}
+                onClick={() => setDownloadOpen(false)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="metric-market-download-confirm"
+                disabled={batchBusy}
+                onClick={() => {
+                  setDownloadOpen(false);
+                  void onBatchDownload();
+                }}
+              >
+                {t('metricMarket.download.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {classOpen && (
-        <div className="s2-modal-mask" data-testid="metric-market-class-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('metricMarket.class.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('metricMarket.class.title')}</p>
-              <p className="s2-json-hint">
-                {t('metricMarket.class.body').replace('{count}', String(selectedIds.length))}
-              </p>
+        <Modal
+          open
+          onClose={() => setClassOpen(false)}
+          busy={classSaving}
+          ariaLabel={t('metricMarket.class.title')}
+          testId="metric-market-class-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('metricMarket.class.title')}</p>
+            <p className="s2-json-hint">
+              {t('metricMarket.class.body').replace('{count}', String(selectedIds.length))}
+            </p>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="metric-market-class-input">{t('metricMarket.class.input')}</label>
+              <input
+                id="metric-market-class-input"
+                className="s2-input"
+                data-testid="metric-market-class-input"
+                placeholder={t('metric.editor.classifications.placeholder')}
+                value={classText}
+                onChange={(event) => setClassText(event.target.value)}
+              />
+            </div>
+            {Array.isArray(classQuery.data) && classQuery.data.length > 0 && (
               <div className="s2-field">
-                <label className="s2-field-label" htmlFor="metric-market-class-input">{t('metricMarket.class.input')}</label>
-                <input
-                  id="metric-market-class-input"
-                  className="s2-input"
-                  data-testid="metric-market-class-input"
-                  placeholder={t('metric.editor.classifications.placeholder')}
-                  value={classText}
-                  onChange={(event) => setClassText(event.target.value)}
-                />
-              </div>
-              {Array.isArray(classQuery.data) && classQuery.data.length > 0 && (
-                <div className="s2-field">
-                  <span className="s2-field-label">{t('metricMarket.class.existing')}</span>
-                  <div className="s2-tag-row" data-testid="metric-market-class-existing">
-                    {classQuery.data.map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="s2-btn s2-btn-secondary"
-                        data-testid={`metric-market-class-chip-${name}`}
-                        onClick={() =>
-                          setClassText((prev) => (prev.trim() ? `${prev.replace(/,$/, '')},${name}` : name))
-                        }
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
+                <span className="s2-field-label">{t('metricMarket.class.existing')}</span>
+                <div className="s2-tag-row" data-testid="metric-market-class-existing">
+                  {classQuery.data.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="s2-btn s2-btn-secondary"
+                      data-testid={`metric-market-class-chip-${name}`}
+                      onClick={() =>
+                        setClassText((prev) => (prev.trim() ? `${prev.replace(/,$/, '')},${name}` : name))
+                      }
+                    >
+                      {name}
+                    </button>
+                  ))}
                 </div>
-              )}
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="metric-market-class-cancel"
-                  disabled={classSaving}
-                  onClick={() => setClassOpen(false)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="metric-market-class-confirm"
-                  disabled={classSaving}
-                  onClick={() => void doSaveClassifications()}
-                >
-                  {classSaving ? t('metric.editor.saving') : t('database.action.confirm')}
-                </button>
               </div>
+            )}
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-class-cancel"
+                disabled={classSaving}
+                onClick={() => setClassOpen(false)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn"
+                data-testid="metric-market-class-confirm"
+                disabled={classSaving}
+                onClick={() => void doSaveClassifications()}
+              >
+                {classSaving ? t('metric.editor.saving') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

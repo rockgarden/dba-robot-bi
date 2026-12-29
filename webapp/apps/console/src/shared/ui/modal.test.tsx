@@ -43,4 +43,22 @@ describe('shared Modal', () => {
     await user.keyboard('{Escape}');
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('嵌套弹窗打开时仅栈顶弹窗响应 Escape', async () => {
+    const user = userEvent.setup();
+    const outerClose = vi.fn();
+    const innerClose = vi.fn();
+    render(
+      <Modal open onClose={outerClose} ariaLabel="外层弹窗">
+        <button type="button">外层按钮</button>
+        <Modal open onClose={innerClose} ariaLabel="内层确认">
+          <button type="button">内层按钮</button>
+        </Modal>
+      </Modal>,
+    );
+
+    await user.keyboard('{Escape}');
+    expect(innerClose).toHaveBeenCalledOnce();
+    expect(outerClose).not.toHaveBeenCalled();
+  });
 });

@@ -49,7 +49,7 @@ export function AccessTokensModal({ onClose }: Props) {
     }
     const expireTime = buildExpireTime(expireDate);
     if (!Number.isFinite(expireTime) || expireTime <= 0) {
-      setFormError('过期时间必须晚于当前时间');
+      setFormError(t('tokens.form.expire.future'));
       return;
     }
     setFormError('');
@@ -95,7 +95,7 @@ export function AccessTokensModal({ onClose }: Props) {
           <p className="s2-sql-title">{t('tokens.title')}</p>
           {createdToken && (
             <div className="s2-alert-info" data-testid="shell-tokens-created" role="status">
-              <p className="s2-hint">新令牌仅显示一次，请立即复制保存：</p>
+              <p className="s2-hint">{t('tokens.created.onceHint')}</p>
               <div className="s2-field-row">
                 <code className="s2-mono">{createdToken}</code>
                 <button

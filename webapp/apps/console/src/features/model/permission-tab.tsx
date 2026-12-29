@@ -11,7 +11,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
+import { zhCNDomain } from '../../shared/i18n/zh-CN-domain';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
+import { Modal } from '../../shared/ui/modal';
+import { useUnsavedGuard } from '../../shared/ui/use-unsaved-guard';
 import { reportAction } from '../telemetry/telemetry';
 import { getUserList, getOrganizationTree, queryDimensionList, queryMetricList } from '../domain/api';
 import type { Organization } from '../domain/api';
@@ -26,6 +29,7 @@ import {
 } from './api';
 
 // 模型域字典已随本模块注册(zh-CN-model;i18n 第五刀合并语义幂等,权限键第七刀追加)。
+registerMessages(zhCNDomain);
 registerMessages(zhCNModel);
 
 /** 邀请成员草稿(isOpen 以 0|1 存储,后端 DomainReq 同款)。 */
@@ -88,6 +92,7 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseModel]);
   const permDirty = permDraft != null && JSON.stringify(permDraft) !== basePermSnapshot;
+  const unsaved = useUnsavedGuard(permDirty);
 
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -532,133 +537,181 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
 
       {/* 授权模态(基本信息+列权限双清单+行权限) */}
       {groupTarget && (
-        <div className="s2-modal-mask" data-testid="permission-group-modal">
-          <div className="s2-modal s2-modal-wide" role="dialog" aria-modal="true" aria-label={t('model.permission.group.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">
-                {groupTarget === 'new'
-                  ? t('model.permission.group.create')
-                  : t('model.permission.group.edit')}
-              </p>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="permission-group-name">{t('model.permission.group.field.name')}</label>
-                <input
-                  id="permission-group-name"
-                  className="s2-input"
-                  data-testid="permission-group-name"
-                  disabled={!editable}
-                  value={groupDraft.name}
-                  onChange={(event) => setGroupDraft({ ...groupDraft, name: event.target.value })}
-                />
-              </div>
-              <PersonPicker
-                label={t('model.permission.group.field.users')}
-                users={users}
-                selected={groupDraft.authorizedUsers}
+        <Modal
+          open
+          onClose={() => setGroupTarget(null)}
+          busy={groupSaving}
+          ariaLabel={t('model.permission.group.title')}
+          testId="permission-group-modal"
+          dialogClassName="s2-modal s2-modal-wide"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">
+              {groupTarget === 'new'
+                ? t('model.permission.group.create')
+                : t('model.permission.group.edit')}
+            </p>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="permission-group-name">{t('model.permission.group.field.name')}</label>
+              <input
+                id="permission-group-name"
+                className="s2-input"
+                data-testid="permission-group-name"
                 disabled={!editable}
-                testId="permission-group-users"
-                onToggle={(name, checked) =>
-                  setGroupDraft({
-                    ...groupDraft,
-                    authorizedUsers: checked
-                      ? [...groupDraft.authorizedUsers, name]
-                      : groupDraft.authorizedUsers.filter((item) => item !== name),
-                  })
-                }
+                value={groupDraft.name}
+                onChange={(event) => setGroupDraft({ ...groupDraft, name: event.target.value })}
               />
-              {orgCheckList(groupDraft.authorizedDepartmentIds, 'permission-group-orgs', (orgId, checked, legacyName) => {
-                const cleaned = groupDraft.authorizedDepartmentIds.filter(
-                  (item) => item !== orgId && (legacyName === undefined || item !== legacyName),
-                );
+            </div>
+            <PersonPicker
+              label={t('model.permission.group.field.users')}
+              users={users}
+              selected={groupDraft.authorizedUsers}
+              disabled={!editable}
+              testId="permission-group-users"
+              onToggle={(name, checked) =>
                 setGroupDraft({
                   ...groupDraft,
-                  authorizedDepartmentIds: checked ? [...cleaned, orgId] : cleaned,
-                });
-              })}
-              {checkList('dimensions', sensitiveDims, 'permission-group-dims')}
-              {checkList('metrics', sensitiveMets, 'permission-group-mets')}
-              <p className="s2-hint">{t('model.permission.group.perm.hint')}</p>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="permission-group-expr">{t('model.permission.group.field.expr')}</label>
-                <textarea
-                  id="permission-group-expr"
-                  className="s2-input s2-textarea s2-mono"
-                  data-testid="permission-group-expr"
-                  rows={3}
-                  disabled={!editable}
-                  value={groupDraft.expr}
-                  onChange={(event) => setGroupDraft({ ...groupDraft, expr: event.target.value })}
-                />
-              </div>
-              <div className="s2-field">
-                <label className="s2-field-label" htmlFor="permission-group-expr-desc">{t('model.permission.group.field.exprDesc')}</label>
-                <input
-                  id="permission-group-expr-desc"
-                  className="s2-input"
-                  data-testid="permission-group-expr-desc"
-                  disabled={!editable}
-                  value={groupDraft.exprDesc}
-                  onChange={(event) => setGroupDraft({ ...groupDraft, exprDesc: event.target.value })}
-                />
-              </div>
-              <div className="s2-editor-foot">
+                  authorizedUsers: checked
+                    ? [...groupDraft.authorizedUsers, name]
+                    : groupDraft.authorizedUsers.filter((item) => item !== name),
+                })
+              }
+            />
+            {orgCheckList(groupDraft.authorizedDepartmentIds, 'permission-group-orgs', (orgId, checked, legacyName) => {
+              const cleaned = groupDraft.authorizedDepartmentIds.filter(
+                (item) => item !== orgId && (legacyName === undefined || item !== legacyName),
+              );
+              setGroupDraft({
+                ...groupDraft,
+                authorizedDepartmentIds: checked ? [...cleaned, orgId] : cleaned,
+              });
+            })}
+            {checkList('dimensions', sensitiveDims, 'permission-group-dims')}
+            {checkList('metrics', sensitiveMets, 'permission-group-mets')}
+            <p className="s2-hint">{t('model.permission.group.perm.hint')}</p>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="permission-group-expr">{t('model.permission.group.field.expr')}</label>
+              <textarea
+                id="permission-group-expr"
+                className="s2-input s2-textarea s2-mono"
+                data-testid="permission-group-expr"
+                rows={3}
+                disabled={!editable}
+                value={groupDraft.expr}
+                onChange={(event) => setGroupDraft({ ...groupDraft, expr: event.target.value })}
+              />
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="permission-group-expr-desc">{t('model.permission.group.field.exprDesc')}</label>
+              <input
+                id="permission-group-expr-desc"
+                className="s2-input"
+                data-testid="permission-group-expr-desc"
+                disabled={!editable}
+                value={groupDraft.exprDesc}
+                onChange={(event) => setGroupDraft({ ...groupDraft, exprDesc: event.target.value })}
+              />
+            </div>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="permission-group-cancel"
+                disabled={groupSaving}
+                onClick={() => setGroupTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              {editable && (
                 <button
                   type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="permission-group-cancel"
+                  className="s2-btn"
+                  data-testid="permission-group-save"
                   disabled={groupSaving}
-                  onClick={() => setGroupTarget(null)}
+                  onClick={() => void saveGroup()}
                 >
-                  {t('database.action.cancel')}
+                  {groupSaving ? t('model.permission.saving') : t('model.permission.save')}
                 </button>
-                {editable && (
-                  <button
-                    type="button"
-                    className="s2-btn"
-                    data-testid="permission-group-save"
-                    disabled={groupSaving}
-                    onClick={() => void saveGroup()}
-                  >
-                    {groupSaving ? t('model.permission.saving') : t('model.permission.save')}
-                  </button>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="permission-group-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('model.permission.group.delete')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('model.permission.group.delete')}</p>
-              <p className="s2-json-hint">
-                {t('model.permission.group.delete.body').replace('{name}', deleteTarget.name ?? '')}
-              </p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="permission-group-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="permission-group-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void doDelete()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('model.permission.group.delete')}
+          testId="permission-group-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('model.permission.group.delete')}</p>
+            <p className="s2-json-hint">
+              {t('model.permission.group.delete.body').replace('{name}', deleteTarget.name ?? '')}
+            </p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="permission-group-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="permission-group-delete-confirm"
+                disabled={deleting}
+                onClick={() => void doDelete()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
+      )}
+
+      {unsaved.blockerNode}
+
+      {unsaved.blocked && (
+        <Modal
+          open
+          onClose={unsaved.stay}
+          ariaLabel={t('domain.leave.title')}
+          testId="model-permission-leave-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.leave.title')}</p>
+            <p className="s2-json-hint">{t('domain.leave.body')}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="model-permission-leave-stay"
+                onClick={unsaved.stay}
+              >
+                {t('domain.leave.stay')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="model-permission-leave-discard"
+                onClick={() => {
+                  if (basePermSnapshot) {
+                    setPermDraft(JSON.parse(basePermSnapshot) as PermDraft);
+                  }
+                  unsaved.proceed();
+                }}
+              >
+                {t('domain.leave.discard')}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );

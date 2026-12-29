@@ -109,11 +109,12 @@ export default function SystemPage() {
     setSaving(true);
     try {
       await saveSystemConfig(buildSaveBody(config, values, admins));
+      setBaselineValues(values);
       if (adminsChanged) {
         await saveSystemAdmins(admins);
         setBaselineAdmins(admins);
+        await queryClient.invalidateQueries({ queryKey: ['agent', 'currentUser'] });
       }
-      setBaselineValues(values);
       reportAction('system.save', 'success');
       message.success(t('system.save.success'));
       await queryClient.invalidateQueries({ queryKey: ['system', 'config'] });
@@ -201,16 +202,16 @@ export default function SystemPage() {
       </aside>
       {unsaved.blockerNode}
       {unsaved.blocked && (
-        <Modal open onClose={unsaved.stay} ariaLabel={t('system.title')} testId="system-leave-modal">
+        <Modal open onClose={unsaved.stay} ariaLabel={t('system.leave.title')} testId="system-leave-modal">
           <div className="s2-modal-body">
-            <p className="s2-sql-title">未保存的更改</p>
-            <p className="s2-json-hint">系统设置尚未保存，确认放弃修改并离开当前页面？</p>
+            <p className="s2-sql-title">{t('system.leave.title')}</p>
+            <p className="s2-json-hint">{t('system.leave.body')}</p>
             <div className="s2-editor-foot">
               <button type="button" className="s2-btn s2-btn-secondary" onClick={unsaved.stay}>
-                留在当前页
+                {t('system.leave.stay')}
               </button>
               <button type="button" className="s2-btn s2-btn-danger" onClick={unsaved.proceed}>
-                放弃并离开
+                {t('system.leave.discard')}
               </button>
             </div>
           </div>

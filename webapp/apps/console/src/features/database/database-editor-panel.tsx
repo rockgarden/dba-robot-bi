@@ -73,23 +73,22 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const isEdit = target.mode === 'edit';
+  const editId = target.mode === 'edit' ? target.id : null;
   const detailQuery = useQuery({
-    queryKey: ['database', 'detail', target.mode === 'edit' ? target.id : null],
+    queryKey: ['database', 'detail', editId],
     queryFn: () => getDatabaseDetail((target as { id: number }).id),
     enabled: isEdit,
   });
   const paramsQuery = useQuery({ queryKey: ['database', 'params'], queryFn: getDatabaseParameters });
 
-  // 编辑态切换至新建态时完整重置，避免上一条记录残留进新建表单
+  // 切换新建/不同数源行时立即重置表单与密码基线，避免加载中或失败态残留上一数源字段
   useEffect(() => {
-    if (isEdit) {
-      return;
-    }
     setFields(EMPTY_FIELDS);
     setPasswordInput('');
     setFieldErrors({});
+    setSqlOpen(false);
     baselineRef.current = null;
-  }, [isEdit]);
+  }, [isEdit, editId]);
 
   // 详情回填:密码除外(红线①);响应里的密码字段(脱敏后为占位符)一律不进内存/DOM
   useEffect(() => {
@@ -299,7 +298,7 @@ export default function DatabaseEditorPanel({ target, onSaved, onClose }: Props)
     </label>
   );
 
-  const busy = testing || saving;
+  const busy = testing || saving || (isEdit && (detailQuery.isPending || detailQuery.isError));
 
   return (
     <aside className="s2-editor" data-testid="database-editor">

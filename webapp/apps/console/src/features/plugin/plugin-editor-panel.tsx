@@ -22,6 +22,7 @@ registerMessages(zhCNPlugin);
 
 export type PluginEditorPanelProps = {
   mode: PluginEditorMode;
+  editable?: boolean;
   saving: boolean;
   draft: PluginDraft;
   dataSetNodes: DataSetTreeNode[];
@@ -32,13 +33,13 @@ export type PluginEditorPanelProps = {
 };
 
 export function PluginEditorPanel(props: PluginEditorPanelProps) {
-  const { mode, saving, draft, dataSetNodes, onPatch, onSave, onReset, onDelete } = props;
+  const { mode, editable = true, saving, draft, dataSetNodes, onPatch, onSave, onReset, onDelete } = props;
   /** 必填校验在保存尝试后显示(不抢焦点)。 */
   const [attempted, setAttempted] = useState(false);
   /** SEMANTIC 参数维度联动缓存(dataSetId → dimensions;与旧版 updateDimensionList 同语义)。 */
   const [dimensionCache, setDimensionCache] = useState<Record<number, DataSetDimension[]>>({});
 
-  const readOnly = mode === 'legacy';
+  const readOnly = mode === 'legacy' || (mode === 'edit' && !editable);
   const disabled = readOnly || saving;
 
   const flat = useMemo(() => flattenDataSetTree(dataSetNodes), [dataSetNodes]);
@@ -88,7 +89,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
           </div>
           {mode === 'legacy' && <p className="s2-hint">{t('plugin.editor.legacyHint')}</p>}
         </div>
-        {mode !== 'create' && (
+        {mode !== 'create' && editable && (
           <button
             type="button"
             className="s2-link s2-link-danger"
@@ -387,7 +388,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
         />
       </label>
 
-      {mode !== 'legacy' && (
+      {!readOnly && (
         <div className="s2-editor-foot">
           <button type="button" className="s2-btn s2-btn-secondary" data-testid="plugin-reset" disabled={saving} onClick={onReset}>
             {t('plugin.reset')}

@@ -6,6 +6,7 @@ import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteDataSet, getDataSetList, updateDataSet } from './api';
 import type { DataSetRow } from './api';
@@ -254,34 +255,38 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="dataset-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('domain.ds.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.ds.delete.title')}</p>
-              <p className="s2-json-hint">{t('domain.ds.delete.body').replace('{name}', deleteTarget.name ?? '')}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dataset-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="dataset-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void doDelete()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('domain.ds.delete.title')}
+          testId="dataset-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('domain.ds.delete.title')}</p>
+            <p className="s2-json-hint">{t('domain.ds.delete.body').replace('{name}', deleteTarget.name ?? '')}</p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="dataset-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="dataset-delete-confirm"
+                disabled={deleting}
+                onClick={() => void doDelete()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

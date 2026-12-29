@@ -149,7 +149,7 @@ const businessRoutes: RouteObject[] = [
       const { getCurrentUser } = await import('../shared/api/auth-api');
       const user = await getCurrentUser();
       if (user?.superAdmin !== true) {
-        throw new Response('', { status: 401 });
+        throw new Response('', { status: 403 });
       }
       return null;
     },

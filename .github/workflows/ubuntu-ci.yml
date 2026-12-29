@@ -166,3 +166,4 @@ jobs:
         run: |
           curl -s http://127.0.0.1:9080/v3/api-docs -o /tmp/openapi-fetched.json
           node webapp/apps/console/scripts/check-contract-drift.mjs /tmp/openapi-fetched.json webapp/apps/console/openapi/openapi.json
+          node webapp/apps/console/scripts/check-live-smoke.mjs http://127.0.0.1:9080

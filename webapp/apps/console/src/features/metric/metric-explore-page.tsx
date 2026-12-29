@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMarket } from '../../shared/i18n/zh-CN-market';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { queryDimensionList } from '../domain/api';
 import {
@@ -763,9 +764,15 @@ export function MetricExplorePage() {
       </div>
 
       {drillModalOpen && (
-        <div className="s2-modal-mask" data-testid="metric-explore-drill-modal">
-          <div className="s2-modal s2-modal-wide" role="dialog" aria-modal="true" aria-label={t('metric.drill.title')}>
-            <div className="s2-modal-body">
+        <Modal
+          open
+          onClose={() => setDrillModalOpen(false)}
+          busy={drillSaving}
+          ariaLabel={t('metric.drill.title')}
+          testId="metric-explore-drill-modal"
+          dialogClassName="s2-modal s2-modal-wide"
+        >
+          <div className="s2-modal-body">
               <p className="s2-sql-title">{t('metric.drill.title')}</p>
               {modelDimsQuery.isLoading ? (
                 <p className="s2-empty">{t('common.loading')}</p>
@@ -809,9 +816,8 @@ export function MetricExplorePage() {
                   {drillSaving ? t('metric.editor.saving') : t('database.action.confirm')}
                 </button>
               </div>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

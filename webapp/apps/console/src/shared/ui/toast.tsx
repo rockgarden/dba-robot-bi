@@ -61,7 +61,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (type: ToastType, content: string, durationMs = DEFAULT_DURATION_MS) => {
       const id = nextIdRef.current++;
-      setItems((prev) => [...prev.slice(-4), { id, type, content }]);
+      setItems((prev) => {
+        if (prev.length >= 5) {
+          for (const evicted of prev.slice(0, prev.length - 4)) {
+            const oldTimer = timersRef.current.get(evicted.id);
+            if (oldTimer !== undefined) {
+              clearTimeout(oldTimer);
+              timersRef.current.delete(evicted.id);
+            }
+          }
+        }
+        return [...prev.slice(-4), { id, type, content }];
+      });
       if (durationMs > 0) {
         const timer = setTimeout(() => remove(id), durationMs);
         timersRef.current.set(id, timer);

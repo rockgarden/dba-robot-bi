@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDimension } from '../../shared/i18n/zh-CN-dimension';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import {
   batchUpdateDimensionSensitiveLevel,
@@ -425,36 +426,40 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
       )}
 
       {deleteTarget && (
-        <div className="s2-modal-mask" data-testid="dimension-delete-modal">
-          <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('dimension.delete.title')}>
-            <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('dimension.delete.title')}</p>
-              <p className="s2-json-hint">
-                {t('dimension.delete.body').replace('{name}', deleteTarget.name ?? '')}
-              </p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dimension-delete-cancel"
-                  disabled={deleting}
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="dimension-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void doDelete()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('dimension.delete.title')}
+          testId="dimension-delete-modal"
+        >
+          <div className="s2-modal-body">
+            <p className="s2-sql-title">{t('dimension.delete.title')}</p>
+            <p className="s2-json-hint">
+              {t('dimension.delete.body').replace('{name}', deleteTarget.name ?? '')}
+            </p>
+            <div className="s2-editor-foot">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="dimension-delete-cancel"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {t('database.action.cancel')}
+              </button>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="dimension-delete-confirm"
+                disabled={deleting}
+                onClick={() => void doDelete()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {valueTarget && valueTarget.id != null && (

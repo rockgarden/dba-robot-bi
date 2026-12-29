@@ -8,6 +8,8 @@ import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNPlugin } from '../../shared/i18n/zh-CN-plugin';
+import { getCurrentUser, type User } from '../../shared/api/auth-api';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import { createPlugin, deletePlugin, getDomainDataSetTree, getPluginList, updatePlugin } from './api';
 import type { PluginRow } from './api';
@@ -75,6 +77,14 @@ export function PluginListPage() {
     queryFn: () => getPluginList(filter),
   });
   const treeQuery = useQuery({ queryKey: ['plugin', 'dataSetTree'], queryFn: getDomainDataSetTree });
+  const userQuery = useQuery({ queryKey: ['agent', 'currentUser'], queryFn: getCurrentUser });
+
+  const canManagePlugin = (row: PluginRow | undefined, user: User | undefined): boolean => {
+    if (!row || !user || !row.createdBy) {
+      return true;
+    }
+    return Boolean(user.superAdmin || user.isAdmin === 1 || row.createdBy === user.name);
+  };
 
   const flat = useMemo(() => flattenDataSetTree(treeQuery.data ?? []), [treeQuery.data]);
   const namesById = useMemo(
@@ -304,14 +314,19 @@ export function PluginListPage() {
                     <td className="s2-col-action" onClick={(event) => event.stopPropagation()}>
                       <button type="button" className="s2-link" onClick={() => openRow(row)}>
                         {t('plugin.row.edit')}
-                      </button>{' '}
-                      <button
-                        type="button"
-                        className="s2-link s2-link-danger"
-                        onClick={() => setDeleteTarget(row)}
-                      >
-                        {t('plugin.editor.delete')}
                       </button>
+                      {canManagePlugin(row, userQuery.data) && (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="s2-link s2-link-danger"
+                            onClick={() => setDeleteTarget(row)}
+                          >
+                            {t('plugin.editor.delete')}
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -324,6 +339,13 @@ export function PluginListPage() {
         {draft && editorMode ? (
           <PluginEditorPanel
             mode={editorMode}
+            editable={
+              editorMode === 'create' ||
+              canManagePlugin(
+                rows.find((row) => row.id === draft.id),
+                userQuery.data,
+              )
+            }
             saving={saving}
             draft={draft}
             dataSetNodes={treeQuery.data ?? []}
@@ -332,7 +354,7 @@ export function PluginListPage() {
             onReset={onReset}
             onDelete={() => {
               const current = rows.find((row) => row.id === draft.id);
-              if (current) {
+              if (current && canManagePlugin(current, userQuery.data)) {
                 setDeleteTarget(current);
               }
             }}
@@ -345,48 +367,49 @@ export function PluginListPage() {
       </div>
 
       {deleteTarget && (
-        <div
-          className="s2-modal-mask"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('plugin.delete.title')}
+        <Modal
+          open
+          onClose={() => setDeleteTarget(null)}
+          busy={deleting}
+          ariaLabel={t('plugin.delete.title')}
+          dialogTestId="plugin-delete-modal"
         >
-          <div className="s2-modal" data-testid="plugin-delete-modal">
-            <header className="s2-sql-head">
-              <h2 className="s2-sql-title">{t('plugin.delete.title')}</h2>
+          <header className="s2-sql-head">
+            <h2 className="s2-sql-title">{t('plugin.delete.title')}</h2>
+            <button
+              type="button"
+              className="s2-link"
+              aria-label={t('database.action.cancel')}
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              ✕
+            </button>
+          </header>
+          <div className="s2-modal-body">
+            <p className="s2-json-hint">{t('plugin.delete.body', { name: String(deleteTarget.name ?? deleteTarget.id ?? '') })}</p>
+            <div className="s2-editor-foot">
               <button
                 type="button"
-                className="s2-link"
-                aria-label={t('database.action.cancel')}
+                className="s2-btn s2-btn-secondary"
+                data-testid="plugin-delete-cancel"
+                disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
               >
-                ✕
+                {t('database.action.cancel')}
               </button>
-            </header>
-            <div className="s2-modal-body">
-              <p className="s2-json-hint">{t('plugin.delete.body', { name: String(deleteTarget.name ?? deleteTarget.id ?? '') })}</p>
-              <div className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="plugin-delete-cancel"
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  {t('database.action.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-danger"
-                  data-testid="plugin-delete-confirm"
-                  disabled={deleting}
-                  onClick={() => void onDeleteConfirm()}
-                >
-                  {deleting ? t('database.action.deleting') : t('database.action.confirm')}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="s2-btn s2-btn-danger"
+                data-testid="plugin-delete-confirm"
+                disabled={deleting}
+                onClick={() => void onDeleteConfirm()}
+              >
+                {deleting ? t('database.action.deleting') : t('database.action.confirm')}
+              </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

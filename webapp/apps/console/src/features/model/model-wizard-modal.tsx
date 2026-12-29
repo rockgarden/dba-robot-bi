@@ -9,6 +9,7 @@ import { useMessage } from '../../shared/ui/toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
+import { Modal } from '../../shared/ui/modal';
 import { reportAction } from '../telemetry/telemetry';
 import {
   createModel,
@@ -421,9 +422,15 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
   );
 
   return (
-    <div className="s2-modal-mask" data-testid="model-wizard">
-      <div className="s2-modal s2-modal-wide" role="dialog" aria-modal="true" aria-label={mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}>
-        <div className="s2-modal-body">
+    <Modal
+      open
+      onClose={onCancel}
+      busy={saving}
+      ariaLabel={mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
+      testId="model-wizard"
+      dialogClassName="s2-modal s2-modal-wide"
+    >
+      <div className="s2-modal-body">
           <p className="s2-sql-title">
             {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
           </p>
@@ -868,67 +875,72 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
         </div>
 
         {preflight && (
-          <div className="s2-modal-mask" data-testid="model-wizard-preflight">
-            <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('model.wizard.preflight.title')}>
-              <div className="s2-modal-body">
-                <p className="s2-sql-title">{t('model.wizard.preflight.title')}</p>
-                <p className="s2-json-hint">
-                  {t('model.wizard.preflight.body')
-                    .replace('{n}', String(preflight.metricCount + preflight.dimensionCount))}
-                </p>
-                <div className="s2-editor-foot">
-                  <button
-                    type="button"
-                    className="s2-btn"
-                    data-testid="model-wizard-preflight-confirm"
-                    onClick={confirmRemove}
-                  >
-                    {t('model.wizard.preflight.confirm')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid="model-wizard-preflight-cancel"
-                    onClick={() => setPreflight(null)}
-                  >
-                    {t('database.action.cancel')}
-                  </button>
-                </div>
+          <Modal
+            open
+            onClose={() => setPreflight(null)}
+            ariaLabel={t('model.wizard.preflight.title')}
+            testId="model-wizard-preflight"
+          >
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('model.wizard.preflight.title')}</p>
+              <p className="s2-json-hint">
+                {t('model.wizard.preflight.body')
+                  .replace('{n}', String(preflight.metricCount + preflight.dimensionCount))}
+              </p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn"
+                  data-testid="model-wizard-preflight-confirm"
+                  onClick={confirmRemove}
+                >
+                  {t('model.wizard.preflight.confirm')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="model-wizard-preflight-cancel"
+                  onClick={() => setPreflight(null)}
+                >
+                  {t('database.action.cancel')}
+                </button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         {confirmCancel && (
-          <div className="s2-modal-mask" data-testid="model-wizard-cancel-modal">
-            <div className="s2-modal" role="dialog" aria-modal="true" aria-label={t('model.wizard.cancel.title')}>
-              <div className="s2-modal-body">
-                <p className="s2-sql-title">{t('model.wizard.cancel.title')}</p>
-                <p className="s2-json-hint">{t('model.wizard.cancel.body')}</p>
-                <div className="s2-editor-foot">
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-danger"
-                    data-testid="model-wizard-cancel-discard"
-                    onClick={onClose}
-                  >
-                    {t('model.wizard.cancel.discard')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid="model-wizard-cancel-stay"
-                    onClick={() => setConfirmCancel(false)}
-                  >
-                    {t('model.wizard.cancel.stay')}
-                  </button>
-                </div>
+          <Modal
+            open
+            onClose={() => setConfirmCancel(false)}
+            ariaLabel={t('model.wizard.cancel.title')}
+            testId="model-wizard-cancel-modal"
+          >
+            <div className="s2-modal-body">
+              <p className="s2-sql-title">{t('model.wizard.cancel.title')}</p>
+              <p className="s2-json-hint">{t('model.wizard.cancel.body')}</p>
+              <div className="s2-editor-foot">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="model-wizard-cancel-discard"
+                  onClick={onClose}
+                >
+                  {t('model.wizard.cancel.discard')}
+                </button>
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="model-wizard-cancel-stay"
+                  onClick={() => setConfirmCancel(false)}
+                >
+                  {t('model.wizard.cancel.stay')}
+                </button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

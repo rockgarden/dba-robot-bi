@@ -1,4 +1,5 @@
-// 网页插件嵌入（legacy WebPage 平移）：仅允许 http/https/相对路径，iframe 沙箱隔离，
+// 网页插件嵌入（legacy WebPage 平移）：仅允许 http/https/相对路径，iframe 采用不透明源沙箱隔离
+//（禁止 allow-same-origin，杜绝同源子帧读取宿主 localStorage 或摘除自身 sandbox 属性），
 // 且 postMessage 仅接受来自本 iframe 的高度消息并做边界钳制。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PluginResonseType } from '../types';
@@ -65,7 +66,7 @@ export function MsgWebPage({ response }: { response: PluginResonseType | string 
       className="cu-web-page"
       data-testid="chat-web-page"
       src={src}
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      sandbox="allow-scripts allow-forms allow-popups"
       title={typeof response === 'object' ? response.name : 'webPage'}
       style={{ height }}
     />
