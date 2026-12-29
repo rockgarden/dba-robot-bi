@@ -136,10 +136,11 @@ export function AgentQaTab(props: AgentQaTabProps) {
       selected === scene.appKey ||
       (scene.appKey === 'QUERY_PLANNER' &&
         ['INTENT_ANALYSIS', 'QUERY_CLARIFICATION', 'QUERY_DECOMPOSE_NECESSITY', 'QUERY_DECOMPOSE'].includes(selected));
+    const hasCustomPrompt = !isPlannerScene(scene.appKey) && Boolean(config[scene.appKey]?.prompt?.trim());
     return (
       <div
         key={scene.appKey}
-        className={active ? 's2-qa-scene s2-qa-scene-active' : 's2-qa-scene'}
+        className={active ? 's2-qa-scene s2-qa-scene-active s2-selected' : 's2-qa-scene'}
         data-testid={`agent-qa-scene-${scene.appKey}`}
         role="button"
         tabIndex={0}
@@ -155,6 +156,9 @@ export function AgentQaTab(props: AgentQaTabProps) {
             <span className="s2-qa-dirty-dot" title={t('agent.qa.dirty.dot')} aria-label={t('agent.qa.dirty.dot')} />
           )}
           <span>{scene.label}</span>
+          {hasCustomPrompt && (
+            <span className="s2-badge s2-badge-accent">{t('agent.qa.chip.custom')}</span>
+          )}
           {warns.length > 0 && (
             <span className="s2-qa-warn" role="img" aria-label={warns[0]} title={warns[0]}>
               ⚠
@@ -184,12 +188,19 @@ export function AgentQaTab(props: AgentQaTabProps) {
     const advancedOfPlanner = group.appKeys.filter((key) => key !== 'QUERY_PLANNER' && byKey.has(key));
     const hasDecomposePair =
       group.appKeys.includes('QUERY_DECOMPOSE') && group.appKeys.includes('QUERY_DECOMPOSE_NECESSITY');
+    const stageActive = group.appKeys.includes(selected);
+    const stageEnabled = scenes.filter((scene) => config[scene.appKey]?.enable).length;
     return (
-      <section className="s2-qa-stage" key={group.title}>
+      <section className={stageActive ? 's2-qa-stage s2-qa-stage-active' : 's2-qa-stage'} key={group.title}>
         <div className="s2-qa-stage-head">
           <span className="s2-qa-stage-num">{formatPipelineStageNumber(index)}</span>
-          <div>
-            <div className="s2-qa-stage-title">{group.title}</div>
+          <div className="s2-qa-stage-meta">
+            <div className="s2-qa-stage-title-row">
+              <div className="s2-qa-stage-title">{group.title}</div>
+              <span className="s2-badge s2-badge-muted">
+                {stageEnabled}/{scenes.length}
+              </span>
+            </div>
             <div className="s2-qa-stage-desc">{group.description}</div>
           </div>
         </div>
@@ -253,33 +264,6 @@ export function AgentQaTab(props: AgentQaTabProps) {
     <div className="s2-qa" data-testid="agent-qa-tab">
       {!editable && <p className="s2-hint">{t('agent.qa.readonly')}</p>}
 
-      <div className="s2-qa-toolbar">
-        <div>
-          <h2 className="s2-qa-title">{t('agent.qa.pipeline.title')}</h2>
-          <p className="s2-hint">{t('agent.qa.pipeline.hint')}</p>
-        </div>
-        <div className="s2-qa-filters">
-          <input
-            className="s2-input s2-qa-search"
-            type="search"
-            placeholder={t('agent.qa.search.placeholder')}
-            aria-label={t('agent.qa.search.placeholder')}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-          <label className="s2-field-check">
-            <input
-              type="checkbox"
-              checked={onlyEnabled}
-              disabled={!editable}
-              aria-label={t('agent.qa.search.onlyEnabled')}
-              onChange={(event) => setOnlyEnabled(event.target.checked)}
-            />
-            <span className="s2-field-label">{t('agent.qa.search.onlyEnabled')}</span>
-          </label>
-        </div>
-      </div>
-
       <div className="s2-qa-batchbar">
         <span className="s2-qa-batch-label">{t('agent.qa.batch.label')}</span>
         <BatchModelSelect
@@ -305,20 +289,71 @@ export function AgentQaTab(props: AgentQaTabProps) {
         </div>
       )}
 
-      <div className="s2-qa-layout">
-        <div className="s2-qa-nav">
-          {CHAT_APP_PIPELINE_GROUPS.map((group, index) => renderStage(group, index))}
+      <div className="s2-qa-vertical">
+        <section className="s2-card s2-qa-stepper-card">
+          <div className="s2-qa-toolbar">
+            <div>
+              <h2 className="s2-qa-title">{t('agent.qa.pipeline.title')}</h2>
+              <p className="s2-hint">{t('agent.qa.pipeline.hint')}</p>
+            </div>
+            <div className="s2-qa-filters">
+              <div className="s2-qa-legend" aria-hidden="true">
+                <span className="s2-qa-legend-item">
+                  <span className="s2-qa-dot s2-qa-dot-on" />
+                  {t('agent.qa.legend.enabled')}
+                </span>
+                <span className="s2-qa-legend-item">
+                  <span className="s2-qa-dot s2-qa-dot-off" />
+                  {t('agent.qa.legend.disabled')}
+                </span>
+                <span className="s2-badge s2-badge-accent">{t('agent.qa.legend.custom')}</span>
+              </div>
+              <input
+                className="s2-input s2-qa-search"
+                type="search"
+                placeholder={t('agent.qa.search.placeholder')}
+                aria-label={t('agent.qa.search.placeholder')}
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+              />
+              <label className="s2-field-check">
+                <input
+                  type="checkbox"
+                  checked={onlyEnabled}
+                  disabled={!editable}
+                  aria-label={t('agent.qa.search.onlyEnabled')}
+                  onChange={(event) => setOnlyEnabled(event.target.checked)}
+                />
+                <span className="s2-field-label">{t('agent.qa.search.onlyEnabled')}</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="s2-qa-stepper">
+            {CHAT_APP_PIPELINE_GROUPS.map((group, index) => renderStage(group, index))}
+          </div>
+
           <div className="s2-qa-branches">
-            <button
-              type="button"
-              className="s2-link s2-qa-branches-toggle"
-              aria-expanded={branchesOpen}
-              onClick={() => setBranchesOpen((prev) => !prev)}
-            >
-              {branchesOpen ? '▾' : '▸'} {t('agent.qa.pipeline.branches')}
-            </button>
+            <div className="s2-qa-branches-head">
+              <button
+                type="button"
+                className="s2-link s2-qa-branches-toggle"
+                aria-expanded={branchesOpen}
+                onClick={() => setBranchesOpen((prev) => !prev)}
+              >
+                {branchesOpen ? '▾' : '▸'} {t('agent.qa.pipeline.branches')}
+              </button>
+              {!branchesOpen && (
+                <span className="s2-hint">
+                  {t('agent.qa.branches.summary', {
+                    enabled: branchScenes.filter((scene) => config[scene.appKey]?.enable).length,
+                    total: branchScenes.length + otherScenes.length,
+                  })}
+                </span>
+              )}
+            </div>
             {branchesOpen && (
-              <>
+              <div className="s2-qa-branches-grid">
                 {CHAT_APP_BRANCH_GROUPS.map((group) => {
                   const scenes = visibleScenes(group.appKeys);
                   if (scenes.length === 0) {
@@ -338,18 +373,10 @@ export function AgentQaTab(props: AgentQaTabProps) {
                     <div className="s2-qa-stage-scenes">{otherScenes.map(renderSceneCard)}</div>
                   </section>
                 )}
-              </>
-            )}
-            {!branchesOpen && (
-              <p className="s2-hint">
-                {t('agent.qa.branches.summary', {
-                  enabled: branchScenes.filter((scene) => config[scene.appKey]?.enable).length,
-                  total: branchScenes.length + otherScenes.length,
-                })}
-              </p>
+              </div>
             )}
           </div>
-        </div>
+        </section>
 
         <div className="s2-qa-editor" data-testid="agent-qa-editor">
           {selectedScene && selectedApp ? (

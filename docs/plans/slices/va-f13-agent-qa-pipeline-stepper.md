@@ -1,6 +1,6 @@
 # 切片任务包：VA-F13 问答配置页签 I — 整包版本卡与横向 `01→04` 四阶段流水线 Stepper
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 5 — 助理管理与详情五页签视觉对齐（第 3 刀）
 - **前置依赖**：`va-f02`、`va-f12`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §7 Task `F13`
@@ -64,6 +64,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/agent.spec.ts
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 git log（`feat(console): implement horizontal 4-stage QA pipeline stepper and unified version card`）
+- 门禁执行摘要：`typecheck` / `lint`（0 errors） / `vitest` 40/40（461/461 PASS） / `build` / `size`（助理详情 `22.39 kB / 30 kB`，首屏 `123.51 kB / 145 kB`） / Playwright `e2e/agent.spec.ts` 19/19 PASS。

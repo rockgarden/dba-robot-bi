@@ -64,7 +64,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 16 | `F11` | `docs/plans/slices/va-f11-agent-list-cards-table.md` | `F02` | `/agent` 状态分段筛选 + 3 列微抬升富卡片 + 高密度表格 | `[x] 已完工` |
 | 17 | `F12` | `docs/plans/slices/va-f12-agent-detail-header-basic.md` | `F02`,`F03` | `/agent/:id` 吸顶头栏 + 页签计数 + 基本信息 `1fr+360px` 左三卡右预览卡 | `[x] 已完工` |
-| 18 | `F13` | `docs/plans/slices/va-f13-agent-qa-pipeline-stepper.md` | `F02`,`F12` | 整包版本卡 + **横向 `01→04` 四阶段问答流水线 Stepper** | `[ ] 待开工` |
+| 18 | `F13` | `docs/plans/slices/va-f13-agent-qa-pipeline-stepper.md` | `F02`,`F12` | 整包版本卡 + **横向 `01→04` 四阶段问答流水线 Stepper** | `[x] 已完工` |
 | 19 | `F14` | `docs/plans/slices/va-f14-agent-qa-split-diff-vars.md` | `B03`,`B05`,`F13` | 全宽提示词工作区 + **系统默认模板分屏对照** + Token 估算 + 右侧点击插入变量栏 | `[ ] 待开工` |
 | 20 | `F15` | `docs/plans/slices/va-f15-agent-tools-version-drawer.md` | `F02` | 工具配置 2 列富卡片网格 + 胶囊编辑台 + 右侧全高滑出 `AgentVersionDrawer` | `[ ] 待开工` |
 | 21 | `F16` | `docs/plans/slices/va-f16-agent-memory-workbench-perm.md` | `B04`,`B05`,`F02`,`F03` | **记忆 5 列精简表 + 右 `480px` Sticky 审核工作台 + 批量启停** & 权限生效总览卡 | `[ ] 待开工` |

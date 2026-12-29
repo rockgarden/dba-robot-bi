@@ -724,47 +724,52 @@ export function AgentDetailPage() {
 
       {versionBarEnabled && (
         <div className="s2-qa-versionbar" data-testid="agent-qa-versionbar">
-          <span className="s2-qa-versionbar-live">
-            {t('agent.qa.versionbar.live', { version: activeVersionShown ?? '—' })}
-          </span>
-          <input
-            className="s2-input s2-qa-versionbar-remark"
-            aria-label={t('agent.qa.versionbar.remark.placeholder')}
-            placeholder={t('agent.qa.versionbar.remark.placeholder')}
-            maxLength={200}
-            value={remark}
-            disabled={qaSavingInFlight}
-            onChange={(event) => setRemark(event.target.value)}
-          />
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            data-testid="agent-qa-save-candidate"
-            disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
-            onClick={() => void onSaveQa(false)}
-          >
-            {t('agent.qa.versionbar.candidate')}
-          </button>
-          <button
-            type="button"
-            className="s2-btn"
-            data-testid="agent-qa-save-activate"
-            disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
-            onClick={() => void onSaveQa(true)}
-          >
-            {versionedDirtyCount > 0
-              ? t('agent.qa.versionbar.activateCount', { count: versionedDirtyCount })
-              : t('agent.qa.versionbar.activate')}
-          </button>
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            data-testid="agent-qa-version-manage"
-            disabled={qaSavingInFlight}
-            onClick={() => setDrawerOpen(true)}
-          >
-            {t('agent.qa.versionbar.manage')}
-          </button>
+          <div className="s2-qa-versionbar-left">
+            <span className="s2-qa-versionbar-title">{t('agent.qa.versionbar.title')}</span>
+            <span className="s2-badge s2-badge-success s2-qa-versionbar-live">
+              {t('agent.qa.versionbar.live', { version: activeVersionShown ?? '—' })}
+            </span>
+          </div>
+          <div className="s2-qa-versionbar-right">
+            <input
+              className="s2-input s2-qa-versionbar-remark"
+              aria-label={t('agent.qa.versionbar.remark.placeholder')}
+              placeholder={t('agent.qa.versionbar.remark.placeholder')}
+              maxLength={200}
+              value={remark}
+              disabled={qaSavingInFlight}
+              onChange={(event) => setRemark(event.target.value)}
+            />
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              data-testid="agent-qa-save-candidate"
+              disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
+              onClick={() => void onSaveQa(false)}
+            >
+              {t('agent.qa.versionbar.candidate')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="agent-qa-save-activate"
+              disabled={qaSavingInFlight || (versionedDirtyCount === 0 && !dirty)}
+              onClick={() => void onSaveQa(true)}
+            >
+              {versionedDirtyCount > 0
+                ? t('agent.qa.versionbar.activateCount', { count: versionedDirtyCount })
+                : t('agent.qa.versionbar.activate')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              data-testid="agent-qa-version-manage"
+              disabled={qaSavingInFlight}
+              onClick={() => setDrawerOpen(true)}
+            >
+              {t('agent.qa.versionbar.manage')}
+            </button>
+          </div>
         </div>
       )}
 

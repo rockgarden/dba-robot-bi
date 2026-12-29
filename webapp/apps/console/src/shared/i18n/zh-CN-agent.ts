@@ -115,6 +115,12 @@ export const zhCNAgent = {
   'agent.basic.simpleMode.desc': '隐藏中间解析步骤，仅向终端用户呈现最终回答与图表',
   'agent.basic.debugMode.desc': '在问答结果卡片中附带全链路节点耗时与 SQL 调试信息',
   'agent.preview.inputPlaceholder': '向 {name} 提问…',
+  // ---- 问答流水线 Stepper(va-f13)----
+  'agent.qa.versionbar.title': '问答配置版本',
+  'agent.qa.legend.enabled': '已启用',
+  'agent.qa.legend.disabled': '未启用',
+  'agent.qa.legend.custom': '自定义提示词',
+  'agent.qa.chip.custom': '自定义',
   // ---- 对话测试模态(P6-1,签字点 4 内嵌入口)----
   'agent.preview.chatTest': '对话测试',
   'agent.chatTest.title': '对话测试（当前助理）',
