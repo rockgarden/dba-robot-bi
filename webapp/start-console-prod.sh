@@ -9,13 +9,13 @@ if ! command -v pnpm >/dev/null 2>&1; then
   npm i -g pnpm
 fi
 
-pnpm --dir apps/console install
+pnpm install --frozen-lockfile
 if [ $? -ne 0 ]; then
     echo "Failed to install console dependencies."
     exit 1
 fi
 
-pnpm --dir apps/console run build
+pnpm --config.verify-deps-before-run=false --dir apps/console run build
 if [ $? -ne 0 ]; then
     echo "Failed to build console webapp."
     exit 1

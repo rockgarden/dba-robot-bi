@@ -18,6 +18,30 @@ body {
     'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--s2-color-primary);
+  outline-offset: 2px;
+}
+
+.s2-alert-info {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--s2-color-primary-soft);
+  border: 1px solid var(--s2-color-primary-border);
+  border-radius: var(--s2-radius-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}
+
 /* 渲染崩溃兜底（AppErrorBoundary）：不依赖组件库，token 化配色跟随主题 */
 .app-error-fallback {
   display: flex;

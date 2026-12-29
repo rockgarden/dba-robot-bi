@@ -38,6 +38,29 @@ env-probe:
     - node --version 2>&1 || echo "node MISSING"
     - git --version
 
+# 后端单元测试门禁（补齐与 GitHub Actions `mvn test` 的一致性）
+backend-test:
+  stage: verify
+  tags:
+    - anolis
+    - safe
+    - test
+  variables:
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+  script:
+    - J21="$(ls -d /usr/lib/jvm/java-21* /usr/lib/jvm/jdk-21* /usr/lib/jvm/*jdk-21* 2>/dev/null | head -1 || true)"
+    - if [ -z "$J21" ]; then echo "::error::runner 无 JDK 21"; exit 1; fi
+    - export JAVA_HOME="$J21"
+    - export PATH="$JAVA_HOME/bin:$PATH"
+    - mvn -B -pl '!launchers/standalone' test
+    - mvn -B -pl launchers/standalone test -Dtest=OpenApiAuthConfigTest,S2DeptBudgetDemoMetricTest
+
 # 契约漂移门禁(springdoc-pipeline.md §3):起 standalone 抓 /v3/api-docs,
 # 与入库 openapi.json 经 scripts/check-contract-drift.mjs 键排序归一化比对;
 # 后端接口变更未同步契约产物时失败。
@@ -146,7 +169,14 @@ console-gates:
     - pnpm run lint
     - pnpm run test
     - pnpm run build
+    - VITE_APP_TARGET=inner pnpm run build
     - pnpm run size
     # manifest 漂移:重生成后与工作树比对,路由增删未同步 migrated-routes 即失败
     - pnpm run manifest
     - git diff --exit-code -- route-manifest.json
+    # API 类型漂移:重生成后与入库 openapi.d.ts 比对
+    - pnpm run gen:api
+    - git diff --exit-code -- src/api/schema/openapi.d.ts
+    # 生产依赖安全审计门禁
+    - cd ../..
+    - pnpm run audit:ci

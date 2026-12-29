@@ -42,7 +42,7 @@ pnpm --config.verify-deps-before-run=false run size        # size-limit budget p
 pnpm --config.verify-deps-before-run=false run e2e         # Playwright (webServer: vite 8794)
 ```
 
-**Requirements:** Node.js 20+, pnpm 10. All pnpm invocations must set `--config.verify-deps-before-run=false` (workspace verify-deps re-links node_modules on every run and is extremely slow).
+**Requirements:** Node.js 22.18+, pnpm 10. All pnpm invocations must set `--config.verify-deps-before-run=false` (workspace verify-deps re-links node_modules on every run and is extremely slow).
 
 ### Quick Start
 

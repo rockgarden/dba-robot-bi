@@ -60,9 +60,11 @@ function packageRelease {
   tar xvf $service_name-bin.tar.gz
   # package new console（webapp-next）——P7 起落位 conf/webapp-next：
   # daemon.sh classpath 只含 conf+lib、daemon.bat 含 conf，两侧都能以 classpath:/webapp-next/ 读到
-  if [ -d console-dist ]; then
-    mv console-dist $service_name/conf/webapp-next
+  if [ ! -f console-dist/index.html ]; then
+    echo "Failed to package release: console-dist/index.html is missing."
+    exit 1
   fi
+  mv console-dist $service_name/conf/webapp-next
   mv $service_name/* $release_dir/
   # generate zip file
   zip -r $release_dir.zip $release_dir || { echo "Failed to zip release."; exit 1; }

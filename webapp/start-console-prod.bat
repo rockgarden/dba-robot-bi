@@ -5,13 +5,13 @@ cd /d %~dp0
 
 where pnpm >nul 2>nul || npm i -g pnpm
 
-call pnpm --dir apps\console install
+call pnpm install --frozen-lockfile
 IF ERRORLEVEL 1 (
     ECHO Failed to install console dependencies.
     EXIT /B 1
 )
 
-call pnpm --dir apps\console run build
+call pnpm --config.verify-deps-before-run=false --dir apps\console run build
 IF ERRORLEVEL 1 (
     ECHO Failed to build console webapp.
     EXIT /B 1

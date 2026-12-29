@@ -1,31 +1,67 @@
 /*
- * 设计 token（计划 §3.4）：Mockup 语义 token → CSS variables → AntD token 映射。
+ * 设计 token（计划 §3.4 / A4 收口）：正式对齐 docs/ui/supersonic_redesign_mockup.html
+ * light / dark 语义色板 → CSS variables → AntD ConfigProvider token。
  * 此文件是唯一直接使用十六进制颜色的地方（.stylelintrc.json 对其豁免）。
- * 当前值为 P1 正式对齐 Mockup 前的占位；替换时保持 light/dark 成对更新。
  */
 :root {
-  --s2-color-bg-page: #f5f6f8;
+  color-scheme: light;
+
+  --s2-color-bg-page: #f6f5f2;
   --s2-color-bg-container: #fff;
-  --s2-color-text-primary: rgb(0 0 0 / 88%);
-  --s2-color-text-secondary: rgb(0 0 0 / 65%);
-  --s2-color-border: #d9d9d9;
-  --s2-color-primary: #2f6bff;
-  --s2-color-error: #ff4d4f;
-  --s2-color-success: #389e0d;
-  --s2-color-warning: #d46b08;
+  --s2-color-bg-editor: #faf9f7;
+  --s2-color-bg-subtle: #f4f3f0;
+  --s2-color-text-primary: #272622;
+  --s2-color-text-secondary: #6b675f;
+  --s2-color-border: #e6e4df;
+  --s2-color-primary: #0f766e;
+  --s2-color-primary-soft: #effcf9;
+  --s2-color-primary-border: #99e2d6;
+  --s2-color-error: #e5484d;
+  --s2-color-error-soft: #fdecec;
+  --s2-color-error-border: #f5b5b7;
+  --s2-color-success: #4d7c0f;
+  --s2-color-success-soft: #f7fee7;
+  --s2-color-success-border: #d9f99d;
+  --s2-color-warning: #b45309;
+  --s2-color-warning-soft: #fffbeb;
+  --s2-color-warning-border: #fde68a;
+  --s2-color-accent: #c026d3;
+  --s2-color-accent-soft: #fdf0ff;
+  --s2-color-accent-border: #f0c7fa;
+  --s2-shadow: 0 1px 2px rgb(28 25 23 / 5%);
+  --s2-shadow-lg: 0 8px 24px rgb(28 25 23 / 12%);
+  --s2-overlay: rgb(28 25 23 / 34%);
   --s2-space-page: 24px;
   --s2-shell-bar-h: 52px;
   --s2-radius-card: 8px;
 }
 
 :root[data-theme='dark'] {
-  --s2-color-bg-page: #101014;
-  --s2-color-bg-container: #1d1d22;
-  --s2-color-text-primary: rgb(255 255 255 / 90%);
-  --s2-color-text-secondary: rgb(255 255 255 / 62%);
-  --s2-color-border: #3a3a42;
-  --s2-color-primary: #4d83ff;
-  --s2-color-error: #ff7875;
-  --s2-color-success: #73d13d;
-  --s2-color-warning: #ffc53d;
+  color-scheme: dark;
+
+  --s2-color-bg-page: #151412;
+  --s2-color-bg-container: #1d1c1a;
+  --s2-color-bg-editor: #171614;
+  --s2-color-bg-subtle: #242220;
+  --s2-color-text-primary: #e8e6e1;
+  --s2-color-text-secondary: #948f87;
+  --s2-color-border: #33302c;
+  --s2-color-primary: #2dd4bf;
+  --s2-color-primary-soft: rgb(45 212 191 / 14%);
+  --s2-color-primary-border: rgb(45 212 191 / 38%);
+  --s2-color-error: #f2666b;
+  --s2-color-error-soft: rgb(242 102 107 / 14%);
+  --s2-color-error-border: rgb(242 102 107 / 36%);
+  --s2-color-success: #a3e635;
+  --s2-color-success-soft: rgb(163 230 53 / 12%);
+  --s2-color-success-border: rgb(163 230 53 / 32%);
+  --s2-color-warning: #fbbf24;
+  --s2-color-warning-soft: rgb(251 191 36 / 14%);
+  --s2-color-warning-border: rgb(251 191 36 / 35%);
+  --s2-color-accent: #e879f9;
+  --s2-color-accent-soft: rgb(232 121 249 / 14%);
+  --s2-color-accent-border: rgb(232 121 249 / 36%);
+  --s2-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  --s2-shadow-lg: 0 8px 24px rgb(0 0 0 / 60%);
+  --s2-overlay: rgb(0 0 0 / 52%);
 }

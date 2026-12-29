@@ -55,17 +55,24 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-// AntD token 映射：正式的 Mockup 语义 token → CSS variables → AntD 映射在 P1 落地（计划 §3.4），
-// 此处仅保证双主题可用。colorPrimary 为占位值，P1 与设计对齐后替换。
+// AntD token 映射（对齐 docs/ui/supersonic_redesign_mockup.html light / dark 正式色板）
 export function AntdConfigProvider({ children }: { children: ReactNode }) {
   const { theme } = useTheme();
+  const isDark = theme === 'dark';
   return (
     <ConfigProvider
       locale={zhCN}
       theme={{
-        algorithm: theme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+        algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
-          colorPrimary: '#2f6bff',
+          colorPrimary: isDark ? '#2dd4bf' : '#0f766e',
+          colorBgLayout: isDark ? '#151412' : '#f6f5f2',
+          colorBgContainer: isDark ? '#1d1c1a' : '#ffffff',
+          colorBorder: isDark ? '#33302c' : '#e6e4df',
+          colorError: isDark ? '#f2666b' : '#e5484d',
+          colorSuccess: isDark ? '#a3e635' : '#4d7c0f',
+          colorWarning: isDark ? '#fbbf24' : '#b45309',
+          borderRadius: 8,
         },
       }}
     >

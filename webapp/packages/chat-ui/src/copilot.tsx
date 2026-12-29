@@ -1,10 +1,20 @@
 // Copilot 悬浮球+弹窗壳（P6-4，等价移植 chat-sdk Copilot/index.tsx 205 行；零 antd 手写 cu-copilot-*）。
-// 独立懒块 chat-copilot（manualChunks）——经 exports "./copilot" 子路径被 AppShell 动态 import，
-// 不挤 chat-ui 主懒块 40KB 限额；内部静态引 Chat（共享 chat-ui chunk）。
-// legacy 行为：chatVisible 懒初始化+Escape 关闭+悬浮球最小化（hover 恢复）+sendCopilotMsg 命令式 API。
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Chat, type ChatHandle } from './chat';
+// 独立懒块 chat-copilot（manualChunks）——经 exports "./copilot" 子路径被 AppShell 动态 import；
+// 内部 Chat 改用 React.lazy 按需加载（仅在用户展开 Copilot 或命令式调用 sendCopilotMsg 时才拉取
+// chat-ui 主块，避免每个管理页首屏都预载 ~48KB gzip 的 chat-ui/axios/dayjs）。
+import {
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import type { ChatHandle } from './chat';
 import type { AgentType, SendMsgParamsType } from './types';
+
+const LazyChat = lazy(() => import('./chat').then((m) => ({ default: m.Chat })));
 
 type Props = {
   token?: string;
@@ -26,10 +36,24 @@ const Copilot = forwardRef<CopilotHandle, Props>(
     const [minimized, setMinimized] = useState(false);
     const [currentAgent, setCurrentAgent] = useState<AgentType>();
     const chatRef = useRef<ChatHandle | null>(null);
+    const pendingMsgRef = useRef<SendMsgParamsType | null>(null);
+
+    const handleChatRef = (instance: ChatHandle | null) => {
+      chatRef.current = instance;
+      if (instance && pendingMsgRef.current) {
+        const queued = pendingMsgRef.current;
+        pendingMsgRef.current = null;
+        instance.sendCopilotMsg(queued);
+      }
+    };
 
     useImperativeHandle(ref, () => ({
       sendCopilotMsg: (params: SendMsgParamsType) => {
-        chatRef.current?.sendCopilotMsg(params);
+        if (chatRef.current) {
+          chatRef.current.sendCopilotMsg(params);
+        } else {
+          pendingMsgRef.current = params;
+        }
         setChatVisible(true);
       },
     }));
@@ -110,17 +134,19 @@ const Copilot = forwardRef<CopilotHandle, Props>(
                 </button>
               </div>
               <div className="cu-copilot-chat">
-                <Chat
-                  token={token ?? ''}
-                  agentIds={agentIds}
-                  noInput={noInput}
-                  isDeveloper={isDeveloper}
-                  isCopilot
-                  chatVisible={chatVisible}
-                  onCurrentAgentChange={setCurrentAgent}
-                  onReportMsgEvent={onReportMsgEvent}
-                  ref={chatRef}
-                />
+                <Suspense fallback={<div className="cu-loading">加载中...</div>}>
+                  <LazyChat
+                    token={token ?? ''}
+                    agentIds={agentIds}
+                    noInput={noInput}
+                    isDeveloper={isDeveloper}
+                    isCopilot
+                    chatVisible={chatVisible}
+                    onCurrentAgentChange={setCurrentAgent}
+                    onReportMsgEvent={onReportMsgEvent}
+                    ref={handleChatRef}
+                  />
+                </Suspense>
               </div>
             </div>
           </div>

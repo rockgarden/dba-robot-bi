@@ -27,8 +27,11 @@ del temp.txt
 cd %baseDir%
 
 call :buildJavaService
+IF ERRORLEVEL 1 EXIT /B 1
 call :buildConsole
+IF ERRORLEVEL 1 EXIT /B 1
 call :packageRelease
+IF ERRORLEVEL 1 EXIT /B 1
 goto :EOF
 
 
@@ -104,12 +107,18 @@ goto :EOF
    
    rem P7: webapp-next 落位 conf/webapp-next——daemon.sh（Linux）classpath 仅 conf+lib，
    rem release 根落位下起服后无法以 classpath:/webapp-next/ 供站；bat/sh 两套 classpath 均含 conf
-   if exist console-dist (
-       if not exist "%release_dir%\conf" (
-           echo "Error: %release_dir%\conf not found, cannot place webapp-next into conf/."
-       ) else (
-           move console-dist "%release_dir%\conf\webapp-next"
-       )
+   if not exist "console-dist\index.html" (
+       echo "Error: console-dist\index.html is missing, aborting release packaging."
+       exit /b 1
+   )
+   if not exist "%release_dir%\conf" (
+       echo "Error: %release_dir%\conf not found, cannot place webapp-next into conf/."
+       exit /b 1
+   )
+   move console-dist "%release_dir%\conf\webapp-next"
+   if errorlevel 1 (
+       echo "Error: failed to move console-dist into %release_dir%\conf\webapp-next."
+       exit /b 1
    )
    
    rem verify deployment structure
