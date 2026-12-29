@@ -282,7 +282,7 @@ export function hasDataResponse(data: Partial<MsgDataType> | null | undefined): 
 /** execute 结果 → 提示/数据/有效性（ChatItem.updateData:172-219 纯化）。 */
 export function executeOutcome(res: ExecuteSource): ExecuteOutcome {
   const d = res.data;
-  if (res.code === 400 || res.code === 401 || res.code === 412) {
+  if (res.code === 400 || res.code === 401 || res.code === 403 || res.code === 412) {
     return { tip: res.msg || '', valid: false };
   }
   if (res.code !== 200) {

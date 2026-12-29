@@ -1,6 +1,8 @@
-// 单一 HTTP client（计划 §3.2）。类型约定：接口层只使用 packages/contracts 生成类型（P1 接入 springdoc 后）。
-// 兼容旧后端 Result 信封：{ code, msg | message, data }。
-// 401 与 403 分开（计划 §3.3）：401 → 跳登录页（P5-3 起为新控制台 /login）；403 → 抛 ApiError 由页面呈现无权限态，不跳登录。
+// 全控制台唯一 HTTP client 与统一错误模型（计划 §3.2 / §3.3）。
+// 后端统一 ResultData 信封：{ code, msg | message, data }。
+// 标准码值契约：
+//   - HTTP 401 或信封 code=401（未登录/会话失效）→ 跳登录页并抛 ApiError(401)；
+//   - HTTP 403 或信封 code=403（已登录无权限）→ 不跳登录页，抛 ApiError(403) 由页面/表单呈现。
 
 import { getToken, redirectToLogin } from '../../app/auth';
 
@@ -8,20 +10,17 @@ const SUCCESS_CODES = new Set([200, 0]);
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code: number | undefined;
-  readonly fieldErrors: Record<string, string> | undefined;
 
-  constructor(params: {
-    status: number;
-    code?: number | undefined;
-    message: string;
-    fieldErrors?: Record<string, string> | undefined;
-  }) {
-    super(params.message);
+  constructor(
+    /** 后端业务码（信封 code），无信封时为 HTTP 状态码 */
+    readonly code: number,
+    message: string,
+    readonly httpStatus: number,
+    readonly fieldErrors?: Record<string, string>,
+  ) {
+    super(message);
     this.name = 'ApiError';
-    this.status = params.status;
-    this.code = params.code;
-    this.fieldErrors = params.fieldErrors;
+    this.status = httpStatus;
   }
 }
 
@@ -32,54 +31,76 @@ export interface ResultEnvelope<T> {
   data: T;
 }
 
-interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  body?: unknown;
-  signal?: AbortSignal;
+export type UnifiedRequestInit = Omit<RequestInit, 'body'> & {
+  body?: BodyInit | Record<string, unknown> | unknown[] | unknown;
+};
+
+function isRawBodyInit(value: unknown): value is BodyInit {
+  return (
+    typeof value === 'string' ||
+    (typeof Blob !== 'undefined' && value instanceof Blob) ||
+    (typeof FormData !== 'undefined' && value instanceof FormData) ||
+    (typeof URLSearchParams !== 'undefined' && value instanceof URLSearchParams) ||
+    value instanceof ArrayBuffer ||
+    ArrayBuffer.isView(value)
+  );
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+export async function request<T>(path: string, init?: UnifiedRequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
   const token = getToken();
-  // 旧后端同时校验 Authorization 与 auth 两个头（services/request.ts:24-25），保持一致
+  // 兼容后端同时校验 Authorization 与 auth 双头
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
-    headers.auth = `Bearer ${token}`;
+    headers.set('Authorization', `Bearer ${token}`);
+    headers.set('auth', `Bearer ${token}`);
   }
-  if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
+
+  let serializedBody: BodyInit | undefined;
+  if (init?.body !== undefined && init?.body !== null) {
+    if (isRawBodyInit(init.body)) {
+      serializedBody = init.body;
+      if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+    } else {
+      serializedBody = JSON.stringify(init.body);
+      if (!headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+    }
   }
 
   const response = await fetch(path, {
-    method: options.method ?? 'GET',
+    ...init,
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
+    body: serializedBody,
   });
 
   if (response.status === 401) {
     redirectToLogin();
-    throw new ApiError({ status: 401, message: '登录已失效' });
+    throw new ApiError(401, '未登录或会话失效', 401);
   }
 
   let envelope: ResultEnvelope<T>;
   try {
     envelope = (await response.json()) as ResultEnvelope<T>;
   } catch {
-    throw new ApiError({ status: response.status, message: `响应不是合法 JSON（HTTP ${response.status}）` });
+    throw new ApiError(
+      response.status,
+      `响应格式异常（HTTP ${response.status}）`,
+      response.status,
+    );
   }
 
-  if (!SUCCESS_CODES.has(envelope.code)) {
-    if (envelope.code === 401) {
-      redirectToLogin();
-      throw new ApiError({ status: response.status, code: envelope.code, message: '登录已失效' });
-    }
-    // 403 不跳登录页；错误信息留给调用方落到页面/表单
-    throw new ApiError({
-      status: response.status,
-      code: envelope.code,
-      message: envelope.msg ?? envelope.message ?? `请求失败（code=${envelope.code}）`,
-    });
+  const errMsg = envelope.msg || envelope.message || '请求失败';
+
+  if (envelope.code === 401) {
+    redirectToLogin();
+    throw new ApiError(401, errMsg || '未登录或会话失效', response.status);
+  }
+
+  if (!response.ok || !SUCCESS_CODES.has(envelope.code)) {
+    throw new ApiError(envelope.code ?? response.status, errMsg, response.status);
   }
 
   return envelope.data;

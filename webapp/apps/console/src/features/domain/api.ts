@@ -7,9 +7,9 @@
 // deleteDomain 仅预检模型存在(数据集/术语不级联清理),queryGroup 组授权属模型权限(P4b)。
 import { request } from '../../api/client';
 
-// 权限选择器数据源复用 P3-3 契约(人员=getUserList,组织树=getOrganizationTree)。
-export type { UserItem, Organization } from '../agent/api';
-export { getUserList, getOrganizationTree } from '../agent/api';
+// 权限选择器数据源归口至 shared/api/auth-api（消除跨 feature 依赖）。
+export type { UserItem, Organization } from '../../shared/api/auth-api';
+export { getUserList, getOrganizationTree } from '../../shared/api/auth-api';
 
 /** 主题域行(契约 DomainResp extends SchemaItem+RecordInfo;列表平铺,客户端按 parentId 建树)。 */
 export type DomainRow = {

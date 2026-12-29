@@ -137,7 +137,7 @@ const businessRoutes: RouteObject[] = [
     // 避免 agent/api 静态进首屏 chunk。
     path: '/system',
     loader: async () => {
-      const { getCurrentUser } = await import('../features/agent/api');
+      const { getCurrentUser } = await import('../shared/api/auth-api');
       const user = await getCurrentUser();
       if (user?.superAdmin !== true) {
         throw new Response('', { status: 401 });

@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/semantic/modelRela": {
+    "/api/auth/createGroup": {
         parameters: {
             query?: never;
             header?: never;
@@ -12,15 +12,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update"];
-        post: operations["save_1"];
+        put?: never;
+        post: operations["newAuthGroup"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/task/delete": {
+    "/api/auth/queryAuthorizedRes": {
         parameters: {
             query?: never;
             header?: never;
@@ -28,7 +28,23 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["deleteDictTask"];
+        put?: never;
+        post: operations["queryAuthorizedResources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/queryGroup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["queryAuthGroup"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -36,7 +52,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/task/all": {
+    "/api/auth/removeGroup": {
         parameters: {
             query?: never;
             header?: never;
@@ -44,7 +60,87 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["dailyDictTask"];
+        put?: never;
+        post: operations["removeAuthGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/updateGroup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateAuthGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/delete/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_8"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/deleteUserToken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteUserToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/generateToken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/getCurrentUser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentUser"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -52,47 +148,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/conf": {
+    "/api/auth/user/getOrganizationTree": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["editDictConf"];
-        post: operations["addDictConf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dataSet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["update_1"];
-        post: operations["save_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/class/update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["update_2"];
+        get: operations["getOrganizationTree"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -100,31 +164,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/app": {
+    "/api/auth/user/getUserAllOrgId/{userName}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["update_3"];
-        post: operations["save_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/app/online/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["online"];
+        get: operations["getUserAllOrgId"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -132,15 +180,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/app/offline/{id}": {
+    "/api/auth/user/getUserByOrg/{org}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["offline"];
+        get: operations["getUserByOrg"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -148,31 +196,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/plugin": {
+    "/api/auth/user/getUserList": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["updatePlugin"];
-        post: operations["createPlugin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/model/json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelJsonConfig"];
-        put: operations["saveModelJsonConfig"];
+        get: operations["getUserList"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -180,23 +212,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/model": {
+    "/api/auth/user/getUserNames": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: operations["updateModel"];
-        post: operations["createModel_1"];
+        get: operations["getUserNames"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/conf": {
+    "/api/auth/user/getUserToken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUserToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/getUserTokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUserTokens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -204,8 +268,56 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["editModelExtend"];
-        post: operations["addChatConfig"];
+        put?: never;
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/resetPassword": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/user/updateUser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -228,1655 +340,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/viewInfo/createOrUpdateViewInfo": {
+    "/api/chat/agent/getAgentList": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: operations["createOrUpdateCanvas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/term/saveOrUpdate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["saveOrUpdate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/term/deleteBatch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["deleteBatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tagObject/update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["update_4"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tagObject/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryTagObject"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tagObject/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/value/distribution": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryTagValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/queryTag": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryPage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/queryTag/market": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryTagMarketPage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/delete/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["deleteBatch_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["create_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/tag/create/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createBatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/schema/dataset/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["getDataSetSchemaList"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["validate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/validateAndQuery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["validateAndQuery"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/tag": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryByTag"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/sqls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryBySqls"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/sqlsWithException": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryBySqlsWithException"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/sql": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryBySql"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/rule/update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["update_5"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/rule/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["query"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/rule/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["create_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/metric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryByMetric"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/downloadBatch/metric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["downloadBatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/download/metric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["downloadMetric"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/dataSet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryByDataSet"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryByNL"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/chat/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["search"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/chat/parse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["parse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/query/chat/map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["map"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/parameter": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get"];
-        put?: never;
-        post: operations["save"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/updateModel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateModel_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/smartFillFields": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["smartFillFields"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/mockModelDescription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockModelDescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/getUnAvailableItem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["getUnAvailableItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/createModel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createModel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/createModelBatch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createModelBatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/buildModelSchema": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["buildModelSchema"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/batchUpdateStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateStatus"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/updateMetric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateMetric"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/saveMetricQueryDefaultConfig": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["saveMetricQueryDefaultConfig"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/queryMetric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryMetric"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/mockMetricDescription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockMetricDescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/mockMetricAlias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockMetricAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/createMetric": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createMetric"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/batchUpdateStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateStatus_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/batchUpdateSensitiveLevel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateSensitiveLevel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/batchUpdateClassifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateClassifications"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/batchUnPublish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUnPublish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/batchPublish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchPublish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/meta/map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["map_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/task": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addDictTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/task/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryLatestDictTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/task/search/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDictTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/dict/reload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reloadKnowledge"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/dict/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDictFilePath"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/dict/data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDictValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/knowledge/conf/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDictConf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/domain/updateDomain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateDomain"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/domain/createDomain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createDomain"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/updateDimension": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateDimension"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/updateDimension/alias/value": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateDimValueAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/queryDimension": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDimension"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/queryDimValue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDimValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/mockDimensionValuesAlias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockDimensionValuesAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/mockDimensionDescription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockDimensionDescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/mockDimensionAlias": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockMetricAlias_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/createDimension": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createDimension"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/batchUpdateStatus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateStatus_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/batchUpdateSensitiveLevel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["batchUpdateSensitiveLevel_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/database/testConnect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["testConnect"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/database/listColumnsBySql": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["listColumnsBySql"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/database/executeSql": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["executeSql"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/database/createOrUpdateDatabase": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createOrUpdateDatabase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dataSet/mockDataSetDescription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["mockDataSetDescription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/collect/deleteCollectionIndicators": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["deleteCollectionIndicators"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/collect/createCollectionIndicators": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createCollectionIndicators"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/class/create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["create_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/app/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["pageApp"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/searchAllAgent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["searchAllAgent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["search_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/queryDimensionValue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryDimensionValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/queryData": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["queryData"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/parseAndExecute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["parseAndExecute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/parse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["parse_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/getExecuteSummary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["getExecuteSummary"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/executeDecomposed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["executeDecomposed"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/execute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["execute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["query_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/prompt/reload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/prompt/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["preview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/plugin/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["query_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/plugin/pluginDemo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["pluginDemo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/model/testConnection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["testConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/model/debugConnection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["debugConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/memory/updateMemory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateMemory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/memory/createMemory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createMemory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/memory/batchDelete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["deleteMemory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/manage/updateQAFeedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateQAFeedback"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/manage/updateChatName": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateChatName"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/manage/updateChatIsTop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["updateChatIsTop"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/manage/save": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["save_4"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        get: operations["getAgentList"];
+        put: operations["getAgentList_3"];
+        post: operations["getAgentList_2"];
+        delete: operations["getAgentList_5"];
+        options: operations["getAgentList_6"];
+        head: operations["getAgentList_1"];
+        patch: operations["getAgentList_4"];
         trace?: never;
     };
-    "/api/chat/manage/pageQueryInfo": {
+    "/api/chat/agent/getToolTypes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: operations["pageQueryInfo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        get: operations["getToolTypes"];
+        put: operations["getToolTypes_3"];
+        post: operations["getToolTypes_2"];
+        delete: operations["getToolTypes_5"];
+        options: operations["getToolTypes_6"];
+        head: operations["getToolTypes_1"];
+        patch: operations["getToolTypes_4"];
         trace?: never;
     };
-    "/api/chat/manage/delete": {
+    "/api/chat/agent/updateNonVersionedFields": {
         parameters: {
             query?: never;
             header?: never;
@@ -1885,23 +381,23 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["deleteChat"];
+        post: operations["updateNonVersionedFields"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/conf/search": {
+    "/api/chat/agent/versionDetail": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getVersionDetail"];
         put?: never;
-        post: operations["search_2"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1940,7 +436,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chat/agent/updateNonVersionedFields": {
+    "/api/chat/agent/versions/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["diffVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/agent/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1949,14 +461,94 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["updateNonVersionedFields"];
+        post?: never;
+        delete: operations["deleteAgent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editModelExtend"];
+        post: operations["addChatConfig"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/updateUser": {
+    "/api/chat/conf/getDataSetSchema/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDataSetSchema_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conf/getDomainDataSetTree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDomainDataSetTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conf/richDesc/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllChatRichConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conf/richDesc/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelExtendRichInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/conf/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -1965,14 +557,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["updateUser"];
+        post: operations["search_2"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/resetPassword": {
+    "/api/chat/manage/delete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1981,14 +573,46 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resetPassword"];
+        post: operations["deleteChat"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/register": {
+    "/api/chat/manage/getAll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/manage/getChatQuery/{queryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getChatQuery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/manage/pageQueryInfo": {
         parameters: {
             query?: never;
             header?: never;
@@ -1997,14 +621,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["register"];
+        post: operations["pageQueryInfo"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/login": {
+    "/api/chat/manage/save": {
         parameters: {
             query?: never;
             header?: never;
@@ -2013,14 +637,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["login"];
+        post: operations["save_4"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/generateToken": {
+    "/api/chat/manage/updateChatIsTop": {
         parameters: {
             query?: never;
             header?: never;
@@ -2029,14 +653,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["generateToken"];
+        post: operations["updateChatIsTop"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/user/deleteUserToken": {
+    "/api/chat/manage/updateChatName": {
         parameters: {
             query?: never;
             header?: never;
@@ -2045,14 +669,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["deleteUserToken"];
+        post: operations["updateChatName"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/updateGroup": {
+    "/api/chat/manage/updateQAFeedback": {
         parameters: {
             query?: never;
             header?: never;
@@ -2061,14 +685,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["updateAuthGroup"];
+        post: operations["updateQAFeedback"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/removeGroup": {
+    "/api/chat/manage/{queryId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2077,14 +701,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["removeAuthGroup"];
-        delete?: never;
+        post?: never;
+        delete: operations["deleteChatQuery"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/queryAuthorizedRes": {
+    "/api/chat/memory/batchDelete": {
         parameters: {
             query?: never;
             header?: never;
@@ -2093,14 +717,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["queryAuthorizedResources"];
+        post: operations["deleteMemory"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/auth/createGroup": {
+    "/api/chat/memory/createMemory": {
         parameters: {
             query?: never;
             header?: never;
@@ -2109,21 +733,165 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["newAuthGroup"];
+        post: operations["createMemory"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/viewInfo/getViewInfoList/{domainId}": {
+    "/api/chat/memory/pageMemories": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getCanvasList"];
+        get: operations["pageMemories"];
+        put: operations["pageMemories_3"];
+        post: operations["pageMemories_2"];
+        delete: operations["pageMemories_5"];
+        options: operations["pageMemories_6"];
+        head: operations["pageMemories_1"];
+        patch: operations["pageMemories_4"];
+        trace?: never;
+    };
+    "/api/chat/memory/updateMemory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateModel"];
+        post: operations["createModel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/model/debugConnection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["debugConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/model/getModelAppList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getChatAppList"];
+        put: operations["getChatAppList_3"];
+        post: operations["getChatAppList_2"];
+        delete: operations["getChatAppList_5"];
+        options: operations["getChatAppList_6"];
+        head: operations["getChatAppList_1"];
+        patch: operations["getChatAppList_4"];
+        trace?: never;
+    };
+    "/api/chat/model/getModelList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelList_2"];
+        put: operations["getModelList_5"];
+        post: operations["getModelList_4"];
+        delete: operations["getModelList_7"];
+        options: operations["getModelList_8"];
+        head: operations["getModelList_3"];
+        patch: operations["getModelList_6"];
+        trace?: never;
+    };
+    "/api/chat/model/getModelParameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelParameters"];
+        put: operations["getModelParameters_3"];
+        post: operations["getModelParameters_2"];
+        delete: operations["getModelParameters_5"];
+        options: operations["getModelParameters_6"];
+        head: operations["getModelParameters_1"];
+        patch: operations["getModelParameters_4"];
+        trace?: never;
+    };
+    "/api/chat/model/json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelJsonConfig"];
+        put: operations["saveModelJsonConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/model/testConnection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/model/usages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelUsages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2132,14 +900,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/viewInfo/getDomainSchemaRela/{domainId}": {
+    "/api/chat/model/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDomainSchema"];
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteModel_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/plugin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePlugin"];
+        post: operations["createPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/plugin/getPluginList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginList"];
+        put: operations["getPluginList_3"];
+        post: operations["getPluginList_2"];
+        delete: operations["getPluginList_5"];
+        options: operations["getPluginList_6"];
+        head: operations["getPluginList_1"];
+        patch: operations["getPluginList_4"];
+        trace?: never;
+    };
+    "/api/chat/plugin/pluginDemo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pluginDemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/plugin/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["query_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/plugin/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/prompt/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["catalog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2148,14 +1012,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/term": {
+    "/api/chat/prompt/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getTerms"];
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/prompt/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["query_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/executeDecomposed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["executeDecomposed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/export/{queryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportQueryResult"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2164,14 +1108,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/tag/getTag/{id}": {
+    "/api/chat/query/getExecuteSummary": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getTag"];
+        get?: never;
+        put?: never;
+        post: operations["getExecuteSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["parse_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/parseAndExecute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["parseAndExecute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/queryData": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/queryDimensionValue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDimensionValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["search_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/searchAllAgent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchAllAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/query/{queryId}/debugTrace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDebugTrace"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2180,15 +1236,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/schema/model/list": {
+    "/api/semantic/app": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getModelList"];
-        put?: never;
+        get?: never;
+        put: operations["update_3"];
+        post: operations["save_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/app/offline/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["offline"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2196,15 +1268,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/schema/domain/model/list": {
+    "/api/semantic/app/online/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDomainModelSchema"];
-        put?: never;
+        get?: never;
+        put: operations["online"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2212,15 +1284,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/schema/domain/list": {
+    "/api/semantic/app/page": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDomainList"];
+        get?: never;
         put?: never;
+        post: operations["pageApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/app/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApp"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_7"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/class/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/class/delete/{id}/{force}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_6"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/class/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2228,143 +1364,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/schema/dataset/{dataSetId}": {
+    "/api/semantic/collect/createCollectionIndicators": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDataSetSchema"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["createCollectionIndicators"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/schema/dataset/all": {
+    "/api/semantic/collect/deleteCollectionIndicators": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getAllDataSetSchema"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["deleteCollectionIndicators"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/model/getModelListByIds/{modelIds}": {
+    "/api/semantic/collect/deleteCollectionIndicators/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getModelListByIds"];
+        get?: never;
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/getModelList/{domainId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelList_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/getModelDatabase/{modelId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelDatabase"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/getModel/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModel"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/getAllModelByDomainId": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getAllModelByDomainId"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/getMetricsToCreateNewMetric/{modelId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMetricsToCreateNewMetric"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/getMetricTags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         /** @deprecated */
-        get: operations["getMetricTags"];
+        delete: operations["deleteCollectionIndicators_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dataSet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_1"];
+        post: operations["save_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dataSet/getDataSetList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDataSetList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2373,14 +1445,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getMetricList/{modelId}": {
+    "/api/semantic/dataSet/mockDataSetDescription": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getMetricList"];
+        get?: never;
+        put?: never;
+        post: operations["mockDataSetDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dataSet/myDataList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyDataList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2389,14 +1477,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getMetricClassifications": {
+    "/api/semantic/dataSet/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getMetricClassifications"];
+        get: operations["getDataSet"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_5"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/database/createOrUpdateDatabase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createOrUpdateDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/database/executeSql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["executeSql"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/database/getCatalogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCatalogs"];
+        put: operations["getCatalogs_3"];
+        post: operations["getCatalogs_2"];
+        delete: operations["getCatalogs_5"];
+        options: operations["getCatalogs_6"];
+        head: operations["getCatalogs_1"];
+        patch: operations["getCatalogs_4"];
+        trace?: never;
+    };
+    "/api/semantic/database/getColumnsByName": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getColumnsByName"];
+        put: operations["getColumnsByName_3"];
+        post: operations["getColumnsByName_2"];
+        delete: operations["getColumnsByName_5"];
+        options: operations["getColumnsByName_6"];
+        head: operations["getColumnsByName_1"];
+        patch: operations["getColumnsByName_4"];
+        trace?: never;
+    };
+    "/api/semantic/database/getDatabaseList": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDatabaseList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2405,15 +1573,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getMetric/{modelId}/{bizName}": {
+    "/api/semantic/database/getDatabaseParameters": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @deprecated */
-        get: operations["getMetric"];
+        get: operations["getDatabaseParameters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2422,14 +1589,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getMetric/{id}": {
+    "/api/semantic/database/getDbNames": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getMetric_1"];
+        get: operations["getDbNames"];
+        put: operations["getDbNames_3"];
+        post: operations["getDbNames_2"];
+        delete: operations["getDbNames_5"];
+        options: operations["getDbNames_6"];
+        head: operations["getDbNames_1"];
+        patch: operations["getDbNames_4"];
+        trace?: never;
+    };
+    "/api/semantic/database/getTables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTables"];
+        put: operations["getTables_3"];
+        post: operations["getTables_2"];
+        delete: operations["getTables_5"];
+        options: operations["getTables_6"];
+        head: operations["getTables_1"];
+        patch: operations["getTables_4"];
+        trace?: never;
+    };
+    "/api/semantic/database/listColumnsBySql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["listColumnsBySql"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/database/testConnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/database/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDatabase"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteDatabase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/batchUpdateSensitiveLevel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["batchUpdateSensitiveLevel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/batchUpdateStatus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["batchUpdateStatus_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/createDimension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createDimension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/deleteDimension/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteDimension"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/getAllHighSensitiveDimension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllHighSensitiveDimension"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2438,14 +1749,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getDrillDownDimension": {
+    "/api/semantic/dimension/getDimensionInModelCluster/{modelId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDrillDownDimension"];
+        get: operations["getDimensionInModelCluster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2454,14 +1765,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/metric/getAllHighSensitiveMetric": {
+    "/api/semantic/dimension/getDimensionList/{modelId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getAllHighSensitiveMetric"];
+        get: operations["getDimension"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2470,14 +1781,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/embedding/reset": {
+    "/api/semantic/dimension/mockDimensionAlias": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["resetEmbedding"];
+        get?: never;
+        put?: never;
+        post: operations["mockMetricAlias_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/mockDimensionDescription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mockDimensionDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/mockDimensionValuesAlias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mockDimensionValuesAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/queryDimValue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDimValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/queryDimension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDimension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/updateDimension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateDimension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/updateDimension/alias/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateDimValueAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/dimension/{modelId}/{dimensionName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDimensionDescByNameAndId"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2486,30 +1909,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/embedding/reload": {
+    "/api/semantic/domain/createDomain": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["reloadEmbedding"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["createDomain"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/knowledge/embedding/persistFile": {
+    "/api/semantic/domain/deleteDomain/{domainId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["executePersistFileTask"];
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/domain/getDomain/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDomain"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2550,14 +1989,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/domain/getDomain/{id}": {
+    "/api/semantic/domain/updateDomain": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDomain"];
+        get?: never;
+        put?: never;
+        post: operations["updateDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/conf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editDictConf"];
+        post: operations["addDictConf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/conf/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDictConf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/dict/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDictValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/dict/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryDictFilePath"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/dict/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reloadKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/embedding/persistFile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["executePersistFileTask"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2566,14 +2101,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dimension/{modelId}/{dimensionName}": {
+    "/api/semantic/knowledge/embedding/reload": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDimensionDescByNameAndId"];
+        get: operations["reloadEmbedding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2582,14 +2117,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dimension/getDimensionList/{modelId}": {
+    "/api/semantic/knowledge/embedding/reset": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDimension"];
+        get: operations["resetEmbedding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2598,15 +2133,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dimension/getDimensionInModelCluster/{modelId}": {
+    "/api/semantic/knowledge/task": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDimensionInModelCluster"];
+        get?: never;
         put?: never;
+        post: operations["addDictTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/knowledge/task/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["dailyDictTask"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2614,15 +2165,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dimension/getAllHighSensitiveDimension": {
+    "/api/semantic/knowledge/task/delete": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getAllHighSensitiveDimension"];
-        put?: never;
+        get?: never;
+        put: operations["deleteDictTask"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2630,471 +2181,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/database/{id}": {
+    "/api/semantic/knowledge/task/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDatabase"];
+        get?: never;
         put?: never;
-        post?: never;
-        delete: operations["deleteDatabase"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/database/getDatabaseParameters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDatabaseParameters"];
-        put?: never;
-        post?: never;
+        post: operations["queryLatestDictTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/database/getDatabaseList": {
+    "/api/semantic/knowledge/task/search/page": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDatabaseList"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["queryDictTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dataSet/{id}": {
+    "/api/semantic/meta/map": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDataSet"];
+        get?: never;
         put?: never;
-        post?: never;
-        delete: operations["delete_5"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dataSet/myDataList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMyDataList"];
-        put?: never;
-        post?: never;
+        post: operations["map_1"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/dataSet/getDataSetList": {
+    "/api/semantic/metric/batchPublish": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getDataSetList"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["batchPublish"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/class/delete/{id}/{force}": {
+    "/api/semantic/metric/batchUnPublish": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get?: never;
         put?: never;
-        post?: never;
-        delete: operations["delete_6"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/app/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getApp"];
-        put?: never;
-        post?: never;
-        delete: operations["delete_7"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/query/{queryId}/debugTrace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDebugTrace"];
-        put?: never;
-        post?: never;
+        post: operations["batchUnPublish"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/query/export/{queryId}": {
+    "/api/semantic/metric/batchUpdateClassifications": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["exportQueryResult"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["batchUpdateClassifications"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/prompt/catalog": {
+    "/api/semantic/metric/batchUpdateSensitiveLevel": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["catalog"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["batchUpdateSensitiveLevel"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/model/usages": {
+    "/api/semantic/metric/batchUpdateStatus": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getModelUsages"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["batchUpdateStatus_1"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/manage/getChatQuery/{queryId}": {
+    "/api/semantic/metric/createMetric": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getChatQuery"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["createMetric"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chat/manage/getAll": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getAllChats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/conf/richDesc/{modelId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelExtendRichInfo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/conf/richDesc/all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getAllChatRichConfig"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/conf/getDomainDataSetTree": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDomainDataSetTree"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/conf/getDataSetSchema/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDataSetSchema_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/agent/versions/diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["diffVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/agent/versionDetail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getVersionDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserTokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserTokens"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserToken": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserToken"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserNames": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserNames"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserList"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserByOrg/{org}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserByOrg"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getUserAllOrgId/{userName}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUserAllOrgId"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getOrganizationTree": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getOrganizationTree"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/getCurrentUser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getCurrentUser"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/queryGroup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["queryAuthGroup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/viewInfo/deleteViewInfo/{id}": {
+    "/api/semantic/metric/deleteMetric/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3104,7 +2335,1161 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteCanvas"];
+        delete: operations["deleteMetric"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getAllHighSensitiveMetric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllHighSensitiveMetric"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getDrillDownDimension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDrillDownDimension"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetric/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetric_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetric/{modelId}/{bizName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @deprecated */
+        get: operations["getMetric"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetricClassifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetricClassifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetricList/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetricList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetricQueryDefaultConfig/{metricId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetricQueryDefaultConfig"];
+        put: operations["getMetricQueryDefaultConfig_3"];
+        post: operations["getMetricQueryDefaultConfig_2"];
+        delete: operations["getMetricQueryDefaultConfig_5"];
+        options: operations["getMetricQueryDefaultConfig_6"];
+        head: operations["getMetricQueryDefaultConfig_1"];
+        patch: operations["getMetricQueryDefaultConfig_4"];
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetricTags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @deprecated */
+        get: operations["getMetricTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/getMetricsToCreateNewMetric/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetricsToCreateNewMetric"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/mockMetricAlias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mockMetricAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/mockMetricDescription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mockMetricDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/queryMetric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryMetric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/saveMetricQueryDefaultConfig": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveMetricQueryDefaultConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/metric/updateMetric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateMetric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/batchUpdateStatus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["batchUpdateStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/buildModelSchema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["buildModelSchema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/createModel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/createModelBatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createModelBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/deleteModel/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getAllModelByDomainId": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllModelByDomainId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getModel/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getModelDatabase/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelDatabase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getModelList/{domainId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelList_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getModelListByIds/{modelIds}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelListByIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/getUnAvailableItem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getUnAvailableItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/mockModelDescription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mockModelDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/smartFillFields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["smartFillFields"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/model/updateModel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateModel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/modelRela": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update"];
+        post: operations["save_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/modelRela/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelRelaList"];
+        put: operations["getModelRelaList_3"];
+        post: operations["getModelRelaList_2"];
+        delete: operations["getModelRelaList_5"];
+        options: operations["getModelRelaList_6"];
+        head: operations["getModelRelaList_1"];
+        patch: operations["getModelRelaList_4"];
+        trace?: never;
+    };
+    "/api/semantic/modelRela/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_4"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/parameter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put?: never;
+        post: operations["save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/parameter/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveAdmins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryByNL"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/chat/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["map"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/chat/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["parse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/chat/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/dataSet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryByDataSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/download/metric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["downloadMetric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/downloadBatch/metric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["downloadBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/metric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryByMetric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/rule/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/rule/delete/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/rule/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/rule/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["update_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryBySql"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/sqls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryBySqls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/sqlsWithException": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryBySqlsWithException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/tag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryByTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/query/validateAndQuery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validateAndQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/dataset/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAllDataSetSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/dataset/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getDataSetSchemaList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/dataset/{dataSetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDataSetSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/domain/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDomainList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/domain/model/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDomainModelSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/schema/model/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/create/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/delete/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteBatch_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/delete/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/getTag/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/queryTag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/queryTag/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryTagMarketPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tag/value/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryTagValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tagObject/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tagObject/delete/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tagObject/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryTagObject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/tagObject/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["update_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/term/deleteBatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/term/saveOrUpdate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["saveOrUpdate"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3127,7 +3512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/tagObject/delete/{id}": {
+    "/api/semantic/viewInfo/createOrUpdateViewInfo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createOrUpdateCanvas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/semantic/viewInfo/deleteViewInfo/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3137,532 +3538,834 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_1"];
+        delete: operations["deleteCanvas"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/tag/delete/{id}": {
+    "/api/semantic/viewInfo/getDomainSchemaRela/{domainId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getDomainSchema"];
         put?: never;
         post?: never;
-        delete: operations["delete_2"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/semantic/query/rule/delete/{id}": {
+    "/api/semantic/viewInfo/getViewInfoList/{domainId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["getCanvasList"];
         put?: never;
         post?: never;
-        delete: operations["delete_3"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/modelRela/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["delete_4"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/model/deleteModel/{modelId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteModel"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/metric/deleteMetric/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteMetric"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/domain/deleteDomain/{domainId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteDomain"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/dimension/deleteDimension/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteDimension"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/collect/deleteCollectionIndicators/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** @deprecated */
-        delete: operations["deleteCollectionIndicators_1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/plugin/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deletePlugin"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/model/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteModel_1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/manage/{queryId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteChatQuery"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/chat/agent/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteAgent"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/user/delete/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["delete_8"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/semantic/modelRela/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelRelaList"];
-        put: operations["getModelRelaList_3"];
-        post: operations["getModelRelaList_2"];
-        delete: operations["getModelRelaList_5"];
-        options: operations["getModelRelaList_6"];
-        head: operations["getModelRelaList_1"];
-        patch: operations["getModelRelaList_4"];
-        trace?: never;
-    };
-    "/api/semantic/metric/getMetricQueryDefaultConfig/{metricId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getMetricQueryDefaultConfig"];
-        put: operations["getMetricQueryDefaultConfig_3"];
-        post: operations["getMetricQueryDefaultConfig_2"];
-        delete: operations["getMetricQueryDefaultConfig_5"];
-        options: operations["getMetricQueryDefaultConfig_6"];
-        head: operations["getMetricQueryDefaultConfig_1"];
-        patch: operations["getMetricQueryDefaultConfig_4"];
-        trace?: never;
-    };
-    "/api/semantic/database/getTables": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getTables"];
-        put: operations["getTables_3"];
-        post: operations["getTables_2"];
-        delete: operations["getTables_5"];
-        options: operations["getTables_6"];
-        head: operations["getTables_1"];
-        patch: operations["getTables_4"];
-        trace?: never;
-    };
-    "/api/semantic/database/getDbNames": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDbNames"];
-        put: operations["getDbNames_3"];
-        post: operations["getDbNames_2"];
-        delete: operations["getDbNames_5"];
-        options: operations["getDbNames_6"];
-        head: operations["getDbNames_1"];
-        patch: operations["getDbNames_4"];
-        trace?: never;
-    };
-    "/api/semantic/database/getColumnsByName": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getColumnsByName"];
-        put: operations["getColumnsByName_3"];
-        post: operations["getColumnsByName_2"];
-        delete: operations["getColumnsByName_5"];
-        options: operations["getColumnsByName_6"];
-        head: operations["getColumnsByName_1"];
-        patch: operations["getColumnsByName_4"];
-        trace?: never;
-    };
-    "/api/semantic/database/getCatalogs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getCatalogs"];
-        put: operations["getCatalogs_3"];
-        post: operations["getCatalogs_2"];
-        delete: operations["getCatalogs_5"];
-        options: operations["getCatalogs_6"];
-        head: operations["getCatalogs_1"];
-        patch: operations["getCatalogs_4"];
-        trace?: never;
-    };
-    "/api/chat/plugin/getPluginList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPluginList"];
-        put: operations["getPluginList_3"];
-        post: operations["getPluginList_2"];
-        delete: operations["getPluginList_5"];
-        options: operations["getPluginList_6"];
-        head: operations["getPluginList_1"];
-        patch: operations["getPluginList_4"];
-        trace?: never;
-    };
-    "/api/chat/model/getModelParameters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelParameters"];
-        put: operations["getModelParameters_3"];
-        post: operations["getModelParameters_2"];
-        delete: operations["getModelParameters_5"];
-        options: operations["getModelParameters_6"];
-        head: operations["getModelParameters_1"];
-        patch: operations["getModelParameters_4"];
-        trace?: never;
-    };
-    "/api/chat/model/getModelList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getModelList_2"];
-        put: operations["getModelList_5"];
-        post: operations["getModelList_4"];
-        delete: operations["getModelList_7"];
-        options: operations["getModelList_8"];
-        head: operations["getModelList_3"];
-        patch: operations["getModelList_6"];
-        trace?: never;
-    };
-    "/api/chat/model/getModelAppList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getChatAppList"];
-        put: operations["getChatAppList_3"];
-        post: operations["getChatAppList_2"];
-        delete: operations["getChatAppList_5"];
-        options: operations["getChatAppList_6"];
-        head: operations["getChatAppList_1"];
-        patch: operations["getChatAppList_4"];
-        trace?: never;
-    };
-    "/api/chat/memory/pageMemories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["pageMemories"];
-        put: operations["pageMemories_3"];
-        post: operations["pageMemories_2"];
-        delete: operations["pageMemories_5"];
-        options: operations["pageMemories_6"];
-        head: operations["pageMemories_1"];
-        patch: operations["pageMemories_4"];
-        trace?: never;
-    };
-    "/api/chat/agent/getToolTypes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getToolTypes"];
-        put: operations["getToolTypes_3"];
-        post: operations["getToolTypes_2"];
-        delete: operations["getToolTypes_5"];
-        options: operations["getToolTypes_6"];
-        head: operations["getToolTypes_1"];
-        patch: operations["getToolTypes_4"];
-        trace?: never;
-    };
-    "/api/chat/agent/getAgentList": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getAgentList"];
-        put: operations["getAgentList_3"];
-        post: operations["getAgentList_2"];
-        delete: operations["getAgentList_5"];
-        options: operations["getAgentList_6"];
-        head: operations["getAgentList_1"];
-        patch: operations["getAgentList_4"];
         trace?: never;
     };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        JoinCondition: {
-            leftField?: string;
-            rightField?: string;
-            /** @enum {string} */
-            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
+        ActionInfo: {
+            out?: Record<string, never>[];
         };
-        ModelRela: {
-            createdBy?: string;
-            updatedBy?: string;
+        Agent: {
+            adminOrgs?: string[];
+            admins?: string[];
+            chatAppConfig?: {
+                [key: string]: components["schemas"]["ChatApp"];
+            };
+            /** Format: int32 */
+            configVersion?: number;
             /** Format: date-time */
             createdAt?: string;
+            createdBy?: string;
+            dataSetIds?: number[];
+            debugEnabled?: boolean;
+            description?: string;
+            /** Format: int32 */
+            enableFeedback?: number;
+            /** Format: int32 */
+            enableSearch?: number;
+            examples?: string[];
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            promptProfile?: string;
+            /** Format: int32 */
+            status?: number;
+            toolConfig?: string;
             /** Format: date-time */
             updatedAt?: string;
+            updatedBy?: string;
+            viewOrgs?: string[];
+            viewers?: string[];
+            visualConfig?: components["schemas"]["VisualConfig"];
+        };
+        AgentUsage: {
+            /** Format: int32 */
+            agentId?: number;
+            agentName?: string;
+            /** Format: int32 */
+            agentStatus?: number;
+            apps?: components["schemas"]["AppUsage"][];
+        };
+        AgentVersionCreateReq: {
+            activate?: boolean;
+            /** Format: int32 */
+            agentId?: number;
+            chatAppConfig?: {
+                [key: string]: components["schemas"]["ChatApp"];
+            };
+            promptProfile?: string;
+            remark?: string;
+            toolConfig?: string;
+        };
+        AgentVersionDO: {
+            /** Format: int64 */
+            agentId?: number;
+            contentHash?: string;
+            created?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
             /** Format: int64 */
             id?: number;
-            /** Format: int64 */
-            domainId?: number;
-            /** Format: int64 */
-            fromModelId?: number;
-            /** Format: int64 */
-            toModelId?: number;
-            joinType?: string;
-            joinConditions?: components["schemas"]["JoinCondition"][];
+            remark?: string;
+            snapshot?: string;
+            status?: string;
+            /** Format: int32 */
+            version?: number;
         };
-        User: {
+        AgentVersionDiffResp: {
+            /** Format: int32 */
+            agentId?: number;
+            baseRemark?: string;
+            /** Format: int32 */
+            baseVersion?: number;
+            chatAppDiffs?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["FieldDiff"];
+                };
+            };
+            hasChanges?: boolean;
+            promptProfileDiff?: components["schemas"]["FieldDiff"];
+            targetRemark?: string;
+            /** Format: int32 */
+            targetVersion?: number;
+            toolConfigDiff?: components["schemas"]["FieldDiff"];
+        };
+        AggregateInfo: {
+            metricInfos?: components["schemas"]["MetricInfo"][];
+        };
+        AggregateTypeDefaultConfig: {
+            /** Format: int64 */
+            limit?: number;
+            timeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
+        };
+        Aggregator: {
+            alias?: string;
+            args?: string[];
+            column: string;
+            /** @enum {string} */
+            func?: "NONE" | "MAX" | "MIN" | "AVG" | "SUM" | "COUNT" | "COUNT_DISTINCT" | "DISTINCT" | "TOPN" | "PERCENTILE" | "RATIO_ROLL" | "RATIO_OVER" | "UNKNOWN";
+            nameCh?: string;
+        };
+        AppConfig: {
+            items?: components["schemas"]["Item"][];
+        };
+        AppDetailResp: {
+            appSecret?: string;
+            /** @enum {string} */
+            appStatus?: "INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN";
+            config?: components["schemas"]["AppConfig"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: date-time */
+            endDate?: string;
+            hasAdminRes?: boolean;
+            /** Format: int32 */
+            id?: number;
+            name?: string;
+            owner?: string;
+            owners?: string[];
+            /** Format: int32 */
+            qps?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        AppQueryReq: {
+            appStatus?: ("INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN")[];
+            createdBy?: string;
+            /** Format: int32 */
+            current?: number;
+            /** Format: int32 */
+            limitSize?: number;
+            /** Format: int32 */
+            limitStart?: number;
+            name?: string;
+            orderCondition?: string;
+            /** Format: int32 */
+            pageSize?: number;
+            sort?: string;
+            status?: number[];
+        };
+        AppReq: {
+            config?: components["schemas"]["AppConfig"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: date-time */
+            endDate?: string;
             /** Format: int64 */
             id?: number;
             name?: string;
-            displayName?: string;
-            email?: string;
+            owner?: string;
+            owners?: string[];
             /** Format: int32 */
-            isAdmin?: number;
+            qps?: number;
             /** Format: date-time */
-            lastLogin?: string;
-            superAdmin?: boolean;
+            updatedAt?: string;
+            updatedBy?: string;
         };
-        DictSingleTaskReq: {
+        AppResp: {
             /** @enum {string} */
-            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int64 */
-            itemId: number;
-            startDate?: string;
+            appStatus?: "INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN";
+            config?: components["schemas"]["AppConfig"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: date-time */
             endDate?: string;
-        };
-        DateConf: {
-            /** @enum {string} */
-            dateMode?: "BETWEEN" | "LIST" | "RECENT" | "AVAILABLE" | "ALL";
-            startDate?: string;
-            endDate?: string;
-            dateList?: string[];
+            hasAdminRes?: boolean;
             /** Format: int32 */
-            unit?: number;
-            /** @enum {string} */
-            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
-            detectWord?: string;
-            groupByDate?: boolean;
-            dateField?: string;
-            inherited?: boolean;
+            id?: number;
+            name?: string;
+            owner?: string;
+            owners?: string[];
+            /** Format: int32 */
+            qps?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
         };
-        DictItemReq: {
+        AppUsage: {
+            appKey?: string;
+            appName?: string;
+            enable?: boolean;
+        };
+        AuthGroup: {
+            authRules?: components["schemas"]["AuthRule"][];
+            authorizedDepartmentIds?: string[];
+            authorizedOrgIds?: string[];
+            authorizedUsers?: string[];
+            dimensionFilterDescription?: string;
+            dimensionFilters?: string[];
+            /** Format: int32 */
+            groupId?: number;
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+        };
+        AuthRes: {
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+        };
+        AuthRule: {
+            description?: string;
+            dimensions?: string[];
+            metrics?: string[];
+            name?: string;
+        };
+        AuthorizedResourceResp: {
+            authResList?: components["schemas"]["AuthRes"][];
+            filters?: components["schemas"]["DimensionFilter"][];
+        };
+        BatchDownloadReq: {
+            dateInfo?: components["schemas"]["DateConf"];
+            metricIds?: number[];
+            transform?: boolean;
+        };
+        Cache: {
+            cache?: boolean;
+        };
+        CanvasDO: {
+            config?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            domainId?: number;
             /** Format: int64 */
             id?: number;
-            /** @enum {string} */
-            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int64 */
-            itemId: number;
-            config?: components["schemas"]["ItemValueConfig"];
-            /** @enum {string} */
-            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
         };
-        ItemValueConfig: {
+        CanvasReq: {
+            config?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
             /** Format: int64 */
-            metricId?: number;
-            blackList?: string[];
-            whiteList?: string[];
-            ruleList?: string[];
+            domainId?: number;
+            /** Format: int64 */
+            id?: number;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        CanvasSchemaResp: {
+            dimensions?: components["schemas"]["DimensionResp"][];
+            /** Format: int64 */
+            domainId?: number;
+            metrics?: components["schemas"]["MetricResp"][];
+            model?: components["schemas"]["ModelResp"];
+        };
+        ChatAggConfigReq: {
+            chatDefaultConfig?: components["schemas"]["ChatDefaultConfigReq"];
+            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
+            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
+            visibility?: components["schemas"]["ItemVisibility"];
+        };
+        ChatAggRichConfigResp: {
+            chatDefaultConfig?: components["schemas"]["ChatDefaultRichConfigResp"];
+            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
+            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
+            visibility?: components["schemas"]["ItemVisibilityInfo"];
+        };
+        ChatApp: {
             /** Format: int32 */
-            limit?: number;
-            dateConf?: components["schemas"]["DateConf"];
+            chatModelId?: number;
+            description?: string;
+            enable?: boolean;
+            intercept?: boolean;
+            name?: string;
+            prompt?: string;
+            resultCorrectionEnabled?: boolean;
+            /** Format: int32 */
+            selfConsistencyNumber?: number;
+            status?: string;
+            /** Format: double */
+            temperature?: number;
+            /** Format: int32 */
+            version?: number;
         };
-        DictItemResp: {
+        ChatConfigBaseReq: {
+            llmExamples?: string;
+            /** Format: int64 */
+            modelId?: number;
+            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
+            /** @enum {string} */
+            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+        };
+        ChatConfigEditReqReq: {
+            /** Format: int64 */
+            id?: number;
+            llmExamples?: string;
+            /** Format: int64 */
+            modelId?: number;
+            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
+            /** @enum {string} */
+            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+        };
+        ChatConfigFilter: {
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
             modelId?: number;
-            bizName?: string;
             /** @enum {string} */
-            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int64 */
-            itemId: number;
-            config?: components["schemas"]["ItemValueConfig"];
-            /** @enum {string} */
-            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-            nature?: string;
+            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
         };
-        AggregateTypeDefaultConfig: {
-            timeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
+        ChatConfigResp: {
+            chatAggConfig?: components["schemas"]["ChatAggConfigReq"];
+            chatDetailConfig?: components["schemas"]["ChatDetailConfigReq"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
             /** Format: int64 */
+            id?: number;
+            llmExamples?: string;
+            /** Format: int64 */
+            modelId?: number;
+            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
+            /** @enum {string} */
+            statusEnum?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ChatConfigRichResp: {
+            bizName?: string;
+            chatAggRichConfig?: components["schemas"]["ChatAggRichConfigResp"];
+            chatDetailRichConfig?: components["schemas"]["ChatDetailRichConfigResp"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
+            /** @enum {string} */
+            statusEnum?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ChatDO: {
+            /** Format: int32 */
+            agentId?: number;
+            /** Format: int64 */
+            chatId?: number;
+            chatName?: string;
+            createTime?: string;
+            creator?: string;
+            /** Format: int32 */
+            isDelete?: number;
+            /** Format: int32 */
+            isTop?: number;
+            lastQuestion?: string;
+            lastTime?: string;
+        };
+        ChatDefaultConfigReq: {
+            dimensionIds?: number[];
+            metricIds?: number[];
+        };
+        ChatDefaultRichConfigResp: {
+            dimensions?: components["schemas"]["SchemaElement"][];
+            metrics?: components["schemas"]["SchemaElement"][];
+            /** @enum {string} */
+            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
+            /** @enum {string} */
+            timeMode?: "LAST" | "RECENT" | "CURRENT" | "NEWRECENT";
+            /** Format: int32 */
+            unit?: number;
+        };
+        ChatDetailConfigReq: {
+            chatDefaultConfig?: components["schemas"]["ChatDefaultConfigReq"];
+            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
+            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
+            visibility?: components["schemas"]["ItemVisibility"];
+        };
+        ChatDetailRichConfigResp: {
+            chatDefaultConfig?: components["schemas"]["ChatDefaultRichConfigResp"];
+            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
+            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
+            visibility?: components["schemas"]["ItemVisibilityInfo"];
+        };
+        ChatExecuteReq: {
+            /** Format: int32 */
+            agentId?: number;
+            /** Format: int32 */
+            agentVersion?: number;
+            /** Format: int32 */
+            chatId?: number;
+            decompositionChild?: boolean;
+            /** Format: int32 */
+            parseId?: number;
+            /** Format: int64 */
+            queryId?: number;
+            queryText?: string;
+            saveAnswer?: boolean;
+            skipDataInterpret?: boolean;
+            streamingResult?: boolean;
+            user?: components["schemas"]["User"];
+        };
+        ChatMemory: {
+            /** Format: int32 */
+            agentId?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dbSchema?: string;
+            humanReviewCmt?: string;
+            /** @enum {string} */
+            humanReviewRet?: "POSITIVE" | "NEGATIVE";
+            /** Format: int64 */
+            id?: number;
+            llmReviewCmt?: string;
+            /** @enum {string} */
+            llmReviewRet?: "POSITIVE" | "NEGATIVE";
+            /** Format: int64 */
+            queryId?: number;
+            question?: string;
+            s2sql?: string;
+            sideInfo?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "ENABLED" | "DISABLED";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ChatMemoryCreateReq: {
+            /** Format: int32 */
+            agentId?: number;
+            dbSchema?: string;
+            question?: string;
+            s2sql?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "ENABLED" | "DISABLED";
+        };
+        ChatMemoryDeleteReq: {
+            /** Format: int32 */
+            agentId?: number;
+            ids?: number[];
+        };
+        ChatMemoryFilter: {
+            /** Format: int32 */
+            agentId?: number;
+            agentIds?: number[];
+            asc?: boolean;
+            /** Format: date-time */
+            createdBefore?: string;
+            exactQuestion?: string;
+            /** @enum {string} */
+            humanReviewRet?: "POSITIVE" | "NEGATIVE";
+            /** Format: int32 */
             limit?: number;
+            /** @enum {string} */
+            llmReviewRet?: "POSITIVE" | "NEGATIVE";
+            orderCondition?: string;
+            /** Format: int64 */
+            queryId?: number;
+            question?: string;
+            questions?: string[];
+            sort?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "ENABLED" | "DISABLED";
+            unreviewedOnly?: boolean;
+        };
+        ChatMemoryUpdateReq: {
+            dbSchema?: string;
+            humanReviewCmt?: string;
+            /** @enum {string} */
+            humanReviewRet?: "POSITIVE" | "NEGATIVE";
+            /** Format: int64 */
+            id: number;
+            llmReviewCmt?: string;
+            /** @enum {string} */
+            llmReviewRet?: "POSITIVE" | "NEGATIVE";
+            s2sql?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "ENABLED" | "DISABLED";
+        };
+        ChatModel: {
+            admin?: string;
+            config?: components["schemas"]["ChatModelConfig"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int32 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            public?: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewers?: string[];
+        };
+        ChatModelConfig: {
+            apiKey?: string;
+            apiVersion?: string;
+            baseUrl?: string;
+            enableSearch?: boolean;
+            enableThinking?: boolean;
+            endpoint?: string;
+            jsonFormat?: boolean;
+            jsonFormatType?: string;
+            logRequests?: boolean;
+            logResponses?: boolean;
+            /** Format: int32 */
+            maxRetries?: number;
+            modelName?: string;
+            provider?: string;
+            reasoningEffort?: string;
+            secretKey?: string;
+            /** Format: double */
+            temperature?: number;
+            /** Format: int64 */
+            timeOut?: number;
+            /** Format: double */
+            topP?: number;
+        };
+        ChatModelDebugReq: {
+            config?: components["schemas"]["ChatModelConfig"];
+            /** Format: int32 */
+            modelId?: number;
+            prompt?: string;
+            /** Format: int32 */
+            timeoutSeconds?: number;
+        };
+        ChatModelDebugResp: {
+            effectiveConfig?: components["schemas"]["EffectiveConfig"];
+            errorMessage?: string;
+            /** @enum {string} */
+            errorType?: "NONE" | "CONFIG_INVALID" | "DNS_ERROR" | "CONNECTION_REFUSED" | "CONNECT_TIMEOUT" | "READ_TIMEOUT" | "AUTH_ERROR" | "MODEL_OR_PATH_NOT_FOUND" | "HTTP_CLIENT_ERROR" | "HTTP_SERVER_ERROR" | "UNKNOWN_ERROR";
+            /** Format: int32 */
+            httpStatus?: number;
+            /** Format: int64 */
+            latencyMs?: number;
+            resolvedEndpoint?: string;
+            responsePreview?: string;
+            success?: boolean;
+            suggestion?: string;
+            tokenUsage?: components["schemas"]["TokenUsageInfo"];
+        };
+        ChatModelJsonSaveReq: {
+            deleteIds?: number[];
+            models?: components["schemas"]["ChatModel"][];
+        };
+        ChatModelUsageResp: {
+            /** Format: int32 */
+            agentCount?: number;
+            agents?: components["schemas"]["AgentUsage"][];
+            /** Format: int32 */
+            disabledAppCount?: number;
+            /** Format: int32 */
+            enabledAppCount?: number;
+            /** Format: int32 */
+            modelId?: number;
+        };
+        ChatParseReq: {
+            /** Format: int32 */
+            agentId?: number;
+            /** Format: int32 */
+            agentVersion?: number;
+            /** Format: int32 */
+            chatId?: number;
+            /** Format: int64 */
+            dataSetId?: number;
+            decompositionChild?: boolean;
+            disableLLM?: boolean;
+            pendingSubQuestions?: components["schemas"]["SubQuestion"][];
+            queryFilters?: components["schemas"]["QueryFilters"];
+            /** Format: int64 */
+            queryId?: number;
+            queryText?: string;
+            saveAnswer?: boolean;
+            selectedParse?: components["schemas"]["SemanticParseInfo"];
+            user?: components["schemas"]["User"];
+        };
+        ChatPaseAndExecuteReq: {
+            /** Format: int32 */
+            agentVersion?: number;
+            query?: string;
+            theme?: string;
+        };
+        ChatPlugin: {
+            comment?: string;
+            config?: string;
+            containsAllDataSet?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataSetList?: number[];
+            /** Format: int64 */
+            defaultMode?: number;
+            exampleQuestionList?: string[];
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** @enum {string} */
+            parseMode?: "EMBEDDING_RECALL" | "FUNCTION_CALL";
+            parseModeConfig?: string;
+            pattern?: string;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ChatQueryDataReq: {
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionFilters?: components["schemas"]["QueryFilter"][];
+            dimensions?: components["schemas"]["SchemaElement"][];
+            metricFilters?: components["schemas"]["QueryFilter"][];
+            metrics?: components["schemas"]["SchemaElement"][];
+            /** Format: int32 */
+            parseId?: number;
+            /** Format: int64 */
+            queryId?: number;
+            user?: components["schemas"]["User"];
+        };
+        ClarificationInfo: {
+            ambiguityType?: string;
+            options?: components["schemas"]["ClarificationOption"][];
+            originalQuestion?: string;
+            question?: string;
+            reason?: string;
+        };
+        ClarificationOption: {
+            description?: string;
+            label?: string;
+            value?: string;
+        };
+        ClassFilter: {
+            bizName?: string;
+            bizNames?: string[];
+            /** Format: int64 */
+            classId?: number;
+            createdBy?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            /** Format: int64 */
+            domainId?: number;
+            fieldsDepend?: string[];
+            id?: string;
+            ids?: number[];
+            /** Format: int32 */
+            isTag?: number;
+            key?: string;
+            modelIds?: number[];
+            name?: string;
+            names?: string[];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
+        };
+        ClassReq: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            /** Format: int64 */
+            id?: number;
+            itemIds?: number[];
+            name?: string;
+            /** Format: int64 */
+            parentId?: number;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** Format: int64 */
+            tagObjectId?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ClassResp: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            domainName?: string;
+            fullPath?: string;
+            /** Format: int64 */
+            id?: number;
+            itemIds?: number[];
+            name?: string;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        CollectDO: {
+            /** Format: int64 */
+            collectId?: number;
+            /** Format: date-time */
+            createTime?: string;
+            /** Format: int64 */
+            id?: number;
+            type?: string;
+            /** Format: date-time */
+            updateTime?: string;
+            username?: string;
+        };
+        DBColumn: {
+            columnName?: string;
+            comment?: string;
+            dataType?: string;
+            /** @enum {string} */
+            fieldType?: "primary_key" | "foreign_key" | "partition_time" | "time" | "categorical" | "measure";
+        };
+        DataFormat: {
+            /** Format: int32 */
+            decimalPlaces?: number;
+            needMultiply100?: boolean;
+        };
+        DataSetAuthResp: {
+            adminOrgs?: string[];
+            adminPermission?: boolean;
+            admins?: string[];
+            alias?: string;
+            allIncludeAllModels?: number[];
+            allModels?: number[];
+            authorized?: boolean;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            domainName?: string;
+            filterSql?: string;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            queryConfig?: components["schemas"]["QueryConfig"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        DataSetDescMockReq: {
+            bizName?: string;
+            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            description?: string;
+            dimensionNames?: string[];
+            metricNames?: string[];
+            name?: string;
+            prompt?: string;
         };
         DataSetDetail: {
             dataSetModelConfigs?: components["schemas"]["DataSetModelConfig"][];
@@ -3670,771 +4373,840 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        DataSetFilterReq: {
+            dataSetIds?: number[];
+            defaultAll?: boolean;
+        };
         DataSetModelConfig: {
+            dimensions?: number[];
             /** Format: int64 */
             id?: number;
             includesAll?: boolean;
             metrics?: number[];
-            dimensions?: number[];
         };
         DataSetReq: {
-            createdBy?: string;
-            updatedBy?: string;
+            admin?: string;
+            adminOrg?: string;
+            adminOrgs?: string[];
+            admins?: string[];
+            alias?: string;
+            bizName?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            createdBy?: string;
+            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
             /** Format: int64 */
             id?: number;
             name?: string;
-            bizName?: string;
-            description?: string;
+            queryConfig?: components["schemas"]["QueryConfig"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
             /** Format: int32 */
             status?: number;
             /** @enum {string} */
             typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            dataSetDetail?: components["schemas"]["DataSetDetail"];
-            alias?: string;
-            queryConfig?: components["schemas"]["QueryConfig"];
-            admins?: string[];
-            adminOrgs?: string[];
-            adminOrg?: string;
-            admin?: string;
-        };
-        DetailTypeDefaultConfig: {
-            timeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
-            /** Format: int64 */
-            limit?: number;
-        };
-        QueryConfig: {
-            detailTypeDefaultConfig?: components["schemas"]["DetailTypeDefaultConfig"];
-            aggregateTypeDefaultConfig?: components["schemas"]["AggregateTypeDefaultConfig"];
-        };
-        TimeDefaultConfig: {
-            /** Format: int32 */
-            unit?: number;
-            /** @enum {string} */
-            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
-            /** @enum {string} */
-            timeMode?: "LAST" | "RECENT" | "CURRENT" | "NEWRECENT";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
         };
         DataSetResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            adminOrgs?: string[];
+            admins?: string[];
             alias?: string;
-            filterSql?: string;
-            admins?: string[];
-            adminOrgs?: string[];
-            queryConfig?: components["schemas"]["QueryConfig"];
-            allModels?: number[];
             allIncludeAllModels?: number[];
-        };
-        ClassReq: {
-            createdBy?: string;
-            updatedBy?: string;
+            allModels?: number[];
+            bizName?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            createdBy?: string;
+            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            filterSql?: string;
             /** Format: int64 */
             id?: number;
             name?: string;
-            bizName?: string;
-            description?: string;
+            queryConfig?: components["schemas"]["QueryConfig"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
             /** Format: int32 */
             status?: number;
             /** @enum {string} */
             typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            /** Format: int64 */
-            tagObjectId?: number;
-            /** Format: int64 */
-            parentId?: number;
-            itemIds?: number[];
-        };
-        ClassResp: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            domainId?: number;
-            domainName?: string;
-            /** Format: int64 */
-            dataSetId?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            fullPath?: string;
-            /** Format: int32 */
-            status?: number;
-            type?: string;
-            itemIds?: number[];
-            /** Format: date-time */
-            createdAt?: string;
-            createdBy?: string;
             /** Format: date-time */
             updatedAt?: string;
             updatedBy?: string;
         };
-        AppConfig: {
-            items?: components["schemas"]["Item"][];
-        };
-        AppReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            description?: string;
-            config?: components["schemas"]["AppConfig"];
-            /** Format: date-time */
-            endDate?: string;
-            /** Format: int32 */
-            qps?: number;
-            owners?: string[];
-            owner?: string;
-        };
-        Item: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            /** @enum {string} */
-            type?: "METRIC" | "TAG" | "DIMENSION";
-            value?: string;
-        };
-        ChatPlugin: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            type?: string;
-            dataSetList?: number[];
-            pattern?: string;
-            /** @enum {string} */
-            parseMode?: "EMBEDDING_RECALL" | "FUNCTION_CALL";
-            parseModeConfig?: string;
-            name?: string;
-            config?: string;
-            comment?: string;
-            /** Format: int64 */
-            defaultMode?: number;
-            exampleQuestionList?: string[];
-            containsAllDataSet?: boolean;
-        };
-        ChatModel: {
-            /** Format: int32 */
-            id?: number;
-            name?: string;
-            description?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            createdBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            updatedBy?: string;
-            admin?: string;
-            viewers?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-            public?: boolean;
-            config?: components["schemas"]["ChatModelConfig"];
-        };
-        ChatModelConfig: {
-            provider?: string;
-            baseUrl?: string;
-            apiKey?: string;
-            modelName?: string;
-            apiVersion?: string;
-            /** Format: double */
-            temperature?: number;
-            /** Format: int64 */
-            timeOut?: number;
-            endpoint?: string;
-            secretKey?: string;
-            /** Format: double */
-            topP?: number;
-            /** Format: int32 */
-            maxRetries?: number;
-            logRequests?: boolean;
-            logResponses?: boolean;
-            enableSearch?: boolean;
-            jsonFormat?: boolean;
-            jsonFormatType?: string;
-            enableThinking?: boolean;
-            reasoningEffort?: string;
-        };
-        ChatModelJsonSaveReq: {
-            models?: components["schemas"]["ChatModel"][];
-            deleteIds?: number[];
-        };
-        ChatConfigEditReqReq: {
-            /** Format: int64 */
-            modelId?: number;
-            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
-            llmExamples?: string;
-            /** @enum {string} */
-            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-            /** Format: int64 */
-            id?: number;
-        };
-        RecommendedQuestionReq: {
-            question?: string;
-        };
-        Agent: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int32 */
-            id?: number;
-            name?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            examples?: string[];
-            /** Format: int32 */
-            enableSearch?: number;
-            /** Format: int32 */
-            enableFeedback?: number;
-            toolConfig?: string;
-            chatAppConfig?: {
-                [key: string]: components["schemas"]["ChatApp"];
-            };
-            visualConfig?: components["schemas"]["VisualConfig"];
-            admins?: string[];
-            viewers?: string[];
-            adminOrgs?: string[];
-            viewOrgs?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-            /** Format: int32 */
-            configVersion?: number;
-            debugEnabled?: boolean;
-            promptProfile?: string;
-            dataSetIds?: number[];
-        };
-        ChatApp: {
-            name?: string;
-            description?: string;
-            prompt?: string;
-            enable?: boolean;
-            intercept?: boolean;
-            resultCorrectionEnabled?: boolean;
-            /** Format: int32 */
-            chatModelId?: number;
-            /** Format: double */
-            temperature?: number;
-            /** Format: int32 */
-            selfConsistencyNumber?: number;
-            /** Format: int32 */
-            version?: number;
-            status?: string;
-        };
-        VisualConfig: {
-            enableSimpleMode?: boolean;
-            showDebugInfo?: boolean;
-            promptProfile?: string;
-        };
-        CanvasReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            domainId?: number;
-            type?: string;
-            config?: string;
-        };
-        CanvasDO: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            domainId?: number;
-            type?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            createdBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            updatedBy?: string;
-            config?: string;
-        };
-        TermReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            domainId: number;
-            name?: string;
-            description?: string;
-            alias?: string[];
-            relatedMetrics?: number[];
-            relateDimensions?: number[];
-        };
-        MetaBatchReq: {
-            ids?: number[];
-            bizNames?: string[];
-            modelIds?: number[];
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            type?: "ADD" | "UPDATE" | "DELETE";
-            classifications?: string[];
-            /** Format: int32 */
-            sensitiveLevel?: number;
-        };
-        TagObjectReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId: number;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            extJson?: string;
-        };
-        TagObjectResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            ext?: {
+        DataSetSchema: {
+            bizNameToName?: {
                 [key: string]: string;
             };
-        };
-        TagObjectFilter: {
-            id?: string;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            modelIds?: number[];
-            /** Format: int64 */
-            domainId?: number;
+            dataSet?: components["schemas"]["SchemaElement"];
             /** Format: int64 */
             dataSetId?: number;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int32 */
-            status?: number;
-            key?: string;
-            ids?: number[];
-            names?: string[];
-            bizNames?: string[];
-            fieldsDepend?: string[];
-            /** Format: int32 */
-            isTag?: number;
-            domainIds?: number[];
+            databaseType?: string;
+            databaseVersion?: string;
+            detailTypeTimeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
+            dimensionValues?: components["schemas"]["SchemaElement"][];
+            dimensions?: components["schemas"]["SchemaElement"][];
+            metricTypeTimeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
+            metrics?: components["schemas"]["SchemaElement"][];
+            partitionDimension?: components["schemas"]["SchemaElement"];
+            partitionTimeFormat?: string;
+            primaryKey?: components["schemas"]["SchemaElement"];
+            queryConfig?: components["schemas"]["QueryConfig"];
+            tags?: components["schemas"]["SchemaElement"][];
+            terms?: components["schemas"]["SchemaElement"][];
+            timeDimensions?: components["schemas"]["SchemaElement"][];
         };
-        ItemValueReq: {
-            /** Format: int64 */
-            id: number;
-            dateConf?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            limit?: number;
-        };
-        ItemValueResp: {
-            /** @enum {string} */
-            type?: "DATASET" | "MODEL" | "METRIC" | "DIMENSION" | "VALUE" | "ID" | "DATE" | "TAG" | "TERM";
-            /** Format: int64 */
-            itemId?: number;
-            name?: string;
+        DataSetSchemaResp: {
+            adminOrgs?: string[];
+            admins?: string[];
+            alias?: string;
+            allIncludeAllModels?: number[];
+            allModels?: number[];
             bizName?: string;
-            valueDistributionList?: components["schemas"]["ValueDistribution"][];
-        };
-        ValueDistribution: {
-            valueMap?: Record<string, never>;
-            /** Format: int64 */
-            totalCount?: number;
-            /** Format: int64 */
-            valueCount?: number;
-            /** Format: double */
-            ratio?: number;
-        };
-        TagFilter: {
-            id?: string;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            modelIds?: number[];
-            /** Format: int64 */
-            domainId?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int32 */
-            status?: number;
-            key?: string;
-            ids?: number[];
-            names?: string[];
-            bizNames?: string[];
-            fieldsDepend?: string[];
-            /** Format: int32 */
-            isTag?: number;
-            itemIds?: number[];
-            /** @enum {string} */
-            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
-            hasCollect?: boolean;
-        };
-        TagDO: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            itemId?: number;
-            type?: string;
             /** Format: date-time */
             createdAt?: string;
             createdBy?: string;
+            dataSetDetail?: components["schemas"]["DataSetDetail"];
+            databaseType?: string;
+            databaseVersion?: string;
+            description?: string;
+            dimensions?: components["schemas"]["DimSchemaResp"][];
+            /** Format: int64 */
+            domainId?: number;
+            filterSql?: string;
+            /** Format: int64 */
+            id?: number;
+            metrics?: components["schemas"]["MetricSchemaResp"][];
+            modelResps?: components["schemas"]["ModelResp"][];
+            name?: string;
+            queryConfig?: components["schemas"]["QueryConfig"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            termResps?: components["schemas"]["TermResp"][];
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
             /** Format: date-time */
             updatedAt?: string;
             updatedBy?: string;
         };
-        TagFilterPageReq: {
+        DatabaseParameter: {
+            candidateValues?: Record<string, never>[];
+            comment?: string;
+            dataType?: string;
+            name?: string;
+            placeholder?: string;
+            require?: boolean;
+            value?: string;
+        };
+        DatabaseReq: {
+            admins?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            database?: string;
+            databaseType?: string;
+            description?: string;
+            host?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            password?: string;
+            port?: string;
+            schema?: string;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            url?: string;
+            username?: string;
+            version?: string;
+            viewers?: string[];
+        };
+        DatabaseResp: {
+            admins?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            database?: string;
+            description?: string;
+            hasEditPermission?: boolean;
+            hasPermission?: boolean;
+            hasUsePermission?: boolean;
+            host?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            password?: string;
+            port?: string;
+            public?: boolean;
+            schema?: string;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            url?: string;
+            username?: string;
+            version?: string;
+            viewers?: string[];
+        };
+        DateConf: {
+            dateField?: string;
+            dateList?: string[];
+            /** @enum {string} */
+            dateMode?: "BETWEEN" | "LIST" | "RECENT" | "AVAILABLE" | "ALL";
+            detectWord?: string;
+            endDate?: string;
+            groupByDate?: boolean;
+            inherited?: boolean;
+            /** @enum {string} */
+            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
+            startDate?: string;
+            /** Format: int32 */
+            unit?: number;
+        };
+        DbSchema: {
+            catalog?: string;
+            db?: string;
+            dbColumns?: components["schemas"]["DBColumn"][];
+            ddl?: string;
+            sql?: string;
+            table?: string;
+        };
+        Dependency: {
+            name?: string;
+            setDefaultValue?: {
+                [key: string]: string;
+            };
+            show?: components["schemas"]["Show"];
+        };
+        DetailTypeDefaultConfig: {
+            /** Format: int64 */
+            limit?: number;
+            timeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
+        };
+        DictItemFilter: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId?: number;
+            itemIds?: number[];
+            /** @enum {string} */
+            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            /** @enum {string} */
+            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        DictItemReq: {
+            config?: components["schemas"]["ItemValueConfig"];
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId: number;
+            /** @enum {string} */
+            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            /** @enum {string} */
+            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        DictItemResp: {
+            bizName?: string;
+            config?: components["schemas"]["ItemValueConfig"];
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            modelId?: number;
+            nature?: string;
+            /** @enum {string} */
+            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            /** @enum {string} */
+            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        DictSingleTaskReq: {
+            endDate?: string;
+            /** Format: int64 */
+            itemId: number;
+            startDate?: string;
+            /** @enum {string} */
+            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        DictTaskResp: {
+            bizName?: string;
+            config?: components["schemas"]["ItemValueConfig"];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            elapsedMs?: number;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+            nature?: string;
+            /** @enum {string} */
+            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
+            taskStatus?: string;
+            /** @enum {string} */
+            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        DictValueDimResp: {
+            alias?: string[];
+            bizName?: string;
+            /** Format: int64 */
+            frequency?: number;
+            nature?: string;
+            value?: string;
+        };
+        DictValueReq: {
             /** Format: int32 */
             current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
-            id?: string;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            domainIds?: number[];
-            modelIds?: number[];
             /** Format: int64 */
-            dataSetId?: number;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int32 */
-            status?: number;
-            key?: string;
-            ids?: number[];
-            hasCollect?: boolean;
-            classifications?: string[];
-            /** Format: int64 */
-            tagObjectId?: number;
-            /** @enum {string} */
-            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
+            itemId?: number;
+            keyValue?: string;
             /** Format: int32 */
             limitSize?: number;
             /** Format: int32 */
             limitStart?: number;
-        };
-        PageInfoTagResp: {
             /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["TagResp"][];
-            /** Format: int32 */
-            pageNum?: number;
+            modelId?: number;
+            orderCondition?: string;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
-        };
-        TagResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            domainId?: number;
-            domainName?: string;
-            /** Format: int64 */
-            modelId?: number;
-            modelName?: string;
-            /** Format: int64 */
-            tagObjectId?: number;
-            tagObjectName?: string;
-            isCollect?: boolean;
-            hasAdminRes?: boolean;
-            tagDefineType?: string;
-            /** Format: int64 */
-            itemId?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-        };
-        TagDeleteReq: {
-            ids?: number[];
-            itemIds?: number[];
+            sort?: string;
             /** @enum {string} */
-            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
-        };
-        TagReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** @enum {string} */
-            tagDefineType: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
-            /** Format: int64 */
-            itemId: number;
-        };
-        DataSetFilterReq: {
-            defaultAll?: boolean;
-            dataSetIds?: number[];
-        };
-        DataFormat: {
-            needMultiply100?: boolean;
-            /** Format: int32 */
-            decimalPlaces?: number;
-        };
-        DataSetSchemaResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            dataSetDetail?: components["schemas"]["DataSetDetail"];
-            alias?: string;
-            filterSql?: string;
-            admins?: string[];
-            adminOrgs?: string[];
-            queryConfig?: components["schemas"]["QueryConfig"];
-            databaseType?: string;
-            databaseVersion?: string;
-            metrics?: components["schemas"]["MetricSchemaResp"][];
-            dimensions?: components["schemas"]["DimSchemaResp"][];
-            modelResps?: components["schemas"]["ModelResp"][];
-            termResps?: components["schemas"]["TermResp"][];
-            allModels?: number[];
-            allIncludeAllModels?: number[];
+            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
         };
         DimSchemaResp: {
-            createdBy?: string;
-            updatedBy?: string;
+            alias?: string;
+            bizName?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            /** @enum {string} */
-            type?: "categorical" | "time" | "partition_time" | "primary_key" | "foreign_key";
-            expr?: string;
-            modelName?: string;
-            modelBizName?: string;
-            modelFilterSql?: string;
-            semanticType?: string;
-            alias?: string;
-            defaultValues?: string[];
-            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            createdBy?: string;
             /** @enum {string} */
             dataType?: "ARRAY" | "MAP" | "JSON" | "VARCHAR" | "DATE" | "TIMESTAMP" | "BIGINT" | "INT" | "DOUBLE" | "FLOAT" | "DECIMAL" | "UNKNOWN";
-            /** Format: int32 */
-            isTag?: number;
-            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
+            defaultValues?: string[];
+            description?: string;
+            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            /** Format: int64 */
+            domainId?: number;
+            expr?: string;
             ext?: {
                 [key: string]: Record<string, never>;
             };
+            fields?: string[];
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isTag?: number;
+            modelBizName?: string;
+            modelFilterSql?: string;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            name?: string;
+            partitionTime?: boolean;
+            semanticType?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            timeDimension?: boolean;
+            /** @enum {string} */
+            type?: "categorical" | "time" | "partition_time" | "primary_key" | "foreign_key";
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
             /** Format: int64 */
             useCnt?: number;
-            fields?: string[];
-            partitionTime?: boolean;
-            timeDimension?: boolean;
+        };
+        DimValueAliasReq: {
+            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            /** Format: int64 */
+            id: number;
         };
         DimValueMap: {
-            techName?: string;
-            bizName?: string;
             alias?: string[];
+            bizName?: string;
+            techName?: string;
             value?: string;
         };
         Dimension: {
+            alias?: string;
+            bizName?: string;
+            dataType?: string;
+            dateFormat?: string;
+            description?: string;
+            expr?: string;
+            fieldName?: string;
+            /** Format: int32 */
+            isCreateDimension?: number;
             name?: string;
             /** @enum {string} */
             type?: "categorical" | "time" | "partition_time" | "primary_key" | "foreign_key";
-            expr?: string;
-            dateFormat?: string;
-            dataType?: string;
             typeParams?: components["schemas"]["DimensionTimeTypeParams"];
-            /** Format: int32 */
-            isCreateDimension?: number;
-            bizName?: string;
+        };
+        DimensionFilter: {
             description?: string;
+            expressions?: string[];
+        };
+        DimensionReq: {
             alias?: string;
-            fieldName?: string;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** @enum {string} */
+            dataType?: "ARRAY" | "MAP" | "JSON" | "VARCHAR" | "DATE" | "TIMESTAMP" | "BIGINT" | "INT" | "DOUBLE" | "FLOAT" | "DECIMAL" | "UNKNOWN";
+            defaultValues?: string[];
+            description?: string;
+            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            expr: string;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+            semanticType?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        DimensionResp: {
+            alias?: string;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** @enum {string} */
+            dataType?: "ARRAY" | "MAP" | "JSON" | "VARCHAR" | "DATE" | "TIMESTAMP" | "BIGINT" | "INT" | "DOUBLE" | "FLOAT" | "DECIMAL" | "UNKNOWN";
+            defaultValues?: string[];
+            description?: string;
+            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            /** Format: int64 */
+            domainId?: number;
+            expr?: string;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isTag?: number;
+            modelBizName?: string;
+            modelFilterSql?: string;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            name?: string;
+            partitionTime?: boolean;
+            semanticType?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            timeDimension?: boolean;
+            /** @enum {string} */
+            type?: "categorical" | "time" | "partition_time" | "primary_key" | "foreign_key";
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
         };
         DimensionTimeTypeParams: {
             isPrimary?: string;
             timeGranularity?: string;
         };
+        DimensionValueReq: {
+            /** Format: int32 */
+            agentId?: number;
+            bizName?: string;
+            dataSetIds?: number[];
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionBizName?: string;
+            /** Format: int64 */
+            elementID: number;
+            /** Format: int64 */
+            modelId?: number;
+            value: string;
+        };
+        DomainModelSchemaResp: {
+            domainBizName?: string;
+            /** Format: int64 */
+            domainId?: number;
+            domainName?: string;
+            modelSchemaResps?: components["schemas"]["ModelSchemaResp"][];
+        };
+        DomainReq: {
+            admin?: string;
+            adminOrg?: string;
+            adminOrgs?: string[];
+            admins?: string[];
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            /** Format: int64 */
+            parentId?: number;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrg?: string;
+            viewOrgs?: string[];
+            viewer?: string;
+            viewers?: string[];
+        };
+        DomainResp: {
+            adminOrgs?: string[];
+            admins?: string[];
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            fullPath?: string;
+            hasEditPermission?: boolean;
+            hasModel?: boolean;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            /** Format: int64 */
+            parentId?: number;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrgs?: string[];
+            viewers?: string[];
+        };
+        DomainSchemaFilterReq: {
+            /** Format: int64 */
+            domainId?: number;
+            includeChildDomains?: boolean;
+            modelIds?: number[];
+            onlineOnly?: boolean;
+        };
+        DomainUpdateReq: {
+            admin?: string;
+            adminOrg?: string;
+            adminOrgs?: string[];
+            admins?: string[];
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            name?: string;
+            /** Format: int64 */
+            parentId?: number;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrg?: string;
+            viewOrgs?: string[];
+            viewer?: string;
+            viewers?: string[];
+        };
+        DownloadMetricReq: {
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionIds?: number[];
+            dimensionNames?: string[];
+            /** Format: int64 */
+            domainId?: number;
+            filters?: components["schemas"]["Filter"][];
+            innerLayerNative?: boolean;
+            isTransform?: boolean;
+            /** Format: int64 */
+            limit?: number;
+            metricIds?: number[];
+            metricNames?: string[];
+            transform?: boolean;
+        };
         DrillDownDimension: {
             /** Format: int64 */
             dimensionId?: number;
-            necessary?: boolean;
             inheritedFromModel?: boolean;
+            necessary?: boolean;
+        };
+        EffectiveConfig: {
+            apiKeyConfigured?: boolean;
+            apiKeyMasked?: string;
+            baseUrl?: string;
+            enableThinking?: boolean;
+            modelName?: string;
+            provider?: string;
+            reasoningEffort?: string;
+            /** Format: double */
+            temperature?: number;
+            /** Format: int64 */
+            timeoutSeconds?: number;
         };
         Field: {
-            fieldName?: string;
             dataType?: string;
+            fieldName?: string;
+        };
+        FieldDiff: {
+            after?: Record<string, never>;
+            before?: Record<string, never>;
+        };
+        FieldFillResult: {
+            alias?: string;
+            aliasGenerated?: boolean;
+            aliasLocked?: boolean;
+            bizName?: string;
+            description?: string;
+            descriptionGenerated?: boolean;
+            descriptionLocked?: boolean;
+            errorMsg?: string;
+            name?: string;
+            nameSource?: string;
+            rawComment?: string;
+            sampleValues?: string[];
+            status?: string;
+        };
+        FieldItem: {
+            agg?: string;
+            alias?: string;
+            bizName?: string;
+            comment?: string;
+            dataType?: string;
+            dateFormat?: string;
+            description?: string;
+            /** Format: int32 */
+            isCreateDimension?: number;
+            /** Format: int32 */
+            isCreateMetric?: number;
+            name?: string;
+            timeGranularity?: string;
+            type?: string;
         };
         FieldParam: {
             fieldName?: string;
         };
-        Identify: {
-            name?: string;
-            type?: string;
+        FieldRemovedReq: {
+            fields?: string[];
+            /** Format: int64 */
+            modelId?: number;
+        };
+        Filter: {
             bizName?: string;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** @enum {string} */
+            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
+            /** @enum {string} */
+            relation?: "FILTER" | "OR" | "AND";
+            value?: Record<string, never>;
+        };
+        Identify: {
+            alias?: string;
+            bizName?: string;
+            description?: string;
+            fieldName?: string;
             /** Format: int32 */
             isCreateDimension?: number;
-            description?: string;
-            alias?: string;
-            fieldName?: string;
+            name?: string;
+            type?: string;
+        };
+        Item: {
+            bizName?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** @enum {string} */
+            type?: "METRIC" | "TAG" | "DIMENSION";
+            value?: string;
+        };
+        ItemResp: {
+            children?: components["schemas"]["ItemResp"][];
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int64 */
+            parentId?: number;
+            root?: boolean;
+            /** @enum {string} */
+            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+        };
+        ItemValueConfig: {
+            blackList?: string[];
+            dateConf?: components["schemas"]["DateConf"];
+            /** Format: int32 */
+            limit?: number;
+            /** Format: int64 */
+            metricId?: number;
+            ruleList?: string[];
+            whiteList?: string[];
+        };
+        ItemValueReq: {
+            dateConf?: components["schemas"]["DateConf"];
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            limit?: number;
+        };
+        ItemValueResp: {
+            bizName?: string;
+            /** Format: int64 */
+            itemId?: number;
+            name?: string;
+            /** @enum {string} */
+            type?: "DATASET" | "MODEL" | "METRIC" | "DIMENSION" | "VALUE" | "ID" | "DATE" | "TAG" | "TERM";
+            valueDistributionList?: components["schemas"]["ValueDistribution"][];
+        };
+        ItemVisibility: {
+            blackDimIdList?: number[];
+            blackMetricIdList?: number[];
+        };
+        ItemVisibilityInfo: {
+            blackDimIdList?: number[];
+            blackMetricIdList?: number[];
+            whiteDimIdList?: number[];
+            whiteMetricIdList?: number[];
+        };
+        JoinCondition: {
+            leftField?: string;
+            /** @enum {string} */
+            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
+            rightField?: string;
+        };
+        KnowledgeAdvancedConfig: {
+            blackList?: string[];
+            ruleList?: string[];
+            whiteList?: string[];
+        };
+        KnowledgeInfoReq: {
+            bizName?: string;
+            /** Format: int64 */
+            itemId?: number;
+            knowledgeAdvancedConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
+            searchEnable?: boolean;
+            /** @enum {string} */
+            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
         };
         Measure: {
-            name?: string;
             agg?: string;
-            expr?: string;
+            alias?: string;
             bizName?: string;
+            constraint?: string;
+            description?: string;
+            expr?: string;
+            fieldName?: string;
             /** Format: int32 */
             isCreateMetric?: number;
-            constraint?: string;
-            alias?: string;
+            name?: string;
             unit?: string;
+        };
+        MetaBatchReq: {
+            bizNames?: string[];
+            classifications?: string[];
+            ids?: number[];
+            modelIds?: number[];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            type?: "ADD" | "UPDATE" | "DELETE";
+        };
+        MetricBaseReq: {
+            alias?: string;
+            bizName?: string;
+            classifications?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataFormat?: components["schemas"]["DataFormat"];
+            dataFormatType?: string;
             description?: string;
-            fieldName?: string;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isTag?: number;
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+            relateDimension?: components["schemas"]["RelateDimension"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            unit?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
         };
         MetricDefineByFieldParams: {
             expr?: string;
-            filterSql?: string;
             fields?: components["schemas"]["FieldParam"][];
+            filterSql?: string;
         };
         MetricDefineByMeasureParams: {
             expr?: string;
@@ -4446,1833 +5218,779 @@ export interface components {
             filterSql?: string;
             metrics?: components["schemas"]["MetricParam"][];
         };
+        MetricInfo: {
+            date?: string;
+            dimension?: string;
+            name?: string;
+            statistics?: {
+                [key: string]: string;
+            };
+            value?: string;
+        };
         MetricParam: {
+            bizName?: string;
             /** Format: int64 */
             id?: number;
-            bizName?: string;
         };
-        MetricSchemaResp: {
-            createdBy?: string;
-            updatedBy?: string;
+        MetricQueryDefaultConfig: {
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            createdBy?: string;
+            defaultConfig?: string;
             /** Format: int64 */
             id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
             /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            modelBizName?: string;
-            modelName?: string;
-            type?: string;
-            dataFormatType?: string;
-            dataFormat?: components["schemas"]["DataFormat"];
+            metricId?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            userName?: string;
+        };
+        MetricReq: {
             alias?: string;
-            unit?: string;
-            classifications?: string[];
-            relateDimension?: components["schemas"]["RelateDimension"];
-            hasAdminRes?: boolean;
-            isCollect?: boolean;
+            bizName?: string;
+            classifications?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataFormat?: components["schemas"]["DataFormat"];
+            dataFormatType?: string;
+            description?: string;
             ext?: {
                 [key: string]: Record<string, never>;
             };
-            /** @enum {string} */
-            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
-            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
-            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
-            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
+            /** Format: int64 */
+            id?: number;
             /** Format: int32 */
             isTag?: number;
-            /** Format: int32 */
-            isPublish?: number;
-            /** Format: double */
-            similarity?: number;
-            defaultAgg?: string;
-            containsPartitionDimensions?: boolean;
+            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
+            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
+            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
+            /** @enum {string} */
+            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
+            /** @enum {string} */
+            metricType?: "ATOMIC" | "DERIVED";
             /** Format: int64 */
-            useCnt?: number;
-            fields?: string[];
-            relaDimensionIdKey?: string;
-            derived?: boolean;
-            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-            expr?: string;
-        };
-        ModelDetail: {
-            queryType?: string;
-            dbType?: string;
-            sqlQuery?: string;
-            tableQuery?: string;
-            filterSql?: string;
-            identifiers?: components["schemas"]["Identify"][];
-            dimensions?: components["schemas"]["Dimension"][];
-            measures?: components["schemas"]["Measure"][];
-            fields?: components["schemas"]["Field"][];
-            sqlVariables?: components["schemas"]["SqlVariable"][];
-        };
-        ModelResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
+            modelId?: number;
             name?: string;
-            bizName?: string;
-            description?: string;
+            relateDimension?: components["schemas"]["RelateDimension"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
             /** Format: int32 */
             status?: number;
             /** @enum {string} */
             typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
+            typeParamsJson?: string;
+            unit?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        MetricResp: {
+            alias?: string;
+            bizName?: string;
+            classifications?: string[];
+            containsPartitionDimensions?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataFormat?: components["schemas"]["DataFormat"];
+            dataFormatType?: string;
+            defaultAgg?: string;
+            derived?: boolean;
+            description?: string;
             /** Format: int64 */
             domainId?: number;
-            /** Format: int64 */
-            databaseId?: number;
-            /** Format: int64 */
-            tagObjectId?: number;
-            modelDetail?: components["schemas"]["ModelDetail"];
-            depends?: string;
-            filterSql?: string;
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            /** Format: int32 */
-            isOpen?: number;
             drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-            alias?: string;
-            fullPath?: string;
+            expr?: string;
             ext?: {
                 [key: string]: Record<string, never>;
             };
-            measures?: components["schemas"]["Measure"][];
-            fieldList?: string[];
-            timeDimension?: components["schemas"]["Dimension"][];
-            identifiers?: components["schemas"]["Identify"][];
-        };
-        RelateDimension: {
-            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-        };
-        SqlVariable: {
-            name?: string;
+            hasAdminRes?: boolean;
+            /** Format: int64 */
+            id?: number;
+            isCollect?: boolean;
+            /** Format: int32 */
+            isPublish?: number;
+            /** Format: int32 */
+            isTag?: number;
+            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
+            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
+            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
             /** @enum {string} */
-            valueType?: "STRING" | "NUMBER" | "EXPR";
-            defaultValues?: Record<string, never>[];
-        };
-        TermResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
+            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
+            modelBizName?: string;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            name?: string;
+            relaDimensionIdKey?: string;
+            relateDimension?: components["schemas"]["RelateDimension"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: double */
+            similarity?: number;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            unit?: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
+            updatedBy?: string;
+        };
+        MetricSchemaResp: {
+            alias?: string;
+            bizName?: string;
+            classifications?: string[];
+            containsPartitionDimensions?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            dataFormat?: components["schemas"]["DataFormat"];
+            dataFormatType?: string;
+            defaultAgg?: string;
+            derived?: boolean;
+            description?: string;
             /** Format: int64 */
             domainId?: number;
-            name?: string;
-            description?: string;
-            alias?: string[];
-            relatedMetrics?: number[];
-            relateDimensions?: number[];
-        };
-        Cache: {
-            cache?: boolean;
-        };
-        Param: {
-            name: string;
-            value: string;
-        };
-        QuerySqlReq: {
-            needAuth?: boolean;
-            innerLayerNative?: boolean;
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            modelIds?: number[];
-            params?: components["schemas"]["Param"][];
-            cacheInfo?: components["schemas"]["Cache"];
-            sqlInfo?: components["schemas"]["SqlInfo"];
-            isLimit?: boolean;
-            sql?: string;
-            /** Format: int32 */
-            limit?: number;
-            modelIdSet?: number[];
-        };
-        SqlInfo: {
-            parsedS2SQL?: string;
-            correctedS2SQL?: string;
-            translatedQuerySQL?: string;
-            querySQL?: string;
-            correctedQuerySQL?: string;
-            multiFactRewritten?: boolean;
-            fanOutRiskWarning?: string;
-        };
-        QuerySqlsReq: {
-            needAuth?: boolean;
-            innerLayerNative?: boolean;
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            modelIds?: number[];
-            params?: components["schemas"]["Param"][];
-            cacheInfo?: components["schemas"]["Cache"];
-            sqlInfo?: components["schemas"]["SqlInfo"];
-            isLimit?: boolean;
-            sqls?: string[];
-            modelIdSet?: number[];
-        };
-        Aggregator: {
-            column: string;
-            /** @enum {string} */
-            func?: "NONE" | "MAX" | "MIN" | "AVG" | "SUM" | "COUNT" | "COUNT_DISTINCT" | "DISTINCT" | "TOPN" | "PERCENTILE" | "RATIO_ROLL" | "RATIO_OVER" | "UNKNOWN";
-            nameCh?: string;
-            args?: string[];
-            alias?: string;
-        };
-        Filter: {
-            /** @enum {string} */
-            relation?: "FILTER" | "OR" | "AND";
+            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
+            expr?: string;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            fields?: string[];
+            hasAdminRes?: boolean;
             /** Format: int64 */
             id?: number;
-            bizName?: string;
-            name?: string;
+            isCollect?: boolean;
+            /** Format: int32 */
+            isPublish?: number;
+            /** Format: int32 */
+            isTag?: number;
+            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
+            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
+            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
             /** @enum {string} */
-            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
-            value?: Record<string, never>;
+            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
+            modelBizName?: string;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            name?: string;
+            relaDimensionIdKey?: string;
+            relateDimension?: components["schemas"]["RelateDimension"];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: double */
+            similarity?: number;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            unit?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            /** Format: int64 */
+            useCnt?: number;
+        };
+        ModelBuildReq: {
+            bizName?: string;
+            buildByLLM?: boolean;
+            catalog?: string;
+            chatModelConfig?: components["schemas"]["ChatModelConfig"];
+            /** Format: int32 */
+            chatModelId?: number;
+            /** Format: int64 */
+            databaseId?: number;
+            db?: string;
+            dbSchemas?: components["schemas"]["DbSchema"][];
+            /** Format: int64 */
+            domainId?: number;
+            filterSql?: string;
+            name?: string;
+            sql?: string;
+            tables?: string[];
+        };
+        ModelDescReq: {
+            bizName?: string;
+            description?: string;
+            dimensions?: components["schemas"]["SchemaItem"][];
+            identifiers?: components["schemas"]["Identify"][];
+            measures?: components["schemas"]["Measure"][];
+            metrics?: components["schemas"]["SchemaItem"][];
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+            prompt?: string;
+            tableName?: string;
+        };
+        ModelDetail: {
+            dbType?: string;
+            dimensions?: components["schemas"]["Dimension"][];
+            fields?: components["schemas"]["Field"][];
+            filterSql?: string;
+            identifiers?: components["schemas"]["Identify"][];
+            measures?: components["schemas"]["Measure"][];
+            queryType?: string;
+            sqlQuery?: string;
+            sqlVariables?: components["schemas"]["SqlVariable"][];
+            tableQuery?: string;
+        };
+        ModelRela: {
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            domainId?: number;
+            /** Format: int64 */
+            fromModelId?: number;
+            /** Format: int64 */
+            id?: number;
+            joinConditions?: components["schemas"]["JoinCondition"][];
+            joinType?: string;
+            /** Format: int64 */
+            toModelId?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        ModelReq: {
+            admin?: string;
+            adminOrg?: string;
+            adminOrgs?: string[];
+            admins?: string[];
+            alias?: string;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            databaseId?: number;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            filterSql?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isOpen?: number;
+            modelDetail?: components["schemas"]["ModelDetail"];
+            name?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            sourceType?: string;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrg?: string;
+            viewOrgs?: string[];
+            viewer?: string;
+            viewers?: string[];
+        };
+        ModelResp: {
+            adminOrgs?: string[];
+            admins?: string[];
+            alias?: string;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            databaseId?: number;
+            depends?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            fieldList?: string[];
+            filterSql?: string;
+            fullPath?: string;
+            /** Format: int64 */
+            id?: number;
+            identifiers?: components["schemas"]["Identify"][];
+            /** Format: int32 */
+            isOpen?: number;
+            measures?: components["schemas"]["Measure"][];
+            modelDetail?: components["schemas"]["ModelDetail"];
+            name?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** Format: int64 */
+            tagObjectId?: number;
+            timeDimension?: components["schemas"]["Dimension"][];
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrgs?: string[];
+            viewers?: string[];
+        };
+        ModelSchema: {
+            bizName?: string;
+            description?: string;
+            name?: string;
+            semanticColumns?: components["schemas"]["SemanticColumn"][];
+        };
+        ModelSchemaResp: {
+            adminOrgs?: string[];
+            admins?: string[];
+            alias?: string;
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            databaseId?: number;
+            depends?: string;
+            description?: string;
+            dimensions?: components["schemas"]["DimSchemaResp"][];
+            /** Format: int64 */
+            domainId?: number;
+            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            fieldList?: string[];
+            filterSql?: string;
+            fullPath?: string;
+            /** Format: int64 */
+            id?: number;
+            identifiers?: components["schemas"]["Identify"][];
+            /** Format: int32 */
+            isOpen?: number;
+            measures?: components["schemas"]["Measure"][];
+            metrics?: components["schemas"]["MetricSchemaResp"][];
+            modelClusterSet?: number[];
+            modelDetail?: components["schemas"]["ModelDetail"];
+            modelRelas?: components["schemas"]["ModelRela"][];
+            name?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** Format: int64 */
+            tagObjectId?: number;
+            timeDimension?: components["schemas"]["Dimension"][];
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            viewOrgs?: string[];
+            viewers?: string[];
+        };
+        ModelSmartFillReq: {
+            bizName?: string;
+            /** Format: int64 */
+            databaseId?: number;
+            description?: string;
+            fields?: components["schemas"]["FieldItem"][];
+            fillAliases?: boolean;
+            fillDescriptions?: boolean;
+            fillNames?: boolean;
+            includeSampleData?: boolean;
+            /** Format: int64 */
+            modelId?: number;
+            name?: string;
+            overwriteExisting?: boolean;
+            queryType?: string;
+            sqlQuery?: string;
+            sqlVariables?: components["schemas"]["SqlVariable"][];
+            tableQuery?: string;
+            targetBizNames?: string[];
+        };
+        ModelSmartFillResp: {
+            fields?: components["schemas"]["FieldFillResult"][];
+            /** Format: int32 */
+            sampledRowCount?: number;
+            samplingWarning?: string;
         };
         Order: {
             column: string;
             direction?: string;
         };
-        QueryStructReq: {
-            needAuth?: boolean;
-            innerLayerNative?: boolean;
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            modelIds?: number[];
-            params?: components["schemas"]["Param"][];
-            cacheInfo?: components["schemas"]["Cache"];
-            sqlInfo?: components["schemas"]["SqlInfo"];
-            isLimit?: boolean;
-            dimensions?: components["schemas"]["SchemaElement"][];
-            groups?: string[];
-            aggregators?: components["schemas"]["Aggregator"][];
-            orders?: components["schemas"]["Order"][];
-            dimensionFilters?: components["schemas"]["Filter"][];
-            metricFilters?: components["schemas"]["Filter"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            limit?: number;
-            /** Format: int64 */
-            offset?: number;
-            /** @enum {string} */
-            queryType?: "AGGREGATE" | "DETAIL";
-            convertToSql?: boolean;
-            originalFilter?: components["schemas"]["Filter"][];
-            tableName?: string;
-            metrics?: string[];
-            modelIdSet?: number[];
-        };
-        RelatedSchemaElement: {
-            /** Format: int64 */
-            dimensionId?: number;
-            necessary?: boolean;
-        };
-        SchemaElement: {
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            /** Format: int64 */
-            model?: number;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            /** Format: int64 */
-            useCnt?: number;
-            /** @enum {string} */
-            type?: "DATASET" | "MODEL" | "METRIC" | "DIMENSION" | "VALUE" | "ID" | "DATE" | "TAG" | "TERM";
-            alias?: string[];
-            schemaValueMaps?: components["schemas"]["SchemaValueMap"][];
-            relatedSchemaElements?: components["schemas"]["RelatedSchemaElement"][];
-            defaultAgg?: string;
-            dataFormatType?: string;
-            /** Format: double */
-            order?: number;
-            /** Format: int32 */
-            isTag?: number;
-            description?: string;
-            unit?: string;
-            extInfo?: {
-                [key: string]: Record<string, never>;
-            };
-            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
-            timeFormat?: string;
-            partitionTime?: boolean;
-            primaryKey?: boolean;
-            timeDimension?: boolean;
-            partitionTimeFormat?: string;
-        };
-        SchemaValueMap: {
-            techName?: string;
-            bizName?: string;
-            alias?: string[];
-        };
-        ActionInfo: {
-            out?: Record<string, never>[];
-        };
-        QueryRuleReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-            /** Format: int32 */
-            priority?: number;
-            /** @enum {string} */
-            ruleType: "ADD_DATE" | "ADD_SELECT";
-            rule: components["schemas"]["RuleInfo"];
-            action?: components["schemas"]["ActionInfo"];
-            ext?: {
-                [key: string]: string;
-            };
-        };
-        RuleInfo: {
-            /** @enum {string} */
-            mode?: "BEFORE" | "RECENT" | "EXIST";
-            parameters?: Record<string, never>[];
-        };
-        QueryRuleResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-            /** Format: int32 */
-            priority?: number;
-            /** @enum {string} */
-            ruleType: "ADD_DATE" | "ADD_SELECT";
-            rule: components["schemas"]["RuleInfo"];
-            action?: components["schemas"]["ActionInfo"];
-            ext?: {
-                [key: string]: string;
-            };
-        };
-        QueryRuleFilter: {
-            statusList?: number[];
-            ruleIds?: number[];
-            dataSetIds?: number[];
-        };
-        QueryMetricReq: {
-            /** Format: int64 */
-            domainId?: number;
-            metricIds?: number[];
-            metricNames?: string[];
-            dimensionIds?: number[];
-            dimensionNames?: string[];
-            filters?: components["schemas"]["Filter"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            limit?: number;
-            innerLayerNative?: boolean;
-        };
-        BatchDownloadReq: {
-            metricIds?: number[];
-            dateInfo?: components["schemas"]["DateConf"];
-            transform?: boolean;
-        };
-        DownloadMetricReq: {
-            /** Format: int64 */
-            domainId?: number;
-            metricIds?: number[];
-            metricNames?: string[];
-            dimensionIds?: number[];
-            dimensionNames?: string[];
-            filters?: components["schemas"]["Filter"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            limit?: number;
-            innerLayerNative?: boolean;
-            isTransform?: boolean;
-            transform?: boolean;
-        };
-        QueryDataSetReq: {
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            sql?: string;
-            needAuth?: boolean;
-            params?: components["schemas"]["Param"][];
-            cacheInfo?: components["schemas"]["Cache"];
-            groups?: string[];
-            aggregators?: components["schemas"]["Aggregator"][];
-            orders?: components["schemas"]["Order"][];
-            dimensionFilters?: components["schemas"]["Filter"][];
-            metricFilters?: components["schemas"]["Filter"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            limit?: number;
-            /** Format: int64 */
-            offset?: number;
-            /** @enum {string} */
-            queryType?: "AGGREGATE" | "DETAIL";
-            innerLayerNative?: boolean;
-        };
-        DataSetSchema: {
-            databaseType?: string;
-            databaseVersion?: string;
-            dataSet?: components["schemas"]["SchemaElement"];
-            metrics?: components["schemas"]["SchemaElement"][];
-            dimensions?: components["schemas"]["SchemaElement"][];
-            tags?: components["schemas"]["SchemaElement"][];
-            dimensionValues?: components["schemas"]["SchemaElement"][];
-            terms?: components["schemas"]["SchemaElement"][];
-            queryConfig?: components["schemas"]["QueryConfig"];
-            primaryKey?: components["schemas"]["SchemaElement"];
-            timeDimensions?: components["schemas"]["SchemaElement"][];
-            detailTypeTimeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
-            bizNameToName?: {
-                [key: string]: string;
-            };
-            metricTypeTimeDefaultConfig?: components["schemas"]["TimeDefaultConfig"];
-            /** Format: int64 */
-            dataSetId?: number;
-            partitionDimension?: components["schemas"]["SchemaElement"];
-            partitionTimeFormat?: string;
-        };
-        QueryFilter: {
-            bizName?: string;
-            name?: string;
-            /** @enum {string} */
-            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
-            value?: Record<string, never>;
-            /** Format: int64 */
-            elementID?: number;
-            function?: string;
-        };
-        QueryFilters: {
-            filters?: components["schemas"]["QueryFilter"][];
-            params?: {
-                [key: string]: Record<string, never>;
-            };
-        };
-        QueryNLReq: {
-            needAuth?: boolean;
-            innerLayerNative?: boolean;
-            /** Format: int64 */
-            dataSetId?: number;
-            dataSetName?: string;
-            modelIds?: number[];
-            params?: components["schemas"]["Param"][];
-            cacheInfo?: components["schemas"]["Cache"];
-            sqlInfo?: components["schemas"]["SqlInfo"];
-            isLimit?: boolean;
-            /** Format: int64 */
-            queryId?: number;
-            queryText?: string;
-            dataSetIds?: number[];
-            user?: components["schemas"]["User"];
-            queryFilters?: components["schemas"]["QueryFilters"];
-            saveAnswer?: boolean;
-            /** @enum {string} */
-            text2SQLType?: "ONLY_RULE" | "LLM_OR_RULE" | "NONE";
-            /** @enum {string} */
-            mapModeEnum?: "STRICT" | "MODERATE" | "LOOSE" | "ALL";
-            /** @enum {string} */
-            queryDataType?: "METRIC" | "DIMENSION" | "TAG" | "ALL";
-            chatAppConfig?: {
-                [key: string]: components["schemas"]["ChatApp"];
-            };
-            dynamicExemplars?: components["schemas"]["Text2SQLExemplar"][];
-            contextParseInfo?: components["schemas"]["SemanticParseInfo"];
-            selectedParseInfo?: components["schemas"]["SemanticParseInfo"];
-            decompositionChild?: boolean;
-            pendingSubQuestions?: components["schemas"]["SubQuestion"][];
-            preserveDataSetCandidates?: boolean;
-            skipEmbeddingMapper?: boolean;
-            descriptionMapped?: boolean;
-            priorExts?: string;
-            agentEnabled?: boolean;
-            modelIdSet?: number[];
-        };
-        SchemaElementMatch: {
-            element?: components["schemas"]["SchemaElement"];
-            /** Format: double */
-            offset?: number;
-            /** Format: double */
-            similarity?: number;
-            detectWord?: string;
-            word?: string;
-            /** Format: int64 */
-            frequency?: number;
-            llmMatched?: boolean;
-            inherited?: boolean;
-            fullMatched?: boolean;
-        };
-        SemanticParseInfo: {
-            /** Format: int32 */
-            id?: number;
-            queryMode?: string;
-            queryConfig?: components["schemas"]["QueryConfig"];
-            /** @enum {string} */
-            queryType?: "AGGREGATE" | "DETAIL";
-            dataSet?: components["schemas"]["SchemaElement"];
-            metrics?: components["schemas"]["SchemaElement"][];
-            dimensions?: components["schemas"]["SchemaElement"][];
-            dimensionFilters?: components["schemas"]["QueryFilter"][];
-            metricFilters?: components["schemas"]["QueryFilter"][];
-            /** @enum {string} */
-            filterType?: "AND" | "UNION";
-            /** @enum {string} */
-            aggType?: "SUM" | "AVG" | "MAX" | "MIN" | "TOPN" | "DISTINCT" | "COUNT" | "NONE";
-            orders?: components["schemas"]["Order"][];
-            /** Format: int64 */
-            limit?: number;
-            /** Format: double */
-            score?: number;
-            elementMatches?: components["schemas"]["SchemaElementMatch"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            sqlInfo?: components["schemas"]["SqlInfo"];
-            textInfo?: string;
-            sqlEvaluation?: components["schemas"]["SqlEvaluation"];
-            similarDataSets?: components["schemas"]["DataSetSchema"][];
-            properties?: {
-                [key: string]: Record<string, never>;
-            };
-            /** Format: int64 */
-            detailLimit?: number;
-            /** Format: int64 */
-            metricLimit?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-        };
-        SqlEvaluation: {
-            isValidated?: boolean;
-            validateMsg?: string;
-        };
-        SubQuestion: {
-            /** Format: int32 */
-            id?: number;
-            /** Format: int32 */
-            requirementId?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-            rewrittenQuestion?: string;
-            /** Format: int32 */
-            dependsOn?: number;
-            dependencySlot?: string;
-            role?: string;
-            joinKey?: string;
-            cannotAnswerReason?: string;
-            queryFilters?: components["schemas"]["QueryFilters"];
-        };
-        Text2SQLExemplar: {
-            question?: string;
-            sideInfo?: string;
-            dbSchema?: string;
-            sql?: string;
-            /** Format: double */
-            similarity?: number;
-        };
-        Dependency: {
-            name?: string;
-            show?: components["schemas"]["Show"];
-            setDefaultValue?: {
-                [key: string]: string;
-            };
-        };
-        Parameter: {
-            name?: string;
-            defaultValue?: string;
-            comment?: string;
-            description?: string;
-            dataType?: string;
-            module?: string;
-            value?: string;
-            candidateValues?: string[];
-            dependencies?: components["schemas"]["Dependency"][];
-        };
-        Show: {
-            includesValue?: string[];
-        };
-        SystemConfig: {
-            /** Format: int32 */
-            id?: number;
-            admins?: string[];
-            parameters?: components["schemas"]["Parameter"][];
-            adminList?: string;
-            admin?: string;
-        };
-        ModelReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            databaseId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            filterSql?: string;
-            /** Format: int32 */
-            isOpen?: number;
-            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-            alias?: string;
-            sourceType?: string;
-            modelDetail?: components["schemas"]["ModelDetail"];
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            adminOrg?: string;
-            admin?: string;
-            viewer?: string;
-            viewOrg?: string;
-        };
-        FieldItem: {
-            bizName?: string;
-            name?: string;
-            comment?: string;
-            dataType?: string;
-            type?: string;
-            agg?: string;
-            dateFormat?: string;
-            timeGranularity?: string;
-            /** Format: int32 */
-            isCreateDimension?: number;
-            /** Format: int32 */
-            isCreateMetric?: number;
-            description?: string;
-            alias?: string;
-        };
-        ModelSmartFillReq: {
-            /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            databaseId?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            queryType?: string;
-            tableQuery?: string;
-            sqlQuery?: string;
-            sqlVariables?: components["schemas"]["SqlVariable"][];
-            fields?: components["schemas"]["FieldItem"][];
-            fillNames?: boolean;
-            fillDescriptions?: boolean;
-            fillAliases?: boolean;
-            includeSampleData?: boolean;
-            overwriteExisting?: boolean;
-            targetBizNames?: string[];
-        };
-        FieldFillResult: {
-            bizName?: string;
-            name?: string;
-            nameSource?: string;
-            rawComment?: string;
-            sampleValues?: string[];
-            description?: string;
-            descriptionGenerated?: boolean;
-            descriptionLocked?: boolean;
-            alias?: string;
-            aliasGenerated?: boolean;
-            aliasLocked?: boolean;
-            status?: string;
-            errorMsg?: string;
-        };
-        ModelSmartFillResp: {
-            /** Format: int32 */
-            sampledRowCount?: number;
-            samplingWarning?: string;
-            fields?: components["schemas"]["FieldFillResult"][];
-        };
-        ModelDescReq: {
-            /** Format: int64 */
-            modelId?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            prompt?: string;
-            tableName?: string;
-            identifiers?: components["schemas"]["Identify"][];
-            measures?: components["schemas"]["Measure"][];
-            dimensions?: components["schemas"]["SchemaItem"][];
-            metrics?: components["schemas"]["SchemaItem"][];
-        };
-        SchemaItem: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-        };
-        FieldRemovedReq: {
-            /** Format: int64 */
-            modelId?: number;
-            fields?: string[];
-        };
-        DimensionResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            /** @enum {string} */
-            type?: "categorical" | "time" | "partition_time" | "primary_key" | "foreign_key";
-            expr?: string;
-            modelName?: string;
-            modelBizName?: string;
-            modelFilterSql?: string;
-            semanticType?: string;
-            alias?: string;
-            defaultValues?: string[];
-            dimValueMaps?: components["schemas"]["DimValueMap"][];
-            /** @enum {string} */
-            dataType?: "ARRAY" | "MAP" | "JSON" | "VARCHAR" | "DATE" | "TIMESTAMP" | "BIGINT" | "INT" | "DOUBLE" | "FLOAT" | "DECIMAL" | "UNKNOWN";
-            /** Format: int32 */
-            isTag?: number;
-            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            partitionTime?: boolean;
-            timeDimension?: boolean;
-        };
-        MetricResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            modelBizName?: string;
-            modelName?: string;
-            type?: string;
-            dataFormatType?: string;
-            dataFormat?: components["schemas"]["DataFormat"];
-            alias?: string;
-            unit?: string;
-            classifications?: string[];
-            relateDimension?: components["schemas"]["RelateDimension"];
-            hasAdminRes?: boolean;
-            isCollect?: boolean;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            /** @enum {string} */
-            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
-            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
-            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
-            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
-            /** Format: int32 */
-            isTag?: number;
-            /** Format: int32 */
-            isPublish?: number;
-            /** Format: double */
-            similarity?: number;
-            defaultAgg?: string;
-            containsPartitionDimensions?: boolean;
-            relaDimensionIdKey?: string;
-            derived?: boolean;
-            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-            expr?: string;
-        };
-        UnAvailableItemResp: {
-            metricResps?: components["schemas"]["MetricResp"][];
-            dimensionResps?: components["schemas"]["DimensionResp"][];
-        };
-        DBColumn: {
-            columnName?: string;
-            dataType?: string;
-            comment?: string;
-            /** @enum {string} */
-            fieldType?: "primary_key" | "foreign_key" | "partition_time" | "time" | "categorical" | "measure";
-        };
-        DbSchema: {
-            catalog?: string;
-            db?: string;
-            table?: string;
-            sql?: string;
-            ddl?: string;
-            dbColumns?: components["schemas"]["DBColumn"][];
-        };
-        ModelBuildReq: {
-            name?: string;
-            bizName?: string;
-            /** Format: int64 */
-            databaseId?: number;
-            /** Format: int64 */
-            domainId?: number;
-            sql?: string;
-            filterSql?: string;
-            catalog?: string;
-            db?: string;
-            tables?: string[];
-            dbSchemas?: components["schemas"]["DbSchema"][];
-            buildByLLM?: boolean;
-            /** Format: int32 */
-            chatModelId?: number;
-            chatModelConfig?: components["schemas"]["ChatModelConfig"];
-        };
-        ModelSchema: {
-            name?: string;
-            bizName?: string;
-            description?: string;
-            semanticColumns?: components["schemas"]["SemanticColumn"][];
-        };
-        SemanticColumn: {
-            columnName?: string;
-            dataType?: string;
-            comment?: string;
-            /** @enum {string} */
-            filedType?: "primary_key" | "foreign_key" | "partition_time" | "time" | "categorical" | "measure";
-            /** @enum {string} */
-            agg?: "NONE" | "MAX" | "MIN" | "AVG" | "SUM" | "COUNT" | "COUNT_DISTINCT" | "DISTINCT" | "TOPN" | "PERCENTILE" | "RATIO_ROLL" | "RATIO_OVER" | "UNKNOWN";
-            name?: string;
-            expr?: string;
-            unit?: string;
-        };
-        MetricReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            alias?: string;
-            dataFormatType?: string;
-            dataFormat?: components["schemas"]["DataFormat"];
-            classifications?: string;
-            relateDimension?: components["schemas"]["RelateDimension"];
-            /** Format: int32 */
-            isTag?: number;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            unit?: string;
-            /** @enum {string} */
-            metricDefineType?: "FIELD" | "MEASURE" | "METRIC";
-            metricDefineByMeasureParams?: components["schemas"]["MetricDefineByMeasureParams"];
-            metricDefineByFieldParams?: components["schemas"]["MetricDefineByFieldParams"];
-            metricDefineByMetricParams?: components["schemas"]["MetricDefineByMetricParams"];
-            /** @enum {string} */
-            metricType?: "ATOMIC" | "DERIVED";
-            typeParamsJson?: string;
-        };
-        MetricQueryDefaultConfig: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            metricId?: number;
-            userName?: string;
-            defaultConfig?: string;
-        };
-        PageMetricReq: {
-            /** Format: int32 */
-            current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
+        Organization: {
+            fullName?: string;
             id?: string;
             name?: string;
-            bizName?: string;
-            createdBy?: string;
-            domainIds?: number[];
-            modelIds?: number[];
-            /** Format: int64 */
-            dataSetId?: number;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int32 */
-            status?: number;
-            key?: string;
-            ids?: number[];
-            hasCollect?: boolean;
-            classifications?: string[];
-            type?: string;
-            /** Format: int32 */
-            isTag?: number;
-            /** Format: int32 */
-            isPublish?: number;
-            /** Format: int32 */
-            limitSize?: number;
-            /** Format: int32 */
-            limitStart?: number;
-        };
-        PageInfoMetricResp: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["MetricResp"][];
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
-        };
-        MetricBaseReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            alias?: string;
-            dataFormatType?: string;
-            dataFormat?: components["schemas"]["DataFormat"];
-            classifications?: string;
-            relateDimension?: components["schemas"]["RelateDimension"];
-            /** Format: int32 */
-            isTag?: number;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            unit?: string;
-        };
-        QueryMapReq: {
-            queryText?: string;
-            dataSetNames?: string[];
-            user?: components["schemas"]["User"];
-            /** Format: int32 */
-            topN?: number;
-            /** @enum {string} */
-            mapModeEnum?: "STRICT" | "MODERATE" | "LOOSE" | "ALL";
-            /** @enum {string} */
-            queryDataType?: "METRIC" | "DIMENSION" | "TAG" | "ALL";
-        };
-        DictTaskResp: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            modelId?: number;
-            bizName?: string;
-            /** @enum {string} */
-            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int64 */
-            itemId: number;
-            config?: components["schemas"]["ItemValueConfig"];
-            /** @enum {string} */
-            status: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-            name?: string;
-            description?: string;
-            taskStatus?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            createdBy?: string;
-            /** Format: int64 */
-            elapsedMs?: number;
-            nature?: string;
-        };
-        ValueTaskQueryReq: {
-            /** Format: int32 */
-            current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
-            /** Format: int64 */
-            itemId: number;
-            taskStatusList?: string[];
-            key?: string;
-            /** Format: int32 */
-            limitSize?: number;
-            /** Format: int32 */
-            limitStart?: number;
-        };
-        PageInfoDictTaskResp: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["DictTaskResp"][];
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
-        };
-        DictValueReq: {
-            /** Format: int32 */
-            current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
-            /** Format: int64 */
-            modelId?: number;
-            /** Format: int64 */
-            itemId?: number;
-            /** @enum {string} */
-            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            keyValue?: string;
-            /** Format: int32 */
-            limitSize?: number;
-            /** Format: int32 */
-            limitStart?: number;
-        };
-        DictValueDimResp: {
-            value?: string;
-            nature?: string;
-            /** Format: int64 */
-            frequency?: number;
-            bizName?: string;
-            alias?: string[];
-        };
-        PageInfoDictValueDimResp: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["DictValueDimResp"][];
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
-        };
-        DictItemFilter: {
-            /** Format: int64 */
-            id?: number;
-            /** @enum {string} */
-            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int64 */
-            itemId?: number;
-            itemIds?: number[];
-            /** @enum {string} */
-            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-        };
-        DomainUpdateReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            parentId?: number;
-            /** Format: int32 */
-            isOpen?: number;
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            adminOrg?: string;
-            admin?: string;
-            viewer?: string;
-            viewOrg?: string;
-        };
-        DomainResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            parentId?: number;
-            fullPath?: string;
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-            hasEditPermission?: boolean;
-            hasModel?: boolean;
-        };
-        DomainReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            parentId?: number;
-            /** Format: int32 */
-            isOpen?: number;
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            adminOrg?: string;
-            admin?: string;
-            viewer?: string;
-            viewOrg?: string;
-        };
-        DimensionReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            modelId?: number;
-            type?: string;
-            expr: string;
-            semanticType?: string;
-            alias?: string;
-            defaultValues?: string[];
-            dimValueMaps?: components["schemas"]["DimValueMap"][];
-            /** @enum {string} */
-            dataType?: "ARRAY" | "MAP" | "JSON" | "VARCHAR" | "DATE" | "TIMESTAMP" | "BIGINT" | "INT" | "DOUBLE" | "FLOAT" | "DECIMAL" | "UNKNOWN";
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
-        };
-        DimValueAliasReq: {
-            /** Format: int64 */
-            id: number;
-            dimValueMaps?: components["schemas"]["DimValueMap"][];
+            parentId?: string;
+            root?: boolean;
+            subOrganizations?: components["schemas"]["Organization"][];
         };
         PageDimensionReq: {
+            bizName?: string;
+            classifications?: string[];
+            createdBy?: string;
             /** Format: int32 */
             current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
-            id?: string;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            domainIds?: number[];
-            modelIds?: number[];
             /** Format: int64 */
             dataSetId?: number;
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int32 */
-            status?: number;
-            key?: string;
-            ids?: number[];
+            domainIds?: number[];
             hasCollect?: boolean;
-            classifications?: string[];
+            id?: string;
+            ids?: number[];
             /** Format: int32 */
             isTag?: number;
+            key?: string;
             /** Format: int32 */
             limitSize?: number;
             /** Format: int32 */
             limitStart?: number;
-        };
-        PageInfoDimensionResp: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["DimensionResp"][];
-            /** Format: int32 */
-            pageNum?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
-        };
-        DimensionValueReq: {
-            /** Format: int32 */
-            agentId?: number;
-            /** Format: int64 */
-            elementID: number;
-            /** Format: int64 */
-            modelId?: number;
-            bizName?: string;
-            value: string;
-            dataSetIds?: number[];
-            dateInfo?: components["schemas"]["DateConf"];
-            dimensionBizName?: string;
-        };
-        QueryAuthorization: {
-            domainName?: string;
-            dimensionFilters?: string[];
-            dimensionFiltersDesc?: string[];
-            message?: string;
-        };
-        QueryColumn: {
+            modelIds?: number[];
             name?: string;
-            type?: string;
-            bizName?: string;
-            nameEn?: string;
-            showType?: string;
-            authorized?: boolean;
-            dataFormatType?: string;
-            dataFormat?: components["schemas"]["DataFormat"];
-            comment?: string;
-            /** Format: int64 */
-            modelId?: number;
-            unit?: string;
-            metricBizName?: string;
-        };
-        SemanticQueryResp: {
-            /** Format: int32 */
-            pageNo?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            /** Format: int64 */
-            totalCount?: number;
-            resultList?: {
-                [key: string]: Record<string, never>;
-            }[];
-            columns?: components["schemas"]["QueryColumn"][];
-            sql?: string;
-            queryAuthorization?: components["schemas"]["QueryAuthorization"];
-            useCache?: boolean;
-            errorMsg?: string;
-            metricColumns?: components["schemas"]["QueryColumn"][];
-            dimensionColumns?: components["schemas"]["QueryColumn"][];
-        };
-        DatabaseReq: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            type?: string;
-            host?: string;
-            port?: string;
-            username?: string;
-            password?: string;
-            database?: string;
-            databaseType?: string;
-            version?: string;
-            description?: string;
-            schema?: string;
-            url?: string;
-            admins?: string[];
-            viewers?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-        };
-        SqlExecuteReq: {
-            /** Format: int64 */
-            id: number;
-            sql: string;
-            sqlVariables?: components["schemas"]["SqlVariable"][];
-            /** Format: int32 */
-            limit?: number;
-        };
-        DatabaseResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            description?: string;
-            admins?: string[];
-            viewers?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-            type?: string;
-            url?: string;
-            username?: string;
-            password?: string;
-            database?: string;
-            version?: string;
-            schema?: string;
-            hasPermission?: boolean;
-            hasUsePermission?: boolean;
-            hasEditPermission?: boolean;
-            public?: boolean;
-            host?: string;
-            port?: string;
-        };
-        DataSetDescMockReq: {
-            name?: string;
-            bizName?: string;
-            description?: string;
-            dimensionNames?: string[];
-            metricNames?: string[];
-            dataSetDetail?: components["schemas"]["DataSetDetail"];
-            prompt?: string;
-        };
-        CollectDO: {
-            /** Format: int64 */
-            id?: number;
-            type?: string;
-            username?: string;
-            /** Format: int64 */
-            collectId?: number;
-            /** Format: date-time */
-            createTime?: string;
-            /** Format: date-time */
-            updateTime?: string;
-        };
-        AppQueryReq: {
-            /** Format: int32 */
-            current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            sort?: string;
             orderCondition?: string;
-            name?: string;
-            appStatus?: ("INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN")[];
-            createdBy?: string;
-            status?: number[];
             /** Format: int32 */
-            limitSize?: number;
+            pageSize?: number;
             /** Format: int32 */
-            limitStart?: number;
-        };
-        AppResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            sensitiveLevel?: number;
+            sort?: string;
             /** Format: int32 */
-            id?: number;
-            name?: string;
-            description?: string;
-            /** @enum {string} */
-            appStatus?: "INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN";
-            config?: components["schemas"]["AppConfig"];
-            /** Format: date-time */
-            endDate?: string;
-            /** Format: int32 */
-            qps?: number;
-            owners?: string[];
-            hasAdminRes?: boolean;
-            owner?: string;
+            status?: number;
         };
         PageInfoAppResp: {
             /** Format: int64 */
-            total?: number;
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
             list?: components["schemas"]["AppResp"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
             /** Format: int32 */
             pageNum?: number;
             /** Format: int32 */
             pageSize?: number;
             /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
             size?: number;
             /** Format: int64 */
             startRow?: number;
             /** Format: int64 */
+            total?: number;
+        };
+        PageInfoChatMemory: {
+            /** Format: int64 */
             endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["ChatMemory"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
             /** Format: int32 */
             pages?: number;
             /** Format: int32 */
             prePage?: number;
             /** Format: int32 */
-            nextPage?: number;
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageInfoDictTaskResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
             isFirstPage?: boolean;
             isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
+            list?: components["schemas"]["DictTaskResp"][];
             /** Format: int32 */
             navigateFirstPage?: number;
             /** Format: int32 */
             navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
         };
-        ChatParseReq: {
-            queryText?: string;
+        PageInfoDictValueDimResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["DictValueDimResp"][];
             /** Format: int32 */
-            chatId?: number;
+            navigateFirstPage?: number;
             /** Format: int32 */
-            agentId?: number;
+            navigateLastPage?: number;
             /** Format: int32 */
-            agentVersion?: number;
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageInfoDimensionResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["DimensionResp"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageInfoMetricResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["MetricResp"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageInfoQueryResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["QueryResp"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageInfoTagResp: {
+            /** Format: int64 */
+            endRow?: number;
+            hasNextPage?: boolean;
+            hasPreviousPage?: boolean;
+            isFirstPage?: boolean;
+            isLastPage?: boolean;
+            list?: components["schemas"]["TagResp"][];
+            /** Format: int32 */
+            navigateFirstPage?: number;
+            /** Format: int32 */
+            navigateLastPage?: number;
+            /** Format: int32 */
+            navigatePages?: number;
+            navigatepageNums?: number[];
+            /** Format: int32 */
+            nextPage?: number;
+            /** Format: int32 */
+            pageNum?: number;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            pages?: number;
+            /** Format: int32 */
+            prePage?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            startRow?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        PageMemoryReq: {
+            chatMemoryFilter?: components["schemas"]["ChatMemoryFilter"];
+            /** Format: int32 */
+            current?: number;
+            /** Format: int32 */
+            limitSize?: number;
+            /** Format: int32 */
+            limitStart?: number;
+            orderCondition?: string;
+            /** Format: int32 */
+            pageSize?: number;
+            sort?: string;
+        };
+        PageMetricReq: {
+            bizName?: string;
+            classifications?: string[];
+            createdBy?: string;
+            /** Format: int32 */
+            current?: number;
             /** Format: int64 */
             dataSetId?: number;
-            user?: components["schemas"]["User"];
-            queryFilters?: components["schemas"]["QueryFilters"];
-            saveAnswer?: boolean;
-            disableLLM?: boolean;
-            decompositionChild?: boolean;
-            pendingSubQuestions?: components["schemas"]["SubQuestion"][];
-            /** Format: int64 */
-            queryId?: number;
-            selectedParse?: components["schemas"]["SemanticParseInfo"];
-        };
-        ChatQueryDataReq: {
-            user?: components["schemas"]["User"];
-            metrics?: components["schemas"]["SchemaElement"][];
-            dimensions?: components["schemas"]["SchemaElement"][];
-            dimensionFilters?: components["schemas"]["QueryFilter"][];
-            metricFilters?: components["schemas"]["QueryFilter"][];
-            dateInfo?: components["schemas"]["DateConf"];
-            /** Format: int64 */
-            queryId?: number;
-            /** Format: int32 */
-            parseId?: number;
-        };
-        ChatPaseAndExecuteReq: {
-            theme?: string;
-            query?: string;
-            /** Format: int32 */
-            agentVersion?: number;
-        };
-        ChatExecuteReq: {
-            user?: components["schemas"]["User"];
-            /** Format: int32 */
-            agentId?: number;
-            /** Format: int32 */
-            agentVersion?: number;
-            /** Format: int64 */
-            queryId?: number;
-            /** Format: int32 */
-            chatId?: number;
-            /** Format: int32 */
-            parseId?: number;
-            queryText?: string;
-            saveAnswer?: boolean;
-            streamingResult?: boolean;
-            decompositionChild?: boolean;
-            skipDataInterpret?: boolean;
-        };
-        PromptReloadResult: {
-            success?: boolean;
-            /** Format: date-time */
-            reloadedAt?: string;
-            /** Format: int32 */
-            totalTemplates?: number;
-            availableProfiles?: string[];
-            changedIds?: string[];
-            errors?: string[];
-        };
-        PromptPreviewReq: {
-            promptId?: string;
-            profile?: string;
-            draftTemplate?: string;
-            variables?: {
-                [key: string]: Record<string, never>;
-            };
-            dryRunLlm?: boolean;
-            /** Format: int32 */
-            chatModelId?: number;
-        };
-        PromptPreviewResp: {
-            promptId?: string;
-            profile?: string;
-            /** @enum {string} */
-            source?: "BUILTIN_DEFAULT" | "BUILTIN_PROFILE" | "EXTERNAL_DEFAULT" | "EXTERNAL_PROFILE" | "AGENT_DB" | "REQUEST_OVERRIDE";
-            location?: string;
-            contentHash?: string;
-            fingerprint?: string;
-            renderedText?: string;
-            /** Format: int32 */
-            estimatedTokens?: number;
-            validationErrors?: string[];
-            llmOutput?: string;
-            /** Format: int64 */
-            llmLatencyMs?: number;
-        };
-        PluginQueryReq: {
-            name?: string;
-            parseMode?: string;
-            type?: string;
-            dataSet?: string;
-            pattern?: string;
-            createdBy?: string;
-        };
-        ChatModelDebugReq: {
-            /** Format: int32 */
-            modelId?: number;
-            config?: components["schemas"]["ChatModelConfig"];
-            prompt?: string;
-            /** Format: int32 */
-            timeoutSeconds?: number;
-        };
-        ChatModelDebugResp: {
-            success?: boolean;
-            /** @enum {string} */
-            errorType?: "NONE" | "CONFIG_INVALID" | "DNS_ERROR" | "CONNECTION_REFUSED" | "CONNECT_TIMEOUT" | "READ_TIMEOUT" | "AUTH_ERROR" | "MODEL_OR_PATH_NOT_FOUND" | "HTTP_CLIENT_ERROR" | "HTTP_SERVER_ERROR" | "UNKNOWN_ERROR";
-            /** Format: int32 */
-            httpStatus?: number;
-            /** Format: int64 */
-            latencyMs?: number;
-            resolvedEndpoint?: string;
-            effectiveConfig?: components["schemas"]["EffectiveConfig"];
-            responsePreview?: string;
-            tokenUsage?: components["schemas"]["TokenUsageInfo"];
-            errorMessage?: string;
-            suggestion?: string;
-        };
-        EffectiveConfig: {
-            provider?: string;
-            baseUrl?: string;
-            modelName?: string;
-            /** Format: double */
-            temperature?: number;
-            /** Format: int64 */
-            timeoutSeconds?: number;
-            enableThinking?: boolean;
-            reasoningEffort?: string;
-            apiKeyConfigured?: boolean;
-            apiKeyMasked?: string;
-        };
-        TokenUsageInfo: {
-            /** Format: int32 */
-            inputTokens?: number;
-            /** Format: int32 */
-            outputTokens?: number;
-            /** Format: int32 */
-            totalTokens?: number;
-        };
-        ChatMemoryUpdateReq: {
-            /** Format: int64 */
-            id: number;
-            dbSchema?: string;
-            s2sql?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "ENABLED" | "DISABLED";
-            /** @enum {string} */
-            humanReviewRet?: "POSITIVE" | "NEGATIVE";
-            humanReviewCmt?: string;
-            /** @enum {string} */
-            llmReviewRet?: "POSITIVE" | "NEGATIVE";
-            llmReviewCmt?: string;
-        };
-        ChatMemoryCreateReq: {
-            /** Format: int32 */
-            agentId?: number;
-            question?: string;
-            dbSchema?: string;
-            s2sql?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "ENABLED" | "DISABLED";
-        };
-        ChatMemoryDeleteReq: {
+            domainIds?: number[];
+            hasCollect?: boolean;
+            id?: string;
             ids?: number[];
             /** Format: int32 */
-            agentId?: number;
+            isPublish?: number;
+            /** Format: int32 */
+            isTag?: number;
+            key?: string;
+            /** Format: int32 */
+            limitSize?: number;
+            /** Format: int32 */
+            limitStart?: number;
+            modelIds?: number[];
+            name?: string;
+            orderCondition?: string;
+            /** Format: int32 */
+            pageSize?: number;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            sort?: string;
+            /** Format: int32 */
+            status?: number;
+            type?: string;
         };
         PageQueryInfoReq: {
             /** Format: int32 */
             current?: number;
-            /** Format: int32 */
-            pageSize?: number;
-            userName?: string;
             ids?: number[];
             /** Format: int32 */
             limitStart?: number;
-        };
-        AggregateInfo: {
-            metricInfos?: components["schemas"]["MetricInfo"][];
-        };
-        ClarificationInfo: {
-            ambiguityType?: string;
-            question?: string;
-            options?: components["schemas"]["ClarificationOption"][];
-            reason?: string;
-            originalQuestion?: string;
-        };
-        ClarificationOption: {
-            label?: string;
-            value?: string;
-            description?: string;
-        };
-        MetricInfo: {
-            name?: string;
-            dimension?: string;
-            value?: string;
-            date?: string;
-            statistics?: {
-                [key: string]: string;
-            };
-        };
-        PageInfoQueryResp: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["QueryResp"][];
-            /** Format: int32 */
-            pageNum?: number;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            startRow?: number;
-            /** Format: int64 */
-            endRow?: number;
-            /** Format: int32 */
-            pages?: number;
-            /** Format: int32 */
-            prePage?: number;
-            /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
-            /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
-            /** Format: int32 */
-            navigateFirstPage?: number;
-            /** Format: int32 */
-            navigateLastPage?: number;
+            userName?: string;
+        };
+        Param: {
+            name: string;
+            value: string;
+        };
+        Parameter: {
+            candidateValues?: string[];
+            comment?: string;
+            dataType?: string;
+            defaultValue?: string;
+            dependencies?: components["schemas"]["Dependency"][];
+            description?: string;
+            module?: string;
+            name?: string;
+            value?: string;
         };
         ParseTimeCostResp: {
             /** Format: int64 */
@@ -6282,238 +6000,50 @@ export interface components {
             /** Format: int64 */
             sqlTime?: number;
         };
-        QueryResp: {
-            /** Format: int64 */
-            questionId?: number;
-            /** Format: date-time */
-            createTime?: string;
-            /** Format: int64 */
-            chatId?: number;
-            /** Format: int32 */
-            agentId?: number;
-            /** Format: int32 */
-            score?: number;
-            feedback?: string;
-            queryText?: string;
-            queryResult?: components["schemas"]["QueryResult"];
-            parseInfos?: components["schemas"]["SemanticParseInfo"][];
-            similarQueries?: components["schemas"]["SimilarQueryRecallResp"][];
-            parseTimeCost?: components["schemas"]["ParseTimeCostResp"];
+        PluginQueryReq: {
+            createdBy?: string;
+            dataSet?: string;
+            name?: string;
+            parseMode?: string;
+            pattern?: string;
+            type?: string;
         };
-        QueryResult: {
-            /** Format: int64 */
-            queryId?: number;
-            queryMode?: string;
-            querySql?: string;
-            /** @enum {string} */
-            queryState?: "SUCCESS" | "SEARCH_EXCEPTION" | "EMPTY" | "INVALID";
-            queryColumns?: components["schemas"]["QueryColumn"][];
-            queryAuthorization?: components["schemas"]["QueryAuthorization"];
-            chatContext?: components["schemas"]["SemanticParseInfo"];
-            response?: Record<string, never>;
-            queryResults?: {
+        PromptPreviewReq: {
+            /** Format: int32 */
+            chatModelId?: number;
+            draftTemplate?: string;
+            dryRunLlm?: boolean;
+            profile?: string;
+            promptId?: string;
+            variables?: {
                 [key: string]: Record<string, never>;
-            }[];
-            textResult?: string;
-            textSummary?: string;
-            interpretStatus?: string;
-            interpretRelevance?: string;
-            interpretWarning?: string;
-            interpretStreaming?: boolean;
-            /** Format: int64 */
-            queryTimeCost?: number;
-            recommendedDimensions?: components["schemas"]["SchemaElement"][];
-            similarDataSets?: components["schemas"]["DataSetSchema"][];
-            aggregateInfo?: components["schemas"]["AggregateInfo"];
-            errorMsg?: string;
-            relatedResults?: components["schemas"]["QueryResult"][];
-            decompositionStatus?: string;
-            decompositionWarning?: string;
-            /** @enum {string} */
-            overallStatus?: "SUCCESS" | "PARTIAL_SUCCESS" | "NEED_CLARIFICATION" | "FAILED";
-            requirementOutcomes?: components["schemas"]["RequirementOutcome"][];
-            /** Format: int32 */
-            subQuestionId?: number;
-            subQuestionText?: string;
-            /** Format: int64 */
-            subQuestionDataSetId?: number;
-            /** @enum {string} */
-            bizStatus?: "NONE" | "NON_DATA_QUERY" | "OUT_OF_SCOPE" | "PARTIAL" | "NEED_CLARIFICATION";
-            agentIntro?: string;
-            dataScopeIntro?: string;
-            clarification?: components["schemas"]["ClarificationInfo"];
-        };
-        RequirementOutcome: {
-            /** Format: int32 */
-            requirementId?: number;
-            source?: string;
-            description?: string;
-            /** @enum {string} */
-            state?: "ANSWERED" | "UNQUERIED" | "FAILED";
-            failureCode?: string;
-            message?: string;
-            /** Format: int32 */
-            subQuestionId?: number;
-            /** Format: int64 */
-            dataSetId?: number;
-        };
-        SimilarQueryRecallResp: {
-            /** Format: int64 */
-            queryId?: number;
-            queryText?: string;
-        };
-        ChatConfigFilter: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            modelId?: number;
-            /** @enum {string} */
-            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-        };
-        ChatAggConfigReq: {
-            visibility?: components["schemas"]["ItemVisibility"];
-            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
-            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
-            chatDefaultConfig?: components["schemas"]["ChatDefaultConfigReq"];
-        };
-        ChatConfigResp: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            modelId?: number;
-            chatDetailConfig?: components["schemas"]["ChatDetailConfigReq"];
-            chatAggConfig?: components["schemas"]["ChatAggConfigReq"];
-            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
-            llmExamples?: string;
-            /** @enum {string} */
-            statusEnum?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        ChatDefaultConfigReq: {
-            dimensionIds?: number[];
-            metricIds?: number[];
-        };
-        ChatDetailConfigReq: {
-            visibility?: components["schemas"]["ItemVisibility"];
-            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
-            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
-            chatDefaultConfig?: components["schemas"]["ChatDefaultConfigReq"];
-        };
-        ItemVisibility: {
-            blackDimIdList?: number[];
-            blackMetricIdList?: number[];
-        };
-        KnowledgeAdvancedConfig: {
-            blackList?: string[];
-            whiteList?: string[];
-            ruleList?: string[];
-        };
-        KnowledgeInfoReq: {
-            /** Format: int64 */
-            itemId?: number;
-            bizName?: string;
-            /** @enum {string} */
-            type: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            searchEnable?: boolean;
-            knowledgeAdvancedConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
-        };
-        ChatConfigBaseReq: {
-            /** Format: int64 */
-            modelId?: number;
-            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
-            llmExamples?: string;
-            /** @enum {string} */
-            status?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-        };
-        AgentVersionCreateReq: {
-            /** Format: int32 */
-            agentId?: number;
-            promptProfile?: string;
-            toolConfig?: string;
-            chatAppConfig?: {
-                [key: string]: components["schemas"]["ChatApp"];
             };
-            remark?: string;
-            activate?: boolean;
         };
-        AgentVersionDO: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            agentId?: number;
-            /** Format: int32 */
-            version?: number;
-            status?: string;
-            snapshot?: string;
-            remark?: string;
+        PromptPreviewResp: {
             contentHash?: string;
-            createdBy?: string;
+            /** Format: int32 */
+            estimatedTokens?: number;
+            fingerprint?: string;
+            /** Format: int64 */
+            llmLatencyMs?: number;
+            llmOutput?: string;
+            location?: string;
+            profile?: string;
+            promptId?: string;
+            renderedText?: string;
+            /** @enum {string} */
+            source?: "BUILTIN_DEFAULT" | "BUILTIN_PROFILE" | "EXTERNAL_DEFAULT" | "EXTERNAL_PROFILE" | "AGENT_DB" | "REQUEST_OVERRIDE";
+            validationErrors?: string[];
+        };
+        PromptReloadResult: {
+            availableProfiles?: string[];
+            changedIds?: string[];
+            errors?: string[];
             /** Format: date-time */
-            createdAt?: string;
-            created?: boolean;
-        };
-        UserUpdateReq: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            displayName?: string;
-            email?: string;
+            reloadedAt?: string;
+            success?: boolean;
             /** Format: int32 */
-            isAdmin?: number;
-        };
-        UserReq: {
-            /** Format: int64 */
-            id?: number;
-            name: string;
-            password: string;
-            newPassword: string;
-            displayName?: string;
-            email?: string;
-            /** Format: int32 */
-            isAdmin?: number;
-            role?: string;
-        };
-        UserTokenReq: {
-            name: string;
-            /** Format: int64 */
-            expireTime: number;
-        };
-        UserToken: {
-            /** Format: int32 */
-            id?: number;
-            name?: string;
-            userName?: string;
-            token?: string;
-            /** Format: int64 */
-            expireTime?: number;
-            /** Format: date-time */
-            createDate?: string;
-            /** Format: date-time */
-            expireDate?: string;
-        };
-        AuthGroup: {
-            /** Format: int64 */
-            modelId?: number;
-            name?: string;
-            /** Format: int32 */
-            groupId?: number;
-            authRules?: components["schemas"]["AuthRule"][];
-            dimensionFilters?: string[];
-            dimensionFilterDescription?: string;
-            authorizedUsers?: string[];
-            authorizedDepartmentIds?: string[];
-            authorizedOrgIds?: string[];
-        };
-        AuthRule: {
-            name?: string;
-            description?: string;
-            metrics?: string[];
-            dimensions?: string[];
+            totalTemplates?: number;
         };
         QueryAuthResReq: {
             departmentIds?: string[];
@@ -6521,431 +6051,919 @@ export interface components {
             modelId?: number;
             modelIds?: number[];
         };
-        AuthRes: {
+        QueryAuthorization: {
+            dimensionFilters?: string[];
+            dimensionFiltersDesc?: string[];
+            domainName?: string;
+            message?: string;
+        };
+        QueryColumn: {
+            authorized?: boolean;
+            bizName?: string;
+            comment?: string;
+            dataFormat?: components["schemas"]["DataFormat"];
+            dataFormatType?: string;
+            metricBizName?: string;
             /** Format: int64 */
             modelId?: number;
             name?: string;
+            nameEn?: string;
+            showType?: string;
+            type?: string;
+            unit?: string;
         };
-        AuthorizedResourceResp: {
-            authResList?: components["schemas"]["AuthRes"][];
-            filters?: components["schemas"]["DimensionFilter"][];
+        QueryConfig: {
+            aggregateTypeDefaultConfig?: components["schemas"]["AggregateTypeDefaultConfig"];
+            detailTypeDefaultConfig?: components["schemas"]["DetailTypeDefaultConfig"];
         };
-        DimensionFilter: {
-            expressions?: string[];
-            description?: string;
-        };
-        CanvasSchemaResp: {
-            /** Format: int64 */
-            domainId?: number;
-            model?: components["schemas"]["ModelResp"];
-            metrics?: components["schemas"]["MetricResp"][];
-            dimensions?: components["schemas"]["DimensionResp"][];
-        };
-        DomainSchemaFilterReq: {
-            /** Format: int64 */
-            domainId?: number;
-            includeChildDomains?: boolean;
-            modelIds?: number[];
-            onlineOnly?: boolean;
-        };
-        DomainModelSchemaResp: {
-            /** Format: int64 */
-            domainId?: number;
-            domainName?: string;
-            domainBizName?: string;
-            modelSchemaResps?: components["schemas"]["ModelSchemaResp"][];
-        };
-        ModelSchemaResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            /** Format: int64 */
-            databaseId?: number;
-            /** Format: int64 */
-            tagObjectId?: number;
-            modelDetail?: components["schemas"]["ModelDetail"];
-            depends?: string;
-            filterSql?: string;
-            viewers?: string[];
-            viewOrgs?: string[];
-            admins?: string[];
-            adminOrgs?: string[];
-            /** Format: int32 */
-            isOpen?: number;
-            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
-            alias?: string;
-            fullPath?: string;
-            ext?: {
-                [key: string]: Record<string, never>;
-            };
-            metrics?: components["schemas"]["MetricSchemaResp"][];
-            dimensions?: components["schemas"]["DimSchemaResp"][];
-            modelRelas?: components["schemas"]["ModelRela"][];
-            modelClusterSet?: number[];
-            measures?: components["schemas"]["Measure"][];
-            fieldList?: string[];
-            timeDimension?: components["schemas"]["Dimension"][];
-            identifiers?: components["schemas"]["Identify"][];
-        };
-        DatabaseParameter: {
-            name?: string;
-            comment?: string;
-            placeholder?: string;
-            value?: string;
-            dataType?: string;
-            require?: boolean;
-            candidateValues?: Record<string, never>[];
-        };
-        DataSetAuthResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            bizName?: string;
-            description?: string;
-            /** Format: int32 */
-            status?: number;
-            /** @enum {string} */
-            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            /** Format: int32 */
-            sensitiveLevel?: number;
-            /** Format: int64 */
-            domainId?: number;
-            dataSetDetail?: components["schemas"]["DataSetDetail"];
-            alias?: string;
-            filterSql?: string;
-            admins?: string[];
-            adminOrgs?: string[];
-            queryConfig?: components["schemas"]["QueryConfig"];
-            domainName?: string;
-            authorized?: boolean;
-            adminPermission?: boolean;
-            allModels?: number[];
-            allIncludeAllModels?: number[];
-        };
-        ClassFilter: {
-            id?: string;
-            name?: string;
-            bizName?: string;
-            createdBy?: string;
-            modelIds?: number[];
-            /** Format: int64 */
-            domainId?: number;
+        QueryDataSetReq: {
+            aggregators?: components["schemas"]["Aggregator"][];
+            cacheInfo?: components["schemas"]["Cache"];
             /** Format: int64 */
             dataSetId?: number;
+            dataSetName?: string;
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionFilters?: components["schemas"]["Filter"][];
+            groups?: string[];
+            innerLayerNative?: boolean;
+            /** Format: int64 */
+            limit?: number;
+            metricFilters?: components["schemas"]["Filter"][];
+            needAuth?: boolean;
+            /** Format: int64 */
+            offset?: number;
+            orders?: components["schemas"]["Order"][];
+            params?: components["schemas"]["Param"][];
+            /** @enum {string} */
+            queryType?: "AGGREGATE" | "DETAIL";
+            sql?: string;
+        };
+        QueryDebugTraceResp: {
+            /** Format: int32 */
+            agentId?: number;
+            phases?: components["schemas"]["TraceNode"][];
+            /** Format: int64 */
+            queryId?: number;
+            queryText?: string;
+            status?: string;
+            /** Format: int64 */
+            totalCostMs?: number;
+        };
+        QueryFilter: {
+            bizName?: string;
+            /** Format: int64 */
+            elementID?: number;
+            function?: string;
+            name?: string;
+            /** @enum {string} */
+            operator?: "IN" | "NOT_IN" | "=" | "BETWEEN" | ">" | ">=" | "IS_NULL" | "IS_NOT_NULL" | "LIKE" | "<" | "<=" | "!=" | "SQL_PART" | "EXISTS";
+            value?: Record<string, never>;
+        };
+        QueryFilters: {
+            filters?: components["schemas"]["QueryFilter"][];
+            params?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        QueryMapReq: {
+            dataSetNames?: string[];
+            /** @enum {string} */
+            mapModeEnum?: "STRICT" | "MODERATE" | "LOOSE" | "ALL";
+            /** @enum {string} */
+            queryDataType?: "METRIC" | "DIMENSION" | "TAG" | "ALL";
+            queryText?: string;
+            /** Format: int32 */
+            topN?: number;
+            user?: components["schemas"]["User"];
+        };
+        QueryMetricReq: {
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionIds?: number[];
+            dimensionNames?: string[];
+            /** Format: int64 */
+            domainId?: number;
+            filters?: components["schemas"]["Filter"][];
+            innerLayerNative?: boolean;
+            /** Format: int64 */
+            limit?: number;
+            metricIds?: number[];
+            metricNames?: string[];
+        };
+        QueryNLReq: {
+            agentEnabled?: boolean;
+            cacheInfo?: components["schemas"]["Cache"];
+            chatAppConfig?: {
+                [key: string]: components["schemas"]["ChatApp"];
+            };
+            contextParseInfo?: components["schemas"]["SemanticParseInfo"];
+            /** Format: int64 */
+            dataSetId?: number;
+            dataSetIds?: number[];
+            dataSetName?: string;
+            decompositionChild?: boolean;
+            descriptionMapped?: boolean;
+            dynamicExemplars?: components["schemas"]["Text2SQLExemplar"][];
+            innerLayerNative?: boolean;
+            isLimit?: boolean;
+            /** @enum {string} */
+            mapModeEnum?: "STRICT" | "MODERATE" | "LOOSE" | "ALL";
+            modelIdSet?: number[];
+            modelIds?: number[];
+            needAuth?: boolean;
+            params?: components["schemas"]["Param"][];
+            pendingSubQuestions?: components["schemas"]["SubQuestion"][];
+            preserveDataSetCandidates?: boolean;
+            priorExts?: string;
+            /** @enum {string} */
+            queryDataType?: "METRIC" | "DIMENSION" | "TAG" | "ALL";
+            queryFilters?: components["schemas"]["QueryFilters"];
+            /** Format: int64 */
+            queryId?: number;
+            queryText?: string;
+            saveAnswer?: boolean;
+            selectedParseInfo?: components["schemas"]["SemanticParseInfo"];
+            skipEmbeddingMapper?: boolean;
+            sqlInfo?: components["schemas"]["SqlInfo"];
+            /** @enum {string} */
+            text2SQLType?: "ONLY_RULE" | "LLM_OR_RULE" | "NONE";
+            user?: components["schemas"]["User"];
+        };
+        QueryResp: {
+            /** Format: int32 */
+            agentId?: number;
+            /** Format: int64 */
+            chatId?: number;
+            /** Format: date-time */
+            createTime?: string;
+            feedback?: string;
+            parseInfos?: components["schemas"]["SemanticParseInfo"][];
+            parseTimeCost?: components["schemas"]["ParseTimeCostResp"];
+            queryResult?: components["schemas"]["QueryResult"];
+            queryText?: string;
+            /** Format: int64 */
+            questionId?: number;
+            /** Format: int32 */
+            score?: number;
+            similarQueries?: components["schemas"]["SimilarQueryRecallResp"][];
+        };
+        QueryResult: {
+            agentIntro?: string;
+            aggregateInfo?: components["schemas"]["AggregateInfo"];
+            /** @enum {string} */
+            bizStatus?: "NONE" | "NON_DATA_QUERY" | "OUT_OF_SCOPE" | "PARTIAL" | "NEED_CLARIFICATION";
+            chatContext?: components["schemas"]["SemanticParseInfo"];
+            clarification?: components["schemas"]["ClarificationInfo"];
+            dataScopeIntro?: string;
+            decompositionStatus?: string;
+            decompositionWarning?: string;
+            errorMsg?: string;
+            interpretRelevance?: string;
+            interpretStatus?: string;
+            interpretStreaming?: boolean;
+            interpretWarning?: string;
+            /** @enum {string} */
+            overallStatus?: "SUCCESS" | "PARTIAL_SUCCESS" | "NEED_CLARIFICATION" | "FAILED";
+            queryAuthorization?: components["schemas"]["QueryAuthorization"];
+            queryColumns?: components["schemas"]["QueryColumn"][];
+            /** Format: int64 */
+            queryId?: number;
+            queryMode?: string;
+            queryResults?: {
+                [key: string]: Record<string, never>;
+            }[];
+            querySql?: string;
+            /** @enum {string} */
+            queryState?: "SUCCESS" | "SEARCH_EXCEPTION" | "EMPTY" | "INVALID";
+            /** Format: int64 */
+            queryTimeCost?: number;
+            recommendedDimensions?: components["schemas"]["SchemaElement"][];
+            relatedResults?: components["schemas"]["QueryResult"][];
+            requirementOutcomes?: components["schemas"]["RequirementOutcome"][];
+            response?: Record<string, never>;
+            similarDataSets?: components["schemas"]["DataSetSchema"][];
+            /** Format: int64 */
+            subQuestionDataSetId?: number;
+            /** Format: int32 */
+            subQuestionId?: number;
+            subQuestionText?: string;
+            textResult?: string;
+            textSummary?: string;
+        };
+        QueryRuleFilter: {
+            dataSetIds?: number[];
+            ruleIds?: number[];
+            statusList?: number[];
+        };
+        QueryRuleReq: {
+            action?: components["schemas"]["ActionInfo"];
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            description?: string;
+            ext?: {
+                [key: string]: string;
+            };
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            priority?: number;
+            rule: components["schemas"]["RuleInfo"];
+            /** @enum {string} */
+            ruleType: "ADD_DATE" | "ADD_SELECT";
             /** Format: int32 */
             sensitiveLevel?: number;
             /** Format: int32 */
             status?: number;
-            key?: string;
-            ids?: number[];
-            names?: string[];
-            bizNames?: string[];
-            fieldsDepend?: string[];
-            /** Format: int32 */
-            isTag?: number;
-            type?: string;
-            /** Format: int64 */
-            classId?: number;
-        };
-        AppDetailResp: {
-            createdBy?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
             /** Format: date-time */
             updatedAt?: string;
-            /** Format: int32 */
-            id?: number;
-            name?: string;
-            description?: string;
-            /** @enum {string} */
-            appStatus?: "INIT" | "ONLINE" | "OFFLINE" | "DELETED" | "UNKNOWN";
-            config?: components["schemas"]["AppConfig"];
-            /** Format: date-time */
-            endDate?: string;
-            /** Format: int32 */
-            qps?: number;
-            owners?: string[];
-            hasAdminRes?: boolean;
-            appSecret?: string;
-            owner?: string;
+            updatedBy?: string;
         };
-        QueryDebugTraceResp: {
-            /** Format: int64 */
-            queryId?: number;
-            /** Format: int32 */
-            agentId?: number;
-            queryText?: string;
-            /** Format: int64 */
-            totalCostMs?: number;
-            status?: string;
-            phases?: components["schemas"]["TraceNode"][];
-        };
-        TraceArtifact: {
-            title?: string;
-            type?: string;
-            data?: Record<string, never>;
-        };
-        TraceNode: {
-            id?: string;
-            stage?: string;
-            name?: string;
-            kind?: string;
-            /** @enum {string} */
-            status?: "SUCCESS" | "FAILED" | "SKIPPED" | "FALLBACK" | "INTERCEPTED";
-            /** Format: int64 */
-            startTime?: number;
-            /** Format: int64 */
-            costMs?: number;
-            summary?: string;
-            attrs?: {
-                [key: string]: Record<string, never>;
-            };
-            artifacts?: components["schemas"]["TraceArtifact"][];
-            error?: string;
-        };
-        AgentUsage: {
-            /** Format: int32 */
-            agentId?: number;
-            agentName?: string;
-            /** Format: int32 */
-            agentStatus?: number;
-            apps?: components["schemas"]["AppUsage"][];
-        };
-        AppUsage: {
-            appKey?: string;
-            appName?: string;
-            enable?: boolean;
-        };
-        ChatModelUsageResp: {
-            /** Format: int32 */
-            modelId?: number;
-            /** Format: int32 */
-            agentCount?: number;
-            /** Format: int32 */
-            enabledAppCount?: number;
-            /** Format: int32 */
-            disabledAppCount?: number;
-            agents?: components["schemas"]["AgentUsage"][];
-        };
-        ChatDO: {
-            /** Format: int64 */
-            chatId?: number;
-            /** Format: int32 */
-            agentId?: number;
-            chatName?: string;
-            createTime?: string;
-            lastTime?: string;
-            creator?: string;
-            lastQuestion?: string;
-            /** Format: int32 */
-            isDelete?: number;
-            /** Format: int32 */
-            isTop?: number;
-        };
-        ChatAggRichConfigResp: {
-            visibility?: components["schemas"]["ItemVisibilityInfo"];
-            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
-            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
-            chatDefaultConfig?: components["schemas"]["ChatDefaultRichConfigResp"];
-        };
-        ChatConfigRichResp: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            modelId?: number;
-            modelName?: string;
+        QueryRuleResp: {
+            action?: components["schemas"]["ActionInfo"];
             bizName?: string;
-            chatAggRichConfig?: components["schemas"]["ChatAggRichConfigResp"];
-            chatDetailRichConfig?: components["schemas"]["ChatDetailRichConfigResp"];
-            recommendedQuestions?: components["schemas"]["RecommendedQuestionReq"][];
-            /** @enum {string} */
-            statusEnum?: "INITIALIZED" | "ONLINE" | "OFFLINE" | "DELETED" | "UNAVAILABLE" | "UNKNOWN";
-            createdBy?: string;
-            updatedBy?: string;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        ChatDefaultRichConfigResp: {
-            dimensions?: components["schemas"]["SchemaElement"][];
-            metrics?: components["schemas"]["SchemaElement"][];
-            /** Format: int32 */
-            unit?: number;
-            /** @enum {string} */
-            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
-            /** @enum {string} */
-            timeMode?: "LAST" | "RECENT" | "CURRENT" | "NEWRECENT";
-        };
-        ChatDetailRichConfigResp: {
-            visibility?: components["schemas"]["ItemVisibilityInfo"];
-            knowledgeInfos?: components["schemas"]["KnowledgeInfoReq"][];
-            globalKnowledgeConfig?: components["schemas"]["KnowledgeAdvancedConfig"];
-            chatDefaultConfig?: components["schemas"]["ChatDefaultRichConfigResp"];
-        };
-        ItemVisibilityInfo: {
-            blackDimIdList?: number[];
-            blackMetricIdList?: number[];
-            whiteDimIdList?: number[];
-            whiteMetricIdList?: number[];
-        };
-        ItemResp: {
+            createdBy?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            description?: string;
+            ext?: {
+                [key: string]: string;
+            };
             /** Format: int64 */
             id?: number;
-            /** Format: int64 */
-            parentId?: number;
             name?: string;
-            /** @enum {string} */
-            type?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
-            children?: components["schemas"]["ItemResp"][];
-            root?: boolean;
-        };
-        AgentVersionDiffResp: {
             /** Format: int32 */
-            agentId?: number;
-            /** Format: int32 */
-            baseVersion?: number;
-            /** Format: int32 */
-            targetVersion?: number;
-            baseRemark?: string;
-            targetRemark?: string;
-            hasChanges?: boolean;
-            promptProfileDiff?: components["schemas"]["FieldDiff"];
-            toolConfigDiff?: components["schemas"]["FieldDiff"];
-            chatAppDiffs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["FieldDiff"];
-                };
-            };
-        };
-        FieldDiff: {
-            before?: Record<string, never>;
-            after?: Record<string, never>;
-        };
-        Organization: {
-            id?: string;
-            parentId?: string;
-            name?: string;
-            fullName?: string;
-            subOrganizations?: components["schemas"]["Organization"][];
-            root?: boolean;
-        };
-        ChatMemoryFilter: {
-            /** Format: int32 */
-            agentId?: number;
-            /** Format: int64 */
-            queryId?: number;
-            question?: string;
-            exactQuestion?: string;
-            questions?: string[];
+            priority?: number;
+            rule: components["schemas"]["RuleInfo"];
             /** @enum {string} */
-            status?: "PENDING" | "ENABLED" | "DISABLED";
+            ruleType: "ADD_DATE" | "ADD_SELECT";
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
             /** @enum {string} */
-            llmReviewRet?: "POSITIVE" | "NEGATIVE";
-            /** @enum {string} */
-            humanReviewRet?: "POSITIVE" | "NEGATIVE";
-            unreviewedOnly?: boolean;
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
             /** Format: date-time */
-            createdBefore?: string;
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        QuerySqlReq: {
+            cacheInfo?: components["schemas"]["Cache"];
+            /** Format: int64 */
+            dataSetId?: number;
+            dataSetName?: string;
+            innerLayerNative?: boolean;
+            isLimit?: boolean;
             /** Format: int32 */
             limit?: number;
-            sort?: string;
-            orderCondition?: string;
-            asc?: boolean;
+            modelIdSet?: number[];
+            modelIds?: number[];
+            needAuth?: boolean;
+            params?: components["schemas"]["Param"][];
+            sql?: string;
+            sqlInfo?: components["schemas"]["SqlInfo"];
         };
-        PageMemoryReq: {
+        QuerySqlsReq: {
+            cacheInfo?: components["schemas"]["Cache"];
+            /** Format: int64 */
+            dataSetId?: number;
+            dataSetName?: string;
+            innerLayerNative?: boolean;
+            isLimit?: boolean;
+            modelIdSet?: number[];
+            modelIds?: number[];
+            needAuth?: boolean;
+            params?: components["schemas"]["Param"][];
+            sqlInfo?: components["schemas"]["SqlInfo"];
+            sqls?: string[];
+        };
+        QueryStructReq: {
+            aggregators?: components["schemas"]["Aggregator"][];
+            cacheInfo?: components["schemas"]["Cache"];
+            convertToSql?: boolean;
+            /** Format: int64 */
+            dataSetId?: number;
+            dataSetName?: string;
+            dateInfo?: components["schemas"]["DateConf"];
+            dimensionFilters?: components["schemas"]["Filter"][];
+            dimensions?: components["schemas"]["SchemaElement"][];
+            groups?: string[];
+            innerLayerNative?: boolean;
+            isLimit?: boolean;
+            /** Format: int64 */
+            limit?: number;
+            metricFilters?: components["schemas"]["Filter"][];
+            metrics?: string[];
+            modelIdSet?: number[];
+            modelIds?: number[];
+            needAuth?: boolean;
+            /** Format: int64 */
+            offset?: number;
+            orders?: components["schemas"]["Order"][];
+            originalFilter?: components["schemas"]["Filter"][];
+            params?: components["schemas"]["Param"][];
+            /** @enum {string} */
+            queryType?: "AGGREGATE" | "DETAIL";
+            sqlInfo?: components["schemas"]["SqlInfo"];
+            tableName?: string;
+        };
+        RecommendedQuestionReq: {
+            question?: string;
+        };
+        RelateDimension: {
+            drillDownDimensions?: components["schemas"]["DrillDownDimension"][];
+        };
+        RelatedSchemaElement: {
+            /** Format: int64 */
+            dimensionId?: number;
+            necessary?: boolean;
+        };
+        RequirementOutcome: {
+            /** Format: int64 */
+            dataSetId?: number;
+            description?: string;
+            failureCode?: string;
+            message?: string;
             /** Format: int32 */
-            current?: number;
+            requirementId?: number;
+            source?: string;
+            /** @enum {string} */
+            state?: "ANSWERED" | "UNQUERIED" | "FAILED";
+            /** Format: int32 */
+            subQuestionId?: number;
+        };
+        RuleInfo: {
+            /** @enum {string} */
+            mode?: "BEFORE" | "RECENT" | "EXIST";
+            parameters?: Record<string, never>[];
+        };
+        SchemaElement: {
+            alias?: string[];
+            bizName?: string;
+            dataFormatType?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            dataSetName?: string;
+            defaultAgg?: string;
+            description?: string;
+            extInfo?: {
+                [key: string]: Record<string, never>;
+            };
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isTag?: number;
+            /** Format: int64 */
+            model?: number;
+            name?: string;
+            /** Format: double */
+            order?: number;
+            partitionTime?: boolean;
+            partitionTimeFormat?: string;
+            primaryKey?: boolean;
+            relatedSchemaElements?: components["schemas"]["RelatedSchemaElement"][];
+            schemaValueMaps?: components["schemas"]["SchemaValueMap"][];
+            timeDimension?: boolean;
+            timeFormat?: string;
+            /** @enum {string} */
+            type?: "DATASET" | "MODEL" | "METRIC" | "DIMENSION" | "VALUE" | "ID" | "DATE" | "TAG" | "TERM";
+            typeParams?: components["schemas"]["DimensionTimeTypeParams"];
+            unit?: string;
+            /** Format: int64 */
+            useCnt?: number;
+        };
+        SchemaElementMatch: {
+            detectWord?: string;
+            element?: components["schemas"]["SchemaElement"];
+            /** Format: int64 */
+            frequency?: number;
+            fullMatched?: boolean;
+            inherited?: boolean;
+            llmMatched?: boolean;
+            /** Format: double */
+            offset?: number;
+            /** Format: double */
+            similarity?: number;
+            word?: string;
+        };
+        SchemaItem: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        SchemaValueMap: {
+            alias?: string[];
+            bizName?: string;
+            techName?: string;
+        };
+        SemanticColumn: {
+            /** @enum {string} */
+            agg?: "NONE" | "MAX" | "MIN" | "AVG" | "SUM" | "COUNT" | "COUNT_DISTINCT" | "DISTINCT" | "TOPN" | "PERCENTILE" | "RATIO_ROLL" | "RATIO_OVER" | "UNKNOWN";
+            columnName?: string;
+            comment?: string;
+            dataType?: string;
+            expr?: string;
+            /** @enum {string} */
+            filedType?: "primary_key" | "foreign_key" | "partition_time" | "time" | "categorical" | "measure";
+            name?: string;
+            unit?: string;
+        };
+        SemanticParseInfo: {
+            /** @enum {string} */
+            aggType?: "SUM" | "AVG" | "MAX" | "MIN" | "TOPN" | "DISTINCT" | "COUNT" | "NONE";
+            dataSet?: components["schemas"]["SchemaElement"];
+            /** Format: int64 */
+            dataSetId?: number;
+            dateInfo?: components["schemas"]["DateConf"];
+            /** Format: int64 */
+            detailLimit?: number;
+            dimensionFilters?: components["schemas"]["QueryFilter"][];
+            dimensions?: components["schemas"]["SchemaElement"][];
+            elementMatches?: components["schemas"]["SchemaElementMatch"][];
+            /** @enum {string} */
+            filterType?: "AND" | "UNION";
+            /** Format: int32 */
+            id?: number;
+            /** Format: int64 */
+            limit?: number;
+            metricFilters?: components["schemas"]["QueryFilter"][];
+            /** Format: int64 */
+            metricLimit?: number;
+            metrics?: components["schemas"]["SchemaElement"][];
+            orders?: components["schemas"]["Order"][];
+            properties?: {
+                [key: string]: Record<string, never>;
+            };
+            queryConfig?: components["schemas"]["QueryConfig"];
+            queryMode?: string;
+            /** @enum {string} */
+            queryType?: "AGGREGATE" | "DETAIL";
+            /** Format: double */
+            score?: number;
+            similarDataSets?: components["schemas"]["DataSetSchema"][];
+            sqlEvaluation?: components["schemas"]["SqlEvaluation"];
+            sqlInfo?: components["schemas"]["SqlInfo"];
+            textInfo?: string;
+        };
+        SemanticQueryResp: {
+            columns?: components["schemas"]["QueryColumn"][];
+            dimensionColumns?: components["schemas"]["QueryColumn"][];
+            errorMsg?: string;
+            metricColumns?: components["schemas"]["QueryColumn"][];
+            /** Format: int32 */
+            pageNo?: number;
             /** Format: int32 */
             pageSize?: number;
-            sort?: string;
-            orderCondition?: string;
-            chatMemoryFilter?: components["schemas"]["ChatMemoryFilter"];
+            queryAuthorization?: components["schemas"]["QueryAuthorization"];
+            resultList?: {
+                [key: string]: Record<string, never>;
+            }[];
+            sql?: string;
+            /** Format: int64 */
+            totalCount?: number;
+            useCache?: boolean;
+        };
+        Show: {
+            includesValue?: string[];
+        };
+        SimilarQueryRecallResp: {
+            /** Format: int64 */
+            queryId?: number;
+            queryText?: string;
+        };
+        SqlEvaluation: {
+            isValidated?: boolean;
+            validateMsg?: string;
+        };
+        SqlExecuteReq: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            limit?: number;
+            sql: string;
+            sqlVariables?: components["schemas"]["SqlVariable"][];
+        };
+        SqlInfo: {
+            correctedQuerySQL?: string;
+            correctedS2SQL?: string;
+            fanOutRiskWarning?: string;
+            multiFactRewritten?: boolean;
+            parsedS2SQL?: string;
+            querySQL?: string;
+            translatedQuerySQL?: string;
+        };
+        SqlVariable: {
+            defaultValues?: Record<string, never>[];
+            name?: string;
+            /** @enum {string} */
+            valueType?: "STRING" | "NUMBER" | "EXPR";
+        };
+        SubQuestion: {
+            cannotAnswerReason?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            dependencySlot?: string;
+            /** Format: int32 */
+            dependsOn?: number;
+            /** Format: int32 */
+            id?: number;
+            joinKey?: string;
+            queryFilters?: components["schemas"]["QueryFilters"];
+            /** Format: int32 */
+            requirementId?: number;
+            rewrittenQuestion?: string;
+            role?: string;
+        };
+        SystemConfig: {
+            admin?: string;
+            adminList?: string;
+            admins?: string[];
+            /** Format: int32 */
+            id?: number;
+            parameters?: components["schemas"]["Parameter"][];
+        };
+        TagDO: {
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId?: number;
+            type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TagDeleteReq: {
+            ids?: number[];
+            itemIds?: number[];
+            /** @enum {string} */
+            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
+        };
+        TagFilter: {
+            bizName?: string;
+            bizNames?: string[];
+            createdBy?: string;
+            /** Format: int64 */
+            dataSetId?: number;
+            /** Format: int64 */
+            domainId?: number;
+            fieldsDepend?: string[];
+            hasCollect?: boolean;
+            id?: string;
+            ids?: number[];
+            /** Format: int32 */
+            isTag?: number;
+            itemIds?: number[];
+            key?: string;
+            modelIds?: number[];
+            name?: string;
+            names?: string[];
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
+        };
+        TagFilterPageReq: {
+            bizName?: string;
+            classifications?: string[];
+            createdBy?: string;
+            /** Format: int32 */
+            current?: number;
+            /** Format: int64 */
+            dataSetId?: number;
+            domainIds?: number[];
+            hasCollect?: boolean;
+            id?: string;
+            ids?: number[];
+            key?: string;
             /** Format: int32 */
             limitSize?: number;
             /** Format: int32 */
             limitStart?: number;
-        };
-        ChatMemory: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int32 */
-            agentId?: number;
-            /** Format: int64 */
-            queryId?: number;
-            question?: string;
-            sideInfo?: string;
-            dbSchema?: string;
-            s2sql?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "ENABLED" | "DISABLED";
-            /** @enum {string} */
-            llmReviewRet?: "POSITIVE" | "NEGATIVE";
-            llmReviewCmt?: string;
-            /** @enum {string} */
-            humanReviewRet?: "POSITIVE" | "NEGATIVE";
-            humanReviewCmt?: string;
-            createdBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            updatedBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        PageInfoChatMemory: {
-            /** Format: int64 */
-            total?: number;
-            list?: components["schemas"]["ChatMemory"][];
-            /** Format: int32 */
-            pageNum?: number;
+            modelIds?: number[];
+            name?: string;
+            orderCondition?: string;
             /** Format: int32 */
             pageSize?: number;
             /** Format: int32 */
-            size?: number;
+            sensitiveLevel?: number;
+            sort?: string;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            tagDefineType?: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
             /** Format: int64 */
-            startRow?: number;
+            tagObjectId?: number;
+        };
+        TagObjectFilter: {
+            bizName?: string;
+            bizNames?: string[];
+            createdBy?: string;
             /** Format: int64 */
-            endRow?: number;
+            dataSetId?: number;
+            /** Format: int64 */
+            domainId?: number;
+            domainIds?: number[];
+            fieldsDepend?: string[];
+            id?: string;
+            ids?: number[];
             /** Format: int32 */
-            pages?: number;
+            isTag?: number;
+            key?: string;
+            modelIds?: number[];
+            name?: string;
+            names?: string[];
             /** Format: int32 */
-            prePage?: number;
+            sensitiveLevel?: number;
             /** Format: int32 */
-            nextPage?: number;
-            isFirstPage?: boolean;
-            isLastPage?: boolean;
-            hasPreviousPage?: boolean;
-            hasNextPage?: boolean;
+            status?: number;
+        };
+        TagObjectReq: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId: number;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            extJson?: string;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
             /** Format: int32 */
-            navigatePages?: number;
-            navigatepageNums?: number[];
+            sensitiveLevel?: number;
             /** Format: int32 */
-            navigateFirstPage?: number;
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TagObjectResp: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            ext?: {
+                [key: string]: string;
+            };
+            /** Format: int64 */
+            id?: number;
+            name?: string;
             /** Format: int32 */
-            navigateLastPage?: number;
+            sensitiveLevel?: number;
+            /** Format: int32 */
+            status?: number;
+            /** @enum {string} */
+            typeEnum?: "METRIC" | "DIMENSION" | "VALUE" | "TAG" | "DOMAIN" | "DATASET" | "MODEL" | "UNKNOWN";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TagReq: {
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            itemId: number;
+            /** @enum {string} */
+            tagDefineType: "FIELD" | "DIMENSION" | "METRIC" | "TAG";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TagResp: {
+            bizName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            domainName?: string;
+            ext?: {
+                [key: string]: Record<string, never>;
+            };
+            hasAdminRes?: boolean;
+            /** Format: int64 */
+            id?: number;
+            isCollect?: boolean;
+            /** Format: int64 */
+            itemId?: number;
+            /** Format: int64 */
+            modelId?: number;
+            modelName?: string;
+            name?: string;
+            /** Format: int32 */
+            sensitiveLevel?: number;
+            tagDefineType?: string;
+            /** Format: int64 */
+            tagObjectId?: number;
+            tagObjectName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TermReq: {
+            alias?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId: number;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            relateDimensions?: number[];
+            relatedMetrics?: number[];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        TermResp: {
+            alias?: string[];
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: string;
+            description?: string;
+            /** Format: int64 */
+            domainId?: number;
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            relateDimensions?: number[];
+            relatedMetrics?: number[];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        Text2SQLExemplar: {
+            dbSchema?: string;
+            question?: string;
+            sideInfo?: string;
+            /** Format: double */
+            similarity?: number;
+            sql?: string;
+        };
+        TimeDefaultConfig: {
+            /** @enum {string} */
+            period?: "DAY" | "WEEK" | "MONTH" | "QUARTER" | "YEAR";
+            /** @enum {string} */
+            timeMode?: "LAST" | "RECENT" | "CURRENT" | "NEWRECENT";
+            /** Format: int32 */
+            unit?: number;
+        };
+        TokenUsageInfo: {
+            /** Format: int32 */
+            inputTokens?: number;
+            /** Format: int32 */
+            outputTokens?: number;
+            /** Format: int32 */
+            totalTokens?: number;
+        };
+        TraceArtifact: {
+            data?: Record<string, never>;
+            title?: string;
+            type?: string;
+        };
+        TraceNode: {
+            artifacts?: components["schemas"]["TraceArtifact"][];
+            attrs?: {
+                [key: string]: Record<string, never>;
+            };
+            /** Format: int64 */
+            costMs?: number;
+            error?: string;
+            id?: string;
+            kind?: string;
+            name?: string;
+            stage?: string;
+            /** Format: int64 */
+            startTime?: number;
+            /** @enum {string} */
+            status?: "SUCCESS" | "FAILED" | "SKIPPED" | "FALLBACK" | "INTERCEPTED";
+            summary?: string;
+        };
+        UnAvailableItemResp: {
+            dimensionResps?: components["schemas"]["DimensionResp"][];
+            metricResps?: components["schemas"]["MetricResp"][];
+        };
+        User: {
+            displayName?: string;
+            email?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isAdmin?: number;
+            /** Format: date-time */
+            lastLogin?: string;
+            name?: string;
+            superAdmin?: boolean;
+            visitUser?: boolean;
+        };
+        UserReq: {
+            displayName?: string;
+            email?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isAdmin?: number;
+            name: string;
+            newPassword: string;
+            password: string;
+            role?: string;
+        };
+        UserToken: {
+            /** Format: date-time */
+            createDate?: string;
+            /** Format: date-time */
+            expireDate?: string;
+            /** Format: int64 */
+            expireTime?: number;
+            /** Format: int32 */
+            id?: number;
+            name?: string;
+            token?: string;
+            userName?: string;
+        };
+        UserTokenReq: {
+            /** Format: int64 */
+            expireTime: number;
+            name: string;
+        };
+        UserUpdateReq: {
+            displayName?: string;
+            email?: string;
+            /** Format: int64 */
+            id?: number;
+            /** Format: int32 */
+            isAdmin?: number;
+            name?: string;
+        };
+        ValueDistribution: {
+            /** Format: double */
+            ratio?: number;
+            /** Format: int64 */
+            totalCount?: number;
+            /** Format: int64 */
+            valueCount?: number;
+            valueMap?: Record<string, never>;
+        };
+        ValueTaskQueryReq: {
+            /** Format: int32 */
+            current?: number;
+            /** Format: int64 */
+            itemId: number;
+            key?: string;
+            /** Format: int32 */
+            limitSize?: number;
+            /** Format: int32 */
+            limitStart?: number;
+            orderCondition?: string;
+            /** Format: int32 */
+            pageSize?: number;
+            sort?: string;
+            taskStatusList?: string[];
+        };
+        VisualConfig: {
+            enableSimpleMode?: boolean;
+            promptProfile?: string;
+            showDebugInfo?: boolean;
         };
     };
     responses: never;
@@ -6956,4399 +6974,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    update: {
-        parameters: {
-            query: {
-                user: components["schemas"]["User"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelRela"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    save_1: {
-        parameters: {
-            query: {
-                user: components["schemas"]["User"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelRela"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteDictTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictSingleTaskReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int64 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    dailyDictTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    editDictConf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictItemReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DictItemResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    addDictConf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictItemReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DictItemResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    update_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    save_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    update_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClassReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ClassResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    update_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    save_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    online: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    offline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updatePlugin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatPlugin"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createPlugin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatPlugin"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelJsonConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    saveModelJsonConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatModelJsonSaveReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateModel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatModel"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createModel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatModel"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    editModelExtend: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatConfigEditReqReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int64 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    addChatConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatConfigBaseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int64 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Agent"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Agent"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Agent"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Agent"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createOrUpdateCanvas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CanvasReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["CanvasDO"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    saveOrUpdate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TermReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteBatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    update_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagObjectReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagObjectResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryTagObject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagObjectFilter"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagObjectResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagObjectReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagObjectResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryTagValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ItemValueReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ItemValueResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryPage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagFilter"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagDO"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryTagMarketPage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagFilterPageReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoTagResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteBatch_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagDeleteReq"][];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    create_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createBatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagReq"][];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int32 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDataSetSchemaList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DataSetFilterReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetSchemaResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    validate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuerySqlReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    validateAndQuery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuerySqlsReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryByTag: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryStructReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryBySqls: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuerySqlsReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryBySqlsWithException: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuerySqlsReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryBySql: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuerySqlReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    update_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryRuleReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["QueryRuleResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    query: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryRuleFilter"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["QueryRuleResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    create_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryRuleReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["QueryRuleResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryByMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryMetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    downloadBatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchDownloadReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    downloadMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DownloadMetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    queryByDataSet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryDataSetReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryByNL: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryNLReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    search: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryNLReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    parse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryNLReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    map: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryNLReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["SystemConfig"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    save: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SystemConfig"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateModel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    smartFillFields: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelSmartFillReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ModelSmartFillResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockModelDescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelDescReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUnAvailableItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FieldRemovedReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["UnAvailableItemResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createModel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createModelBatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelBuildReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    buildModelSchema: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelBuildReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: components["schemas"]["ModelSchema"];
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    saveMetricQueryDefaultConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetricQueryDefaultConfig"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PageMetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoMetricResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockMetricDescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockMetricAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetricBaseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetricReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateStatus_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateSensitiveLevel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateClassifications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUnPublish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchPublish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    map_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueryMapReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    addDictTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictSingleTaskReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int64 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryLatestDictTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictSingleTaskReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DictTaskResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDictTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ValueTaskQueryReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoDictTaskResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    reloadKnowledge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDictFilePath: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictValueReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDictValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictValueReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoDictValueDimResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDictConf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DictItemFilter"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DictItemResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DomainUpdateReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DomainReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateDimValueAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimValueAliasReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PageDimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoDimensionResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDimValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionValueReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["SemanticQueryResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockDimensionValuesAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimValueMap"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockDimensionDescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockMetricAlias_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimensionResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateStatus_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    batchUpdateSensitiveLevel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MetaBatchReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    testConnect: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    listColumnsBySql: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelBuildReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DBColumn"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    executeSql: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SqlExecuteReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["SemanticQueryResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createOrUpdateDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DatabaseResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    mockDataSetDescription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetDescMockReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteCollectionIndicators: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CollectDO"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createCollectionIndicators: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CollectDO"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    create_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClassReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ClassResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    pageApp: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppQueryReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoAppResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    searchAllAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    search_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryDimensionValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DimensionValueReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryData: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatQueryDataReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    parseAndExecute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatPaseAndExecuteReq"][];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    parse_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getExecuteSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatExecuteReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    executeDecomposed: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    execute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatExecuteReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    query_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatParseReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    reload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PromptReloadResult"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    preview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PromptPreviewReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PromptPreviewResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    query_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PluginQueryReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    pluginDemo: {
-        parameters: {
-            query: {
-                queryText: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    testConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatModelConfig"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    debugConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatModelDebugReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModelDebugResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateMemory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatMemoryUpdateReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createMemory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatMemoryCreateReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteMemory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatMemoryDeleteReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateQAFeedback: {
-        parameters: {
-            query: {
-                id: number;
-                score: number;
-                feedback?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateChatName: {
-        parameters: {
-            query: {
-                chatId: number;
-                chatName: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateChatIsTop: {
-        parameters: {
-            query: {
-                chatId: number;
-                isTop: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    save_4: {
-        parameters: {
-            query: {
-                chatName: string;
-                agentId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        /** Format: int64 */
-                        data?: number;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    pageQueryInfo: {
-        parameters: {
-            query: {
-                chatId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PageQueryInfoReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["PageInfoQueryResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteChat: {
-        parameters: {
-            query: {
-                chatId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    search_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatConfigFilter"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatConfigResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    listVersions: {
-        parameters: {
-            query: {
-                agentId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["AgentVersionDO"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    createVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentVersionCreateReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["AgentVersionDO"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    activateVersion: {
-        parameters: {
-            query: {
-                agentId: number;
-                version: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["AgentVersionDO"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateNonVersionedFields: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Agent"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    updateUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserUpdateReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    resetPassword: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    register: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    login: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    generateToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserTokenReq"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["UserToken"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteUserToken: {
-        parameters: {
-            query: {
-                tokenId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateAuthGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuthGroup"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    removeAuthGroup: {
+    newAuthGroup: {
         parameters: {
             query?: never;
             header?: never;
@@ -11392,8 +7018,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["AuthorizedResourceResp"];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11402,7 +7028,38 @@ export interface operations {
             };
         };
     };
-    newAuthGroup: {
+    queryAuthGroup: {
+        parameters: {
+            query: {
+                modelId: string;
+                groupId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["AuthGroup"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    removeAuthGroup: {
         parameters: {
             query?: never;
             header?: never;
@@ -11424,12 +7081,34 @@ export interface operations {
             };
         };
     };
-    getCanvasList: {
+    updateAuthGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthGroup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_8: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                domainId: number;
+                userId: number;
             };
             cookie?: never;
         };
@@ -11440,55 +7119,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["CanvasDO"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
-    getDomainSchema: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domainId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["CanvasSchemaResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getTerms: {
+    deleteUserToken: {
         parameters: {
             query: {
-                domainId: number;
-                queryKey?: string;
+                tokenId: number;
             };
             header?: never;
             path?: never;
@@ -11501,61 +7139,22 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TermResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
-    getTag: {
+    generateToken: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["TagResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList: {
-        parameters: {
-            query: {
-                domainId: number;
-                authType: string;
-            };
-            header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserTokenReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -11566,8 +7165,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["UserToken"];
                         msg?: string;
-                        data?: components["schemas"]["ModelResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11576,37 +7175,7 @@ export interface operations {
             };
         };
     };
-    getDomainModelSchema: {
-        parameters: {
-            query: {
-                filterReq: components["schemas"]["DomainSchemaFilterReq"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainModelSchemaResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDomainList: {
+    getCurrentUser: {
         parameters: {
             query?: never;
             header?: never;
@@ -11624,8 +7193,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["User"];
                         msg?: string;
-                        data?: components["schemas"]["DomainResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11634,37 +7203,7 @@ export interface operations {
             };
         };
     };
-    getDataSetSchema: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetSchemaResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getAllDataSetSchema: {
+    getOrganizationTree: {
         parameters: {
             query?: never;
             header?: never;
@@ -11682,8 +7221,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["Organization"][];
                         msg?: string;
-                        data?: components["schemas"]["DataSetSchemaResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11692,12 +7231,12 @@ export interface operations {
             };
         };
     };
-    getModelListByIds: {
+    getUserAllOrgId: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                modelIds: string;
+                userName: string;
             };
             cookie?: never;
         };
@@ -11712,186 +7251,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ModelResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domainId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ModelResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DatabaseResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ModelResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getAllModelByDomainId: {
-        parameters: {
-            query: {
-                domainId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ModelResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getMetricsToCreateNewMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getMetricTags: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11900,12 +7261,12 @@ export interface operations {
             };
         };
     };
-    getMetricList: {
+    getUserByOrg: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                modelId: number;
+                org: string;
             };
             cookie?: never;
         };
@@ -11920,8 +7281,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["User"][];
                         msg?: string;
-                        data?: components["schemas"]["MetricResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -11930,654 +7291,9 @@ export interface operations {
             };
         };
     };
-    getMetricClassifications: {
+    getUserList: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-                bizName: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getMetric_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDrillDownDimension: {
-        parameters: {
-            query: {
-                metricId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DrillDownDimension"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getAllHighSensitiveMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["MetricResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    resetEmbedding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    reloadEmbedding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    executePersistFileTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: Record<string, never>;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDomainList_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDomainListByIds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domainIds: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DomainResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDimensionDescByNameAndId: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-                dimensionName: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimensionResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimensionResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDimensionInModelCluster: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimensionResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getAllHighSensitiveDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DimensionResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DatabaseResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDatabaseParameters: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: components["schemas"]["DatabaseParameter"][];
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDatabaseList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DatabaseResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDataSet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    delete_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getMyDataList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetAuthResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDataSetList: {
-        parameters: {
-            query: {
-                domainId: number;
+            query?: {
                 name?: string;
             };
             header?: never;
@@ -12595,8 +7311,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["User"][];
                         msg?: string;
-                        data?: components["schemas"]["DataSetResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12605,10 +7321,38 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    getUserNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getUserToken: {
         parameters: {
             query: {
-                filter: components["schemas"]["ClassFilter"];
+                tokenId: number;
             };
             header?: never;
             path?: never;
@@ -12625,8 +7369,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["UserToken"];
                         msg?: string;
-                        data?: components["schemas"]["ClassResp"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12635,14 +7379,11 @@ export interface operations {
             };
         };
     };
-    delete_6: {
+    getUserTokens: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-                force: boolean;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -12656,8 +7397,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["UserToken"][];
                         msg?: string;
-                        data?: boolean;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12666,16 +7407,18 @@ export interface operations {
             };
         };
     };
-    getApp: {
+    login: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -12686,8 +7429,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: string;
                         msg?: string;
-                        data?: components["schemas"]["AppDetailResp"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12696,78 +7439,18 @@ export interface operations {
             };
         };
     };
-    delete_7: {
+    register: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserReq"];
             };
         };
-    };
-    getDebugTrace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                queryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["QueryDebugTraceResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    exportQueryResult: {
-        parameters: {
-            query?: {
-                parseId?: number;
-            };
-            header?: never;
-            path: {
-                queryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -12778,11 +7461,118 @@ export interface operations {
             };
         };
     };
-    catalog: {
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Agent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Agent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList: {
         parameters: {
             query?: {
-                profile?: string;
-                includeTemplate?: boolean;
+                authType?: "VIEWER" | "ADMIN";
             };
             header?: never;
             path?: never;
@@ -12799,40 +7589,463 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["Agent"][];
                         msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_3: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_2: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_5: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_6: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_1: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAgentList_4: {
+        parameters: {
+            query?: {
+                authType?: "VIEWER" | "ADMIN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Agent"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getToolTypes_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: string;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateNonVersionedFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Agent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getVersionDetail: {
+        parameters: {
+            query: {
+                agentId: number;
+                version: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
                         data?: {
                             [key: string]: Record<string, never>;
                         };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelUsages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
                         msg?: string;
-                        data?: {
-                            [key: string]: components["schemas"]["ChatModelUsageResp"];
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12841,40 +8054,10 @@ export interface operations {
             };
         };
     };
-    getChatQuery: {
+    listVersions: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                queryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["QueryResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getAllChats: {
-        parameters: {
-            query?: {
-                agentId?: number;
+            query: {
+                agentId: number;
             };
             header?: never;
             path?: never;
@@ -12891,8 +8074,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["AgentVersionDO"][];
                         msg?: string;
-                        data?: components["schemas"]["ChatDO"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12901,16 +8084,18 @@ export interface operations {
             };
         };
     };
-    getModelExtendRichInfo: {
+    createVersion: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                modelId: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentVersionCreateReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -12921,8 +8106,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["AgentVersionDO"];
                         msg?: string;
-                        data?: components["schemas"]["ChatConfigRichResp"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -12931,9 +8116,12 @@ export interface operations {
             };
         };
     };
-    getAllChatRichConfig: {
+    activateVersion: {
         parameters: {
-            query?: never;
+            query: {
+                agentId: number;
+                version: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12949,66 +8137,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["AgentVersionDO"];
                         msg?: string;
-                        data?: components["schemas"]["ChatConfigRichResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDomainDataSetTree: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ItemResp"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDataSetSchema_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["DataSetSchema"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13039,704 +8169,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["AgentVersionDiffResp"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getVersionDetail: {
-        parameters: {
-            query: {
-                agentId: number;
-                version: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
                         msg?: string;
-                        data?: {
-                            [key: string]: Record<string, never>;
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserTokens: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["UserToken"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserToken: {
-        parameters: {
-            query: {
-                tokenId: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["UserToken"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserNames: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserList: {
-        parameters: {
-            query?: {
-                name?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["User"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserByOrg: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                org: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["User"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getUserAllOrgId: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userName: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getOrganizationTree: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Organization"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getCurrentUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["User"];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    queryAuthGroup: {
-        parameters: {
-            query: {
-                modelId: string;
-                groupId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["AuthGroup"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteCanvas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    delete_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    delete_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    delete_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    delete_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    deleteModel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                modelId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteMetric: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domainId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteDimension: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteCollectionIndicators_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deletePlugin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteModel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    deleteChatQuery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                queryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: boolean;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13765,8 +8199,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: boolean;
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13775,12 +8209,2237 @@ export interface operations {
             };
         };
     };
-    delete_8: {
+    editModelExtend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatConfigEditReqReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int64 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    addChatConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatConfigBaseReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int64 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDataSetSchema_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetSchema"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDomainDataSetTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ItemResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllChatRichConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatConfigRichResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelExtendRichInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatConfigRichResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    search_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatConfigFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatConfigResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteChat: {
+        parameters: {
+            query: {
+                chatId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllChats: {
+        parameters: {
+            query?: {
+                agentId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatDO"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                queryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["QueryResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageQueryInfo: {
+        parameters: {
+            query: {
+                chatId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageQueryInfoReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoQueryResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    save_4: {
+        parameters: {
+            query: {
+                chatName: string;
+                agentId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int64 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateChatIsTop: {
+        parameters: {
+            query: {
+                chatId: number;
+                isTop: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateChatName: {
+        parameters: {
+            query: {
+                chatId: number;
+                chatName: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateQAFeedback: {
+        parameters: {
+            query: {
+                id: number;
+                score: number;
+                feedback?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteChatQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                queryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMemoryDeleteReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMemoryCreateReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories: {
+        parameters: {
+            query: {
+                pageMemoryReq: components["schemas"]["PageMemoryReq"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pageMemories_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMemoryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoChatMemory"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMemoryUpdateReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createModel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    debugConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModelDebugReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModelDebugResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getChatAppList_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: {
+                                [key: string]: Record<string, never>;
+                            };
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelParameters_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["Parameter"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelJsonConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    saveModelJsonConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModelJsonSaveReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatModel"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    testConnection: {
+        parameters: {
+            query?: {
+                modelId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatModelConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelUsages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: components["schemas"]["ChatModelUsageResp"];
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteModel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updatePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPlugin"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPlugin"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getPluginList_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    pluginDemo: {
+        parameters: {
+            query: {
+                queryText: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    query_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginQueryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ChatPlugin"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deletePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    catalog: {
+        parameters: {
+            query?: {
+                profile?: string;
+                includeTemplate?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: Record<string, never>;
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptPreviewReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PromptPreviewResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    reload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PromptReloadResult"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    query_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatParseReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    execute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatExecuteReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    executeDecomposed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatParseReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    exportQueryResult: {
+        parameters: {
+            query?: {
+                parseId?: number;
+            };
+            header?: never;
+            path: {
+                queryId: number;
             };
             cookie?: never;
         };
@@ -13795,16 +10454,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList: {
+    getExecuteSummary: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatExecuteReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13815,8 +10476,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13825,16 +10486,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_3: {
+    parse_1: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatParseReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13845,8 +10508,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13855,16 +10518,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_2: {
+    parseAndExecute: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPaseAndExecuteReq"][];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13875,8 +10540,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13885,16 +10550,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_5: {
+    queryData: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatQueryDataReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13905,8 +10572,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13915,16 +10582,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_6: {
+    queryDimensionValue: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionValueReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13935,8 +10604,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13945,16 +10614,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_1: {
+    search_1: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatParseReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13965,8 +10636,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -13975,16 +10646,18 @@ export interface operations {
             };
         };
     };
-    getModelRelaList_4: {
+    searchAllAgent: {
         parameters: {
-            query: {
-                domainId: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatParseReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13995,8 +10668,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: components["schemas"]["ModelRela"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14005,12 +10678,12 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig: {
+    getDebugTrace: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                queryId: number;
             };
             cookie?: never;
         };
@@ -14025,8 +10698,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["QueryDebugTraceResp"];
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14035,12 +10708,76 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_3: {
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    save_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    offline: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14055,8 +10792,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14065,12 +10802,12 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_2: {
+    online: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14085,8 +10822,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14095,12 +10832,44 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_5: {
+    pageApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppQueryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoAppResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getApp: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14115,8 +10884,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["AppDetailResp"];
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14125,12 +10894,12 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_6: {
+    delete_7: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14145,8 +10914,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14155,12 +10924,75 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_1: {
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ClassResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query: {
+                filter: components["schemas"]["ClassFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ClassResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_6: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
+                force: boolean;
             };
             cookie?: never;
         };
@@ -14175,8 +11007,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14185,12 +11017,108 @@ export interface operations {
             };
         };
     };
-    getMetricQueryDefaultConfig_4: {
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ClassResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createCollectionIndicators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectDO"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteCollectionIndicators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectDO"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteCollectionIndicators_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                metricId: number;
+                id: number;
             };
             cookie?: never;
         };
@@ -14205,8 +11133,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["MetricQueryDefaultConfig"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14215,12 +11143,75 @@ export interface operations {
             };
         };
     };
-    getTables: {
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataSetReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    save_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataSetReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDataSetList: {
         parameters: {
             query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
+                domainId: number;
+                name?: string;
             };
             header?: never;
             path?: never;
@@ -14237,8 +11228,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DataSetResp"][];
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14247,13 +11238,41 @@ export interface operations {
             };
         };
     };
-    getTables_3: {
+    mockDataSetDescription: {
         parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataSetDescMockReq"];
             };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMyDataList: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -14269,8 +11288,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DataSetAuthResp"][];
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14279,15 +11298,13 @@ export interface operations {
             };
         };
     };
-    getTables_2: {
+    getDataSet: {
         parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14301,8 +11318,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DataSetResp"];
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14311,15 +11328,13 @@ export interface operations {
             };
         };
     };
-    getTables_5: {
+    delete_5: {
         parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -14333,8 +11348,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14343,18 +11358,18 @@ export interface operations {
             };
         };
     };
-    getTables_6: {
+    createOrUpdateDatabase: {
         parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -14365,8 +11380,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DatabaseResp"];
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14375,18 +11390,18 @@ export interface operations {
             };
         };
     };
-    getTables_1: {
+    executeSql: {
         parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SqlExecuteReq"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -14397,8 +11412,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["SemanticQueryResp"];
                         msg?: string;
-                        data?: string[];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14407,43 +11422,10 @@ export interface operations {
             };
         };
     };
-    getTables_4: {
-        parameters: {
-            query: {
-                databaseId: number;
-                catalog?: string;
-                db: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getDbNames: {
+    getCatalogs: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14460,8 +11442,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14470,11 +11452,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_3: {
+    getCatalogs_3: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14491,8 +11472,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14501,11 +11482,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_2: {
+    getCatalogs_2: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14522,8 +11502,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14532,11 +11512,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_5: {
+    getCatalogs_5: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14553,8 +11532,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14563,11 +11542,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_6: {
+    getCatalogs_6: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14584,8 +11562,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14594,11 +11572,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_1: {
+    getCatalogs_1: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14615,8 +11592,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14625,11 +11602,10 @@ export interface operations {
             };
         };
     };
-    getDbNames_4: {
+    getCatalogs_4: {
         parameters: {
             query: {
                 id: number;
-                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14646,8 +11622,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14679,8 +11655,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14712,8 +11688,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14745,8 +11721,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14778,8 +11754,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14811,8 +11787,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14844,8 +11820,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14877,8 +11853,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: components["schemas"]["DBColumn"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14887,10 +11863,69 @@ export interface operations {
             };
         };
     };
-    getCatalogs: {
+    getDatabaseList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DatabaseResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDatabaseParameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: {
+                            [key: string]: components["schemas"]["DatabaseParameter"][];
+                        };
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDbNames: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14907,8 +11942,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14917,10 +11952,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_3: {
+    getDbNames_3: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14937,8 +11973,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14947,10 +11983,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_2: {
+    getDbNames_2: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14967,8 +12004,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -14977,10 +12014,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_5: {
+    getDbNames_5: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -14997,8 +12035,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15007,10 +12045,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_6: {
+    getDbNames_6: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -15027,8 +12066,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15037,10 +12076,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_1: {
+    getDbNames_1: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -15057,8 +12097,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15067,10 +12107,11 @@ export interface operations {
             };
         };
     };
-    getCatalogs_4: {
+    getDbNames_4: {
         parameters: {
             query: {
                 id: number;
+                catalog?: string;
             };
             header?: never;
             path?: never;
@@ -15087,36 +12128,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
-                        msg?: string;
                         data?: string[];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
                         msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15125,794 +12138,12 @@ export interface operations {
             };
         };
     };
-    getPluginList_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getPluginList_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatPlugin"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelParameters_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["Parameter"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_7: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_8: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getModelList_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: components["schemas"]["ChatModel"][];
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    getChatAppList_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        /** Format: int32 */
-                        code?: number;
-                        msg?: string;
-                        data?: {
-                            [key: string]: {
-                                [key: string]: Record<string, never>;
-                            };
-                        };
-                        /** Format: int64 */
-                        timestamp?: number;
-                        traceId?: string;
-                    };
-                };
-            };
-        };
-    };
-    pageMemories: {
+    getTables: {
         parameters: {
             query: {
-                pageMemoryReq: components["schemas"]["PageMemoryReq"];
+                databaseId: number;
+                catalog?: string;
+                db: string;
             };
             header?: never;
             path?: never;
@@ -15929,8 +12160,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: string[];
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15939,7 +12170,199 @@ export interface operations {
             };
         };
     };
-    pageMemories_3: {
+    getTables_3: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTables_2: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTables_5: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTables_6: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTables_1: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTables_4: {
+        parameters: {
+            query: {
+                databaseId: number;
+                catalog?: string;
+                db: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    listColumnsBySql: {
         parameters: {
             query?: never;
             header?: never;
@@ -15948,7 +12371,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["ModelBuildReq"];
             };
         };
         responses: {
@@ -15961,8 +12384,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DBColumn"][];
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -15971,7 +12394,7 @@ export interface operations {
             };
         };
     };
-    pageMemories_2: {
+    testConnect: {
         parameters: {
             query?: never;
             header?: never;
@@ -15980,7 +12403,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["DatabaseReq"];
             };
         };
         responses: {
@@ -15993,8 +12416,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16003,7 +12426,67 @@ export interface operations {
             };
         };
     };
-    pageMemories_5: {
+    getDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DatabaseResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUpdateSensitiveLevel_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16012,7 +12495,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["MetaBatchReq"];
             };
         };
         responses: {
@@ -16025,8 +12508,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16035,7 +12518,7 @@ export interface operations {
             };
         };
     };
-    pageMemories_6: {
+    batchUpdateStatus_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16044,7 +12527,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["MetaBatchReq"];
             };
         };
         responses: {
@@ -16057,8 +12540,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16067,7 +12550,7 @@ export interface operations {
             };
         };
     };
-    pageMemories_1: {
+    createDimension: {
         parameters: {
             query?: never;
             header?: never;
@@ -16076,7 +12559,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["DimensionReq"];
             };
         };
         responses: {
@@ -16089,8 +12572,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DimensionResp"];
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16099,7 +12582,125 @@ export interface operations {
             };
         };
     };
-    pageMemories_4: {
+    deleteDimension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllHighSensitiveDimension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DimensionResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDimensionInModelCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DimensionResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDimension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DimensionResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    mockMetricAlias_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16108,7 +12709,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PageMemoryReq"];
+                "application/json": components["schemas"]["DimensionReq"];
             };
         };
         responses: {
@@ -16121,8 +12722,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: string[];
                         msg?: string;
-                        data?: components["schemas"]["PageInfoChatMemory"];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16131,7 +12732,322 @@ export interface operations {
             };
         };
     };
-    getToolTypes: {
+    mockDimensionDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    mockDimensionValuesAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DimValueMap"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDimValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionValueReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["SemanticQueryResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDimension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageDimensionReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoDimensionResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateDimension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimensionReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateDimValueAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DimValueAliasReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDimensionDescByNameAndId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+                dimensionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DimensionResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDomainList_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16149,10 +13065,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["DomainResp"][];
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16161,7 +13075,229 @@ export interface operations {
             };
         };
     };
-    getToolTypes_3: {
+    getDomainListByIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainIds: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainUpdateReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    editDictConf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictItemReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DictItemResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    addDictConf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictItemReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DictItemResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDictConf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictItemFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DictItemResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDictValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictValueReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoDictValueDimResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDictFilePath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictValueReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    reloadKnowledge: {
         parameters: {
             query?: never;
             header?: never;
@@ -16179,10 +13315,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16191,7 +13325,7 @@ export interface operations {
             };
         };
     };
-    getToolTypes_2: {
+    executePersistFileTask: {
         parameters: {
             query?: never;
             header?: never;
@@ -16209,10 +13343,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16221,7 +13353,7 @@ export interface operations {
             };
         };
     };
-    getToolTypes_5: {
+    reloadEmbedding: {
         parameters: {
             query?: never;
             header?: never;
@@ -16239,10 +13371,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16251,7 +13381,7 @@ export interface operations {
             };
         };
     };
-    getToolTypes_6: {
+    resetEmbedding: {
         parameters: {
             query?: never;
             header?: never;
@@ -16269,10 +13399,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: Record<string, never>;
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16281,7 +13409,40 @@ export interface operations {
             };
         };
     };
-    getToolTypes_1: {
+    addDictTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictSingleTaskReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int64 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    dailyDictTask: {
         parameters: {
             query?: never;
             header?: never;
@@ -16299,10 +13460,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: boolean;
                         msg?: string;
-                        data?: {
-                            [key: string]: string;
-                        };
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16311,7 +13470,358 @@ export interface operations {
             };
         };
     };
-    getToolTypes_4: {
+    deleteDictTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictSingleTaskReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int64 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryLatestDictTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DictSingleTaskReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DictTaskResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryDictTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValueTaskQueryReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoDictTaskResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    map_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryMapReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUnPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUpdateClassifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUpdateSensitiveLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUpdateStatus_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllHighSensitiveMetric: {
         parameters: {
             query?: never;
             header?: never;
@@ -16329,10 +13839,651 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["MetricResp"][];
                         msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDrillDownDimension: {
+        parameters: {
+            query: {
+                metricId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DrillDownDimension"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetric_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+                bizName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricClassifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricQueryDefaultConfig_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                metricId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricQueryDefaultConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getMetricsToCreateNewMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    mockMetricAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricBaseReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string[];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    mockMetricDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageMetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoMetricResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    saveMetricQueryDefaultConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricQueryDefaultConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["MetricResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    batchUpdateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    buildModelSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelBuildReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
                         data?: {
-                            [key: string]: string;
+                            [key: string]: components["schemas"]["ModelSchema"];
                         };
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16341,10 +14492,104 @@ export interface operations {
             };
         };
     };
-    getAgentList: {
+    createModel: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createModelBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelBuildReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllModelByDomainId: {
+        parameters: {
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16361,8 +14606,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelResp"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16371,10 +14616,326 @@ export interface operations {
             };
         };
     };
-    getAgentList_3: {
+    getModel: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DatabaseResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelListByIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelIds: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getUnAvailableItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldRemovedReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["UnAvailableItemResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    mockModelDescription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelDescReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: string;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    smartFillFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSmartFillReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelSmartFillResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateModel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query: {
+                user: components["schemas"]["User"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRela"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    save_1: {
+        parameters: {
+            query: {
+                user: components["schemas"]["User"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRela"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelRelaList: {
+        parameters: {
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16391,8 +14952,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16401,10 +14962,10 @@ export interface operations {
             };
         };
     };
-    getAgentList_2: {
+    getModelRelaList_3: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16421,8 +14982,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16431,10 +14992,10 @@ export interface operations {
             };
         };
     };
-    getAgentList_5: {
+    getModelRelaList_2: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16451,8 +15012,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16461,10 +15022,10 @@ export interface operations {
             };
         };
     };
-    getAgentList_6: {
+    getModelRelaList_5: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16481,8 +15042,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16491,10 +15052,10 @@ export interface operations {
             };
         };
     };
-    getAgentList_1: {
+    getModelRelaList_6: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16511,8 +15072,8 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;
@@ -16521,10 +15082,10 @@ export interface operations {
             };
         };
     };
-    getAgentList_4: {
+    getModelRelaList_1: {
         parameters: {
-            query?: {
-                authType?: "VIEWER" | "ADMIN";
+            query: {
+                domainId: number;
             };
             header?: never;
             path?: never;
@@ -16541,8 +15102,1499 @@ export interface operations {
                     "*/*": {
                         /** Format: int32 */
                         code?: number;
+                        data?: components["schemas"]["ModelRela"][];
                         msg?: string;
-                        data?: components["schemas"]["Agent"][];
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelRelaList_4: {
+        parameters: {
+            query: {
+                domainId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelRela"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["SystemConfig"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    saveAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryByNL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryNLReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryNLReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    parse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryNLReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryNLReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryByDataSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryDataSetReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    downloadMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadMetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchDownloadReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    queryByMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryMetricReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRuleReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["QueryRuleResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    query: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRuleFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["QueryRuleResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    update_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRuleReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["QueryRuleResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryBySql: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySqlReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryBySqls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySqlsReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryBySqlsWithException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySqlsReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryByTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryStructReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySqlReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    validateAndQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuerySqlsReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: Record<string, never>;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getAllDataSetSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetSchemaResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDataSetSchemaList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DataSetFilterReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetSchemaResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDataSetSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataSetId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DataSetSchemaResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDomainList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getDomainModelSchema: {
+        parameters: {
+            query: {
+                filterReq: components["schemas"]["DomainSchemaFilterReq"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["DomainModelSchemaResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getModelList: {
+        parameters: {
+            query: {
+                domainId: number;
+                authType: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ModelResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagReq"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        /** Format: int32 */
+                        data?: number;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteBatch_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagDeleteReq"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagDO"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryTagMarketPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagFilterPageReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["PageInfoTagResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryTagValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemValueReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["ItemValueResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagObjectReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagObjectResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    queryTagObject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagObjectFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagObjectResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    update_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagObjectReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TagObjectResp"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getTerms: {
+        parameters: {
+            query: {
+                domainId: number;
+                queryKey?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["TermResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaBatchReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    saveOrUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: boolean;
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    createOrUpdateCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasReq"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["CanvasDO"];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    deleteCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getDomainSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["CanvasSchemaResp"][];
+                        msg?: string;
+                        /** Format: int64 */
+                        timestamp?: number;
+                        traceId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getCanvasList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        /** Format: int32 */
+                        code?: number;
+                        data?: components["schemas"]["CanvasDO"][];
+                        msg?: string;
                         /** Format: int64 */
                         timestamp?: number;
                         traceId?: string;

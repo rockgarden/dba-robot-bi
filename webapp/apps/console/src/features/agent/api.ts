@@ -7,11 +7,12 @@
 // 记忆 question/dbSchema/s2sql 内容只进表格 DOM 与保存请求体,不进遥测/fixture 断言(p3-3 §2)。
 import type { components } from '../../api/schema/openapi';
 import { request } from '../../api/client';
+export type { Organization, User, UserItem } from '../../shared/api/auth-api';
+export { getCurrentUser, getOrganizationTree, getUserList } from '../../shared/api/auth-api';
 
 export type Agent = components['schemas']['Agent'];
 export type ChatApp = components['schemas']['ChatApp'];
 export type VisualConfig = components['schemas']['VisualConfig'];
-export type User = components['schemas']['User'];
 
 /**
  * getModelAppList 契约为弱类型(嵌套 additionalProperties:object,任务包 §0.b-1),
@@ -59,11 +60,6 @@ export function deleteAgent(id: number): Promise<boolean> {
 /** 场景模板(GET getModelAppList;新建时合并,本切片不消费 prompt 字段)。 */
 export function getModelAppList(): Promise<Record<string, ModelAppConfig>> {
   return request<Record<string, ModelAppConfig>>('/api/chat/model/getModelAppList');
-}
-
-/** 当前用户(GET getCurrentUser;权限启发式输入,superAdmin 语义见 permission.ts)。 */
-export function getCurrentUser(): Promise<User> {
-  return request<User>('/api/auth/user/getCurrentUser');
 }
 
 // ---------------------------------------------------------------------------
@@ -297,29 +293,4 @@ export function createMemory(body: {
     method: 'POST',
     body: JSON.stringify(body),
   });
-}
-
-// ---------------------------------------------------------------------------
-// 权限选择器数据源(切片 p3-3;人员=UserService.getUserList,组织树=UserAdaptor)。
-// ---------------------------------------------------------------------------
-
-/** 人员项(契约 UserItem;UI 消费 name 唯一键+displayName 展示)。 */
-export type UserItem = { id?: number; name?: string; displayName?: string; email?: string };
-
-/** 人员列表(GET /api/auth/user/getUserList;多选本地过滤)。 */
-export function getUserList(): Promise<UserItem[]> {
-  return request<UserItem[]>('/api/auth/user/getUserList');
-}
-
-/** 组织节点(契约 Organization;subOrganizations 递归)。 */
-export type Organization = {
-  id?: number;
-  name?: string;
-  fullName?: string;
-  subOrganizations?: Organization[];
-};
-
-/** 组织树(GET /api/auth/user/getOrganizationTree;standalone 静态 SuperSonic 四节点)。 */
-export function getOrganizationTree(): Promise<Organization[]> {
-  return request<Organization[]>('/api/auth/user/getOrganizationTree');
 }
