@@ -1,6 +1,6 @@
 # 切片任务包：VA-F27 12 核心视图 Light / Dark 双主题 × 桌面/窄屏 Playwright 视觉与全栈总验收
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 9 — URL 状态同步与双主题视觉总验收（第 2 刀 · 全计划收官）
 - **前置依赖**：`va-b01`–`va-b05`、`va-f01`–`va-f26` 全部已完成
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §11 Task `F27`
@@ -56,7 +56,7 @@ pnpm --dir ../.. run audit:ci
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 首屏 gzip 实测体积：
-- Vitest / Playwright 用例总数：
+- 完工状态：已完工（2026-12-30，全计划 32/32 切片收官）
+- Commit：见 `test(console): add dual-theme Mockup visual alignment E2E suite`
+- 首屏 gzip 实测体积：`123.57 kB / 145 kB`（entry `10.41 kB` + vendor-react `69.46 kB` + vendor-router `32.07 kB` + vendor-query `11.62 kB`，零 AntD）
+- Vitest / Playwright 用例总数：Vitest **41 套件 / 468 例全绿**；Playwright **158 / 158 全绿**（含 `mockup-visual.spec.ts` 8 组 12 核心视图 × Light/Dark × 1440×900/390×844）；后端 Maven 18 模块全量单测 + `standalone` 10/10 核心用例全绿；`audit:ci` 0 high/critical。

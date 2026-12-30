@@ -98,4 +98,4 @@
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 31 | `F26` | `docs/plans/slices/va-f26-list-url-search-params.md` | `F06`–`F08`,`F11`,`F22` | `useUrlParam`（默认态零参数污染）同步 5 大列表筛选与视图模式 | `[x] 已完工` |
-| 32 | `F27` | `docs/plans/slices/va-f27-dual-theme-visual-e2e-gate.md` | `B01`–`B05`,`F01`–`F26` | 12 核心视图 Light/Dark × 桌面/窄屏 `e2e/mockup-visual.spec.ts` + 全栈十重门禁收官 | `[ ] 待开工` |
+| 32 | `F27` | `docs/plans/slices/va-f27-dual-theme-visual-e2e-gate.md` | `B01`–`B05`,`F01`–`F26` | 12 核心视图 Light/Dark × 桌面/窄屏 `e2e/mockup-visual.spec.ts` + 全栈十重门禁收官 | `[x] 已完工` |
