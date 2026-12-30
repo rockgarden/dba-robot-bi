@@ -1,6 +1,6 @@
 # 切片任务包：VA-F25 内嵌全链路流水线调试视图（「与对话并排」对照栏 + 窄屏树/详情切换）
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 8 — Chat / Copilot 方案 B 宽屏工作台与内嵌调试对齐（第 2 刀 · Phase 8 收官）
 - **前置依赖**：`va-f24`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §10 Task `F25`
@@ -61,6 +61,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p6-chat-debug
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 `feat(chat-ui): add embedded side-by-side chat reference and responsive tree/inspector switcher to DebugPanel`
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（40 test files passed）、`build`、`size`（`chat-debug` 6.1 kB / 30 kB、`chat-ui` 47.93 kB / 48 kB）、`p6-chat-debug` + `p6-chat` + `p6-4-copilot`（27/27 passed）、CSS `--s2-*` 静态检查（0 undefined / 0 hex）全部通过。

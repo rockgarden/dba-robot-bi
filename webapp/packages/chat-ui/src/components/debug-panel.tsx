@@ -202,6 +202,56 @@ const PHASE_COLORS = [
   'var(--s2-color-info, #8c8c8c)',
 ];
 
+function collectAllIds(nodes: TraceNodeType[]): string[] {
+  const ids: string[] = [];
+  const walk = (list: TraceNodeType[]) => {
+    list.forEach((n) => {
+      ids.push(n.id);
+      if (n.children?.length) {
+        walk(n.children);
+      }
+    });
+  };
+  walk(nodes);
+  return ids;
+}
+
+function findNodeById(nodes: TraceNodeType[], targetId?: string): TraceNodeType | undefined {
+  if (!targetId) {
+    return undefined;
+  }
+  for (const node of nodes) {
+    if (node.id === targetId) {
+      return node;
+    }
+    if (node.children?.length) {
+      const hit = findNodeById(node.children, targetId);
+      if (hit) {
+        return hit;
+      }
+    }
+  }
+  return undefined;
+}
+
+function extractSqlSummaries(nodes: TraceNodeType[]): string[] {
+  const sqls: string[] = [];
+  const walk = (list: TraceNodeType[]) => {
+    list.forEach((n) => {
+      n.artifacts?.forEach((art) => {
+        if (art.type === 'sql' && typeof art.data === 'string' && art.data.trim()) {
+          sqls.push(art.data.trim());
+        }
+      });
+      if (n.children?.length) {
+        walk(n.children);
+      }
+    });
+  };
+  walk(nodes);
+  return sqls.slice(0, 3);
+}
+
 function collectParentIds(
   nodes: TraceNodeType[],
   targetId: string,
@@ -392,6 +442,8 @@ const DebugPanel = ({
   const [filter, setFilter] = useState<DebugFilterMode>('ALL');
   const [hideSkipped, setHideSkipped] = useState(true);
   const [search, setSearch] = useState('');
+  const [sideBySide, setSideBySide] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'tree' | 'inspector'>('tree');
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const prevStreamingRef = useRef(Boolean(interpretStreaming));
@@ -512,6 +564,25 @@ const DebugPanel = ({
   }, [trace, totalCostMs]);
 
   const decorations = useMemo(() => phaseDecorations(trace), [trace]);
+  const allNodeIds = useMemo(() => collectAllIds(trace?.phases || []), [trace]);
+  const allExpanded = allNodeIds.length > 0 && expandedIds.size >= allNodeIds.length;
+  const selectedNode = useMemo(
+    () => findNodeById(trace?.phases || [], selectedId) ?? trace?.phases?.[0],
+    [trace, selectedId],
+  );
+  const selectedMeta = useMemo(
+    () => (selectedNode ? resolveTraceNodeMeta(selectedNode, runtimeChatApps) : undefined),
+    [selectedNode, runtimeChatApps],
+  );
+  const sqlSummaries = useMemo(() => extractSqlSummaries(trace?.phases || []), [trace]);
+
+  const toggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedIds(new Set());
+    } else {
+      setExpandedIds(new Set(allNodeIds));
+    }
+  };
 
   // Ⓩ 占比条/legend 点击：选中节点 + 展开父链 + 滚动到位
   const jumpToNode = (id: string) => {
@@ -550,7 +621,12 @@ const DebugPanel = ({
       {Boolean(queryTimeMs) && <span className="cu-dbg-mini-cost">执行 {queryTimeMs}ms</span>}
 
       {open && (
-        <div className="cu-dbg-panel" role="dialog" aria-label="全链路流水线调试" data-testid="chat-debug-panel">
+        <div
+          className="cu-dbg-panel"
+          role="dialog"
+          aria-label="全链路流水线调试"
+          data-testid="chat-debug-panel"
+        >
           <div className="cu-dbg-header">
             <button type="button" className="cu-dbg-btn" onClick={() => setOpen(false)}>
               ← 返回对话
@@ -564,10 +640,28 @@ const DebugPanel = ({
                 {trace.status}
               </span>
             )}
-            {Boolean(trace?.totalCostMs) && <span className="cu-dbg-cost-badge">{trace?.totalCostMs}ms</span>}
-            {llmCount > 0 && <span className="cu-dbg-cost-badge">{llmCount} 次 LLM</span>}
+            {Boolean(trace?.totalCostMs) && (
+              <span className="cu-dbg-cost-badge">{trace?.totalCostMs} ms</span>
+            )}
+            {llmCount > 0 && (
+              <span className="cu-dbg-cost-badge">LLM 调用 {llmCount} 次</span>
+            )}
             <div className="cu-dbg-header-actions">
-              <button type="button" className="cu-dbg-btn" onClick={() => void loadTrace()} disabled={loading}>
+              <button
+                type="button"
+                className={`cu-dbg-btn${sideBySide ? ' cu-dbg-btn-active' : ''}`}
+                data-testid="chat-debug-side-by-side"
+                aria-pressed={sideBySide}
+                onClick={() => setSideBySide((prev) => !prev)}
+              >
+                ⊞ 与对话并排
+              </button>
+              <button
+                type="button"
+                className="cu-dbg-btn"
+                onClick={() => void loadTrace()}
+                disabled={loading}
+              >
                 {loading ? '刷新中…' : '刷新'}
               </button>
               {trace && (
@@ -575,14 +669,24 @@ const DebugPanel = ({
                   <button
                     type="button"
                     className="cu-dbg-btn"
-                    onClick={() => exportTextFile(formatReadableLog(trace, runtimeChatApps), buildTraceFileName(agentId, queryId, 'log'))}
+                    onClick={() =>
+                      exportTextFile(
+                        formatReadableLog(trace, runtimeChatApps),
+                        buildTraceFileName(agentId, queryId, 'log'),
+                      )
+                    }
                   >
                     导出日志
                   </button>
                   <button
                     type="button"
                     className="cu-dbg-btn"
-                    onClick={() => exportTextFile(JSON.stringify(trace, null, 2), buildTraceFileName(agentId, queryId, 'json'))}
+                    onClick={() =>
+                      exportTextFile(
+                        JSON.stringify(trace, null, 2),
+                        buildTraceFileName(agentId, queryId, 'json'),
+                      )
+                    }
                   >
                     JSON
                   </button>
@@ -591,144 +695,296 @@ const DebugPanel = ({
             </div>
           </div>
 
-          {(trace?.queryText || question) && (
-            <div className="cu-dbg-question-banner">
-              <strong>问题：</strong>
-              {trace?.queryText || question}
-            </div>
-          )}
-
-          {interpretStreaming && (
-            <div className="cu-dbg-streaming-tip" role="status" data-testid="chat-debug-streaming">
-              流式结果解读进行中，完成后将自动刷新 DATA_INTERPRET 阶段
-            </div>
-          )}
-
-          <div className="cu-dbg-phase-block" data-testid="chat-debug-phase-bar">
-            <div className="cu-dbg-phase-bar">
-              {(trace?.phases || []).map((phase, i) => {
-                const total = Math.max(trace?.totalCostMs || 1, 1);
-                const pct = Math.max(2, ((phase?.costMs || 0) / total) * 100);
-                return (
+          <div className={`cu-dbg-body${sideBySide ? ' cu-dbg-body-split' : ''}`}>
+            {sideBySide && (
+              <aside className="cu-dbg-chat-ref" data-testid="chat-debug-chat-ref">
+                <div className="cu-dbg-ref-head">
+                  <span className="cu-dbg-ref-title">💬 当前问答对照</span>
                   <button
                     type="button"
-                    key={`${phase?.id}-${i}`}
-                    className="cu-dbg-phase-seg"
-                    title={`${phase?.name || phase?.stage}：${phase?.costMs}ms（${Math.round(pct)}%）`}
-                    style={{ width: `${pct}%`, background: PHASE_COLORS[i % PHASE_COLORS.length] }}
-                    onClick={() => phase && jumpToNode(phase.id)}
-                  />
-                );
-              })}
-            </div>
-            <div className="cu-dbg-phase-legend">
-              {(trace?.phases || []).map((phase, i) => {
-                const total = Math.max(trace?.totalCostMs || 1, 1);
-                const pct = Math.round(((phase?.costMs || 0) / total) * 100);
-                return (
-                  <button
-                    type="button"
-                    key={`${phase?.id}-${i}`}
-                    className="cu-dbg-phase-legend-item"
-                    onClick={() => phase && jumpToNode(phase.id)}
+                    className="cu-link"
+                    onClick={() => setSideBySide(false)}
                   >
-                    <span className="cu-dbg-legend-dot" style={{ background: PHASE_COLORS[i % PHASE_COLORS.length] }} />
-                    <span>{phase?.name || phase?.stage || `阶段 ${i + 1}`}</span>
-                    <span className="cu-dbg-legend-cost">{phase?.costMs}ms（{pct}%）</span>
+                    收起
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                </div>
+                <div className="cu-dbg-ref-body">
+                  {(trace?.queryText || question) && (
+                    <div className="cu-dbg-ref-card">
+                      <div className="cu-dbg-ref-label">用户问题</div>
+                      <div className="cu-dbg-ref-bubble">{trace?.queryText || question}</div>
+                    </div>
+                  )}
+                  <div className="cu-dbg-ref-card">
+                    <div className="cu-dbg-ref-label">执行概览</div>
+                    <div className="cu-dbg-ref-stats">
+                      <span>状态：{STATUS_LABELS[trace?.status || ''] || trace?.status || '-'}</span>
+                      <span>总耗时：{totalCostMs} ms</span>
+                      <span>阶段数：{trace?.phases?.length ?? 0}</span>
+                      <span>LLM 调用：{llmCount} 次</span>
+                    </div>
+                  </div>
+                  {sqlSummaries.length > 0 && (
+                    <div className="cu-dbg-ref-card">
+                      <div className="cu-dbg-ref-label">生成 SQL 摘要</div>
+                      {sqlSummaries.map((sql, i) => (
+                        <pre key={i} className="cu-dbg-ref-sql">
+                          {sql}
+                        </pre>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
 
-          <div className="cu-dbg-toolbar">
-            <div className="cu-dbg-filter-group">
-              {(['ALL', 'CONFIG', 'LLM', 'ERROR'] as DebugFilterMode[]).map((mode) => (
+            <div className="cu-dbg-workbench">
+              {(trace?.queryText || question) && (
+                <div className="cu-dbg-question-banner">
+                  <strong>问题：</strong>
+                  {trace?.queryText || question}
+                </div>
+              )}
+
+              {interpretStreaming && (
+                <div className="cu-dbg-streaming-tip" role="status" data-testid="chat-debug-streaming">
+                  流式结果解读进行中，完成后将自动刷新 DATA_INTERPRET 阶段
+                </div>
+              )}
+
+              <div className="cu-dbg-phase-block" data-testid="chat-debug-phase-bar">
+                <div className="cu-dbg-phase-bar">
+                  {(trace?.phases || []).map((phase, i) => {
+                    const total = Math.max(trace?.totalCostMs || 1, 1);
+                    const pct = Math.max(2, ((phase?.costMs || 0) / total) * 100);
+                    return (
+                      <button
+                        type="button"
+                        key={`${phase?.id}-${i}`}
+                        className="cu-dbg-phase-seg"
+                        title={`${phase?.name || phase?.stage}：${phase?.costMs}ms（${Math.round(pct)}%）`}
+                        style={{
+                          width: `${pct}%`,
+                          background: PHASE_COLORS[i % PHASE_COLORS.length],
+                        }}
+                        onClick={() => phase && jumpToNode(phase.id)}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="cu-dbg-phase-legend">
+                  {(trace?.phases || []).map((phase, i) => {
+                    const total = Math.max(trace?.totalCostMs || 1, 1);
+                    const pct = Math.round(((phase?.costMs || 0) / total) * 100);
+                    return (
+                      <button
+                        type="button"
+                        key={`${phase?.id}-${i}`}
+                        className="cu-dbg-phase-legend-item"
+                        onClick={() => phase && jumpToNode(phase.id)}
+                      >
+                        <span
+                          className="cu-dbg-legend-dot"
+                          style={{ background: PHASE_COLORS[i % PHASE_COLORS.length] }}
+                        />
+                        <span>{phase?.name || phase?.stage || `阶段 ${i + 1}`}</span>
+                        <span className="cu-dbg-legend-cost">
+                          {phase?.costMs}ms（{pct}%）
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="cu-dbg-toolbar">
+                <div className="cu-dbg-filter-group">
+                  {(['ALL', 'CONFIG', 'LLM', 'ERROR'] as DebugFilterMode[]).map((mode) => (
+                    <button
+                      type="button"
+                      key={mode}
+                      className={`cu-dbg-filter-btn${filter === mode ? ' cu-dbg-filter-active' : ''}`}
+                      onClick={() => setFilter(mode)}
+                    >
+                      {mode === 'ALL'
+                        ? '全部'
+                        : mode === 'CONFIG'
+                          ? '仅问答配置'
+                          : mode === 'LLM'
+                            ? '仅 LLM'
+                            : '异常或降级'}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="search"
+                  className="cu-dbg-search"
+                  placeholder="搜索节点名或摘要…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  data-testid="chat-debug-search"
+                />
                 <button
                   type="button"
-                  key={mode}
-                  className={`cu-dbg-filter-btn${filter === mode ? ' cu-dbg-filter-active' : ''}`}
-                  onClick={() => setFilter(mode)}
+                  className="cu-dbg-btn"
+                  data-testid="chat-debug-toggle-all"
+                  onClick={toggleExpandAll}
                 >
-                  {mode === 'ALL'
-                    ? '全部节点'
-                    : mode === 'CONFIG'
-                      ? '仅问答配置'
-                      : mode === 'LLM'
-                        ? '仅 LLM'
-                        : '仅异常/降级/拦截'}
+                  {allExpanded ? '折叠全部' : '展开全部'}
                 </button>
-              ))}
-            </div>
-            <input
-              type="search"
-              className="cu-dbg-search"
-              placeholder="搜索节点名或摘要…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              data-testid="chat-debug-search"
-            />
-            <label className="cu-dbg-switch-label">
-              <span>隐藏跳过节点</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={hideSkipped}
-                className={`cu-dbg-switch${hideSkipped ? ' cu-dbg-switch-on' : ''}`}
-                onClick={() => setHideSkipped(!hideSkipped)}
-              >
-                <span className="cu-dbg-switch-thumb" />
-              </button>
-            </label>
-          </div>
-
-          <div className="cu-dbg-tree" ref={treeBodyRef}>
-            {loading && <div className="cu-dbg-loading">加载调试信息中…</div>}
-            {errorMsg && (
-              <div className="cu-dbg-warn" role="alert">
-                {errorMsg}
+                <label className="cu-dbg-switch-label">
+                  <span>隐藏跳过节点</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hideSkipped}
+                    className={`cu-dbg-switch${hideSkipped ? ' cu-dbg-switch-on' : ''}`}
+                    onClick={() => setHideSkipped(!hideSkipped)}
+                  >
+                    <span className="cu-dbg-switch-thumb" />
+                  </button>
+                </label>
               </div>
-            )}
-            {!loading && !errorMsg && (!trace?.phases || trace.phases.length === 0) && (
-              <div className="cu-dbg-empty">暂无该查询的流水线调试记录（可能是开启调试前或历史记录）</div>
-            )}
-            {trace?.phases?.map((phase, idx) => (
-              <TraceTreeRow
-                key={`${phase.id}-${idx}`}
-                node={phase}
-                depth={0}
-                totalCostMs={barScaleBaseMs}
-                filter={filter}
-                hideSkipped={hideSkipped}
-                query={search}
-                runtimeChatApps={runtimeChatApps}
-                displayNameSuffix={decorations[idx]}
-                selectedId={selectedId}
-                expandedIds={expandedIds}
-                onToggle={(id) => {
-                  setExpandedIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(id)) {
-                      next.delete(id);
-                    } else {
-                      next.add(id);
-                    }
-                    return next;
-                  });
-                }}
-                onSelect={(id) => {
-                  setSelectedId(id);
-                  setExpandedIds((prev) => {
-                    if (prev.has(id)) {
-                      return prev;
-                    }
-                    const next = new Set(prev);
-                    next.add(id);
-                    return next;
-                  });
-                }}
-              />
-            ))}
+
+              <div className="cu-dbg-pane-switcher" data-testid="chat-debug-pane-switcher">
+                <button
+                  type="button"
+                  className={`cu-dbg-pane-tab${mobilePane === 'tree' ? ' cu-dbg-pane-tab-active' : ''}`}
+                  onClick={() => setMobilePane('tree')}
+                >
+                  执行树
+                </button>
+                <button
+                  type="button"
+                  className={`cu-dbg-pane-tab${mobilePane === 'inspector' ? ' cu-dbg-pane-tab-active' : ''}`}
+                  onClick={() => setMobilePane('inspector')}
+                >
+                  节点详情
+                </button>
+              </div>
+
+              <div className={`cu-dbg-main cu-dbg-pane-${mobilePane}`}>
+                <div className="cu-dbg-tree" ref={treeBodyRef}>
+                  {loading && <div className="cu-dbg-loading">加载调试信息中…</div>}
+                  {errorMsg && (
+                    <div className="cu-dbg-warn" role="alert">
+                      {errorMsg}
+                    </div>
+                  )}
+                  {!loading && !errorMsg && (!trace?.phases || trace.phases.length === 0) && (
+                    <div className="cu-dbg-empty">
+                      暂无该查询的流水线调试记录（可能是开启调试前或历史记录）
+                    </div>
+                  )}
+                  {trace?.phases?.map((phase, idx) => (
+                    <TraceTreeRow
+                      key={`${phase.id}-${idx}`}
+                      node={phase}
+                      depth={0}
+                      totalCostMs={barScaleBaseMs}
+                      filter={filter}
+                      hideSkipped={hideSkipped}
+                      query={search}
+                      runtimeChatApps={runtimeChatApps}
+                      displayNameSuffix={decorations[idx]}
+                      selectedId={selectedId}
+                      expandedIds={expandedIds}
+                      onToggle={(id) => {
+                        setExpandedIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(id)) {
+                            next.delete(id);
+                          } else {
+                            next.add(id);
+                          }
+                          return next;
+                        });
+                      }}
+                      onSelect={(id) => {
+                        setSelectedId(id);
+                        setMobilePane('inspector');
+                        setExpandedIds((prev) => {
+                          if (prev.has(id)) {
+                            return prev;
+                          }
+                          const next = new Set(prev);
+                          next.add(id);
+                          return next;
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+
+                <aside className="cu-dbg-inspector" data-testid="chat-debug-inspector">
+                  {selectedNode && selectedMeta ? (
+                    <>
+                      <div className="cu-dbg-inspector-head">
+                        <div className="cu-dbg-inspector-title-row">
+                          <button
+                            type="button"
+                            className="cu-dbg-btn cu-dbg-back-tree-btn"
+                            onClick={() => setMobilePane('tree')}
+                          >
+                            ← 返回节点树
+                          </button>
+                          <span
+                            className={`cu-dbg-kind-tag ${KIND_CLASS[selectedNode.kind] || 'cu-dbg-kind-default'}`}
+                          >
+                            {selectedNode.kind}
+                          </span>
+                          <span className="cu-dbg-inspector-title">{selectedMeta.displayName}</span>
+                        </div>
+                        <div className="cu-dbg-inspector-meta">
+                          <span
+                            className={`cu-dbg-status-badge cu-dbg-status-${selectedNode.status.toLowerCase()}`}
+                          >
+                            {STATUS_LABELS[selectedNode.status] || selectedNode.status}
+                          </span>
+                          <span className="cu-dbg-cost-badge">{selectedNode.costMs} ms</span>
+                        </div>
+                      </div>
+                      <div className="cu-dbg-inspector-body">
+                        {selectedMeta.hasAlias && (
+                          <div className="cu-dbg-kv-row">
+                            <span className="cu-dbg-kv-key">节点标识</span>
+                            <span className="cu-dbg-kv-val">{selectedMeta.rawName}</span>
+                          </div>
+                        )}
+                        {selectedNode.summary && (
+                          <div className="cu-dbg-kv-row">
+                            <span className="cu-dbg-kv-key">执行摘要</span>
+                            <span className="cu-dbg-kv-val">{selectedNode.summary}</span>
+                          </div>
+                        )}
+                        {selectedMeta.configPathText && (
+                          <div className="cu-dbg-kv-row">
+                            <span className="cu-dbg-kv-key">所属配置</span>
+                            <span className="cu-dbg-kv-val">{selectedMeta.configPathText}</span>
+                          </div>
+                        )}
+                        {selectedNode.artifacts && selectedNode.artifacts.length > 0 && (
+                          <div className="cu-dbg-inspector-arts">
+                            <div className="cu-dbg-ref-label">
+                              挂载载荷（{selectedNode.artifacts.length} 项，已在左侧展开）
+                            </div>
+                            <div className="cu-dbg-art-chips">
+                              {selectedNode.artifacts.map((art, i) => (
+                                <span key={`${art.title}-${i}`} className="cu-dbg-cost-badge">
+                                  {art.type}: {art.title}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="cu-dbg-empty">点击左侧节点查看详情摘要</div>
+                  )}
+                </aside>
+              </div>
+            </div>
           </div>
         </div>
       )}

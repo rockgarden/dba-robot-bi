@@ -1341,19 +1341,13 @@
 }
 
 .cu-dbg-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 1200;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  width: 840px;
-  max-width: 92vw;
-  height: 100vh;
   overflow: hidden;
-  border-left: 1px solid var(--s2-color-border);
-  box-shadow: -8px 0 24px rgb(0 0 0 / 18%);
-  background: var(--s2-color-bg-container);
+  background: var(--s2-color-bg-page);
 }
 
 .cu-dbg-header {
@@ -1361,8 +1355,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+  flex-shrink: 0;
 }
 
 .cu-dbg-title {
@@ -1372,28 +1368,36 @@
 
 .cu-dbg-header-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-left: auto;
 }
 
 .cu-dbg-btn {
-  padding: 2px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--s2-color-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--s2-color-bg-container);
   color: var(--s2-color-text-primary);
   font-size: 12px;
   cursor: pointer;
 }
 
-.cu-dbg-btn:hover {
+.cu-dbg-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cu-dbg-btn:hover:not(:disabled) {
   border-color: var(--s2-color-primary);
   color: var(--s2-color-primary);
 }
 
-.cu-dbg-btn:disabled {
-  cursor: default;
-  opacity: 0.55;
+.cu-dbg-btn-active {
+  border-color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+  color: var(--s2-color-primary);
+  font-weight: 500;
 }
 
 .cu-dbg-status-badge,
@@ -1591,11 +1595,255 @@
   left: 16px;
 }
 
+.cu-dbg-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cu-dbg-chat-ref {
+  display: flex;
+  flex: none;
+  width: 34%;
+  min-width: 280px;
+  max-width: 400px;
+  flex-direction: column;
+  border-right: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-page);
+  overflow: hidden;
+}
+
+.cu-dbg-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+  flex-shrink: 0;
+}
+
+.cu-dbg-ref-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.cu-dbg-ref-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.cu-dbg-ref-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-card);
+  background: var(--s2-color-bg-container);
+}
+
+.cu-dbg-ref-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--s2-color-text-secondary);
+}
+
+.cu-dbg-ref-bubble {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--s2-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.cu-dbg-ref-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 12px;
+  color: var(--s2-color-text-primary);
+}
+
+.cu-dbg-ref-sql {
+  margin: 0;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 6px;
+  background: var(--s2-color-bg-subtle);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.cu-dbg-workbench {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--s2-color-bg-container);
+}
+
+.cu-dbg-pane-switcher {
+  display: none;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-subtle);
+}
+
+.cu-dbg-pane-tab {
+  flex: 1;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cu-dbg-pane-tab-active {
+  border-color: var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-primary);
+  font-weight: 600;
+}
+
+.cu-dbg-main {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.55fr);
+  overflow: hidden;
+}
+
 .cu-dbg-tree {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   padding: 10px 12px;
   overflow-y: auto;
+  border-right: 1px solid var(--s2-color-border);
+}
+
+.cu-dbg-inspector {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--s2-color-bg-page);
+  overflow: hidden;
+}
+
+.cu-dbg-inspector-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+}
+
+.cu-dbg-inspector-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cu-dbg-inspector-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.cu-dbg-inspector-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cu-dbg-inspector-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.cu-dbg-inspector-arts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.cu-dbg-art-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cu-dbg-back-tree-btn {
+  display: none;
+}
+
+@media (width <= 1024px) {
+  .cu-dbg-body-split {
+    flex-direction: column;
+  }
+
+  .cu-dbg-chat-ref {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: 36%;
+    border-right: none;
+    border-bottom: 1px solid var(--s2-color-border);
+  }
+
+  .cu-dbg-pane-switcher {
+    display: flex;
+  }
+
+  .cu-dbg-main {
+    display: flex;
+  }
+
+  .cu-dbg-tree {
+    border-right: none;
+  }
+
+  .cu-dbg-pane-tree .cu-dbg-inspector {
+    display: none;
+  }
+
+  .cu-dbg-pane-inspector .cu-dbg-tree {
+    display: none;
+  }
+
+  .cu-dbg-pane-inspector .cu-dbg-inspector {
+    flex: 1;
+  }
+
+  .cu-dbg-back-tree-btn {
+    display: inline-flex;
+  }
 }
 
 .cu-dbg-loading,
