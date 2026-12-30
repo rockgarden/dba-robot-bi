@@ -10,6 +10,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNModel } from '../../shared/i18n/zh-CN-model';
 import { Modal } from '../../shared/ui/modal';
+import { Segmented } from '../../shared/ui/segmented';
+import { Switch } from '../../shared/ui/switch';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
 import {
@@ -20,7 +22,13 @@ import {
   getModelRelaList,
 } from './api';
 import type { ModelRelaRow, ModelRow } from './api';
-import { buildCanvasData, filterModels, formatUpdatedAt, modelStatusKey } from './model-logic';
+import {
+  buildCanvasData,
+  filterModels,
+  formatUpdatedAt,
+  modelStatusKey,
+  type CanvasNodeDatum,
+} from './model-logic';
 import { MODEL_STATUS_OFFLINE, MODEL_STATUS_ONLINE } from './model-logic';
 import CanvasGraph from './canvas-graph';
 
@@ -51,8 +59,8 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<ModelRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
-  /** 画布上被点击的模型节点(详情卡;模型 id 与维度/指标计数)。 */
-  const [selectedNode, setSelectedNode] = useState<{ modelId: number; name: string } | null>(null);
+  /** 画布上被点击的节点(右侧 300px 详情台消费)。 */
+  const [selectedNode, setSelectedNode] = useState<CanvasNodeDatum | null>(null);
 
   const listQuery = useQuery({
     queryKey: ['model', 'list', domainId],
@@ -144,10 +152,10 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
   const statusBadge = (row: ModelRow) => {
     const key = modelStatusKey(row.status);
     if (!key) {
-      return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+      return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
     }
     return (
-      <span className={`s2-badge${key === 'online' ? '' : ' s2-badge-warn'}`}>
+      <span className={`s2-badge ${key === 'online' ? 's2-badge-success' : 's2-badge-warning'}`}>
         {t(`model.status.${key}` as 'model.status.online')}
       </span>
     );
@@ -155,7 +163,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
 
   const actions = (row: ModelRow) =>
     editable && (
-      <>
+      <span className="s2-ds-actions">
         <button
           type="button"
           className="s2-link"
@@ -189,15 +197,62 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
         >
           {t('model.action.delete')}
         </button>
-      </>
+      </span>
     );
 
   const emptyKey = keyword ? 'model.filter.empty' : 'model.empty';
 
+  const modelById = useMemo(() => {
+    const map = new Map<number, ModelRow>();
+    for (const row of rows) {
+      if (row.id != null) {
+        map.set(row.id, row);
+      }
+    }
+    return map;
+  }, [rows]);
+
+  const schemaByModelId = useMemo(() => {
+    const map = new Map<number, { dims: number; metrics: number }>();
+    for (const item of schemaQuery.data ?? []) {
+      if (item.model?.id != null) {
+        map.set(item.model.id, {
+          dims: item.dimensions?.length ?? 0,
+          metrics: item.metrics?.length ?? 0,
+        });
+      }
+    }
+    return map;
+  }, [schemaQuery.data]);
+
+  const resolvedNodeMeta = useMemo(() => {
+    if (!selectedNode) {
+      return null;
+    }
+    let parentModelId: number | undefined = selectedNode.modelId;
+    if (parentModelId == null && (selectedNode.nodeType === 'dimension' || selectedNode.nodeType === 'metric')) {
+      const match = selectedNode.id.match(/^(?:dim|metric)-(\d+)-/);
+      if (match) {
+        parentModelId = Number(match[1]);
+      }
+    }
+    const parentModel = parentModelId != null ? modelById.get(parentModelId) : undefined;
+    const stats = parentModelId != null ? schemaByModelId.get(parentModelId) : undefined;
+    return {
+      node: selectedNode,
+      parentModelId,
+      parentModel,
+      stats,
+    };
+  }, [selectedNode, modelById, schemaByModelId]);
+
+  const nodeTypeLabel = (type: CanvasNodeDatum['nodeType']) =>
+    t(`model.canvas.legend.${type}` as 'model.canvas.legend.model');
+
   return (
-    <section data-testid="model-tab">
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+    <section className="s2-dataset-tab" data-testid="model-tab">
+      <div className="s2-card s2-dataset-toolbar">
+        <div className="s2-dataset-toolbar-left">
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -207,24 +262,19 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
-          <span className="s2-view-toggle">
-            <button
-              type="button"
-              className={`s2-btn s2-btn-secondary${view === 'list' ? ' s2-view-btn-active' : ''}`}
-              data-testid="model-view-list"
-              onClick={() => setView('list')}
-            >
-              {t('model.view.list')}
-            </button>
-            <button
-              type="button"
-              className={`s2-btn s2-btn-secondary${view === 'canvas' ? ' s2-view-btn-active' : ''}`}
-              data-testid="model-view-canvas"
-              onClick={() => setView('canvas')}
-            >
-              {t('model.view.canvas')}
-            </button>
-          </span>
+          <span className="s2-hint">{t('model.toolbar.hint')}</span>
+        </div>
+        <div className="s2-dataset-toolbar-right">
+          <Segmented
+            value={view}
+            onChange={setView}
+            size="sm"
+            ariaLabel={t('model.view.label')}
+            options={[
+              { value: 'list', label: t('model.view.list'), testId: 'model-view-list' },
+              { value: 'canvas', label: t('model.view.canvas'), testId: 'model-view-canvas' },
+            ]}
+          />
           {editable && view === 'canvas' && (
             <button
               type="button"
@@ -256,53 +306,141 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
           ) : schemaQuery.isError || relaQuery.isError ? (
             <p className="s2-empty">{t('model.load.error')}</p>
           ) : canvasData.nodes.length <= 1 ? (
-            <p className="s2-empty" data-testid="model-canvas-empty">{t('model.canvas.empty')}</p>
+            <div className="s2-card">
+              <p className="s2-empty" data-testid="model-canvas-empty">{t('model.canvas.empty')}</p>
+            </div>
           ) : (
-            <div className="s2-model-canvas" data-testid="model-canvas">
-              <CanvasGraph
-                nodes={canvasData.nodes}
-                edges={canvasData.edges}
-                onNodeClick={(node) => {
-                  if (node.nodeType === 'model' && node.modelId != null) {
-                    setSelectedNode({ modelId: node.modelId, name: node.label });
-                  }
-                }}
-                onEdgeClick={(edge) => {
-                  if (!editable) {
-                    return;
-                  }
-                  const row = (relaQuery.data ?? []).find((item) => item.id === edge.relaId);
-                  if (row) {
-                    setRelation({ mode: 'edit', row });
-                  }
-                }}
-              />
-              {selectedNode && (
-                <div className="s2-model-node-card" data-testid="model-node-detail">
-                  <p className="s2-sql-title">{t('model.canvas.node.detail')}</p>
-                  <p className="s2-json-hint">{selectedNode.name}</p>
-                  <div className="s2-editor-foot">
-                    <button
-                      type="button"
-                      className="s2-btn"
-                      data-testid="model-node-detail-open"
-                      onClick={() => {
-                        navigate(`/model/model/${domainId}/${selectedNode.modelId}`);
-                      }}
-                    >
-                      {t('model.canvas.node.detail.open')}
-                    </button>
-                    <button
-                      type="button"
-                      className="s2-btn s2-btn-secondary"
-                      data-testid="model-node-detail-close"
-                      onClick={() => setSelectedNode(null)}
-                    >
-                      {t('database.action.cancel')}
-                    </button>
-                  </div>
+            <div className="s2-model-canvas s2-model-canvas-grid" data-testid="model-canvas">
+              <div className="s2-model-canvas-stage">
+                <div className="s2-model-canvas-legend" aria-hidden="true">
+                  <span className="s2-model-legend-item">
+                    <span className="s2-model-legend-dot s2-model-legend-domain" />
+                    {t('model.canvas.legend.domain')}
+                  </span>
+                  <span className="s2-model-legend-item">
+                    <span className="s2-model-legend-dot s2-model-legend-model" />
+                    {t('model.canvas.legend.model')}
+                  </span>
+                  <span className="s2-model-legend-item">
+                    <span className="s2-model-legend-dot s2-model-legend-dimension" />
+                    {t('model.canvas.legend.dimension')}
+                  </span>
+                  <span className="s2-model-legend-item">
+                    <span className="s2-model-legend-dot s2-model-legend-metric" />
+                    {t('model.canvas.legend.metric')}
+                  </span>
                 </div>
-              )}
+                <CanvasGraph
+                  nodes={canvasData.nodes}
+                  edges={canvasData.edges}
+                  onNodeClick={(node) => setSelectedNode(node)}
+                  onEdgeClick={(edge) => {
+                    if (!editable) {
+                      return;
+                    }
+                    const row = (relaQuery.data ?? []).find((item) => item.id === edge.relaId);
+                    if (row) {
+                      setRelation({ mode: 'edit', row });
+                    }
+                  }}
+                />
+              </div>
+
+              <aside className="s2-model-canvas-inspector" data-testid="model-canvas-inspector">
+                {resolvedNodeMeta ? (
+                  <div className="s2-model-inspector-body" data-testid="model-node-detail">
+                    <div className="s2-model-inspector-head">
+                      <span className="s2-badge s2-badge-primary">
+                        {nodeTypeLabel(resolvedNodeMeta.node.nodeType)}
+                      </span>
+                      <button
+                        type="button"
+                        className="s2-link"
+                        data-testid="model-node-detail-close"
+                        onClick={() => setSelectedNode(null)}
+                      >
+                        {t('model.canvas.inspector.backOverview')}
+                      </button>
+                    </div>
+                    <h3 className="s2-model-inspector-title">{resolvedNodeMeta.node.label}</h3>
+                    {resolvedNodeMeta.node.nodeType === 'model' && resolvedNodeMeta.parentModel?.bizName && (
+                      <code className="s2-mono s2-ds-bizname">{resolvedNodeMeta.parentModel.bizName}</code>
+                    )}
+                    {resolvedNodeMeta.parentModel && resolvedNodeMeta.node.nodeType !== 'model' && (
+                      <p className="s2-hint">
+                        {t('model.canvas.inspector.parentModel')}: {resolvedNodeMeta.parentModel.name}
+                      </p>
+                    )}
+                    {resolvedNodeMeta.node.nodeType === 'model' && resolvedNodeMeta.stats && (
+                      <div className="s2-ds-card-chips">
+                        <span className="s2-badge s2-badge-muted">
+                          {t('model.canvas.node.dimensions').replace('{n}', String(resolvedNodeMeta.stats.dims))}
+                        </span>
+                        <span className="s2-badge s2-badge-muted">
+                          {t('model.canvas.node.metrics').replace('{n}', String(resolvedNodeMeta.stats.metrics))}
+                        </span>
+                      </div>
+                    )}
+                    {resolvedNodeMeta.parentModelId != null && (
+                      <button
+                        type="button"
+                        className="s2-btn"
+                        data-testid="model-node-detail-open"
+                        onClick={() => navigate(`/model/model/${domainId}/${resolvedNodeMeta.parentModelId}`)}
+                      >
+                        {t('model.canvas.node.detail.open')} →
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="s2-model-inspector-body">
+                    <div className="s2-model-inspector-head">
+                      <span className="s2-model-inspector-title">{t('model.canvas.inspector.overview')}</span>
+                      <span className="s2-badge s2-badge-muted">
+                        {t('model.canvas.inspector.modelCount').replace('{n}', String(rows.length))}
+                      </span>
+                    </div>
+                    <p className="s2-hint">{t('model.canvas.inspector.hint')}</p>
+                    <div className="s2-model-rela-list">
+                      <div className="s2-model-inspector-head">
+                        <span className="s2-field-label">
+                          {t('model.canvas.inspector.relations')} ({(relaQuery.data ?? []).length})
+                        </span>
+                      </div>
+                      {(relaQuery.data ?? []).length === 0 ? (
+                        <p className="s2-hint">{t('model.canvas.inspector.noRelations')}</p>
+                      ) : (
+                        (relaQuery.data ?? []).map((rela) => {
+                          const fromName =
+                            (rela.fromModelId != null ? modelById.get(rela.fromModelId)?.name : undefined) ??
+                            `#${rela.fromModelId ?? '-'}`;
+                          const toName =
+                            (rela.toModelId != null ? modelById.get(rela.toModelId)?.name : undefined) ??
+                            `#${rela.toModelId ?? '-'}`;
+                          const firstCond = rela.joinConditions?.[0];
+                          return (
+                            <button
+                              key={rela.id ?? `${rela.fromModelId}-${rela.toModelId}`}
+                              type="button"
+                              className="s2-model-rela-item"
+                              disabled={!editable}
+                              onClick={() => editable && setRelation({ mode: 'edit', row: rela })}
+                            >
+                              <span className="s2-model-rela-pair">
+                                {fromName} → {toName}
+                              </span>
+                              <span className="s2-hint s2-mono">
+                                {rela.joinType || 'join'}
+                                {firstCond ? ` · ${firstCond.leftField} ${firstCond.operator} ${firstCond.rightField}` : ''}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </aside>
             </div>
           )}
         </div>
@@ -311,34 +449,59 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
       ) : listQuery.isError ? (
         <p className="s2-empty">{t('model.load.error')}</p>
       ) : visible.length === 0 ? (
-        <p className="s2-empty" data-testid="model-empty">{t(emptyKey as 'model.empty')}</p>
+        <div className="s2-card">
+          <p className="s2-empty" data-testid="model-empty">{t(emptyKey as 'model.empty')}</p>
+        </div>
       ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              <th className="s2-col-id">{t('model.col.id')}</th>
-              <th>{t('model.col.name')}</th>
-              <th>{t('model.col.bizName')}</th>
-              <th>{t('model.col.status')}</th>
-              <th>{t('model.col.createdBy')}</th>
-              <th>{t('model.col.updatedAt')}</th>
-              <th className="s2-col-action">{t('model.col.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => (
-              <tr key={row.id} data-testid={`model-row-${row.id}`}>
-                <td className="s2-col-id">{row.id}</td>
-                <td>{row.name || '-'}</td>
-                <td className="s2-col-desc">{row.bizName || '-'}</td>
-                <td>{statusBadge(row)}</td>
-                <td>{row.createdBy || '-'}</td>
-                <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
-                <td className="s2-col-action">{actions(row)}</td>
+        <div className="s2-card s2-table-wrap">
+          <table className="s2-table">
+            <thead>
+              <tr>
+                <th className="s2-col-id">{t('model.col.id')}</th>
+                <th>{t('model.col.name')}</th>
+                <th>{t('model.col.bizName')}</th>
+                <th>{t('model.col.status')}</th>
+                <th>{t('model.col.createdBy')}</th>
+                <th>{t('model.col.updatedAt')}</th>
+                <th className="s2-col-action">{t('model.col.actions')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id} data-testid={`model-row-${row.id}`}>
+                  <td className="s2-col-id">{row.id}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="s2-link s2-model-name-link"
+                      onClick={() => row.id != null && navigate(`/model/model/${domainId}/${row.id}`)}
+                    >
+                      {row.name || '-'}
+                    </button>
+                  </td>
+                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
+                  <td>
+                    <span className="s2-ds-card-status-wrap">
+                      {statusBadge(row)}
+                      {editable && (
+                        <Switch
+                          size="sm"
+                          checked={row.status === MODEL_STATUS_ONLINE}
+                          disabled={togglingId != null}
+                          ariaLabel={`${row.name || ''} ${t('model.col.status')}`}
+                          onChange={() => void onToggle(row)}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td>{row.createdBy || '-'}</td>
+                  <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
+                  <td className="s2-col-action">{actions(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {deleteTarget && (

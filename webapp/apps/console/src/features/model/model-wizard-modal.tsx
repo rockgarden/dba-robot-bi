@@ -421,6 +421,19 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
     [basic.tableName, queryType],
   );
 
+  const steps =
+    mode === 'create'
+      ? ([
+          { key: 'type', num: '①', label: t('model.wizard.step.type') },
+          { key: 'basic', num: '②', label: t('model.wizard.step.basicFull') },
+          { key: 'fields', num: '③', label: t('model.wizard.step.fieldsFull') },
+        ] as const)
+      : ([
+          { key: 'basic', num: '①', label: t('model.wizard.step.basic') },
+          { key: 'fields', num: '②', label: t('model.wizard.step.fieldsFull') },
+        ] as const);
+  const currentStepIdx = steps.findIndex((item) => item.key === stage);
+
   return (
     <Modal
       open
@@ -431,33 +444,60 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
       dialogClassName="s2-modal s2-modal-wide"
     >
       <div className="s2-modal-body">
-          <p className="s2-sql-title">
-            {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
-          </p>
+          <div className="s2-model-wiz-head">
+            <div className="s2-model-wiz-head-left">
+              <span className="s2-badge s2-badge-primary">
+                {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
+              </span>
+              <p className="s2-sql-title">
+                {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
+              </p>
+            </div>
+            <div className="s2-model-wiz-steps" data-testid="model-wizard-steps">
+              {steps.map((step, idx) => {
+                const badgeClass =
+                  idx === currentStepIdx
+                    ? 's2-badge s2-badge-primary'
+                    : idx < currentStepIdx
+                      ? 's2-badge s2-badge-success'
+                      : 's2-badge s2-badge-muted';
+                return (
+                  <span key={step.key} className="s2-model-wiz-step-item">
+                    {idx > 0 && <span className="s2-hint" aria-hidden="true">→</span>}
+                    <span className={badgeClass}>
+                      {step.num} {step.label}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
 
           {stage === 'type' && (
             <div className="s2-model-type-cards" data-testid="model-wizard-type">
               <button
                 type="button"
-                className="s2-model-type-card"
+                className={`s2-model-type-card${queryType === 'table_query' ? ' s2-selected' : ''}`}
                 data-testid="model-wizard-type-fast"
                 onClick={() => {
                   setQueryType('table_query');
                   setStage('basic');
                 }}
               >
+                <span className="s2-model-type-icon" aria-hidden="true">⚡</span>
                 <span className="s2-model-type-name">{t('model.wizard.type.fast')}</span>
                 <span className="s2-hint">{t('model.wizard.type.fast.hint')}</span>
               </button>
               <button
                 type="button"
-                className="s2-model-type-card"
+                className={`s2-model-type-card${queryType === 'sql_query' ? ' s2-selected' : ''}`}
                 data-testid="model-wizard-type-sql"
                 onClick={() => {
                   setQueryType('sql_query');
                   setStage('basic');
                 }}
               >
+                <span className="s2-model-type-icon" aria-hidden="true">📝</span>
                 <span className="s2-model-type-name">{t('model.wizard.type.sql')}</span>
                 <span className="s2-hint">{t('model.wizard.type.sql.hint')}</span>
               </button>
@@ -733,6 +773,7 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
               {fields.length === 0 ? (
                 <p className="s2-empty">{t('model.wizard.fields.empty')}</p>
               ) : (
+                <div className="s2-table-scroll s2-model-fields-wrap">
                 <table className="s2-table s2-model-fields">
                   <thead>
                     <tr>
@@ -841,6 +882,7 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
 
               <div className="s2-editor-foot">
