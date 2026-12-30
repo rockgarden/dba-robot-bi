@@ -1,6 +1,6 @@
 # 切片任务包：VA-F22 指标市场 `/metric` 分段筛选条与右侧 `400px` Sticky 指标详情台（`MetricInspector`）
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 7 — 指标市场与指标探索对齐（第 1 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §9 Task `F22`
@@ -63,6 +63,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-market-exp
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 `feat(console): add segmented filters and 400px sticky MetricInspector panel to MetricMarketPage`
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（40 test files passed）、`build`、`size`（指标市场 chunk 5.45 kB / 20 kB）、`e2e/p5-market-explore.spec.ts`（12/12 passed）、CSS `--s2-*` 静态检查（0 undefined / 0 hex）全部通过。

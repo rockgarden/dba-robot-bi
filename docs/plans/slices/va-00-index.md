@@ -83,7 +83,7 @@
 
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 27 | `F22` | `docs/plans/slices/va-f22-metric-market-inspector.md` | `F02` | `/metric` 分段筛选条 + **右侧 `400px` Sticky 指标详情台 `MetricInspector`** | `[ ] 待开工` |
+| 27 | `F22` | `docs/plans/slices/va-f22-metric-market-inspector.md` | `F02` | `/metric` 分段筛选条 + **右侧 `400px` Sticky 指标详情台 `MetricInspector`** | `[x] 已完工` |
 | 28 | `F23` | `docs/plans/slices/va-f23-metric-explore-split.md` | `F02` | `/metric/detail/:id` 4 列定义卡 + 胶囊下钻卡 + 左趋势图 / 右 `400px` 明细表双栏 | `[ ] 待开工` |
 
 ### Phase 8 — Copilot 方案 B 宽屏工作台与内嵌调试

@@ -11,6 +11,8 @@ import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMarket } from '../../shared/i18n/zh-CN-market';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { Modal } from '../../shared/ui/modal';
+import { PageHeader } from '../../shared/ui/page-header';
+import { Segmented } from '../../shared/ui/segmented';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
 import { getCurrentUser } from '../../shared/api/auth-api';
@@ -79,6 +81,7 @@ export function MetricMarketPage() {
   const [classOpen, setClassOpen] = useState(false);
   const [classText, setClassText] = useState('');
   const [classSaving, setClassSaving] = useState(false);
+  const [inspectedId, setInspectedId] = useState<number | null>(null);
 
   const pageSize = view === 'card' ? MARKET_CARD_PAGE_SIZE : MARKET_PAGE_SIZE;
 
@@ -117,6 +120,33 @@ export function MetricMarketPage() {
   useEffect(() => {
     setSelectedIds([]);
   }, [keyword, sensitiveLevel, domainId, showFilter, page, view]);
+
+  // 默认选中当前页第一条指标展示在右侧 400px 详情台
+  useEffect(() => {
+    if (rows.length === 0) {
+      setInspectedId(null);
+      return;
+    }
+    if (inspectedId == null || !rows.some((row) => row.id === inspectedId)) {
+      const firstId = rows[0]?.id;
+      setInspectedId(firstId != null ? firstId : null);
+    }
+  }, [rows, inspectedId]);
+
+  const inspected = useMemo(
+    () => rows.find((row) => row.id === inspectedId) ?? rows[0] ?? null,
+    [rows, inspectedId],
+  );
+
+  const domainNameMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of domainQuery.data ?? []) {
+      if (item.id != null) {
+        map.set(item.id, item.name || `#${item.id}`);
+      }
+    }
+    return map;
+  }, [domainQuery.data]);
 
   const selectedRows = useMemo(
     () => rows.filter((row) => row.id != null && selectedIds.includes(row.id as number)),
@@ -256,24 +286,47 @@ export function MetricMarketPage() {
 
   const statusBadge = (row: MetricRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge">{t('metric.status.online')}</span>;
+      return <span className="s2-badge s2-badge-success">{t('metric.status.online')}</span>;
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warn">{t('metric.status.offline')}</span>;
+      return <span className="s2-badge s2-badge-warning">{t('metric.status.offline')}</span>;
     }
-    return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+    return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
 
-  const sensitiveLabel = (value: number | undefined) =>
-    value != null && (SENSITIVE_LEVELS as readonly number[]).includes(value)
-      ? t(`metric.sensitive.${value}` as 'metric.sensitive.0')
-      : '-';
+  const sensitiveBadge = (value: number | undefined) => {
+    if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
+      return <span className="s2-hint">-</span>;
+    }
+    const cls =
+      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
+    return <span className={cls}>{t(`metric.sensitive.${value}` as 'metric.sensitive.0')}</span>;
+  };
+
+  const defineTypeLabel = (type?: string) => {
+    if (type === 'MEASURE') return t('metricExplore.define.measure');
+    if (type === 'METRIC') return t('metricExplore.define.metric');
+    if (type === 'FIELD') return t('metricExplore.define.field');
+    return '-';
+  };
+
+  const inspectedExpr = useMemo(() => {
+    if (!inspected) {
+      return '';
+    }
+    return (
+      inspected.metricDefineByMeasureParams?.expr ||
+      inspected.metricDefineByMetricParams?.expr ||
+      inspected.metricDefineByFieldParams?.expr ||
+      ''
+    );
+  }, [inspected]);
 
   const editHref = (id: number) => `/model/metric/edit/${id}`;
 
   const actions = (row: MetricRow) =>
     hasAdminResOf(row) && (
-      <>
+      <span className="s2-ds-actions" onClick={(event) => event.stopPropagation()}>
         <button
           type="button"
           className="s2-link"
@@ -299,41 +352,35 @@ export function MetricMarketPage() {
         >
           {t('metricMarket.action.delete')}
         </button>
-      </>
+      </span>
     );
 
   return (
-    <section className="s2-db-page" data-testid="metric-market-page">
-      <div className="s2-qa-toolbar">
-        <h1 className="s2-db-title">{t('metricMarket.title')}</h1>
-        <span className="s2-hint" data-testid="metric-market-total">
-          {t('metricMarket.total').replace('{count}', String(total))}
-        </span>
-        <span className="s2-toolbar-spacer" />
-        <div className="s2-view-toggle" role="radiogroup" data-testid="metric-market-view-toggle">
-          <button
-            type="button"
-            className={`s2-btn s2-btn-secondary${view === 'table' ? ' s2-view-btn-active' : ''}`}
-            data-testid="metric-market-view-table"
-            aria-pressed={view === 'table'}
-            onClick={() => switchView('table')}
-          >
-            {t('metricMarket.view.table')}
-          </button>
-          <button
-            type="button"
-            className={`s2-btn s2-btn-secondary${view === 'card' ? ' s2-view-btn-active' : ''}`}
-            data-testid="metric-market-view-card"
-            aria-pressed={view === 'card'}
-            onClick={() => switchView('card')}
-          >
-            {t('metricMarket.view.card')}
-          </button>
-        </div>
-      </div>
+    <section className="s2-db-page s2-dataset-tab" data-testid="metric-market-page">
+      <PageHeader
+        title={t('metricMarket.title')}
+        badge={
+          <span className="s2-badge s2-badge-primary" data-testid="metric-market-total">
+            {t('metricMarket.total').replace('{count}', String(total))}
+          </span>
+        }
+        subtitle={t('metricMarket.subtitle')}
+        actions={
+          <Segmented
+            value={view}
+            onChange={switchView}
+            size="sm"
+            ariaLabel={t('metricMarket.view.label')}
+            options={[
+              { value: 'table', label: t('metricMarket.view.table'), testId: 'metric-market-view-table' },
+              { value: 'card', label: t('metricMarket.view.card'), testId: 'metric-market-view-card' },
+            ]}
+          />
+        }
+      />
 
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+      <div className="s2-card s2-market-filter-card">
+        <div className="s2-market-filter-row">
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -362,24 +409,6 @@ export function MetricMarketPage() {
           </button>
           <select
             className="s2-input s2-qa-select"
-            aria-label={t('metric.filter.sensitive')}
-            data-testid="metric-market-sensitive-filter"
-            value={sensitiveLevel}
-            onChange={(event) => {
-              const raw = event.target.value;
-              setSensitiveLevel(raw === '' ? '' : Number(raw));
-              setPage(1);
-            }}
-          >
-            <option value="">{t('metric.sensitive.all')}</option>
-            {SENSITIVE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {t(`metric.sensitive.${level}` as 'metric.sensitive.0')}
-              </option>
-            ))}
-          </select>
-          <select
-            className="s2-input s2-qa-select"
             aria-label={t('metricMarket.filter.domain')}
             data-testid="metric-market-domain-filter"
             value={domainId}
@@ -396,8 +425,56 @@ export function MetricMarketPage() {
               </option>
             ))}
           </select>
+
+          <Segmented
+            value={sensitiveLevel === '' ? '' : String(sensitiveLevel)}
+            onChange={(next) => {
+              setSensitiveLevel(next === '' ? '' : Number(next));
+              setPage(1);
+            }}
+            size="sm"
+            options={[
+              { value: '', label: t('metric.sensitive.all') },
+              ...SENSITIVE_LEVELS.map((level) => ({
+                value: String(level),
+                label: t(`metric.sensitive.${level}` as 'metric.sensitive.0'),
+              })),
+            ]}
+          />
           <select
-            className="s2-input s2-qa-select"
+            className="s2-sr-only"
+            aria-label={t('metric.filter.sensitive')}
+            data-testid="metric-market-sensitive-filter"
+            value={sensitiveLevel}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setSensitiveLevel(raw === '' ? '' : Number(raw));
+              setPage(1);
+            }}
+          >
+            <option value="">{t('metric.sensitive.all')}</option>
+            {SENSITIVE_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {t(`metric.sensitive.${level}` as 'metric.sensitive.0')}
+              </option>
+            ))}
+          </select>
+
+          <Segmented
+            value={showFilter}
+            onChange={(next) => {
+              setShowFilter(next === 'onlyShowMe' || next === 'hasCollect' ? next : '');
+              setPage(1);
+            }}
+            size="sm"
+            options={[
+              { value: '', label: t('metricMarket.filter.show.allShort') },
+              { value: 'onlyShowMe', label: t('metricMarket.filter.show.onlyMine') },
+              { value: 'hasCollect', label: t('metricMarket.filter.show.collected') },
+            ]}
+          />
+          <select
+            className="s2-sr-only"
             aria-label={t('metricMarket.filter.show')}
             data-testid="metric-market-show-filter"
             value={showFilter}
@@ -415,8 +492,8 @@ export function MetricMarketPage() {
       </div>
 
       {selectedIds.length > 0 && (
-        <div className="s2-batch-bar" data-testid="metric-market-batch-bar">
-          <span className="s2-hint">
+        <div className="s2-batch-bar s2-batch-bar-accent" data-testid="metric-market-batch-bar">
+          <span className="s2-badge s2-badge-primary">
             {t('metricMarket.batch.selected').replace('{count}', String(selectedIds.length))}
           </span>
           {!allPermission && <span className="s2-hint">{t('metricMarket.batch.noPermission')}</span>}
@@ -490,160 +567,297 @@ export function MetricMarketPage() {
         </div>
       )}
 
-      {listQuery.isLoading ? (
-        <p className="s2-empty">{t('common.loading')}</p>
-      ) : listQuery.isError ? (
-        <p className="s2-empty">{t('metricMarket.load.error')}</p>
-      ) : view === 'card' ? (
-        <div className="s2-card-grid" data-testid="metric-market-cards">
-          {rows.length === 0 ? (
-            <p className="s2-empty">{t('metricMarket.filter.empty')}</p>
-          ) : (
-            rows.map((row) => (
-              <div
-                key={row.id}
-                className="s2-card"
-                data-testid={`metric-market-card-${row.id}`}
-                onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}
-              >
-                <div className="s2-card-head">
-                  <span className="s2-card-title">{row.name || '-'}</span>
-                  <span>{sensitiveLabel(row.sensitiveLevel)}</span>
+      <div className="s2-market-layout">
+        <div className="s2-market-main">
+          {listQuery.isLoading ? (
+            <p className="s2-empty">{t('common.loading')}</p>
+          ) : listQuery.isError ? (
+            <p className="s2-empty">{t('metricMarket.load.error')}</p>
+          ) : view === 'card' ? (
+            <div className="s2-market-cards" data-testid="metric-market-cards">
+              {rows.length === 0 ? (
+                <div className="s2-card">
+                  <p className="s2-empty">{t('metricMarket.filter.empty')}</p>
                 </div>
-                <div className="s2-card-sub">{row.bizName || '-'}</div>
-                <div className="s2-card-desc">{row.description || t('metricMarket.card.empty.desc')}</div>
-                <div className="s2-card-foot">
-                  {statusBadge(row)}
-                  {hasAdminResOf(row) && row.id != null && (
+              ) : (
+                rows.map((row) => (
+                  <div
+                    key={row.id}
+                    className={`s2-ds-card s2-market-card${inspected?.id === row.id ? ' s2-selected' : ''}`}
+                    data-testid={`metric-market-card-${row.id}`}
+                    onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}
+                  >
+                    <div className="s2-ds-card-head">
+                      <span className="s2-ds-card-name">{row.name || '-'}</span>
+                      {sensitiveBadge(row.sensitiveLevel)}
+                    </div>
+                    <code className="s2-mono s2-ds-bizname">{row.bizName || '-'}</code>
+                    <p className="s2-hint s2-ds-card-desc">
+                      {row.description || t('metricMarket.card.empty.desc')}
+                    </p>
+                    <div className="s2-ds-card-foot">
+                      {statusBadge(row)}
+                      <span className="s2-ds-actions" onClick={(event) => event.stopPropagation()}>
+                        {row.id != null && (
+                          <button
+                            type="button"
+                            className="s2-link"
+                            onClick={() => setInspectedId(row.id as number)}
+                          >
+                            {t('metricMarket.inspector.preview')}
+                          </button>
+                        )}
+                        {hasAdminResOf(row) && row.id != null && (
+                          <button
+                            type="button"
+                            className="s2-link"
+                            data-testid={`metric-market-card-edit-${row.id}`}
+                            onClick={() => navigate(editHref(row.id as number))}
+                          >
+                            {t('metric.action.edit')}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="s2-card">
+              <p className="s2-empty" data-testid="metric-market-empty">
+                {keyword || sensitiveLevel !== '' || domainId !== '' || showFilter !== ''
+                  ? t('metricMarket.filter.empty')
+                  : t('metricMarket.empty')}
+              </p>
+            </div>
+          ) : (
+            <div className="s2-card s2-table-wrap">
+              <table className="s2-table">
+                <thead>
+                  <tr>
+                    <th className="s2-col-check">
+                      <input
+                        type="checkbox"
+                        aria-label={t('metric.select.all')}
+                        data-testid="metric-market-select-all"
+                        checked={
+                          rows.length > 0 && rows.every((row) => row.id != null && selectedIds.includes(row.id))
+                        }
+                        onChange={() => {
+                          const rowIds = rows.map((row) => row.id).filter((id): id is number => id != null);
+                          const allSelected =
+                            rows.length > 0 && rows.every((row) => row.id != null && selectedIds.includes(row.id));
+                          setSelectedIds(allSelected ? [] : [...new Set([...selectedIds, ...rowIds])]);
+                        }}
+                      />
+                    </th>
+                    <th>{t('metricMarket.col.id')}</th>
+                    <th>{t('metricMarket.col.indicator')}</th>
+                    <th>{t('metricMarket.col.sensitive')}</th>
+                    <th>{t('metricMarket.col.description')}</th>
+                    <th>{t('metricMarket.col.status')}</th>
+                    <th>{t('metricMarket.col.createdBy')}</th>
+                    <th>{t('metricMarket.col.updatedAt')}</th>
+                    <th className="s2-col-action">{t('metricMarket.col.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={`s2-row-clickable${inspected?.id === row.id ? ' s2-row-active' : ''}`}
+                      data-testid={`metric-market-row-${row.id}`}
+                      onClick={() => row.id != null && setInspectedId(row.id)}
+                    >
+                      <td className="s2-col-check" onClick={(event) => event.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={t('metric.select.row').replace('{name}', row.name ?? '')}
+                          data-testid={`metric-market-select-${row.id}`}
+                          checked={row.id != null && selectedIds.includes(row.id)}
+                          onChange={(event) => {
+                            if (row.id == null) {
+                              return;
+                            }
+                            const rowId = row.id;
+                            setSelectedIds((prev) =>
+                              event.target.checked
+                                ? [...new Set([...prev, rowId])]
+                                : prev.filter((item) => item !== rowId),
+                            );
+                          }}
+                        />
+                      </td>
+                      <td>{row.id ?? '-'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="s2-link s2-model-name-link"
+                          data-testid={`metric-market-name-${row.id}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (row.id != null) {
+                              navigate(`/metric/detail/${row.id}`);
+                            }
+                          }}
+                        >
+                          {row.name || '-'}
+                        </button>
+                        <div className="s2-col-desc s2-mono">{row.bizName || '-'}</div>
+                      </td>
+                      <td>{sensitiveBadge(row.sensitiveLevel)}</td>
+                      <td className="s2-col-desc">{row.description || '-'}</td>
+                      <td>{statusBadge(row)}</td>
+                      <td>{row.createdBy || '-'}</td>
+                      <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
+                      <td className="s2-col-action">{actions(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {total > 0 && (
+            <div className="s2-pager" data-testid="metric-market-pager">
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-page-prev"
+                disabled={page <= 1 || listQuery.isLoading}
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              >
+                {t('metric.page.prev')}
+              </button>
+              <span className="s2-hint" data-testid="metric-market-page-info">
+                {t('metric.page.info')
+                  .replace('{page}', String(page))
+                  .replace('{pages}', String(totalPages))
+                  .replace('{total}', String(total))}
+              </span>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-market-page-next"
+                disabled={page >= totalPages || listQuery.isLoading}
+                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              >
+                {t('metric.page.next')}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <aside className="s2-market-inspector" data-testid="metric-market-inspector">
+          <section className="s2-card s2-perm-panel">
+            <div className="s2-perm-panel-head">
+              <div className="s2-perm-panel-title-wrap">
+                <span className="s2-badge s2-badge-primary">{t('metricMarket.inspector.badge')}</span>
+                <h2 className="s2-perm-panel-title s2-market-inspector-name">
+                  {inspected?.name || '-'}
+                </h2>
+              </div>
+              {inspected?.id != null && (
+                <code className="s2-mono s2-hint">#{inspected.id}</code>
+              )}
+            </div>
+
+            {!inspected ? (
+              <div className="s2-perm-panel-body">
+                <p className="s2-hint">{t('metricMarket.inspector.empty')}</p>
+              </div>
+            ) : (
+              <div className="s2-perm-panel-body">
+                <div className="s2-ds-card-chips">
+                  {sensitiveBadge(inspected.sensitiveLevel)}
+                  {statusBadge(inspected)}
+                  <span className={`s2-badge ${inspected.isPublish === 1 ? 's2-badge-primary' : 's2-badge-muted'}`}>
+                    {inspected.isPublish === 1 ? t('metric.publish.yes') : t('metric.publish.no')}
+                  </span>
+                </div>
+
+                <div className="s2-market-inspector-desc">
+                  <div className="s2-market-meta-label">{t('metricMarket.inspector.desc')}</div>
+                  <p className="s2-market-meta-value">
+                    {inspected.description || t('metricMarket.inspector.noDesc')}
+                  </p>
+                </div>
+
+                <div className="s2-market-inspector-grid">
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricExplore.info.bizName')}</div>
+                    <code className="s2-mono s2-market-meta-value">{inspected.bizName || '-'}</code>
+                  </div>
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricExplore.info.defineType')}</div>
+                    <div className="s2-market-meta-value">{defineTypeLabel(inspected.metricDefineType)}</div>
+                  </div>
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricMarket.inspector.domainModel')}</div>
+                    <div className="s2-market-meta-value">
+                      {(inspected.domainId != null ? domainNameMap.get(inspected.domainId) : undefined) || '-'}
+                      {inspected.modelName ? ` / ${String(inspected.modelName)}` : ''}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricExplore.info.classifications')}</div>
+                    <div className="s2-ds-card-chips">
+                      {Array.isArray(inspected.classifications) && inspected.classifications.length > 0 ? (
+                        inspected.classifications.map((cls) => (
+                          <span key={String(cls)} className="s2-badge s2-badge-muted">
+                            {String(cls)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="s2-hint">-</span>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricMarket.col.createdBy')}</div>
+                    <div className="s2-market-meta-value">{inspected.createdBy || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="s2-market-meta-label">{t('metricMarket.col.updatedAt')}</div>
+                    <div className="s2-market-meta-value">{formatUpdatedAt(inspected)}</div>
+                  </div>
+                </div>
+
+                <div className="s2-market-inspector-expr">
+                  <div className="s2-market-meta-label">{t('metricExplore.info.expr')}</div>
+                  <pre className="s2-market-expr-code s2-mono">
+                    {inspectedExpr || defineTypeLabel(inspected.metricDefineType)}
+                  </pre>
+                </div>
+
+                <div className="s2-market-inspector-foot">
+                  {inspected.id != null && (
                     <button
                       type="button"
-                      className="s2-link"
-                      data-testid={`metric-market-card-edit-${row.id}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (row.id != null) {
-                          navigate(editHref(row.id));
-                        }
-                      }}
+                      className="s2-btn"
+                      data-testid="metric-inspector-explore"
+                      onClick={() => navigate(`/metric/detail/${inspected.id}`)}
                     >
-                      {t('metric.action.edit')}
+                      {t('metricMarket.inspector.explore')} →
+                    </button>
+                  )}
+                  {hasAdminResOf(inspected) && inspected.id != null && (
+                    <button
+                      type="button"
+                      className="s2-btn s2-btn-secondary"
+                      data-testid="metric-inspector-edit"
+                      onClick={() => navigate(editHref(inspected.id as number))}
+                    >
+                      {t('metricMarket.inspector.edit')}
                     </button>
                   )}
                 </div>
               </div>
-            ))
-          )}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="s2-empty" data-testid="metric-market-empty">
-          {keyword || sensitiveLevel !== '' || domainId !== '' || showFilter !== ''
-            ? t('metricMarket.filter.empty')
-            : t('metricMarket.empty')}
-        </p>
-      ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              <th className="s2-col-check">
-                <input
-                  type="checkbox"
-                  aria-label={t('metric.select.all')}
-                  data-testid="metric-market-select-all"
-                  checked={
-                    rows.length > 0 && rows.every((row) => row.id != null && selectedIds.includes(row.id))
-                  }
-                  onChange={() => {
-                    const rowIds = rows.map((row) => row.id).filter((id): id is number => id != null);
-                    const allSelected =
-                      rows.length > 0 && rows.every((row) => row.id != null && selectedIds.includes(row.id));
-                    setSelectedIds(allSelected ? [] : [...new Set([...selectedIds, ...rowIds])]);
-                  }}
-                />
-              </th>
-              <th>{t('metricMarket.col.id')}</th>
-              <th>{t('metricMarket.col.indicator')}</th>
-              <th>{t('metricMarket.col.sensitive')}</th>
-              <th>{t('metricMarket.col.description')}</th>
-              <th>{t('metricMarket.col.status')}</th>
-              <th>{t('metricMarket.col.createdBy')}</th>
-              <th>{t('metricMarket.col.updatedAt')}</th>
-              <th className="s2-col-action">{t('metricMarket.col.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} data-testid={`metric-market-row-${row.id}`}>
-                <td className="s2-col-check">
-                  <input
-                    type="checkbox"
-                    aria-label={t('metric.select.row').replace('{name}', row.name ?? '')}
-                    data-testid={`metric-market-select-${row.id}`}
-                    checked={row.id != null && selectedIds.includes(row.id)}
-                    onChange={(event) => {
-                      if (row.id == null) {
-                        return;
-                      }
-                      const rowId = row.id;
-                      setSelectedIds((prev) =>
-                        event.target.checked
-                          ? [...new Set([...prev, rowId])]
-                          : prev.filter((item) => item !== rowId),
-                      );
-                    }}
-                  />
-                </td>
-                <td>{row.id ?? '-'}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="s2-link"
-                    data-testid={`metric-market-name-${row.id}`}
-                    onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}
-                  >
-                    {row.name || '-'}
-                  </button>
-                  <div className="s2-col-desc">{row.bizName || '-'}</div>
-                </td>
-                <td>{sensitiveLabel(row.sensitiveLevel)}</td>
-                <td className="s2-col-desc">{row.description || '-'}</td>
-                <td>{statusBadge(row)}</td>
-                <td>{row.createdBy || '-'}</td>
-                <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
-                <td className="s2-col-action">{actions(row)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {total > 0 && (
-        <div className="s2-pager" data-testid="metric-market-pager">
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            data-testid="metric-market-page-prev"
-            disabled={page <= 1 || listQuery.isLoading}
-            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-          >
-            {t('metric.page.prev')}
-          </button>
-          <span className="s2-hint" data-testid="metric-market-page-info">
-            {t('metric.page.info')
-              .replace('{page}', String(page))
-              .replace('{pages}', String(totalPages))
-              .replace('{total}', String(total))}
-          </span>
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            data-testid="metric-market-page-next"
-            disabled={page >= totalPages || listQuery.isLoading}
-            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-          >
-            {t('metric.page.next')}
-          </button>
-        </div>
-      )}
+            )}
+          </section>
+        </aside>
+      </div>
 
       {deleteTarget && (
         <Modal
