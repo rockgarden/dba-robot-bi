@@ -6,6 +6,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
+import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -36,8 +37,8 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 export function DatabaseListPage() {
   const message = useMessage();
   const queryClient = useQueryClient();
-  const [keyword, setKeyword] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
+  const [keyword, setKeyword] = useUrlParam('q', '');
+  const [typeFilter, setTypeFilter] = useUrlParam('type', '');
   /** 两步删除确认（P2-1 以行内确认替代旧版 Popconfirm，语义同 GWT 用例 4）。 */
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);

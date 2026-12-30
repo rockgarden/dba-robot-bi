@@ -5,7 +5,7 @@
 // mockup 右侧详情台 metInspector 排除(签字点 3);提交态手写禁 useMutation。
 import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMarket } from '../../shared/i18n/zh-CN-market';
@@ -13,6 +13,7 @@ import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { Modal } from '../../shared/ui/modal';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Segmented } from '../../shared/ui/segmented';
+import { useUrlParam } from '../../shared/ui/use-url-state';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
 import { getCurrentUser } from '../../shared/api/auth-api';
@@ -35,7 +36,6 @@ import {
   buildMarketQuery,
   hasAllPermissionOf,
   hasAdminResOf,
-  parseMarketView,
 } from './market-logic';
 
 // 指标市场/探索域字典懒注册(i18n 第八刀;registerMessages 合并语义幂等)。
@@ -57,14 +57,26 @@ export function MetricMarketPage() {
   const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const view = parseMarketView(searchParams.get('view'));
-
-  const [keywordInput, setKeywordInput] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [sensitiveLevel, setSensitiveLevel] = useState<number | ''>('');
-  const [domainId, setDomainId] = useState<number | ''>('');
-  const [showFilter, setShowFilter] = useState<'' | 'onlyShowMe' | 'hasCollect'>('');
+  const [view, setView] = useUrlParam<'table' | 'card'>('view', 'table', ['table', 'card']);
+  const [keyword, setKeyword] = useUrlParam('q', '');
+  const [sensitiveParam, setSensitiveParam] = useUrlParam('sensitive', '', ['', '0', '1', '2']);
+  const [domainParam, setDomainParam] = useUrlParam('domain', '');
+  const [showFilter, setShowFilter] = useUrlParam<'' | 'onlyShowMe' | 'hasCollect'>('show', '', [
+    '',
+    'onlyShowMe',
+    'hasCollect',
+  ]);
+  const [keywordInput, setKeywordInput] = useState(keyword);
+  const sensitiveLevel: number | '' = sensitiveParam === '' ? '' : Number(sensitiveParam);
+  const setSensitiveLevel = (next: number | '') => {
+    const s = next === '' ? '' : String(next);
+    if (s === '' || s === '0' || s === '1' || s === '2') {
+      setSensitiveParam(s);
+    }
+  };
+  const domainId: number | '' =
+    domainParam === '' || !Number.isFinite(Number(domainParam)) ? '' : Number(domainParam);
+  const setDomainId = (next: number | '') => setDomainParam(next === '' ? '' : String(next));
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<MetricRow | null>(null);
@@ -157,7 +169,7 @@ export function MetricMarketPage() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['metric', 'market'] });
 
   const switchView = (next: 'table' | 'card') => {
-    setSearchParams(next === 'card' ? { view: 'card' } : {});
+    setView(next);
   };
 
   // ---- 行操作 ----

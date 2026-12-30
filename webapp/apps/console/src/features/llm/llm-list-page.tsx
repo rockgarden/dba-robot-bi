@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
+import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
@@ -36,7 +37,7 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 export function LlmListPage() {
   const message = useMessage();
   const queryClient = useQueryClient();
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useUrlParam('q', '');
   /** 两步删除确认(P2-1 行内确认模式);预检结果阻断时置 blockedReason。 */
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);

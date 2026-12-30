@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Segmented } from '../../shared/ui/segmented';
+import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/i18n';
@@ -34,10 +35,14 @@ export function AgentListPage() {
   const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [keyword, setKeyword] = useUrlParam('q', '');
+  const [statusFilter, setStatusFilter] = useUrlParam<'all' | 'enabled' | 'disabled'>(
+    'status',
+    'all',
+    ['all', 'enabled', 'disabled'],
+  );
   /** 视图切换(Ⓥ):表格/卡片,默认表格。 */
-  const [view, setView] = useState<'table' | 'cards'>('table');
+  const [view, setView] = useUrlParam<'table' | 'cards'>('view', 'table', ['table', 'cards']);
   /** 两步删除确认:第一步点「删除」弹级联确认层(文案如实告知级联范围),第二步确认。 */
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);

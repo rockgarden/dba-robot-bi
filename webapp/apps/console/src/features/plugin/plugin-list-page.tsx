@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Segmented } from '../../shared/ui/segmented';
+import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNPlugin } from '../../shared/i18n/zh-CN-plugin';
@@ -52,12 +53,12 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
 export function PluginListPage() {
   const message = useMessage();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [type, setType] = useState('');
-  const [parseMode, setParseMode] = useState('');
+  const [search, setSearch] = useUrlParam('q', '');
+  const [type, setType] = useUrlParam('type', '');
+  const [parseMode, setParseMode] = useUrlParam('parseMode', '');
   const [dataSet, setDataSet] = useState('');
   /** 默认视图保持 table，兼容既有 E2E 首屏对 plugin-row-{id} 的断言。 */
-  const [view, setView] = useState<'table' | 'card'>('table');
+  const [view, setView] = useUrlParam<'table' | 'card'>('view', 'table', ['table', 'card']);
   /** 编辑台草稿与形态(null=未选中;切行直接丢弃未保存修改——mockup 语义,签字点 4)。 */
   const [draft, setDraft] = useState<PluginDraft | null>(null);
   const [editorMode, setEditorMode] = useState<PluginEditorMode | null>(null);

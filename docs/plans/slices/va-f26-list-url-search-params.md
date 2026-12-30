@@ -1,6 +1,6 @@
 # 切片任务包：VA-F26 五大列表页搜索/筛选/视图模式 URL Search Params 无侵入同步
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 9 — URL 状态同步与双主题视觉总验收（第 1 刀）
 - **前置依赖**：`va-f06`、`va-f07`、`va-f08`、`va-f11`、`va-f22`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §11 Task `F26`
@@ -66,6 +66,6 @@ pnpm --config.verify-deps-before-run=false run e2e
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 `feat(console): sync list filters and view modes with URL search params`
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（41 套件 468 例全绿，含 `use-url-state.test.ts` 3 例）、`build`、`size`（全部 chunk 低于上限）、全仓 E2E（150/150 passed，含 `plugin.spec.ts` 7/7 复验通过）全部通过。
