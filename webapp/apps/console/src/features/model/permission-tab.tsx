@@ -387,86 +387,116 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
   };
 
   return (
-    <section data-testid="permission-tab">
+    <section className="s2-dataset-tab" data-testid="permission-tab">
       {!editable && <p className="s2-hint">{t('model.permission.readonly')}</p>}
 
-      {/* 邀请成员卡(显式保存修正) */}
-      <div className="s2-perm-card" data-testid="permission-invite-card">
-        <div className="s2-qa-toolbar">
-          <div>
-            <h2 className="s2-qa-title">{t('model.permission.card.invite')}</h2>
-            <p className="s2-hint">{t('model.permission.hint')}</p>
+      {/* 邀请成员双列卡(显式保存修正) */}
+      <div className="s2-dataset-tab" data-testid="permission-invite-card">
+        {permDraft && (
+          <div className="s2-perm-grid-2">
+            <section className="s2-card s2-perm-panel">
+              <div className="s2-perm-panel-head">
+                <div className="s2-perm-panel-title-wrap">
+                  <span className="s2-perm-bar s2-perm-bar-primary" aria-hidden="true" />
+                  <h2 className="s2-perm-panel-title">{t('model.permission.card.manage')}</h2>
+                </div>
+                <span className="s2-badge s2-badge-muted">{t('model.permission.card.invite')}</span>
+              </div>
+              <div className="s2-perm-panel-body">
+                <p className="s2-hint">{t('model.permission.hint')}</p>
+                <PersonPicker
+                  label={t('model.permission.field.admins')}
+                  users={users}
+                  selected={permDraft.admins}
+                  disabled={!editable}
+                  testId="permission-invite-admins"
+                  onToggle={(name, checked) => togglePerm('admins', name, checked)}
+                />
+                {orgCheckList(permDraft.adminOrgs, 'permission-invite-admin-orgs', (orgId, checked, legacyName) =>
+                  togglePerm('adminOrgs', orgId, checked, legacyName),
+                )}
+              </div>
+            </section>
+
+            <section className="s2-card s2-perm-panel">
+              <div className="s2-perm-panel-head">
+                <div className="s2-perm-panel-title-wrap">
+                  <span className="s2-perm-bar s2-perm-bar-success" aria-hidden="true" />
+                  <h2 className="s2-perm-panel-title">{t('model.permission.card.access')}</h2>
+                  <span className={`s2-badge ${permDraft.isOpen === 1 ? 's2-badge-success' : 's2-badge-primary'}`}>
+                    {permDraft.isOpen === 1
+                      ? t('domain.perm.scope.open')
+                      : t('domain.perm.scope.restricted')}
+                  </span>
+                </div>
+                <label className="s2-field-check" data-testid="permission-invite-open">
+                  <input
+                    type="checkbox"
+                    className="s2-toggle"
+                    aria-label={t('model.permission.field.isOpen')}
+                    disabled={!editable}
+                    checked={permDraft.isOpen === 1}
+                    onChange={(event) => setPermDraft({ ...permDraft, isOpen: event.target.checked ? 1 : 0 })}
+                  />
+                  <span className="s2-field-label">{t('model.permission.field.isOpen')}</span>
+                </label>
+              </div>
+              <div className="s2-perm-panel-body">
+                {permDraft.isOpen === 1 ? (
+                  <div className="s2-perm-open-banner" role="status">
+                    {t('model.permission.scope.open')}
+                  </div>
+                ) : (
+                  <>
+                    <p className="s2-hint">{t('model.permission.scope.restricted')}</p>
+                    <PersonPicker
+                      label={t('model.permission.field.viewers')}
+                      users={users}
+                      selected={permDraft.viewers}
+                      disabled={!editable}
+                      testId="permission-invite-viewers"
+                      onToggle={(name, checked) => togglePerm('viewers', name, checked)}
+                    />
+                    {orgCheckList(permDraft.viewOrgs, 'permission-invite-view-orgs', (orgId, checked, legacyName) =>
+                      togglePerm('viewOrgs', orgId, checked, legacyName),
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
           </div>
-          {editable && (
-            <div className="s2-qa-filters">
+        )}
+
+        {editable && (
+          <div className="s2-card s2-perm-savebar">
+            <div className="s2-perm-savebar-left">
+              <span className="s2-qa-title">{t('model.permission.card.invite')}</span>
               {permDirty && (
-                <span className="s2-badge s2-badge-warn" data-testid="permission-invite-dirty">
+                <span className="s2-badge s2-badge-warning" data-testid="permission-invite-dirty">
                   {t('model.permission.dirty.tag')}
                 </span>
               )}
-              <button
-                type="button"
-                className="s2-btn"
-                data-testid="permission-invite-save"
-                disabled={permSaving || !permDirty}
-                onClick={() => void savePerm()}
-              >
-                {permSaving ? t('model.permission.saving') : t('model.permission.save')}
-              </button>
             </div>
-          )}
-        </div>
-        {permDraft && (
-          <div className="s2-perm-cards">
-            <PersonPicker
-              label={t('model.permission.field.admins')}
-              users={users}
-              selected={permDraft.admins}
-              disabled={!editable}
-              testId="permission-invite-admins"
-              onToggle={(name, checked) => togglePerm('admins', name, checked)}
-            />
-            {orgCheckList(permDraft.adminOrgs, 'permission-invite-admin-orgs', (orgId, checked, legacyName) =>
-              togglePerm('adminOrgs', orgId, checked, legacyName),
-            )}
-            <label className="s2-field-check" data-testid="permission-invite-open">
-              <input
-                type="checkbox"
-                aria-label={t('model.permission.field.isOpen')}
-                disabled={!editable}
-                checked={permDraft.isOpen === 1}
-                onChange={(event) => setPermDraft({ ...permDraft, isOpen: event.target.checked ? 1 : 0 })}
-              />
-              <span className="s2-field-label">{t('model.permission.field.isOpen')}</span>
-              <span className="s2-badge">
-                {permDraft.isOpen === 1
-                  ? t('model.permission.scope.open')
-                  : t('model.permission.scope.restricted')}
-              </span>
-            </label>
-            {permDraft.isOpen !== 1 && (
-              <>
-                <PersonPicker
-                  label={t('model.permission.field.viewers')}
-                  users={users}
-                  selected={permDraft.viewers}
-                  disabled={!editable}
-                  testId="permission-invite-viewers"
-                  onToggle={(name, checked) => togglePerm('viewers', name, checked)}
-                />
-                {orgCheckList(permDraft.viewOrgs, 'permission-invite-view-orgs', (orgId, checked, legacyName) =>
-                  togglePerm('viewOrgs', orgId, checked, legacyName),
-                )}
-              </>
-            )}
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="permission-invite-save"
+              disabled={permSaving || !permDirty}
+              onClick={() => void savePerm()}
+            >
+              {permSaving ? t('model.permission.saving') : t('model.permission.save')}
+            </button>
           </div>
         )}
       </div>
 
       {/* 资源授权表 */}
-      <div className="s2-perm-card" data-testid="permission-group-card">
-        <div className="s2-qa-toolbar">
-          <h2 className="s2-qa-title">{t('model.permission.group.title')}</h2>
+      <section className="s2-card s2-perm-panel" data-testid="permission-group-card">
+        <div className="s2-perm-panel-head">
+          <div className="s2-perm-panel-title-wrap">
+            <span className="s2-perm-bar s2-perm-bar-primary" aria-hidden="true" />
+            <h2 className="s2-perm-panel-title">{t('model.permission.group.title')}</h2>
+          </div>
           {editable && (
             <button
               type="button"
@@ -478,62 +508,117 @@ export function ModelPermissionTab({ modelId, editable }: { modelId: number; edi
             </button>
           )}
         </div>
-        {groupQuery.isLoading ? (
-          <p className="s2-empty">{t('common.loading')}</p>
-        ) : groupQuery.isError ? (
-          <p className="s2-empty">{t('model.permission.group.load.error')}</p>
-        ) : groups.length === 0 ? (
-          <p className="s2-empty" data-testid="permission-group-empty">
-            {t('model.permission.group.empty')}
-          </p>
-        ) : (
-          <table className="s2-table">
-            <thead>
-              <tr>
-                <th>{t('model.permission.group.col.id')}</th>
-                <th>{t('model.permission.group.col.name')}</th>
-                <th>{t('model.permission.group.col.users')}</th>
-                <th>{t('model.permission.group.col.perm')}</th>
-                <th className="s2-col-action">{t('model.permission.group.col.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((row) => (
-                <tr key={row.groupId} data-testid={`permission-group-row-${row.groupId}`}>
-                  <td>{row.groupId ?? '-'}</td>
-                  <td>{row.name || '-'}</td>
-                  <td className="s2-col-desc">
-                    {asList(row.authorizedUsers).map(userLabel).join(',') || '-'}
-                  </td>
-                  <td className="s2-col-desc">{permLabel(row)}</td>
-                  <td className="s2-col-action">
-                    {editable && (
-                      <>
-                        <button
-                          type="button"
-                          className="s2-link"
-                          data-testid={`permission-group-edit-${row.groupId}`}
-                          onClick={() => openGroup(row)}
-                        >
-                          {t('model.permission.group.edit')}
-                        </button>
-                        <button
-                          type="button"
-                          className="s2-link s2-link-danger"
-                          data-testid={`permission-group-delete-${row.groupId}`}
-                          onClick={() => setDeleteTarget(row)}
-                        >
-                          {t('model.permission.group.delete')}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+        <div className="s2-perm-panel-body">
+          {groupQuery.isLoading ? (
+            <p className="s2-empty">{t('common.loading')}</p>
+          ) : groupQuery.isError ? (
+            <p className="s2-empty">{t('model.permission.group.load.error')}</p>
+          ) : groups.length === 0 ? (
+            <p className="s2-empty" data-testid="permission-group-empty">
+              {t('model.permission.group.empty')}
+            </p>
+          ) : (
+            <div className="s2-table-wrap">
+              <table className="s2-table">
+                <thead>
+                  <tr>
+                    <th>{t('model.permission.group.col.id')}</th>
+                    <th>{t('model.permission.group.col.name')}</th>
+                    <th>{t('model.permission.group.col.users')}</th>
+                    <th>{t('model.permission.group.col.perm')}</th>
+                    <th className="s2-col-action">{t('model.permission.group.col.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((row) => (
+                    <tr key={row.groupId} data-testid={`permission-group-row-${row.groupId}`}>
+                      <td>{row.groupId ?? '-'}</td>
+                      <td>{row.name || '-'}</td>
+                      <td className="s2-col-desc">
+                        {asList(row.authorizedUsers).map(userLabel).join(',') || '-'}
+                      </td>
+                      <td className="s2-col-desc">{permLabel(row)}</td>
+                      <td className="s2-col-action">
+                        {editable && (
+                          <span className="s2-ds-actions">
+                            <button
+                              type="button"
+                              className="s2-link"
+                              data-testid={`permission-group-edit-${row.groupId}`}
+                              onClick={() => openGroup(row)}
+                            >
+                              {t('model.permission.group.edit')}
+                            </button>
+                            <button
+                              type="button"
+                              className="s2-link s2-link-danger"
+                              data-testid={`permission-group-delete-${row.groupId}`}
+                              onClick={() => setDeleteTarget(row)}
+                            >
+                              {t('model.permission.group.delete')}
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 行级自动部门过滤只读规划说明卡（严禁伪造能力：全部控件 disabled，引导使用上方资源授权组） */}
+      <section className="s2-card s2-perm-panel s2-perm-planning-card" data-testid="model-row-perm-planning">
+        <div className="s2-perm-panel-head">
+          <div className="s2-perm-panel-title-wrap">
+            <span className="s2-perm-bar s2-perm-bar-warning" aria-hidden="true" />
+            <h2 className="s2-perm-panel-title">{t('model.permission.rowPlanning.title')}</h2>
+            <span className="s2-badge s2-badge-warning">{t('model.permission.rowPlanning.badge')}</span>
+          </div>
+          <label className="s2-field-check">
+            <input
+              type="checkbox"
+              className="s2-toggle"
+              disabled
+              checked={false}
+              aria-label={t('model.permission.rowPlanning.toggle')}
+              readOnly
+            />
+            <span className="s2-hint">{t('model.permission.rowPlanning.toggle')}</span>
+          </label>
+        </div>
+        <div className="s2-perm-panel-body">
+          <div className="s2-alert-warn" role="note">
+            {t('model.permission.rowPlanning.notice')}
+          </div>
+          <div className="s2-ed-form-grid">
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="model-row-perm-dim">
+                {t('model.permission.rowPlanning.dim')}
+              </label>
+              <select id="model-row-perm-dim" className="s2-input s2-input-readonly" disabled value="">
+                <option value="">{t('model.permission.rowPlanning.dimPlaceholder')}</option>
+              </select>
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="model-row-perm-rule">
+                {t('model.permission.rowPlanning.rule')}
+              </label>
+              <input
+                id="model-row-perm-rule"
+                className="s2-input s2-input-readonly"
+                type="text"
+                disabled
+                value=""
+                placeholder={t('model.permission.rowPlanning.rulePlaceholder')}
+                readOnly
+              />
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 授权模态(基本信息+列权限双清单+行权限) */}
       {groupTarget && (

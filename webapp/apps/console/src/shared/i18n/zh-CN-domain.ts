@@ -89,6 +89,7 @@ export const zhCNDomain = {
   'domain.ds.delete.success': '数据集已删除',
   'domain.ds.delete.fail': '数据集删除失败',
   // ---- 术语管理页签 ----
+  'domain.term.hint': '维护主题域内业务术语与同义别名，提升大模型语义映射与口径理解准确率',
   'domain.term.quick.title': '快速添加',
   'domain.term.quick.name': '术语名称(如:GMV)',
   'domain.term.quick.alias': '别名,逗号分隔',
@@ -127,6 +128,7 @@ export const zhCNDomain = {
   'domain.perm.title': '主题域权限',
   'domain.perm.hint': '管理员拥有当前主题域下数据集、模型、维度、指标及术语的全部编辑与授权权限',
   'domain.perm.card.admin': '主题域管理权限',
+  'domain.perm.card.adminBadge': '编辑与建模',
   'domain.perm.card.access': '主题域访问权限',
   'domain.perm.field.admins': '管理员',
   'domain.perm.field.adminOrgs': '管理组织',

@@ -124,78 +124,97 @@ export function DomainPermissionTab(props: DomainPermissionTabProps) {
   );
 
   return (
-    <div className="s2-perm-main" data-testid="domain-permission-tab">
+    <div className="s2-perm-main s2-dataset-tab" data-testid="domain-permission-tab">
       {!editable && <p className="s2-hint">{t('domain.perm.readonly')}</p>}
-      <div className="s2-qa-toolbar">
-        <div>
-          <h2 className="s2-qa-title">{t('domain.perm.title')}</h2>
-          <p className="s2-hint">{t('domain.perm.hint')}</p>
-        </div>
-        {editable && (
-          <div className="s2-qa-filters">
+
+      <div className="s2-perm-grid-2">
+        <section className="s2-card s2-perm-panel" data-testid="domain-perm-card-admin">
+          <div className="s2-perm-panel-head">
+            <div className="s2-perm-panel-title-wrap">
+              <span className="s2-perm-bar s2-perm-bar-primary" aria-hidden="true" />
+              <h3 className="s2-perm-panel-title">{t('domain.perm.card.admin')}</h3>
+            </div>
+            <span className="s2-badge s2-badge-muted">{t('domain.perm.card.adminBadge')}</span>
+          </div>
+          <div className="s2-perm-panel-body">
+            <p className="s2-hint">{t('domain.perm.hint')}</p>
+            <PersonPicker
+              label={t('domain.perm.field.admins')}
+              users={users}
+              selected={draft.admins}
+              disabled={!editable}
+              testId="domain-perm-admins"
+              onToggle={(name, checked) => toggle('admins', name, checked)}
+            />
+            {orgPicker('adminOrgs', t('domain.perm.field.adminOrgs'), 'domain-perm-admin-orgs')}
+          </div>
+        </section>
+
+        <section className="s2-card s2-perm-panel" data-testid="domain-perm-card-access">
+          <div className="s2-perm-panel-head">
+            <div className="s2-perm-panel-title-wrap">
+              <span className="s2-perm-bar s2-perm-bar-success" aria-hidden="true" />
+              <h3 className="s2-perm-panel-title">{t('domain.perm.card.access')}</h3>
+              <span className={`s2-badge ${open ? 's2-badge-success' : 's2-badge-primary'}`}>
+                {open ? t('domain.perm.scope.open') : t('domain.perm.scope.restricted')}
+              </span>
+            </div>
+            <label className="s2-field-check" data-testid="domain-perm-open">
+              <input
+                type="checkbox"
+                className="s2-toggle"
+                aria-label={t('domain.perm.field.isOpen')}
+                disabled={!editable}
+                checked={open}
+                onChange={(event) => onPatch({ isOpen: event.target.checked ? 1 : 0 })}
+              />
+              <span className="s2-field-label">{t('domain.perm.field.isOpen')}</span>
+            </label>
+          </div>
+          <div className="s2-perm-panel-body">
+            {open ? (
+              <div className="s2-perm-open-banner" role="status">
+                {t('domain.perm.isOpen.hint')}
+              </div>
+            ) : (
+              <>
+                <p className="s2-hint">{t('domain.perm.isOpen.hint')}</p>
+                <PersonPicker
+                  label={t('domain.perm.field.viewers')}
+                  users={users}
+                  selected={draft.viewers}
+                  disabled={!editable}
+                  testId="domain-perm-viewers"
+                  onToggle={(name, checked) => toggle('viewers', name, checked)}
+                />
+                {orgPicker('viewOrgs', t('domain.perm.field.viewOrgs'), 'domain-perm-view-orgs')}
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {editable && (
+        <div className="s2-card s2-perm-savebar">
+          <div className="s2-perm-savebar-left">
+            <span className="s2-qa-title">{t('domain.perm.title')}</span>
             {dirty && (
-              <span className="s2-badge s2-badge-warn" data-testid="domain-perm-dirty">
+              <span className="s2-badge s2-badge-warning" data-testid="domain-perm-dirty">
                 {t('domain.perm.dirty.tag')}
               </span>
             )}
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="domain-perm-save"
-              disabled={saving || !dirty}
-              onClick={onSave}
-            >
-              {saving ? t('domain.perm.saving') : t('domain.perm.save')}
-            </button>
           </div>
-        )}
-      </div>
-
-      <div className="s2-perm-cards">
-        <div className="s2-perm-card" data-testid="domain-perm-card-admin">
-          <h3 className="s2-qa-title">{t('domain.perm.card.admin')}</h3>
-          <PersonPicker
-            label={t('domain.perm.field.admins')}
-            users={users}
-            selected={draft.admins}
-            disabled={!editable}
-            testId="domain-perm-admins"
-            onToggle={(name, checked) => toggle('admins', name, checked)}
-          />
-          {orgPicker('adminOrgs', t('domain.perm.field.adminOrgs'), 'domain-perm-admin-orgs')}
+          <button
+            type="button"
+            className="s2-btn"
+            data-testid="domain-perm-save"
+            disabled={saving || !dirty}
+            onClick={onSave}
+          >
+            {saving ? t('domain.perm.saving') : t('domain.perm.save')}
+          </button>
         </div>
-
-        <div className="s2-perm-card" data-testid="domain-perm-card-access">
-          <h3 className="s2-qa-title">{t('domain.perm.card.access')}</h3>
-          <label className="s2-field-check" data-testid="domain-perm-open">
-            <input
-              type="checkbox"
-              aria-label={t('domain.perm.field.isOpen')}
-              disabled={!editable}
-              checked={open}
-              onChange={(event) => onPatch({ isOpen: event.target.checked ? 1 : 0 })}
-            />
-            <span className="s2-field-label">{t('domain.perm.field.isOpen')}</span>
-            <span className="s2-badge">
-              {open ? t('domain.perm.scope.open') : t('domain.perm.scope.restricted')}
-            </span>
-          </label>
-          <p className="s2-hint">{t('domain.perm.isOpen.hint')}</p>
-          {!open && (
-            <>
-              <PersonPicker
-                label={t('domain.perm.field.viewers')}
-                users={users}
-                selected={draft.viewers}
-                disabled={!editable}
-                testId="domain-perm-viewers"
-                onToggle={(name, checked) => toggle('viewers', name, checked)}
-              />
-              {orgPicker('viewOrgs', t('domain.perm.field.viewOrgs'), 'domain-perm-view-orgs')}
-            </>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

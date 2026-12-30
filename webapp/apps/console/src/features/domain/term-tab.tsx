@@ -132,54 +132,13 @@ export function TermTab({ domainId, editable }: TermTabProps) {
   };
 
   return (
-    <section data-testid="term-tab">
-      {editable && (
-        <div className="s2-term-quick">
-          <span className="s2-qa-title">{t('domain.term.quick.title')}</span>
-          <input
-            className="s2-input"
-            type="text"
-            placeholder={t('domain.term.quick.name')}
-            aria-label={t('domain.term.quick.name')}
-            data-testid="term-quick-name"
-            value={quick.name}
-            onChange={(event) => setQuick({ ...quick, name: event.target.value })}
-          />
-          <input
-            className="s2-input"
-            type="text"
-            placeholder={t('domain.term.quick.alias')}
-            aria-label={t('domain.term.quick.alias')}
-            data-testid="term-quick-alias"
-            value={quick.aliasText}
-            onChange={(event) => setQuick({ ...quick, aliasText: event.target.value })}
-          />
-          <input
-            className="s2-input"
-            type="text"
-            placeholder={t('domain.term.quick.desc')}
-            aria-label={t('domain.term.quick.desc')}
-            data-testid="term-quick-desc"
-            value={quick.description}
-            onChange={(event) => setQuick({ ...quick, description: event.target.value })}
-          />
-          <button
-            type="button"
-            className="s2-btn"
-            data-testid="term-quick-add"
-            disabled={saving}
-            onClick={submitQuick}
-          >
-            {t('domain.term.quick.add')}
-          </button>
-        </div>
-      )}
-      {quickError.name && (
-        <p className="s2-field-error" data-testid="term-quick-error">{t('domain.term.quick.name.required')}</p>
-      )}
-
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+    <section className="s2-dataset-tab" data-testid="term-tab">
+      <div className="s2-card s2-term-top-card">
+        <div className="s2-term-top-head">
+          <div>
+            <h2 className="s2-qa-title">{t('domain.tab.termManage')}</h2>
+            <p className="s2-hint">{t('domain.term.hint')}</p>
+          </div>
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -190,122 +149,188 @@ export function TermTab({ domainId, editable }: TermTabProps) {
             onChange={(event) => setQueryKey(event.target.value)}
           />
         </div>
-      </div>
 
-      {checked.length > 0 && (
-        <div className="s2-qa-batchbar" data-testid="term-batch-bar">
-          <span data-testid="term-batch-count">{t('domain.term.batch.selected').replace('{n}', String(checked.length))}</span>
-          <button type="button" className="s2-link" data-testid="term-batch-clear" onClick={() => setChecked([])}>
-            {t('domain.term.batch.clear')}
-          </button>
-          {editable && (
+        {editable && (
+          <div className="s2-term-quick-sub">
+            <span className="s2-field-label">{t('domain.term.quick.title')}</span>
+            <input
+              className="s2-input"
+              type="text"
+              placeholder={t('domain.term.quick.name')}
+              aria-label={t('domain.term.quick.name')}
+              data-testid="term-quick-name"
+              value={quick.name}
+              onChange={(event) => setQuick({ ...quick, name: event.target.value })}
+            />
+            <input
+              className="s2-input"
+              type="text"
+              placeholder={t('domain.term.quick.alias')}
+              aria-label={t('domain.term.quick.alias')}
+              data-testid="term-quick-alias"
+              value={quick.aliasText}
+              onChange={(event) => setQuick({ ...quick, aliasText: event.target.value })}
+            />
+            <input
+              className="s2-input"
+              type="text"
+              placeholder={t('domain.term.quick.desc')}
+              aria-label={t('domain.term.quick.desc')}
+              data-testid="term-quick-desc"
+              value={quick.description}
+              onChange={(event) => setQuick({ ...quick, description: event.target.value })}
+            />
             <button
               type="button"
-              className="s2-link s2-link-danger"
-              data-testid="term-batch-delete"
-              onClick={() => setDeleteTarget({ ids: [...checked], count: checked.length })}
+              className="s2-btn"
+              data-testid="term-quick-add"
+              disabled={saving}
+              onClick={submitQuick}
             >
-              {t('domain.term.batch.delete')}
+              {t('domain.term.quick.add')}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+        {quickError.name && (
+          <p className="s2-field-error" data-testid="term-quick-error">{t('domain.term.quick.name.required')}</p>
+        )}
+
+        {checked.length > 0 && (
+          <div className="s2-batch-bar s2-batch-bar-accent" data-testid="term-batch-bar">
+            <span className="s2-badge s2-badge-primary" data-testid="term-batch-count">
+              {t('domain.term.batch.selected').replace('{n}', String(checked.length))}
+            </span>
+            <div className="s2-ds-actions">
+              <button type="button" className="s2-btn s2-btn-secondary" data-testid="term-batch-clear" onClick={() => setChecked([])}>
+                {t('domain.term.batch.clear')}
+              </button>
+              {editable && (
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-danger"
+                  data-testid="term-batch-delete"
+                  onClick={() => setDeleteTarget({ ids: [...checked], count: checked.length })}
+                >
+                  {t('domain.term.batch.delete')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {listQuery.isLoading ? (
         <p className="s2-empty">{t('common.loading')}</p>
       ) : listQuery.isError ? (
         <p className="s2-empty">{t('domain.term.load.error')}</p>
       ) : rows.length === 0 ? (
-        <p className="s2-empty" data-testid="term-empty">{t('domain.term.empty')}</p>
+        <div className="s2-card">
+          <p className="s2-empty" data-testid="term-empty">{t('domain.term.empty')}</p>
+        </div>
       ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              {editable && (
-                <th className="s2-col-check">
-                  <input
-                    type="checkbox"
-                    aria-label={t('domain.term.col.check')}
-                    data-testid="term-check-all"
-                    checked={allChecked}
-                    onChange={(event) =>
-                      setChecked(event.target.checked ? allIds : [])
-                    }
-                  />
-                </th>
-              )}
-              <th>{t('domain.term.col.name')}</th>
-              <th>{t('domain.term.col.alias')}</th>
-              <th>{t('domain.term.col.desc')}</th>
-              <th>{t('domain.term.col.creator')}</th>
-              <th>{t('domain.term.col.updated')}</th>
-              <th className="s2-col-action">{t('domain.term.col.action')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const id = row.id;
-              return (
-                <tr key={id ?? row.name} data-testid={`term-row-${id}`}>
-                  {editable && (
-                    <td className="s2-col-check">
-                      {id != null && (
-                        <input
-                          type="checkbox"
-                          aria-label={row.name ?? ''}
-                          data-testid={`term-check-${id}`}
-                          checked={checked.includes(id)}
-                          onChange={(event) =>
-                            setChecked((prev) =>
-                              event.target.checked ? [...prev, id] : prev.filter((item) => item !== id),
-                            )
-                          }
-                        />
+        <div className="s2-card s2-table-wrap">
+          <table className="s2-table">
+            <thead>
+              <tr>
+                {editable && (
+                  <th className="s2-col-check">
+                    <input
+                      type="checkbox"
+                      aria-label={t('domain.term.col.check')}
+                      data-testid="term-check-all"
+                      checked={allChecked}
+                      onChange={(event) =>
+                        setChecked(event.target.checked ? allIds : [])
+                      }
+                    />
+                  </th>
+                )}
+                <th>{t('domain.term.col.name')}</th>
+                <th>{t('domain.term.col.alias')}</th>
+                <th>{t('domain.term.col.desc')}</th>
+                <th>{t('domain.term.col.creator')}</th>
+                <th>{t('domain.term.col.updated')}</th>
+                <th className="s2-col-action">{t('domain.term.col.action')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const id = row.id;
+                const aliases = (row.alias ?? []).filter((item) => item.trim().length > 0);
+                return (
+                  <tr key={id ?? row.name} data-testid={`term-row-${id}`}>
+                    {editable && (
+                      <td className="s2-col-check">
+                        {id != null && (
+                          <input
+                            type="checkbox"
+                            aria-label={row.name ?? ''}
+                            data-testid={`term-check-${id}`}
+                            checked={checked.includes(id)}
+                            onChange={(event) =>
+                              setChecked((prev) =>
+                                event.target.checked ? [...prev, id] : prev.filter((item) => item !== id),
+                              )
+                            }
+                          />
+                        )}
+                      </td>
+                    )}
+                    <td>{row.name || '-'}</td>
+                    <td className="s2-col-desc">
+                      {aliases.length > 0 ? (
+                        <div className="s2-term-aliases">
+                          {aliases.map((item, idx) => (
+                            <span key={`${item}-${idx}`} className="s2-badge s2-badge-muted">
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="s2-hint">-</span>
                       )}
                     </td>
-                  )}
-                  <td>{row.name || '-'}</td>
-                  <td className="s2-col-desc">{aliasToText(row.alias) || '-'}</td>
-                  <td className="s2-col-desc">{row.description || '-'}</td>
-                  <td>{row.createdBy || '-'}</td>
-                  <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
-                  <td className="s2-col-action">
-                    {editable && id != null && (
-                      <>
-                        <button
-                          type="button"
-                          className="s2-link"
-                          data-testid={`term-edit-${id}`}
-                          onClick={() => {
-                            setModalError({});
-                            setEditing({
-                              row,
-                              draft: {
-                                name: row.name ?? '',
-                                aliasText: aliasToText(row.alias),
-                                description: row.description ?? '',
-                              },
-                            });
-                          }}
-                        >
-                          {t('domain.term.row.edit')}
-                        </button>
-                        <button
-                          type="button"
-                          className="s2-link s2-link-danger"
-                          data-testid={`term-delete-${id}`}
-                          onClick={() => setDeleteTarget({ ids: [id], count: 1 })}
-                        >
-                          {t('domain.term.row.delete')}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="s2-col-desc">{row.description || '-'}</td>
+                    <td>{row.createdBy || '-'}</td>
+                    <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
+                    <td className="s2-col-action">
+                      {editable && id != null && (
+                        <span className="s2-ds-actions">
+                          <button
+                            type="button"
+                            className="s2-link"
+                            data-testid={`term-edit-${id}`}
+                            onClick={() => {
+                              setModalError({});
+                              setEditing({
+                                row,
+                                draft: {
+                                  name: row.name ?? '',
+                                  aliasText: aliasToText(row.alias),
+                                  description: row.description ?? '',
+                                },
+                              });
+                            }}
+                          >
+                            {t('domain.term.row.edit')}
+                          </button>
+                          <button
+                            type="button"
+                            className="s2-link s2-link-danger"
+                            data-testid={`term-delete-${id}`}
+                            onClick={() => setDeleteTarget({ ids: [id], count: 1 })}
+                          >
+                            {t('domain.term.row.delete')}
+                          </button>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {editing && (
