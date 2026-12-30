@@ -453,52 +453,69 @@ export function MetricEditorPage() {
     );
   }
 
+  const sensCls =
+    draft.sensitiveLevel === 2
+      ? 's2-badge s2-badge-error'
+      : draft.sensitiveLevel === 1
+        ? 's2-badge s2-badge-warning'
+        : 's2-badge s2-badge-muted';
+
   return (
-    <div className="s2-db-page" data-testid="metric-editor-page">
-        <div className="s2-dse-card">
-          <div className="s2-dse-head">
+    <div className="s2-db-page s2-dse-stack" data-testid="metric-editor-page">
+      <header className="s2-card s2-dse-head">
+        <div className="s2-dse-head-left">
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary s2-dse-back-btn"
+            aria-label={t('model.detail.back')}
+            data-testid="metric-editor-back"
+            onClick={() => guarded(backToList)}
+          >
+            ←
+          </button>
+          <span className="s2-db-title" data-testid="metric-editor-title">
+            {mode === 'create' ? t('metric.editor.title.create') : t('metric.editor.title.edit')}
+          </span>
+          <span className="s2-badge s2-badge-primary">
+            {t(`metric.define.${draft.metricDefineType.toLowerCase()}` as 'metric.define.measure')}
+          </span>
+          <span className={sensCls}>
+            {t(`metric.sensitive.${draft.sensitiveLevel}` as 'metric.sensitive.0')}
+          </span>
+          {dirty && <span className="s2-badge s2-badge-warning">{t('metric.editor.dirty')}</span>}
+        </div>
+        <span className="s2-dse-head-actions">
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary"
+            data-testid="metric-editor-cancel"
+            disabled={submitting}
+            onClick={() => guarded(backToList)}
+          >
+            {t('database.action.cancel')}
+          </button>
+          {editable && (
             <button
               type="button"
-              className="s2-btn s2-btn-secondary"
-              data-testid="metric-editor-back"
-              onClick={() => guarded(backToList)}
+              className="s2-btn"
+              data-testid="metric-editor-save"
+              disabled={submitting || !dirty}
+              onClick={() => void doSave()}
             >
-              ←
+              {submitting ? t('metric.editor.saving') : t('metric.editor.save')}
             </button>
-            <span className="s2-db-title" data-testid="metric-editor-title">
-              {mode === 'create' ? t('metric.editor.title.create') : t('metric.editor.title.edit')}
-            </span>
-            {dirty && <span className="s2-badge s2-badge-warn">{t('metric.editor.dirty')}</span>}
-            <span className="s2-dse-head-actions">
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                data-testid="metric-editor-cancel"
-                disabled={submitting}
-                onClick={() => guarded(backToList)}
-              >
-                {t('database.action.cancel')}
-              </button>
-              {editable && (
-                <button
-                  type="button"
-                  className="s2-btn"
-                  data-testid="metric-editor-save"
-                  disabled={submitting || !dirty}
-                  onClick={() => void doSave()}
-                >
-                  {submitting ? t('metric.editor.saving') : t('metric.editor.save')}
-                </button>
-              )}
-            </span>
-          </div>
+          )}
+        </span>
+      </header>
 
-          <div className="s2-tabs" role="tablist" data-testid="metric-editor-tabs">
+      <div className="s2-ed-layout">
+        <aside className="s2-ed-sider">
+          <nav className="s2-card s2-ed-nav" role="tablist" data-testid="metric-editor-tabs">
             <button
               type="button"
               role="tab"
               aria-selected={activeSection === 'basic'}
-              className={`s2-tab${activeSection === 'basic' ? ' s2-tab-active' : ''}`}
+              className={`s2-ed-nav-btn${activeSection === 'basic' ? ' s2-ed-nav-active' : ''}`}
               data-testid="metric-editor-tab-basic"
               onClick={() => setActiveSection('basic')}
             >
@@ -508,16 +525,22 @@ export function MetricEditorPage() {
               type="button"
               role="tab"
               aria-selected={activeSection === 'expr'}
-              className={`s2-tab${activeSection === 'expr' ? ' s2-tab-active' : ''}`}
+              className={`s2-ed-nav-btn${activeSection === 'expr' ? ' s2-ed-nav-active' : ''}`}
               data-testid="metric-editor-tab-expr"
               onClick={() => setActiveSection('expr')}
             >
               {t('metric.editor.tab.expr')}
             </button>
-          </div>
+          </nav>
+          <section className="s2-card s2-ed-guide">
+            <div className="s2-ed-guide-title">{t('metric.editor.guide.title')}</div>
+            <p className="s2-hint s2-ed-guide-text">{t('metric.editor.guide.body')}</p>
+          </section>
+        </aside>
 
+        <div className="s2-card s2-ed-main">
           {/* 基本信息(同挂 display 切换共享草稿) */}
-          <div style={{ display: activeSection === 'basic' ? '' : 'none' }}>
+          <div className="s2-ed-form-grid" style={{ display: activeSection === 'basic' ? '' : 'none' }}>
             <div className="s2-field">
               <label className="s2-field-label" htmlFor="metric-editor-name">{t('metric.editor.name')}</label>
               <input
@@ -534,7 +557,7 @@ export function MetricEditorPage() {
               <label className="s2-field-label" htmlFor="metric-editor-bizname">{t('metric.editor.bizName')}</label>
               <input
                 id="metric-editor-bizname"
-                className="s2-input"
+                className={`s2-input s2-mono${mode === 'edit' ? ' s2-input-readonly' : ''}`}
                 data-testid="metric-editor-bizname"
                 disabled={mode === 'edit' || !editable}
                 value={draft.bizName}
@@ -586,7 +609,7 @@ export function MetricEditorPage() {
                 ))}
               </select>
             </div>
-            <div className="s2-field">
+            <div className="s2-field s2-ed-form-full">
               <label className="s2-field-label" htmlFor="metric-editor-classifications">{t('metric.editor.classifications')}</label>
               <input
                 id="metric-editor-classifications"
@@ -598,7 +621,7 @@ export function MetricEditorPage() {
                 onChange={(event) => setDraft({ ...draft, classificationsText: event.target.value })}
               />
             </div>
-            <div className="s2-field">
+            <div className="s2-field s2-ed-form-full">
               <label className="s2-field-label" htmlFor="metric-editor-description">{t('metric.editor.description')}</label>
               <textarea
                 id="metric-editor-description"
@@ -777,6 +800,7 @@ export function MetricEditorPage() {
             </div>
           </div>
         </div>
+      </div>
 
         {unsaved.blockerNode}
 

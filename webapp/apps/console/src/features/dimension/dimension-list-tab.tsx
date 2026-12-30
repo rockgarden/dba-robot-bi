@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDimension } from '../../shared/i18n/zh-CN-dimension';
 import { Modal } from '../../shared/ui/modal';
+import { Switch } from '../../shared/ui/switch';
 import { reportAction } from '../telemetry/telemetry';
 import {
   batchUpdateDimensionSensitiveLevel,
@@ -34,9 +35,10 @@ export type DimensionListTabProps = {
   modelId: number;
   /** 模型 hasEditPermission 门控(行级同门控,legacy 列表整页同权)。 */
   editable: boolean;
+  onTotalChange?: (total: number) => void;
 };
 
-export function DimensionListTab({ domainId, modelId, editable }: DimensionListTabProps) {
+export function DimensionListTab({ domainId, modelId, editable, onTotalChange }: DimensionListTabProps) {
   const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -74,6 +76,12 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
   const rows = useMemo(() => listQuery.data?.list ?? [], [listQuery.data]);
   const total = listQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  useEffect(() => {
+    if (listQuery.isSuccess && !keyword && sensitiveLevel === '') {
+      onTotalChange?.(total);
+    }
+  }, [listQuery.isSuccess, keyword, sensitiveLevel, total, onTotalChange]);
 
   // 筛选/翻页变化时清空勾选(跨页勾选语义不保留,legacy 全选仅当前页)
   useEffect(() => {
@@ -159,22 +167,26 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
 
   const statusBadge = (row: DimensionRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge">{t('dimension.status.online')}</span>;
+      return <span className="s2-badge s2-badge-success">{t('dimension.status.online')}</span>;
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warn">{t('dimension.status.offline')}</span>;
+      return <span className="s2-badge s2-badge-warning">{t('dimension.status.offline')}</span>;
     }
-    return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+    return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
 
-  const sensitiveLabel = (value: number | undefined) =>
-    value != null && (SENSITIVE_LEVELS as readonly number[]).includes(value)
-      ? t(`dimension.sensitive.${value}` as 'dimension.sensitive.0')
-      : '-';
+  const sensitiveBadge = (value: number | undefined) => {
+    if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
+      return <span className="s2-hint">-</span>;
+    }
+    const cls =
+      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
+    return <span className={cls}>{t(`dimension.sensitive.${value}` as 'dimension.sensitive.0')}</span>;
+  };
 
   const actions = (row: DimensionRow) =>
     editable && (
-      <>
+      <span className="s2-ds-actions">
         <button
           type="button"
           className="s2-link"
@@ -210,13 +222,13 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
         >
           {t('dimension.action.delete')}
         </button>
-      </>
+      </span>
     );
 
   return (
-    <section data-testid="dimension-tab">
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+    <section className="s2-dataset-tab" data-testid="dimension-tab">
+      <div className="s2-card s2-dataset-toolbar">
+        <div className="s2-dataset-toolbar-left">
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -265,7 +277,7 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
       </div>
 
       {editable && selectedIds.length > 0 && (
-        <div className="s2-batch-bar" data-testid="dimension-batch-bar">
+        <div className="s2-batch-bar s2-batch-bar-accent" data-testid="dimension-batch-bar">
           <span className="s2-hint">
             {t('dimension.batch.selected').replace('{count}', String(selectedIds.length))}
           </span>
@@ -340,60 +352,77 @@ export function DimensionListTab({ domainId, modelId, editable }: DimensionListT
       ) : listQuery.isError ? (
         <p className="s2-empty">{t('dimension.load.error')}</p>
       ) : rows.length === 0 ? (
-        <p className="s2-empty" data-testid="dimension-empty">
-          {keyword || sensitiveLevel !== '' ? t('dimension.filter.empty') : t('dimension.empty')}
-        </p>
+        <div className="s2-card">
+          <p className="s2-empty" data-testid="dimension-empty">
+            {keyword || sensitiveLevel !== '' ? t('dimension.filter.empty') : t('dimension.empty')}
+          </p>
+        </div>
       ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              {editable && (
-                <th className="s2-col-check">
-                  <input
-                    type="checkbox"
-                    aria-label={t('dimension.select.all')}
-                    data-testid="dimension-select-all"
-                    checked={allSelected}
-                    onChange={toggleSelectAll}
-                  />
-                </th>
-              )}
-              <th>{t('dimension.col.name')}</th>
-              <th>{t('dimension.col.bizName')}</th>
-              <th>{t('dimension.col.sensitive')}</th>
-              <th>{t('dimension.col.status')}</th>
-              <th>{t('dimension.col.description')}</th>
-              <th>{t('dimension.col.updatedBy')}</th>
-              <th>{t('dimension.col.updatedAt')}</th>
-              <th className="s2-col-action">{t('dimension.col.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} data-testid={`dimension-row-${row.id}`}>
+        <div className="s2-card s2-table-wrap">
+          <table className="s2-table">
+            <thead>
+              <tr>
                 {editable && (
-                  <td className="s2-col-check">
+                  <th className="s2-col-check">
                     <input
                       type="checkbox"
-                      aria-label={t('dimension.select.row').replace('{name}', row.name ?? '')}
-                      data-testid={`dimension-select-${row.id}`}
-                      checked={row.id != null && selectedIds.includes(row.id)}
-                      onChange={(event) => row.id != null && toggleSelect(row.id, event.target.checked)}
+                      aria-label={t('dimension.select.all')}
+                      data-testid="dimension-select-all"
+                      checked={allSelected}
+                      onChange={toggleSelectAll}
                     />
-                  </td>
+                  </th>
                 )}
-                <td>{row.name || '-'}</td>
-                <td className="s2-col-desc">{row.bizName || '-'}</td>
-                <td>{sensitiveLabel(row.sensitiveLevel)}</td>
-                <td>{statusBadge(row)}</td>
-                <td className="s2-col-desc">{row.description || '-'}</td>
-                <td>{row.updatedBy || '-'}</td>
-                <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
-                <td className="s2-col-action">{actions(row)}</td>
+                <th>{t('dimension.col.name')}</th>
+                <th>{t('dimension.col.bizName')}</th>
+                <th>{t('dimension.col.sensitive')}</th>
+                <th>{t('dimension.col.status')}</th>
+                <th>{t('dimension.col.description')}</th>
+                <th>{t('dimension.col.updatedBy')}</th>
+                <th>{t('dimension.col.updatedAt')}</th>
+                <th className="s2-col-action">{t('dimension.col.actions')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} data-testid={`dimension-row-${row.id}`}>
+                  {editable && (
+                    <td className="s2-col-check">
+                      <input
+                        type="checkbox"
+                        aria-label={t('dimension.select.row').replace('{name}', row.name ?? '')}
+                        data-testid={`dimension-select-${row.id}`}
+                        checked={row.id != null && selectedIds.includes(row.id)}
+                        onChange={(event) => row.id != null && toggleSelect(row.id, event.target.checked)}
+                      />
+                    </td>
+                  )}
+                  <td>{row.name || '-'}</td>
+                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
+                  <td>{sensitiveBadge(row.sensitiveLevel)}</td>
+                  <td>
+                    <span className="s2-ds-card-status-wrap">
+                      {statusBadge(row)}
+                      {editable && (
+                        <Switch
+                          size="sm"
+                          checked={row.status === STATUS_ONLINE}
+                          disabled={busyId != null}
+                          ariaLabel={`${row.name || ''} ${t('dimension.col.status')}`}
+                          onChange={() => void onToggle(row)}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td className="s2-col-desc">{row.description || '-'}</td>
+                  <td>{row.updatedBy || '-'}</td>
+                  <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
+                  <td className="s2-col-action">{actions(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {total > 0 && (

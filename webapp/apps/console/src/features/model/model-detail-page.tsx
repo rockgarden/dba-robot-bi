@@ -1,9 +1,6 @@
-// 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正+p4b-3 维度/权限页签转正;/model/model/:domainId/:modelId;
-// router children 三段深链不进 route-manifest(P7 起 Spring 单入口 forward 覆盖全部 /webapp 导航——P4a-2 同款);
-// metric 页签=features/metric MetricListTab(服务端分页+批量组)+头部创建主按钮(mockup smModelDetail
-// 锚点);dimension 页签=features/dimension DimensionListTab(服务端分页+批量组+维度值设置);
-// permission 页签=features/model ModelPermissionTab(邀请成员+资源授权);页签态走 search params(P4a-1 同款)。
-import { Suspense, lazy, useEffect, useMemo } from 'react';
+// 模型详情深链(切片 p4b-1 壳+p4b-2 指标页签转正+p4b-3 维度/权限页签转正+va-f20 统一圆角头卡;
+// /model/model/:domainId/:modelId;页签态走 search params)。
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
@@ -30,6 +27,8 @@ export function ModelDetailPage() {
   const navigate = useNavigate();
   const params = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [metricTotal, setMetricTotal] = useState<number | null>(null);
+  const [dimensionTotal, setDimensionTotal] = useState<number | null>(null);
 
   const domainId = Number(params.domainId);
   const modelId = Number(params.modelId);
@@ -63,14 +62,19 @@ export function ModelDetailPage() {
     reportAction('model.detail.page_view', 'success');
   }, []);
 
+  useEffect(() => {
+    setMetricTotal(null);
+    setDimensionTotal(null);
+  }, [modelId]);
+
   const row = detailQuery.data;
   const statusBadge = useMemo(() => {
     const key = modelStatusKey(row?.status);
     if (!key) {
-      return <span className="s2-badge">{String(row?.status ?? '-')}</span>;
+      return <span className="s2-badge s2-badge-muted">{String(row?.status ?? '-')}</span>;
     }
     return (
-      <span className={`s2-badge${key === 'online' ? '' : ' s2-badge-warn'}`}>
+      <span className={`s2-badge ${key === 'online' ? 's2-badge-success' : 's2-badge-warning'}`}>
         {t(`model.status.${key}` as 'model.status.online')}
       </span>
     );
@@ -78,65 +82,100 @@ export function ModelDetailPage() {
 
   const back = () => navigate(`/model?domainId=${domainId}&tab=modelManage`);
 
-  return (
-    <div className="s2-db-page" data-testid="model-detail-page">
-      <header className="s2-db-toolbar">
-        <div>
-          <h1 className="s2-db-title">
-            {detailQuery.isLoading ? t('common.loading') : (row?.name ?? '-')}
-          </h1>
-          <p className="s2-hint">
-            {row?.bizName || '-'}
-            {row?.description ? ` · ${row.description}` : ''}
-          </p>
-        </div>
-        <div className="s2-model-detail-head">
-          {statusBadge}
-          {tab === 'metric' && valid && editable && (
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="model-detail-metric-create"
-              onClick={() => navigate(`/model/metric/${domainId}/${modelId}/new`)}
-            >
-              {t('metric.action.create')}
-            </button>
-          )}
-          <button type="button" className="s2-btn s2-btn-secondary" data-testid="model-detail-back" onClick={back}>
-            {t('model.detail.back')}
-          </button>
-        </div>
-      </header>
+  const tabCountFor = (key: DetailTab): number | null => {
+    if (key === 'metric') {
+      return metricTotal;
+    }
+    if (key === 'dimension') {
+      return dimensionTotal;
+    }
+    return null;
+  };
 
+  return (
+    <div className="s2-db-page s2-dataset-tab" data-testid="model-detail-page">
       {detailQuery.isError ? (
         <p className="s2-empty">{t('model.detail.load.error')}</p>
       ) : detailQuery.isSuccess && !row?.id ? (
         <p className="s2-empty" data-testid="model-detail-notfound">{t('model.detail.notFound')}</p>
       ) : (
         <>
-          <div className="s2-tabs" data-testid="model-detail-tabbar">
-            {DETAIL_TABS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={`s2-tab${tab === key ? ' s2-tab-active' : ''}`}
-                data-testid={`model-detail-tab-${key}`}
-                onClick={() => {
-                  const next = new URLSearchParams(searchParams);
-                  next.set('tab', key);
-                  setSearchParams(next, { replace: true });
-                }}
-              >
-                {t(`model.detail.tab.${key}` as 'model.detail.tab.metric')}
-              </button>
-            ))}
-          </div>
+          <section className="s2-domain-header-card">
+            <div className="s2-domain-head">
+              <div className="s2-domain-head-main">
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary s2-dse-back-btn"
+                  aria-label={t('model.detail.back')}
+                  data-testid="model-detail-back"
+                  onClick={back}
+                >
+                  ←
+                </button>
+                <div className="s2-domain-head-info">
+                  <div className="s2-domain-head-title-row">
+                    <h1 className="s2-domain-head-title">
+                      {detailQuery.isLoading ? t('common.loading') : (row?.name ?? '-')}
+                    </h1>
+                    {row?.bizName && (
+                      <code className="s2-mono s2-domain-bizname">{row.bizName}</code>
+                    )}
+                    {statusBadge}
+                  </div>
+                  <p className="s2-hint s2-domain-head-desc">
+                    {row?.description || row?.bizName || '-'}
+                  </p>
+                </div>
+              </div>
+              <div className="s2-model-detail-head">
+                {tab === 'metric' && valid && editable && (
+                  <button
+                    type="button"
+                    className="s2-btn"
+                    data-testid="model-detail-metric-create"
+                    onClick={() => navigate(`/model/metric/${domainId}/${modelId}/new`)}
+                  >
+                    {t('metric.action.create')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <nav className="s2-tabs s2-domain-tabs" data-testid="model-detail-tabbar">
+              {DETAIL_TABS.map((key) => {
+                const cnt = tabCountFor(key);
+                const active = tab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`s2-tab${active ? ' s2-tab-active' : ''}`}
+                    data-testid={`model-detail-tab-${key}`}
+                    onClick={() => {
+                      const next = new URLSearchParams(searchParams);
+                      next.set('tab', key);
+                      setSearchParams(next, { replace: true });
+                    }}
+                  >
+                    <span>{t(`model.detail.tab.${key}` as 'model.detail.tab.metric')}</span>
+                    {cnt != null && (
+                      <span className={`s2-badge ${active ? 's2-badge-primary' : 's2-badge-muted'}`}>
+                        {cnt}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </section>
+
           {tab === 'metric' && (
             <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
               <MetricListTab
                 domainId={domainId}
                 modelId={modelId}
                 editable={editable}
+                onTotalChange={setMetricTotal}
               />
             </Suspense>
           )}
@@ -146,6 +185,7 @@ export function ModelDetailPage() {
                 domainId={domainId}
                 modelId={modelId}
                 editable={editable}
+                onTotalChange={setDimensionTotal}
               />
             </Suspense>
           )}

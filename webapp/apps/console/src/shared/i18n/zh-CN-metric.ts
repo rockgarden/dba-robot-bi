@@ -56,6 +56,8 @@ export const zhCNMetric = {
   'metric.editor.title.edit': '编辑指标',
   'metric.editor.tab.basic': '基本信息',
   'metric.editor.tab.expr': '表达式定义',
+  'metric.editor.guide.title': 'ℹ️ 编辑约定',
+  'metric.editor.guide.body': '英文名（bizName）创建后不可修改；敏感度、别名、分类、下钻维度与表达式保存后将同步至指标市场与指标探索。',
   'metric.editor.name': '指标名称',
   'metric.editor.bizName': '英文名称',
   'metric.editor.bizName.hint': '英文名称创建后不可修改',

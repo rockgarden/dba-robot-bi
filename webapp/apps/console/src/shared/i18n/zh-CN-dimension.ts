@@ -54,6 +54,8 @@ export const zhCNDimension = {
   'dimension.editor.saving': '保存中…',
   'dimension.editor.tab.basic': '基本信息',
   'dimension.editor.tab.expr': '表达式',
+  'dimension.editor.guide.title': 'ℹ️ 编辑约定',
+  'dimension.editor.guide.body': '英文名（bizName）来自物理模型字段，编辑时不可修改；类型、时间格式、敏感度与表达式保存后立即在数据集与问答中生效。',
   'dimension.editor.name': '维度名称',
   'dimension.editor.bizName': '英文名称',
   'dimension.editor.bizName.hint': '英文名称创建后不可修改',

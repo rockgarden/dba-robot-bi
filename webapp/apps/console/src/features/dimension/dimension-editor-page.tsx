@@ -228,14 +228,21 @@ export function DimensionEditorPage() {
   }
 
   const timeFormatters = draft.type === 'time' ? DATE_FORMATTERS : PARTITION_TIME_FORMATTERS;
+  const sensCls =
+    draft.sensitiveLevel === 2
+      ? 's2-badge s2-badge-error'
+      : draft.sensitiveLevel === 1
+        ? 's2-badge s2-badge-warning'
+        : 's2-badge s2-badge-muted';
 
   return (
-    <div className="s2-db-page" data-testid="dimension-editor-page">
-      <div className="s2-dse-card">
-        <div className="s2-dse-head">
+    <div className="s2-db-page s2-dse-stack" data-testid="dimension-editor-page">
+      <header className="s2-card s2-dse-head">
+        <div className="s2-dse-head-left">
           <button
             type="button"
-            className="s2-btn s2-btn-secondary"
+            className="s2-btn s2-btn-secondary s2-dse-back-btn"
+            aria-label={t('model.detail.back')}
             data-testid="dimension-editor-back"
             onClick={() => guarded(backToList)}
           >
@@ -244,211 +251,227 @@ export function DimensionEditorPage() {
           <span className="s2-db-title" data-testid="dimension-editor-title">
             {t('dimension.editor.title.edit')}
           </span>
+          <span className="s2-badge s2-badge-primary">
+            {t(`dimension.type.${draft.type}` as 'dimension.type.categorical')}
+          </span>
+          <span className={sensCls}>
+            {t(`dimension.sensitive.${draft.sensitiveLevel}` as 'dimension.sensitive.0')}
+          </span>
           {dirty && (
-            <span className="s2-badge s2-badge-warn" data-testid="dimension-editor-dirty">
+            <span className="s2-badge s2-badge-warning" data-testid="dimension-editor-dirty">
               {t('dimension.editor.dirty')}
             </span>
           )}
-          <span className="s2-dse-head-actions">
+        </div>
+        <span className="s2-dse-head-actions">
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary"
+            data-testid="dimension-editor-cancel"
+            disabled={submitting}
+            onClick={() => guarded(backToList)}
+          >
+            {t('database.action.cancel')}
+          </button>
+          {editable && (
             <button
               type="button"
-              className="s2-btn s2-btn-secondary"
-              data-testid="dimension-editor-cancel"
-              disabled={submitting}
-              onClick={() => guarded(backToList)}
+              className="s2-btn"
+              data-testid="dimension-editor-save"
+              disabled={submitting || !dirty}
+              onClick={() => void doSave()}
             >
-              {t('database.action.cancel')}
+              {submitting ? t('dimension.editor.saving') : t('dimension.editor.save')}
             </button>
-            {editable && (
-              <button
-                type="button"
-                className="s2-btn"
-                data-testid="dimension-editor-save"
-                disabled={submitting || !dirty}
-                onClick={() => void doSave()}
-              >
-                {submitting ? t('dimension.editor.saving') : t('dimension.editor.save')}
-              </button>
-            )}
-          </span>
-        </div>
+          )}
+        </span>
+      </header>
 
-        <div className="s2-tabs" role="tablist" data-testid="dimension-editor-tabs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSection === 'basic'}
-            className={`s2-tab${activeSection === 'basic' ? ' s2-tab-active' : ''}`}
-            data-testid="dimension-editor-tab-basic"
-            onClick={() => setActiveSection('basic')}
-          >
-            {t('dimension.editor.tab.basic')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSection === 'expr'}
-            className={`s2-tab${activeSection === 'expr' ? ' s2-tab-active' : ''}`}
-            data-testid="dimension-editor-tab-expr"
-            onClick={() => setActiveSection('expr')}
-          >
-            {t('dimension.editor.tab.expr')}
-          </button>
-        </div>
-
-        {/* 基本信息(同挂 display 切换共享草稿) */}
-        <div style={{ display: activeSection === 'basic' ? '' : 'none' }}>
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-name">{t('dimension.editor.name')}</label>
-            <input
-              id="dimension-editor-name"
-              className="s2-input"
-              data-testid="dimension-editor-name"
-              disabled={!editable}
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-            {errors?.field === 'name' && <p className="s2-field-error">{errors.message}</p>}
-          </div>
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-bizname">{t('dimension.editor.bizName')}</label>
-            <input
-              id="dimension-editor-bizname"
-              className="s2-input"
-              data-testid="dimension-editor-bizname"
-              disabled
-              value={draft.bizName}
-              onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
-            />
-            <p className="s2-hint">{t('dimension.editor.bizName.hint')}</p>
-          </div>
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-alias">{t('dimension.editor.alias')}</label>
-            <div className="s2-field-row">
-              <input
-                id="dimension-editor-alias"
-                className="s2-input"
-                data-testid="dimension-editor-alias"
-                placeholder={t('dimension.editor.alias.placeholder')}
-                disabled={!editable}
-                value={draft.aliasText}
-                onChange={(event) => setDraft({ ...draft, aliasText: event.target.value })}
-              />
-              {editable && (
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dimension-editor-ai-alias"
-                  disabled={aliasLoading || aliasLocked}
-                  onClick={() => void doAlias()}
-                >
-                  {aliasLoading ? t('dimension.ai.loading') : t('dimension.ai.alias')}
-                </button>
-              )}
-            </div>
-            {aliasLocked && <p className="s2-hint">{t('dimension.ai.alias.locked')}</p>}
-          </div>
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-sensitive">{t('dimension.editor.sensitive')}</label>
-            <select
-              id="dimension-editor-sensitive"
-              className="s2-input"
-              data-testid="dimension-editor-sensitive"
-              disabled={!editable}
-              value={draft.sensitiveLevel}
-              onChange={(event) => setDraft({ ...draft, sensitiveLevel: Number(event.target.value) })}
+      <div className="s2-ed-layout">
+        <aside className="s2-ed-sider">
+          <nav className="s2-card s2-ed-nav" role="tablist" data-testid="dimension-editor-tabs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === 'basic'}
+              className={`s2-ed-nav-btn${activeSection === 'basic' ? ' s2-ed-nav-active' : ''}`}
+              data-testid="dimension-editor-tab-basic"
+              onClick={() => setActiveSection('basic')}
             >
-              {SENSITIVE_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {t(`dimension.sensitive.${level}` as 'dimension.sensitive.0')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="s2-field">
-            <span className="s2-field-label">{t('dimension.editor.type')}</span>
-            <div className="s2-view-toggle" role="radiogroup" data-testid="dimension-editor-type">
-              {DIM_TYPE_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={`s2-btn s2-btn-secondary${draft.type === option.value ? ' s2-view-btn-active' : ''}`}
-                  data-testid={`dimension-editor-type-${option.value}`}
-                  aria-pressed={draft.type === option.value}
-                  disabled={!editable}
-                  onClick={() => setDraft({ ...draft, type: option.value })}
-                >
-                  {t(option.label as 'dimension.type.categorical')}
-                </button>
-              ))}
-            </div>
-            <p className="s2-hint">{t('dimension.editor.type.hint')}</p>
-          </div>
-          {isTimeLikeType(draft.type) && (
+              {t('dimension.editor.tab.basic')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === 'expr'}
+              className={`s2-ed-nav-btn${activeSection === 'expr' ? ' s2-ed-nav-active' : ''}`}
+              data-testid="dimension-editor-tab-expr"
+              onClick={() => setActiveSection('expr')}
+            >
+              {t('dimension.editor.tab.expr')}
+            </button>
+          </nav>
+          <section className="s2-card s2-ed-guide">
+            <div className="s2-ed-guide-title">{t('dimension.editor.guide.title')}</div>
+            <p className="s2-hint s2-ed-guide-text">{t('dimension.editor.guide.body')}</p>
+          </section>
+        </aside>
+
+        <div className="s2-card s2-ed-main">
+          {/* 基本信息(同挂 display 切换共享草稿) */}
+          <div className="s2-ed-form-grid" style={{ display: activeSection === 'basic' ? '' : 'none' }}>
             <div className="s2-field">
-              <label className="s2-field-label" htmlFor="dimension-editor-timeformat">{t('dimension.editor.timeFormat')}</label>
-              <select
-                id="dimension-editor-timeformat"
+              <label className="s2-field-label" htmlFor="dimension-editor-name">{t('dimension.editor.name')}</label>
+              <input
+                id="dimension-editor-name"
                 className="s2-input"
-                data-testid="dimension-editor-timeformat"
+                data-testid="dimension-editor-name"
                 disabled={!editable}
-                value={draft.timeFormat}
-                onChange={(event) => setDraft({ ...draft, timeFormat: event.target.value })}
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+              />
+              {errors?.field === 'name' && <p className="s2-field-error">{errors.message}</p>}
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="dimension-editor-bizname">{t('dimension.editor.bizName')}</label>
+              <input
+                id="dimension-editor-bizname"
+                className="s2-input s2-mono s2-input-readonly"
+                data-testid="dimension-editor-bizname"
+                disabled
+                value={draft.bizName}
+                onChange={(event) => setDraft({ ...draft, bizName: event.target.value })}
+              />
+              <p className="s2-hint">{t('dimension.editor.bizName.hint')}</p>
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="dimension-editor-alias">{t('dimension.editor.alias')}</label>
+              <div className="s2-field-row">
+                <input
+                  id="dimension-editor-alias"
+                  className="s2-input"
+                  data-testid="dimension-editor-alias"
+                  placeholder={t('dimension.editor.alias.placeholder')}
+                  disabled={!editable}
+                  value={draft.aliasText}
+                  onChange={(event) => setDraft({ ...draft, aliasText: event.target.value })}
+                />
+                {editable && (
+                  <button
+                    type="button"
+                    className="s2-btn s2-btn-secondary"
+                    data-testid="dimension-editor-ai-alias"
+                    disabled={aliasLoading || aliasLocked}
+                    onClick={() => void doAlias()}
+                  >
+                    {aliasLoading ? t('dimension.ai.loading') : t('dimension.ai.alias')}
+                  </button>
+                )}
+              </div>
+              {aliasLocked && <p className="s2-hint">{t('dimension.ai.alias.locked')}</p>}
+            </div>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="dimension-editor-sensitive">{t('dimension.editor.sensitive')}</label>
+              <select
+                id="dimension-editor-sensitive"
+                className="s2-input"
+                data-testid="dimension-editor-sensitive"
+                disabled={!editable}
+                value={draft.sensitiveLevel}
+                onChange={(event) => setDraft({ ...draft, sensitiveLevel: Number(event.target.value) })}
               >
-                <option value="">--</option>
-                {timeFormatters.map((formatter) => (
-                  <option key={formatter} value={formatter}>
-                    {formatter}
+                {SENSITIVE_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {t(`dimension.sensitive.${level}` as 'dimension.sensitive.0')}
                   </option>
                 ))}
               </select>
-              {errors?.field === 'timeFormat' && <p className="s2-field-error">{errors.message}</p>}
             </div>
-          )}
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-description">{t('dimension.editor.description')}</label>
-            <textarea
-              id="dimension-editor-description"
-              className="s2-input s2-textarea"
-              data-testid="dimension-editor-description"
-              rows={3}
-              disabled={!editable}
-              value={draft.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            />
-            <div className="s2-field-row s2-field-row-end">
-              {editable && (
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  data-testid="dimension-editor-ai-desc"
-                  disabled={descLoading || descLocked}
-                  onClick={() => void doDesc()}
+            <div className="s2-field">
+              <span className="s2-field-label">{t('dimension.editor.type')}</span>
+              <div className="s2-view-toggle" role="radiogroup" data-testid="dimension-editor-type">
+                {DIM_TYPE_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`s2-btn s2-btn-secondary${draft.type === option.value ? ' s2-view-btn-active' : ''}`}
+                    data-testid={`dimension-editor-type-${option.value}`}
+                    aria-pressed={draft.type === option.value}
+                    disabled={!editable}
+                    onClick={() => setDraft({ ...draft, type: option.value })}
+                  >
+                    {t(option.label as 'dimension.type.categorical')}
+                  </button>
+                ))}
+              </div>
+              <p className="s2-hint">{t('dimension.editor.type.hint')}</p>
+            </div>
+            {isTimeLikeType(draft.type) && (
+              <div className="s2-field">
+                <label className="s2-field-label" htmlFor="dimension-editor-timeformat">{t('dimension.editor.timeFormat')}</label>
+                <select
+                  id="dimension-editor-timeformat"
+                  className="s2-input"
+                  data-testid="dimension-editor-timeformat"
+                  disabled={!editable}
+                  value={draft.timeFormat}
+                  onChange={(event) => setDraft({ ...draft, timeFormat: event.target.value })}
                 >
-                  {descLoading ? t('dimension.ai.loading') : t('dimension.ai.desc')}
-                </button>
-              )}
+                  <option value="">--</option>
+                  {timeFormatters.map((formatter) => (
+                    <option key={formatter} value={formatter}>
+                      {formatter}
+                    </option>
+                  ))}
+                </select>
+                {errors?.field === 'timeFormat' && <p className="s2-field-error">{errors.message}</p>}
+              </div>
+            )}
+            <div className="s2-field s2-ed-form-full">
+              <label className="s2-field-label" htmlFor="dimension-editor-description">{t('dimension.editor.description')}</label>
+              <textarea
+                id="dimension-editor-description"
+                className="s2-input s2-textarea"
+                data-testid="dimension-editor-description"
+                rows={3}
+                disabled={!editable}
+                value={draft.description}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+              <div className="s2-field-row s2-field-row-end">
+                {editable && (
+                  <button
+                    type="button"
+                    className="s2-btn s2-btn-secondary"
+                    data-testid="dimension-editor-ai-desc"
+                    disabled={descLoading || descLocked}
+                    onClick={() => void doDesc()}
+                  >
+                    {descLoading ? t('dimension.ai.loading') : t('dimension.ai.desc')}
+                  </button>
+                )}
+              </div>
+              {descLocked && <p className="s2-hint">{t('dimension.ai.desc.locked')}</p>}
+              {errors?.field === 'description' && <p className="s2-field-error">{errors.message}</p>}
             </div>
-            {descLocked && <p className="s2-hint">{t('dimension.ai.desc.locked')}</p>}
-            {errors?.field === 'description' && <p className="s2-field-error">{errors.message}</p>}
           </div>
-        </div>
 
-        {/* 表达式(同挂共享草稿) */}
-        <div style={{ display: activeSection === 'expr' ? '' : 'none' }}>
-          <div className="s2-field">
-            <label className="s2-field-label" htmlFor="dimension-editor-expr">{t('dimension.editor.expr')}</label>
-            <textarea
-              id="dimension-editor-expr"
-              className="s2-input s2-textarea s2-mono"
-              data-testid="dimension-editor-expr"
-              rows={4}
-              disabled={!editable}
-              value={draft.expr}
-              onChange={(event) => setDraft({ ...draft, expr: event.target.value })}
-            />
-            <p className="s2-hint">{t('dimension.editor.expr.hint')}</p>
-            {errors?.field === 'expr' && <p className="s2-field-error">{errors.message}</p>}
+          {/* 表达式(同挂共享草稿) */}
+          <div style={{ display: activeSection === 'expr' ? '' : 'none' }}>
+            <div className="s2-field">
+              <label className="s2-field-label" htmlFor="dimension-editor-expr">{t('dimension.editor.expr')}</label>
+              <textarea
+                id="dimension-editor-expr"
+                className="s2-input s2-textarea s2-mono"
+                data-testid="dimension-editor-expr"
+                rows={4}
+                disabled={!editable}
+                value={draft.expr}
+                onChange={(event) => setDraft({ ...draft, expr: event.target.value })}
+              />
+              <p className="s2-hint">{t('dimension.editor.expr.hint')}</p>
+              {errors?.field === 'expr' && <p className="s2-field-error">{errors.message}</p>}
+            </div>
           </div>
         </div>
       </div>

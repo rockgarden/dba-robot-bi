@@ -1,6 +1,6 @@
 # 切片任务包：VA-F20 模型详情页头卡与指标/维度列表及 `220px` 侧栏编辑页对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 6 — 语义建模工作台全家族视觉对齐（第 4 刀）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §8 Task `F20`
@@ -68,6 +68,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/model-directo
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工
+- Commit：随本切片提交（见 `git log`）
+- 门禁执行摘要：`typecheck` / `lint`（0 error）/ `vitest`（40 文件 465 用例全绿）/ `build` / `size-limit`（模型详情 `1.91 kB`、指标页签 `2.95 kB`、指标编辑 `5 kB`、维度页签 `4.24 kB`、维度编辑 `2.88 kB`，均限 20 kB）/ Playwright 4 spec（42/42 passed）

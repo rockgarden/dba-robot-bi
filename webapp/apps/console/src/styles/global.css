@@ -3246,6 +3246,135 @@ a:focus-visible,
   align-items: center;
 }
 
+/* ---- va-f20: 指标/维度列表批量高亮条 + 220px 左栏编辑页工作台 ---- */
+.s2-batch-bar-accent {
+  padding: 10px 14px;
+  background: var(--s2-color-primary-soft);
+  border: 1px solid var(--s2-color-primary-border);
+  border-radius: 10px;
+}
+
+.s2-ed-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (width <= 960px) {
+  .s2-ed-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.s2-ed-sider {
+  position: sticky;
+  top: calc(var(--s2-shell-bar-h) + 64px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (width <= 960px) {
+  .s2-ed-sider {
+    position: static;
+  }
+}
+
+.s2-ed-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.s2-ed-nav-btn {
+  position: relative;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--s2-color-text-secondary);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.s2-ed-nav-btn:hover {
+  color: var(--s2-color-text-primary);
+  background: var(--s2-color-bg-subtle);
+}
+
+.s2-ed-nav-active,
+.s2-ed-nav-active:hover {
+  font-weight: 600;
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+  border-color: var(--s2-color-primary-border);
+}
+
+.s2-ed-nav-active::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  content: '';
+  background: var(--s2-color-primary);
+  border-radius: 0 3px 3px 0;
+}
+
+.s2-ed-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--s2-color-bg-subtle);
+}
+
+.s2-ed-guide-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-ed-guide-text {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.s2-ed-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+}
+
+.s2-ed-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+@media (width <= 768px) {
+  .s2-ed-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.s2-ed-form-full {
+  grid-column: 1 / -1;
+}
+
+.s2-input-readonly {
+  color: var(--s2-color-text-secondary);
+  background: var(--s2-color-bg-subtle);
+}
+
 .s2-drawer-mask {
   position: fixed;
   inset: 0;

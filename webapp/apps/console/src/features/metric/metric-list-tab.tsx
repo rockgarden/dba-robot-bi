@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { Modal } from '../../shared/ui/modal';
+import { Switch } from '../../shared/ui/switch';
 import { reportAction } from '../telemetry/telemetry';
 import {
   batchDownloadMetric,
@@ -35,13 +36,14 @@ export type MetricListTabProps = {
   modelId: number;
   /** 模型 hasEditPermission 门控(行级同门控,legacy 列表整页同权)。 */
   editable: boolean;
+  onTotalChange?: (total: number) => void;
 };
 
 const todayIso = (): string => new Date().toISOString().slice(0, 10);
 const daysAgoIso = (days: number): string =>
   new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
-export function MetricListTab({ domainId, modelId, editable }: MetricListTabProps) {
+export function MetricListTab({ domainId, modelId, editable, onTotalChange }: MetricListTabProps) {
   const message = useMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -77,6 +79,12 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
   const rows = useMemo(() => listQuery.data?.list ?? [], [listQuery.data]);
   const total = listQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  useEffect(() => {
+    if (listQuery.isSuccess && !keyword && sensitiveLevel === '') {
+      onTotalChange?.(total);
+    }
+  }, [listQuery.isSuccess, keyword, sensitiveLevel, total, onTotalChange]);
 
   // 筛选/翻页变化时清空勾选(跨页勾选语义不保留,legacy 全选仅当前页)
   useEffect(() => {
@@ -177,22 +185,26 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
 
   const statusBadge = (row: MetricRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge">{t('metric.status.online')}</span>;
+      return <span className="s2-badge s2-badge-success">{t('metric.status.online')}</span>;
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warn">{t('metric.status.offline')}</span>;
+      return <span className="s2-badge s2-badge-warning">{t('metric.status.offline')}</span>;
     }
-    return <span className="s2-badge">{String(row.status ?? '-')}</span>;
+    return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
 
-  const sensitiveLabel = (value: number | undefined) =>
-    value != null && (SENSITIVE_LEVELS as readonly number[]).includes(value)
-      ? t(`metric.sensitive.${value}` as 'metric.sensitive.0')
-      : '-';
+  const sensitiveBadge = (value: number | undefined) => {
+    if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
+      return <span className="s2-hint">-</span>;
+    }
+    const cls =
+      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
+    return <span className={cls}>{t(`metric.sensitive.${value}` as 'metric.sensitive.0')}</span>;
+  };
 
   const actions = (row: MetricRow) =>
     editable && (
-      <>
+      <span className="s2-ds-actions">
         <button
           type="button"
           className="s2-link"
@@ -220,13 +232,13 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
         >
           {t('metric.action.delete')}
         </button>
-      </>
+      </span>
     );
 
   return (
-    <section data-testid="metric-tab">
-      <div className="s2-qa-toolbar">
-        <div className="s2-qa-filters">
+    <section className="s2-dataset-tab" data-testid="metric-tab">
+      <div className="s2-card s2-dataset-toolbar">
+        <div className="s2-dataset-toolbar-left">
           <input
             className="s2-input s2-qa-search"
             type="search"
@@ -271,6 +283,8 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
               </option>
             ))}
           </select>
+        </div>
+        <div className="s2-dataset-toolbar-right">
           {editable && (
             <button
               type="button"
@@ -285,7 +299,7 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
       </div>
 
       {editable && selectedIds.length > 0 && (
-        <div className="s2-batch-bar" data-testid="metric-batch-bar">
+        <div className="s2-batch-bar s2-batch-bar-accent" data-testid="metric-batch-bar">
           <span className="s2-hint">{t('metric.batch.selected').replace('{count}', String(selectedIds.length))}</span>
           <button
             type="button"
@@ -362,60 +376,81 @@ export function MetricListTab({ domainId, modelId, editable }: MetricListTabProp
       ) : listQuery.isError ? (
         <p className="s2-empty">{t('metric.load.error')}</p>
       ) : rows.length === 0 ? (
-        <p className="s2-empty" data-testid="metric-empty">
-          {keyword || sensitiveLevel !== '' ? t('metric.filter.empty') : t('metric.empty')}
-        </p>
+        <div className="s2-card">
+          <p className="s2-empty" data-testid="metric-empty">
+            {keyword || sensitiveLevel !== '' ? t('metric.filter.empty') : t('metric.empty')}
+          </p>
+        </div>
       ) : (
-        <table className="s2-table">
-          <thead>
-            <tr>
-              {editable && (
-                <th className="s2-col-check">
-                  <input
-                    type="checkbox"
-                    aria-label={t('metric.select.all')}
-                    data-testid="metric-select-all"
-                    checked={allSelected}
-                    onChange={toggleSelectAll}
-                  />
-                </th>
-              )}
-              <th>{t('metric.col.name')}</th>
-              <th>{t('metric.col.bizName')}</th>
-              <th>{t('metric.col.sensitive')}</th>
-              <th>{t('metric.col.status')}</th>
-              <th>{t('metric.col.publish')}</th>
-              <th>{t('metric.col.updatedBy')}</th>
-              <th>{t('metric.col.updatedAt')}</th>
-              <th className="s2-col-action">{t('metric.col.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} data-testid={`metric-row-${row.id}`}>
+        <div className="s2-card s2-table-wrap">
+          <table className="s2-table">
+            <thead>
+              <tr>
                 {editable && (
-                  <td className="s2-col-check">
+                  <th className="s2-col-check">
                     <input
                       type="checkbox"
-                      aria-label={t('metric.select.row').replace('{name}', row.name ?? '')}
-                      data-testid={`metric-select-${row.id}`}
-                      checked={row.id != null && selectedIds.includes(row.id)}
-                      onChange={(event) => row.id != null && toggleSelect(row.id, event.target.checked)}
+                      aria-label={t('metric.select.all')}
+                      data-testid="metric-select-all"
+                      checked={allSelected}
+                      onChange={toggleSelectAll}
                     />
-                  </td>
+                  </th>
                 )}
-                <td>{row.name || '-'}</td>
-                <td className="s2-col-desc">{row.bizName || '-'}</td>
-                <td>{sensitiveLabel(row.sensitiveLevel)}</td>
-                <td>{statusBadge(row)}</td>
-                <td>{row.isPublish === 1 ? t('metric.publish.yes') : t('metric.publish.no')}</td>
-                <td>{row.updatedBy || '-'}</td>
-                <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
-                <td className="s2-col-action">{actions(row)}</td>
+                <th>{t('metric.col.name')}</th>
+                <th>{t('metric.col.bizName')}</th>
+                <th>{t('metric.col.sensitive')}</th>
+                <th>{t('metric.col.status')}</th>
+                <th>{t('metric.col.publish')}</th>
+                <th>{t('metric.col.updatedBy')}</th>
+                <th>{t('metric.col.updatedAt')}</th>
+                <th className="s2-col-action">{t('metric.col.actions')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} data-testid={`metric-row-${row.id}`}>
+                  {editable && (
+                    <td className="s2-col-check">
+                      <input
+                        type="checkbox"
+                        aria-label={t('metric.select.row').replace('{name}', row.name ?? '')}
+                        data-testid={`metric-select-${row.id}`}
+                        checked={row.id != null && selectedIds.includes(row.id)}
+                        onChange={(event) => row.id != null && toggleSelect(row.id, event.target.checked)}
+                      />
+                    </td>
+                  )}
+                  <td>{row.name || '-'}</td>
+                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
+                  <td>{sensitiveBadge(row.sensitiveLevel)}</td>
+                  <td>
+                    <span className="s2-ds-card-status-wrap">
+                      {statusBadge(row)}
+                      {editable && (
+                        <Switch
+                          size="sm"
+                          checked={row.status === STATUS_ONLINE}
+                          disabled={busyId != null}
+                          ariaLabel={`${row.name || ''} ${t('metric.col.status')}`}
+                          onChange={() => void onToggle(row)}
+                        />
+                      )}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`s2-badge ${row.isPublish === 1 ? 's2-badge-primary' : 's2-badge-muted'}`}>
+                      {row.isPublish === 1 ? t('metric.publish.yes') : t('metric.publish.no')}
+                    </span>
+                  </td>
+                  <td>{row.updatedBy || '-'}</td>
+                  <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
+                  <td className="s2-col-action">{actions(row)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {total > 0 && (
