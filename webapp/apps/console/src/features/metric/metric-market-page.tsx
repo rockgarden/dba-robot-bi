@@ -75,8 +75,13 @@ export function MetricMarketPage() {
     }
   };
   const domainId: number | '' =
-    domainParam === '' || !Number.isFinite(Number(domainParam)) ? '' : Number(domainParam);
+    /^\d+$/.test(domainParam) && Number(domainParam) > 0 ? Number(domainParam) : '';
   const setDomainId = (next: number | '') => setDomainParam(next === '' ? '' : String(next));
+
+  // 浏览器前进/后退或顶栏重新导航回 /metric 时同步输入框与 URL q 参数
+  useEffect(() => {
+    setKeywordInput(keyword);
+  }, [keyword]);
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<MetricRow | null>(null);
@@ -128,7 +133,11 @@ export function MetricMarketPage() {
   const total = listQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  // 筛选/翻页/视图变化清空勾选(跨页勾选语义不保留,legacy 全选仅当前页)。
+  // URL 筛选或视图变化时清空勾选并归位第 1 页（防止高页码切视图/筛选落入超页空态）
+  useEffect(() => {
+    setPage(1);
+  }, [keyword, sensitiveLevel, domainId, showFilter, view]);
+
   useEffect(() => {
     setSelectedIds([]);
   }, [keyword, sensitiveLevel, domainId, showFilter, page, view]);

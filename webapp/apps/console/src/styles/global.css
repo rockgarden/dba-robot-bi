@@ -196,6 +196,7 @@ a:focus-visible,
 
 .s2-db-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
@@ -4550,19 +4551,6 @@ a:focus-visible,
 
 .s2-shell-body {
   flex: 1 1 auto;
-}
-
-@media (width <= 640px) {
-  .s2-shell,
-  .s2-shell-body {
-    max-width: 100%;
-    overflow-x: clip;
-  }
-
-  .s2-db-page {
-    max-width: 100%;
-    overflow-x: auto;
-  }
 }
 
 /* 壳与账户模态共用小件 */

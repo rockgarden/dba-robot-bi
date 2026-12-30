@@ -67,5 +67,5 @@ pnpm --config.verify-deps-before-run=false run e2e
 ## 3. 实施注记（完工时由执行代理回填）
 
 - 完工状态：已完工（2026-12-30）
-- Commit：见 `feat(console): sync list filters and view modes with URL search params`
-- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（41 套件 468 例全绿，含 `use-url-state.test.ts` 3 例）、`build`、`size`（全部 chunk 低于上限）、全仓 E2E（150/150 passed，含 `plugin.spec.ts` 7/7 复验通过）全部通过。
+- Commit：`8382bf2c3`（及 Phase 9 审核加固提交）
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（41 套件 470 例全绿，含 `use-url-state.test.ts` 5 例覆盖跨页隔离与特殊字符往返）、`build`、`size`（全部 chunk 低于上限）、全仓 E2E（158/158 passed）全部通过。

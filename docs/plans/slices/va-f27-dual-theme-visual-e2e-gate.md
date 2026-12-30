@@ -57,6 +57,6 @@ pnpm --dir ../.. run audit:ci
 ## 3. 实施注记（完工时由执行代理回填）
 
 - 完工状态：已完工（2026-12-30，全计划 32/32 切片收官）
-- Commit：见 `test(console): add dual-theme Mockup visual alignment E2E suite`
-- 首屏 gzip 实测体积：`123.57 kB / 145 kB`（entry `10.41 kB` + vendor-react `69.46 kB` + vendor-router `32.07 kB` + vendor-query `11.62 kB`，零 AntD）
-- Vitest / Playwright 用例总数：Vitest **41 套件 / 468 例全绿**；Playwright **158 / 158 全绿**（含 `mockup-visual.spec.ts` 8 组 12 核心视图 × Light/Dark × 1440×900/390×844）；后端 Maven 18 模块全量单测 + `standalone` 10/10 核心用例全绿；`audit:ci` 0 high/critical。
+- Commit：`fe62f2b34`（及 Phase 9 审核加固提交）
+- 首屏 gzip 实测体积：`123.55 kB / 145 kB`（entry `10.40 kB` + vendor-react `69.46 kB` + vendor-router `32.07 kB` + vendor-query `11.62 kB`，零 AntD）
+- Vitest / Playwright 用例总数：Vitest **41 套件 / 470 例全绿**；Playwright **158 / 158 全绿**（含 `mockup-visual.spec.ts` 8 组 12 核心视图 × Light/Dark × 1440×900/390×844，实测 `FloatingSaveBar`、QA 四阶段与分屏提示词对照、Memory 审核台、语义画布 `300px` 详情栏、Copilot 并排调试，零全局 `overflow-x` 兜底）；后端 Maven 18 模块全量单测 + `standalone` 10/10 核心用例全绿；`audit:ci` 0 high/critical。

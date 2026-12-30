@@ -31,7 +31,7 @@ const DOMAIN_FIXTURE = {
   viewers: ['占位访客'],
   viewOrgs: [],
   modelCount: 1,
-  dataSetCount: 1,
+  datasetCount: 1,
   metricCount: 2,
   dimensionCount: 2,
   termCount: 1,
@@ -125,7 +125,10 @@ const AGENT_FIXTURE = {
   dataSetIds: [100],
   toolConfig: JSON.stringify({ tools: [{ id: 't1', type: 'DATASET', name: '占位工具', dataSetIds: [100] }] }),
   chatAppConfig: {
-    SQL_GENERATION: { enable: true, prompt: '占位提示词 {{question}}', chatModelId: 1 },
+    REWRITE_MULTI_TURN: { enable: true, prompt: '多轮改写 {{question}}', chatModelId: 1 },
+    QUERY_PLANNER: { enable: true, prompt: '规划提示 {{question}}', chatModelId: 1 },
+    S2SQL_PARSER: { enable: true, prompt: '语义 SQL {{question}}', chatModelId: 1 },
+    DATA_INTERPRETER: { enable: true, prompt: '结果解读 {{question}}', chatModelId: 1 },
   },
 };
 
@@ -193,13 +196,18 @@ async function installVisualRoutes(page: Page) {
   await page.route('**/api/chat/prompt/catalog*', (r) =>
     r.fulfill({
       json: envelope({
-        scenes: [
+        prompts: [
           {
-            sceneKey: 'SQL_GENERATION',
-            sceneName: 'SQL 生成',
-            stage: 'PARSE',
-            defaultPrompt: '系统默认模板 {{question}}',
-            variables: ['question', 'schema'],
+            appKey: 'REWRITE_MULTI_TURN',
+            template: '系统默认多轮改写 {{question}}',
+            requiredVariables: ['question'],
+            optionalVariables: ['history'],
+          },
+          {
+            appKey: 'S2SQL_PARSER',
+            template: '系统默认语义 SQL 模板 {{question}}',
+            requiredVariables: ['question'],
+            optionalVariables: ['schema'],
           },
         ],
       }),
@@ -226,15 +234,17 @@ async function installVisualRoutes(page: Page) {
     }),
   );
   await page.route('**/api/chat/memory/statusCounts*', (r) =>
-    r.fulfill({ json: envelope({ total: 1, PENDING: 1, ENABLED: 0, DISABLED: 0 }) }),
+    r.fulfill({ json: envelope({ total: 1, pending: 1, enabled: 0, disabled: 0 }) }),
   );
 
   // LLM & Database & Plugin & System
   await page.route('**/api/chat/model/getModelAppList', (r) =>
     r.fulfill({
       json: envelope({
-        SQL_GENERATION: { name: 'SQL 生成', enable: true, stage: 'PARSE' },
-        REWRITE_MULTI_TURN: { name: '占位多轮改写', enable: true },
+        REWRITE_MULTI_TURN: { name: '多轮改写', enable: true },
+        QUERY_PLANNER: { name: '意图规划', enable: true },
+        S2SQL_PARSER: { name: '语义 SQL 解析', enable: true },
+        DATA_INTERPRETER: { name: '结果解读', enable: true },
       }),
     }),
   );
@@ -331,10 +341,10 @@ async function installVisualRoutes(page: Page) {
   await page.route('**/api/semantic/model/getModel/*', (r) =>
     r.fulfill({ json: envelope(MODEL_FIXTURE) }),
   );
-  await page.route('**/api/semantic/model/getModelList*', (r) =>
+  await page.route('**/api/semantic/model/getModelList/**', (r) =>
     r.fulfill({ json: envelope([MODEL_FIXTURE]) }),
   );
-  await page.route('**/api/semantic/model/getDomainSchemaRela*', (r) =>
+  await page.route('**/api/semantic/viewInfo/getDomainSchemaRela/**', (r) =>
     r.fulfill({
       json: envelope([
         { model: MODEL_FIXTURE, dimensions: [DIM_FIXTURE], metrics: [METRIC_FIXTURE] },
@@ -461,11 +471,29 @@ async function assertViewHealth(page: Page, theme: 'light' | 'dark') {
     expect(actualTheme ?? 'light').toBe('light');
   }
 
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+  const overflow = await page.evaluate(() => {
+    const iw = window.innerWidth;
+    const sw = document.documentElement.scrollWidth;
+    const offenders: string[] = [];
+    if (sw > iw + 1) {
+      for (const el of Array.from(document.querySelectorAll('*'))) {
+        const rect = el.getBoundingClientRect();
+        if (rect.right > iw + 2 && rect.width > 0) {
+          offenders.push(
+            `${el.tagName.toLowerCase()}.${String(el.className).trim().replace(/\s+/g, '.')}(right=${Math.round(rect.right)},w=${Math.round(rect.width)})`,
+          );
+          if (offenders.length >= 6) {
+            break;
+          }
+        }
+      }
+    }
+    return { scrollWidth: sw, innerWidth: iw, url: window.location.pathname, offenders };
+  });
+  expect(
+    overflow.scrollWidth,
+    `Horizontal overflow on ${overflow.url}: ${overflow.offenders.join(', ')}`,
+  ).toBeLessThanOrEqual(overflow.innerWidth + 1);
 
   const bodyText = await page.locator('body').innerText();
   for (const forbidden of FORBIDDEN_DEMO_TEXTS) {
@@ -527,16 +555,14 @@ for (const theme of THEMES) {
         await expect(page.getByText('占位模型配置')).toBeVisible();
         await assertViewHealth(page, theme);
 
-        // 6. /system (+ FloatingSaveBar on dirty)
+        // 6. /system (左侧 Sticky 模块导航 + FloatingSaveBar 硬断言)
         await page.goto('/system');
+        await expect(page.getByTestId('system-anchor')).toBeVisible();
         await expect(page.getByTestId('system-group').first()).toBeVisible();
         await assertViewHealth(page, theme);
-        const paramInput = page.getByTestId('system-param-placeholder.demo.switch');
-        if (await paramInput.isVisible()) {
-          await paramInput.fill('modified-val');
-          await expect(page.locator('.s2-save-bar')).toBeVisible();
-          await assertViewHealth(page, theme);
-        }
+        await page.getByTestId('system-field-placeholder.demo.switch').fill('modified-val');
+        await expect(page.getByTestId('system-floating-savebar')).toBeVisible();
+        await assertViewHealth(page, theme);
       });
 
       test(`核心视图组 B（Agent 详情 / 语义建模 / 数据集编辑 / 指标市场 / 指标探索 / Copilot 并排调试）@${vp.name}`, async ({
@@ -544,15 +570,22 @@ for (const theme of THEMES) {
       }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
 
-        // 7. /agent/1 (四阶段流水线 + 记忆审核台 + 权限总览)
+        // 7. /agent/1 (四阶段流水线 + 分屏提示词对照 + 记忆审核工作台 + 权限总览)
         await page.goto('/agent/1');
         await expect(page.getByTestId('agent-basic-form')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.getByRole('tab', { name: /问答配置/ }).click();
         await expect(page.getByTestId('agent-qa-versionbar')).toBeVisible();
+        await expect(page.locator('.s2-qa-stage')).toHaveCount(4);
+        await page.getByTestId('agent-qa-scene-S2SQL_PARSER').click();
+        await page.getByTestId('agent-qa-mode-split').click();
+        await expect(page.getByTestId('agent-qa-system-template')).toBeVisible();
+        await expect(page.getByTestId('agent-qa-var-question')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.getByRole('tab', { name: /记忆管理/ }).click();
         await expect(page.getByTestId('agent-memory-tab')).toBeVisible();
+        await page.getByText('占位历史问句').click();
+        await expect(page.getByTestId('agent-memory-edit-modal')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.getByRole('tab', { name: /权限管理/ }).click();
         await expect(page.getByTestId('agent-perm-overview')).toBeVisible();
@@ -561,9 +594,13 @@ for (const theme of THEMES) {
         // 8. /model (域头统计卡 + 语义画布 300px 详情栏) & 模型行级权限规划卡
         await page.goto('/model');
         await expect(page.getByTestId('domain-head')).toBeVisible();
+        await expect(page.getByTestId('domain-head-count')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.getByTestId('domain-tab-modelManage').click();
         await expect(page.getByTestId('model-tab')).toBeVisible();
+        await page.getByTestId('model-view-canvas').click();
+        await expect(page.getByTestId('model-canvas')).toBeVisible();
+        await expect(page.getByTestId('model-canvas-inspector')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.goto('/model/model/1/10?tab=permission');
         await expect(page.getByTestId('model-row-perm-planning')).toBeVisible();

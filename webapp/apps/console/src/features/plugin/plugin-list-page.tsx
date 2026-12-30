@@ -54,8 +54,16 @@ export function PluginListPage() {
   const message = useMessage();
   const queryClient = useQueryClient();
   const [search, setSearch] = useUrlParam('q', '');
-  const [type, setType] = useUrlParam('type', '');
-  const [parseMode, setParseMode] = useUrlParam('parseMode', '');
+  const [type, setType] = useUrlParam<string>('type', '', [
+    '',
+    PLUGIN_TYPE_WEB_PAGE,
+    PLUGIN_TYPE_WEB_SERVICE,
+  ]);
+  const [parseMode, setParseMode] = useUrlParam<string>('parseMode', '', [
+    '',
+    PARSE_MODE_FUNCTION_CALL,
+    PARSE_MODE_EMBEDDING,
+  ]);
   const [dataSet, setDataSet] = useState('');
   /** 默认视图保持 table，兼容既有 E2E 首屏对 plugin-row-{id} 的断言。 */
   const [view, setView] = useUrlParam<'table' | 'card'>('view', 'table', ['table', 'card']);
@@ -276,7 +284,7 @@ export function PluginListPage() {
       />
 
       <div className="s2-qa-layout">
-        <div>
+        <div className="s2-table-wrap">
           {view === 'table' ? (
             <table className="s2-table" data-testid="plugin-table">
               <thead>

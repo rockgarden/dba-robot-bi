@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 
 // 同帧或 React Router transition 尚未 commit 期间连续调用不同 useUrlParam 的 setter 时，
-// 多个 useSearchParams 实例会读到同一份旧 prev；缓存未提交的合批结果直至 searchParams 真正更新。
-let pendingBatch: { base: string; params: URLSearchParams } | null = null;
+// 多个 useSearchParams 实例会读到同一份旧 prev；按 pathname 隔离缓存未提交的合批结果。
+let pendingBatch: { pathname: string; base: string; params: URLSearchParams } | null = null;
 
 /**
  * 将单个列表筛选/视图状态无侵入同步至 URL Search Params。
@@ -24,6 +24,7 @@ export function useUrlParam<T extends string>(
   defaultValue: T,
   allowedValues?: readonly T[],
 ): [T, (next: T) => void] {
+  const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentSearch = searchParams.toString();
   const raw = searchParams.get(key);
@@ -32,19 +33,43 @@ export function useUrlParam<T extends string>(
       ? (raw as T)
       : defaultValue;
 
+  // 提交后立即清零当前路径的待合批缓存，避免遗留到后续交互或跨页跳转
   useEffect(() => {
-    if (pendingBatch && pendingBatch.base !== currentSearch) {
+    if (pendingBatch && (pendingBatch.pathname !== pathname || pendingBatch.base !== currentSearch)) {
       pendingBatch = null;
     }
-  }, [currentSearch]);
+  }, [pathname, currentSearch]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingBatch && pendingBatch.pathname === pathname) {
+        pendingBatch = null;
+      }
+    };
+  }, [pathname]);
 
   const setValue = useCallback(
     (next: T) => {
+      // 写入前基于当前最新视图做无变化短路，避免触发多余的 router replace 导航
+      const activeParams =
+        pendingBatch && pendingBatch.pathname === pathname && pendingBatch.base === currentSearch
+          ? pendingBatch.params
+          : searchParams;
+      const preview = new URLSearchParams(activeParams);
+      if (!next || next === defaultValue) {
+        preview.delete(key);
+      } else {
+        preview.set(key, next);
+      }
+      if (preview.toString() === activeParams.toString()) {
+        return;
+      }
+
       setSearchParams(
         (prev) => {
           const base = prev.toString();
           const nextParams =
-            pendingBatch && pendingBatch.base === base
+            pendingBatch && pendingBatch.pathname === pathname && pendingBatch.base === base
               ? new URLSearchParams(pendingBatch.params)
               : new URLSearchParams(prev);
           if (!next || next === defaultValue) {
@@ -56,13 +81,13 @@ export function useUrlParam<T extends string>(
             pendingBatch = null;
             return prev;
           }
-          pendingBatch = { base, params: nextParams };
+          pendingBatch = { pathname, base, params: nextParams };
           return new URLSearchParams(nextParams);
         },
         { replace: true },
       );
     },
-    [key, defaultValue, setSearchParams],
+    [key, defaultValue, pathname, currentSearch, searchParams, setSearchParams],
   );
 
   return [value, setValue];
