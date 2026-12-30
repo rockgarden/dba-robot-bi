@@ -115,6 +115,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
       reportAction('model.toggle', 'success');
       message.success(t('model.toggle.success'));
       await queryClient.invalidateQueries({ queryKey: ['model', 'list', domainId] });
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
     } catch {
       reportAction('model.toggle', 'fail');
       message.error(t('model.toggle.fail'));
@@ -141,6 +142,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
       setDeleteTarget(null);
       // legacy ModelTable 删除后 window.location.reload() 硬刷;新形态 invalidate 同源刷新
       await queryClient.invalidateQueries({ queryKey: ['model', 'list', domainId] });
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
     } catch {
       reportAction('model.delete', 'fail');
       message.error(t('model.delete.fail'));
@@ -213,12 +215,34 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
   }, [rows]);
 
   const schemaByModelId = useMemo(() => {
-    const map = new Map<number, { dims: number; metrics: number }>();
+    const map = new Map<
+      number,
+      {
+        dims: number;
+        metrics: number;
+        dimBizById: Map<number, string>;
+        metricBizById: Map<number, string>;
+      }
+    >();
     for (const item of schemaQuery.data ?? []) {
       if (item.model?.id != null) {
+        const dimBizById = new Map<number, string>();
+        for (const d of item.dimensions ?? []) {
+          if (d.id != null && d.bizName) {
+            dimBizById.set(d.id, d.bizName);
+          }
+        }
+        const metricBizById = new Map<number, string>();
+        for (const m of item.metrics ?? []) {
+          if (m.id != null && m.bizName) {
+            metricBizById.set(m.id, m.bizName);
+          }
+        }
         map.set(item.model.id, {
           dims: item.dimensions?.length ?? 0,
           metrics: item.metrics?.length ?? 0,
+          dimBizById,
+          metricBizById,
         });
       }
     }
@@ -230,19 +254,32 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
       return null;
     }
     let parentModelId: number | undefined = selectedNode.modelId;
-    if (parentModelId == null && (selectedNode.nodeType === 'dimension' || selectedNode.nodeType === 'metric')) {
-      const match = selectedNode.id.match(/^(?:dim|metric)-(\d+)-/);
+    let leafId: number | undefined;
+    if (selectedNode.nodeType === 'dimension' || selectedNode.nodeType === 'metric') {
+      const match = selectedNode.id.match(/^(?:dim|metric)-(\d+)-(\d+)$/);
       if (match) {
-        parentModelId = Number(match[1]);
+        if (parentModelId == null) {
+          parentModelId = Number(match[1]);
+        }
+        leafId = Number(match[2]);
       }
     }
     const parentModel = parentModelId != null ? modelById.get(parentModelId) : undefined;
     const stats = parentModelId != null ? schemaByModelId.get(parentModelId) : undefined;
+    const bizName =
+      selectedNode.nodeType === 'model'
+        ? parentModel?.bizName
+        : selectedNode.nodeType === 'dimension' && leafId != null
+          ? stats?.dimBizById.get(leafId)
+          : selectedNode.nodeType === 'metric' && leafId != null
+            ? stats?.metricBizById.get(leafId)
+            : undefined;
     return {
       node: selectedNode,
       parentModelId,
       parentModel,
       stats,
+      bizName,
     };
   }, [selectedNode, modelById, schemaByModelId]);
 
@@ -363,8 +400,8 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                       </button>
                     </div>
                     <h3 className="s2-model-inspector-title">{resolvedNodeMeta.node.label}</h3>
-                    {resolvedNodeMeta.node.nodeType === 'model' && resolvedNodeMeta.parentModel?.bizName && (
-                      <code className="s2-mono s2-ds-bizname">{resolvedNodeMeta.parentModel.bizName}</code>
+                    {resolvedNodeMeta.bizName && (
+                      <code className="s2-mono s2-ds-bizname">{resolvedNodeMeta.bizName}</code>
                     )}
                     {resolvedNodeMeta.parentModel && resolvedNodeMeta.node.nodeType !== 'model' && (
                       <p className="s2-hint">
@@ -551,6 +588,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
             onSaved={async () => {
               setWizard(null);
               await queryClient.invalidateQueries({ queryKey: ['model', 'list', domainId] });
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
             }}
           />
         </Suspense>

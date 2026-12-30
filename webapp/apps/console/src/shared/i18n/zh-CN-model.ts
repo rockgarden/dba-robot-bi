@@ -201,5 +201,7 @@ export const zhCNModel = {
   'model.permission.group.field.expr': '行权限表达式',
   'model.permission.group.field.exprDesc': '行权限描述',
   'model.permission.remove.success': '授权组已删除',
+  'model.wizard.badge': '模型向导',
+  'model.detail.metric.create': '＋ 创建指标',
   'model.permission.remove.fail': '授权组删除失败',
 } as const;

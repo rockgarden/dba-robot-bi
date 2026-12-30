@@ -446,9 +446,7 @@ export function ModelWizardModal({ domainId, mode, baseline, onClose, onSaved }:
       <div className="s2-modal-body">
           <div className="s2-model-wiz-head">
             <div className="s2-model-wiz-head-left">
-              <span className="s2-badge s2-badge-primary">
-                {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
-              </span>
+              <span className="s2-badge s2-badge-primary">{t('model.wizard.badge')}</span>
               <p className="s2-sql-title">
                 {mode === 'create' ? t('model.wizard.create.title') : t('model.wizard.edit.title')}
               </p>

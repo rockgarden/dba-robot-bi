@@ -232,7 +232,7 @@
 .cu-bubble-right {
   background: var(--s2-color-primary);
   border-color: var(--s2-color-primary);
-  color: rgb(255 255 255 / 100%);
+  color: var(--s2-color-primary-fg);
 }
 
 .cu-text {
@@ -257,7 +257,7 @@
 .cu-avatar-bot {
   background: var(--s2-color-primary);
   border-color: var(--s2-color-primary);
-  color: rgb(255 255 255 / 100%);
+  color: var(--s2-color-primary-fg);
 }
 
 .cu-avatar-user {
@@ -340,7 +340,7 @@
 .cu-chip-active {
   border-color: var(--s2-color-primary);
   background: var(--s2-color-primary);
-  color: rgb(255 255 255 / 100%);
+  color: var(--s2-color-primary-fg);
 }
 
 /* ---- 意图提示/澄清卡/警告 ---- */
@@ -533,6 +533,7 @@
 }
 
 .cu-footer-dock {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -611,9 +612,9 @@
 /* ---- 联想下拉 ---- */
 .cu-suggest {
   position: absolute;
-  bottom: calc(100% + 4px);
-  left: 16px;
-  right: 16px;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
   max-height: 260px;
   margin: 0;
   padding: 4px;
@@ -622,7 +623,7 @@
   border: 1px solid var(--s2-color-border);
   border-radius: var(--s2-radius-card);
   background: var(--s2-color-bg-container);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow: var(--s2-shadow-lg);
   z-index: 30;
 }
 
@@ -1343,11 +1344,13 @@
 .cu-dbg-panel {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--s2-color-bg-page);
+  container-type: inline-size;
+  container-name: dbg-panel;
 }
 
 .cu-dbg-header {
@@ -1552,6 +1555,8 @@
   padding: 3px 8px;
   border: 1px solid var(--s2-color-border);
   border-radius: 6px;
+  background: var(--s2-color-bg-page);
+  color: var(--s2-color-text-primary);
   font-size: 12px;
 }
 
@@ -1692,6 +1697,8 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--s2-color-bg-container);
+  container-type: inline-size;
+  container-name: dbg-wb;
 }
 
 .cu-dbg-pane-switcher {
@@ -1803,7 +1810,7 @@
   display: none;
 }
 
-@media (width <= 1024px) {
+@container dbg-panel (width <= 960px) {
   .cu-dbg-body-split {
     flex-direction: column;
   }
@@ -1816,7 +1823,9 @@
     border-right: none;
     border-bottom: 1px solid var(--s2-color-border);
   }
+}
 
+@container dbg-wb (width <= 720px) {
   .cu-dbg-pane-switcher {
     display: flex;
   }

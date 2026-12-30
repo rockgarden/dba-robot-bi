@@ -46,6 +46,36 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
+  // 右键菜单外点/Escape 收起，重命名弹窗捕获期 Escape 关闭（防止击穿关闭外层 Copilot）
+  useEffect(() => {
+    if (menuFor == null && !editConversation) {
+      return undefined;
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuFor != null && !(e.target as HTMLElement | null)?.closest('.cu-context-menu')) {
+        setMenuFor(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (editConversation) {
+          setEditConversation(undefined);
+        } else {
+          setMenuFor(null);
+        }
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [menuFor, editConversation]);
+
   const updateData = async (agentId?: number): Promise<ConversationDetailType[]> => {
     const res = await getAllConversations(agentId ?? currentAgent?.id);
     const list = res?.data ?? [];

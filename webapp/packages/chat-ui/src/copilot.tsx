@@ -63,13 +63,13 @@ const Copilot = forwardRef<CopilotHandle, Props>(
       },
     }));
 
-    // Escape 关闭（legacy 跳过 antd overlay 在场场景；新壳零 antd overlay 无需判断）
+    // Escape 关闭（尊重内层调试面板/重命名模态/联想下拉的 preventDefault 消费）
     useEffect(() => {
       if (!chatVisible) {
         return undefined;
       }
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && !e.isComposing) {
+        if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
           setChatVisible(false);
         }
       };
@@ -92,7 +92,10 @@ const Copilot = forwardRef<CopilotHandle, Props>(
             title="在新页面打开"
             aria-label="在新页面打开"
             data-testid="copilot-open-page"
-            onClick={() => onOpenChatPage(currentAgent?.id)}
+            onClick={() => {
+              setChatVisible(false);
+              onOpenChatPage(currentAgent?.id);
+            }}
           >
             ↗
           </button>
@@ -115,8 +118,17 @@ const Copilot = forwardRef<CopilotHandle, Props>(
       <>
         <div
           className={`cu-copilot-fab${minimized ? ' cu-copilot-fab-min' : ''}`}
+          role="button"
+          tabIndex={0}
+          aria-label="SuperSonic Copilot 悬浮助手"
           onMouseEnter={() => setMinimized(false)}
           onClick={() => setChatVisible((v) => !v)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setChatVisible((v) => !v);
+            }
+          }}
           title="SuperSonic Copilot 悬浮助手"
           data-testid="copilot-fab"
         >
@@ -143,7 +155,12 @@ const Copilot = forwardRef<CopilotHandle, Props>(
         {chatVisible && (
           <div className="cu-copilot-content" data-testid="copilot-popover">
             <div className="cu-copilot-mask" onClick={() => setChatVisible(false)} />
-            <div className="cu-copilot-popover">
+            <div
+              className="cu-copilot-popover"
+              role="dialog"
+              aria-modal="true"
+              aria-label="SuperSonic Copilot"
+            >
               <div className="cu-copilot-chat">
                 <Suspense
                   fallback={

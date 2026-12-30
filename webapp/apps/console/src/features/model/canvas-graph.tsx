@@ -14,11 +14,11 @@ export interface CanvasGraphProps {
   onEdgeClick?: (edge: CanvasEdgeDatum) => void;
 }
 
-// canvas 2d context 不识别 CSS 变量,采用与 Mockup 对齐的语义色值
+// canvas 2d context 不识别 CSS 变量,采用与 Mockup 与图例严格一一对应的语义色值
 const NODE_FILL: Record<CanvasNodeDatum['nodeType'], string> = {
   domain: '#0f766e',
   model: '#6d28d9',
-  dimension: '#0284c7',
+  dimension: '#15803d',
   metric: '#d97706',
 };
 

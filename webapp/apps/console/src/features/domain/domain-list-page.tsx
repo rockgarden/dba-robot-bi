@@ -480,9 +480,9 @@ export function DomainListPage() {
                             </span>
                           )}
                         </div>
-                        <p className="s2-hint s2-domain-head-desc">
-                          {selected.description || selected.bizName || '-'}
-                        </p>
+                        {selected.description && (
+                          <p className="s2-hint s2-domain-head-desc">{selected.description}</p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -517,14 +517,26 @@ export function DomainListPage() {
 
                 {effectiveTab === 'modelManage' ? (
                   <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
-                    <ModelManageTab domainId={selectedId as number} editable={editable} />
+                    <ModelManageTab
+                      key={selectedId}
+                      domainId={selectedId as number}
+                      editable={editable}
+                    />
                   </Suspense>
                 ) : isChild ? (
                   <p className="s2-empty" data-testid="domain-child-empty">{t('domain.child.empty')}</p>
                 ) : effectiveTab === 'overview' ? (
-                  <DataSetTab domainId={selectedId as number} editable={editable} />
+                  <DataSetTab
+                    key={selectedId}
+                    domainId={selectedId as number}
+                    editable={editable}
+                  />
                 ) : effectiveTab === 'termManage' ? (
-                  <TermTab domainId={selectedId as number} editable={editable} />
+                  <TermTab
+                    key={selectedId}
+                    domainId={selectedId as number}
+                    editable={editable}
+                  />
                 ) : (
                   <DomainPermissionTab
                     editable={editable}

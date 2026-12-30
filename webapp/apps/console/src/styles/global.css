@@ -2878,7 +2878,7 @@ a:focus-visible,
   height: 22px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--s2-color-brand-mark-fg);
+  color: var(--s2-color-primary-fg);
   background: var(--s2-color-primary);
   border-radius: 6px;
 }
@@ -3270,7 +3270,7 @@ a:focus-visible,
 }
 
 .s2-model-legend-domain {
-  background: var(--s2-color-success);
+  background: var(--s2-color-primary);
 }
 
 .s2-model-legend-model {
@@ -3278,7 +3278,7 @@ a:focus-visible,
 }
 
 .s2-model-legend-dimension {
-  background: var(--s2-color-primary);
+  background: var(--s2-color-success);
 }
 
 .s2-model-legend-metric {
@@ -3363,11 +3363,20 @@ a:focus-visible,
 }
 
 /* ---- va-f20: 指标/维度列表批量高亮条 + 220px 左栏编辑页工作台 ---- */
-.s2-batch-bar-accent {
+.s2-batch-bar.s2-batch-bar-accent {
   padding: 10px 14px;
   background: var(--s2-color-primary-soft);
   border: 1px solid var(--s2-color-primary-border);
   border-radius: 10px;
+}
+
+.s2-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.s2-field-row-end {
+  margin-left: auto;
 }
 
 .s2-ed-layout {
@@ -3542,7 +3551,19 @@ a:focus-visible,
 .s2-market-inspector {
   position: sticky;
   top: calc(var(--s2-shell-bar-h) + 16px);
+  max-height: calc(100vh - var(--s2-shell-bar-h) - 32px);
+  overflow: auto;
   min-width: 0;
+}
+
+.s2-market-inspector-title-wrap {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+}
+
+.s2-row-clickable.s2-row-active:hover {
+  background: var(--s2-color-primary-soft);
 }
 
 @media (width <= 1280px) {
@@ -3704,10 +3725,10 @@ a:focus-visible,
   justify-content: space-between;
   padding: 8px 12px;
   margin-bottom: 8px;
-  border: 1px solid var(--s2-warning-border, var(--s2-border));
+  border: 1px solid var(--s2-color-warning-border);
   border-radius: 8px;
-  background: var(--s2-warning-bg, var(--s2-surface));
-  color: var(--s2-text);
+  background: var(--s2-color-warning-soft);
+  color: var(--s2-color-warning);
   font-size: 12px;
 }
 
@@ -4203,7 +4224,7 @@ a:focus-visible,
 
 .s2-explore-table-card {
   position: sticky;
-  top: 68px;
+  top: calc(var(--s2-shell-bar-h) + 16px);
   min-width: 0;
 }
 

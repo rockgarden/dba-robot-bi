@@ -229,6 +229,16 @@ export function DatasetEditorPage() {
   };
 
   const [fieldSearch, setFieldSearch] = useState('');
+
+  // 路由切换至另一数据集或主题域时清空草稿、快照与搜索状态，避免短暂回显旧记录
+  useEffect(() => {
+    setDraft(mode === 'create' ? emptyEditorDraft() : null);
+    setErrors({});
+    setSyncedSnapshots(undefined);
+    setFieldSearch('');
+    setModelId(undefined);
+    setPendingNav(null);
+  }, [validDomainId, datasetIdRaw, mode]);
   const dimList = useMemo(() => dimQuery.data?.list ?? [], [dimQuery.data]);
   const metricList = useMemo(() => metricQuery.data?.list ?? [], [metricQuery.data]);
   const fieldName = useMemo(() => {

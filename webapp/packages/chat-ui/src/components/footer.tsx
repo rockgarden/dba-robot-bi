@@ -148,7 +148,9 @@ export function Footer({
       trySend();
       return;
     }
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && options.length > 0) {
+      event.preventDefault();
+      event.stopPropagation();
       setOptions([]);
       setActiveIndex(-1);
     }
@@ -156,38 +158,38 @@ export function Footer({
 
   return (
     <div className={cx('cu-footer', isMobile && 'cu-footer-mobile')} data-testid="chat-footer">
-      {options.length > 0 && (
-        <ul className="cu-suggest" role="listbox" data-testid="chat-suggest">
-          {options.map((option, index) => (
-            <li key={`${option.kind}-${option.value}`}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={index === activeIndex}
-                className={cx('cu-suggest-item', index === activeIndex && 'cu-suggest-item-active')}
-                onMouseDown={(event) => {
-                  // mousedown 先于 input blur，保住焦点与选择
-                  event.preventDefault();
-                  applyOption(option);
-                }}
-              >
-                {option.kind === 'agent' ? (
-                  <>
-                    <span className="cu-suggest-name">{option.value}</span>
-                    <span className="cu-suggest-sub">切换助理</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="cu-suggest-name">{option.value}</span>
-                    <span className="cu-suggest-sub">{option.subValue}</span>
-                  </>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       <div className="cu-footer-dock">
+        {options.length > 0 && (
+          <ul className="cu-suggest" role="listbox" data-testid="chat-suggest">
+            {options.map((option, index) => (
+              <li key={`${option.kind}-${option.value}`}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  className={cx('cu-suggest-item', index === activeIndex && 'cu-suggest-item-active')}
+                  onMouseDown={(event) => {
+                    // mousedown 先于 input blur，保住焦点与选择
+                    event.preventDefault();
+                    applyOption(option);
+                  }}
+                >
+                  {option.kind === 'agent' ? (
+                    <>
+                      <span className="cu-suggest-name">{option.value}</span>
+                      <span className="cu-suggest-sub">切换助理</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="cu-suggest-name">{option.value}</span>
+                      <span className="cu-suggest-sub">{option.subValue}</span>
+                    </>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="cu-footer-input-row">
           <input
             ref={inputElement}

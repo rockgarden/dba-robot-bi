@@ -199,7 +199,7 @@ const PHASE_COLORS = [
   'var(--s2-color-primary)',
   'var(--s2-color-success)',
   'var(--s2-color-warning)',
-  'var(--s2-color-info, #8c8c8c)',
+  'var(--s2-color-accent)',
 ];
 
 function collectAllIds(nodes: TraceNodeType[]): string[] {
@@ -537,17 +537,21 @@ const DebugPanel = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interpretStreaming, open, queryId]);
 
+  // 捕获阶段独占消费 Escape，防止击穿关闭外层 Copilot 或「对话测试」Modal
   useEffect(() => {
     if (!open) {
       return undefined;
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         setOpen(false);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [open]);
 
   const totalCostMs = useMemo(
@@ -803,6 +807,7 @@ const DebugPanel = ({
                     <button
                       type="button"
                       key={mode}
+                      aria-pressed={filter === mode}
                       className={`cu-dbg-filter-btn${filter === mode ? ' cu-dbg-filter-active' : ''}`}
                       onClick={() => setFilter(mode)}
                     >
@@ -849,6 +854,7 @@ const DebugPanel = ({
               <div className="cu-dbg-pane-switcher" data-testid="chat-debug-pane-switcher">
                 <button
                   type="button"
+                  aria-pressed={mobilePane === 'tree'}
                   className={`cu-dbg-pane-tab${mobilePane === 'tree' ? ' cu-dbg-pane-tab-active' : ''}`}
                   onClick={() => setMobilePane('tree')}
                 >
@@ -856,6 +862,7 @@ const DebugPanel = ({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={mobilePane === 'inspector'}
                   className={`cu-dbg-pane-tab${mobilePane === 'inspector' ? ' cu-dbg-pane-tab-active' : ''}`}
                   onClick={() => setMobilePane('inspector')}
                 >
@@ -945,6 +952,11 @@ const DebugPanel = ({
                         </div>
                       </div>
                       <div className="cu-dbg-inspector-body">
+                        {selectedNode.error && (
+                          <div className="cu-dbg-error" role="alert">
+                            {selectedNode.error}
+                          </div>
+                        )}
                         {selectedMeta.hasAlias && (
                           <div className="cu-dbg-kv-row">
                             <span className="cu-dbg-kv-key">节点标识</span>
@@ -963,18 +975,30 @@ const DebugPanel = ({
                             <span className="cu-dbg-kv-val">{selectedMeta.configPathText}</span>
                           </div>
                         )}
+                        {selectedNode.attrs && Object.keys(selectedNode.attrs).length > 0 && (
+                          <div className="cu-dbg-kv-list">
+                            {Object.entries(selectedNode.attrs).map(([k, v]) => (
+                              <div className="cu-dbg-kv-row" key={k}>
+                                <span className="cu-dbg-kv-key">{k}</span>
+                                <span className="cu-dbg-kv-val">
+                                  {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         {selectedNode.artifacts && selectedNode.artifacts.length > 0 && (
                           <div className="cu-dbg-inspector-arts">
                             <div className="cu-dbg-ref-label">
-                              挂载载荷（{selectedNode.artifacts.length} 项，已在左侧展开）
+                              挂载载荷（{selectedNode.artifacts.length} 项）
                             </div>
-                            <div className="cu-dbg-art-chips">
-                              {selectedNode.artifacts.map((art, i) => (
-                                <span key={`${art.title}-${i}`} className="cu-dbg-cost-badge">
-                                  {art.type}: {art.title}
-                                </span>
-                              ))}
-                            </div>
+                            {selectedNode.artifacts.map((art, i) => (
+                              <TraceArtifactView
+                                key={`${art.title}-${i}`}
+                                artifact={art}
+                                suppressTestId
+                              />
+                            ))}
                           </div>
                         )}
                       </div>

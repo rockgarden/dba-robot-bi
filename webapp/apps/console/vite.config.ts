@@ -44,9 +44,15 @@ export default defineConfig(({ command }) => ({
           if (id.includes('packages/chat-ui/src/components/msg-markdown')) {
             return 'chat-markdown';
           }
-          // P6-3:调试面板独立懒块(chat-item React.lazy 动态引)——debug-panel 内含
-          // EXACT_NODE_META 静态映射大表,挤进 chat-ui 主懒块会顶爆 40KB 限额。
-          if (id.includes('packages/chat-ui/src/components/debug-panel')) {
+          // P6-3:调试面板独立懒块(chat-item React.lazy 动态引)——debug-panel 及其专属的
+          // trace-node-meta(EXACT_NODE_META 大表)、debug-artifact-view、chat-app-pipeline
+          // 一并归入 chat-debug，释放 chat-ui 主懒块 ~5KB gzip 余量。
+          if (
+            id.includes('packages/chat-ui/src/components/debug-panel')
+            || id.includes('packages/chat-ui/src/components/debug-artifact-view')
+            || id.includes('packages/chat-ui/src/utils/trace-node-meta')
+            || id.includes('packages/chat-ui/src/utils/chat-app-pipeline')
+          ) {
             return 'chat-debug';
           }
           // P6-4:Copilot 悬浮球壳独立懒块(AppShell 动态 import exports 子路径

@@ -95,9 +95,35 @@ export function ModelDetailPage() {
   return (
     <div className="s2-db-page s2-dataset-tab" data-testid="model-detail-page">
       {detailQuery.isError ? (
-        <p className="s2-empty">{t('model.detail.load.error')}</p>
+        <div className="s2-card">
+          <div className="s2-dse-head-left">
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary s2-dse-back-btn"
+              aria-label={t('model.detail.back')}
+              data-testid="model-detail-back"
+              onClick={back}
+            >
+              ←
+            </button>
+            <p className="s2-empty">{t('model.detail.load.error')}</p>
+          </div>
+        </div>
       ) : detailQuery.isSuccess && !row?.id ? (
-        <p className="s2-empty" data-testid="model-detail-notfound">{t('model.detail.notFound')}</p>
+        <div className="s2-card">
+          <div className="s2-dse-head-left">
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary s2-dse-back-btn"
+              aria-label={t('model.detail.back')}
+              data-testid="model-detail-back"
+              onClick={back}
+            >
+              ←
+            </button>
+            <p className="s2-empty" data-testid="model-detail-notfound">{t('model.detail.notFound')}</p>
+          </div>
+        </div>
       ) : (
         <>
           <section className="s2-domain-header-card">
@@ -122,9 +148,9 @@ export function ModelDetailPage() {
                     )}
                     {statusBadge}
                   </div>
-                  <p className="s2-hint s2-domain-head-desc">
-                    {row?.description || row?.bizName || '-'}
-                  </p>
+                  {row?.description && (
+                    <p className="s2-hint s2-domain-head-desc">{row.description}</p>
+                  )}
                 </div>
               </div>
               <div className="s2-model-detail-head">
@@ -135,7 +161,7 @@ export function ModelDetailPage() {
                     data-testid="model-detail-metric-create"
                     onClick={() => navigate(`/model/metric/${domainId}/${modelId}/new`)}
                   >
-                    {t('metric.action.create')}
+                    {t('model.detail.metric.create')}
                   </button>
                 )}
               </div>
@@ -172,6 +198,7 @@ export function ModelDetailPage() {
           {tab === 'metric' && (
             <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
               <MetricListTab
+                key={modelId}
                 domainId={domainId}
                 modelId={modelId}
                 editable={editable}
@@ -182,6 +209,7 @@ export function ModelDetailPage() {
           {tab === 'dimension' && (
             <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
               <DimensionListTab
+                key={modelId}
                 domainId={domainId}
                 modelId={modelId}
                 editable={editable}
@@ -191,7 +219,7 @@ export function ModelDetailPage() {
           )}
           {tab === 'permission' && (
             <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
-              <ModelPermissionTab modelId={modelId} editable={editable} />
+              <ModelPermissionTab key={modelId} modelId={modelId} editable={editable} />
             </Suspense>
           )}
         </>

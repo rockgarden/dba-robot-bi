@@ -318,7 +318,7 @@ export function MetricMarketPage() {
       inspected.metricDefineByMeasureParams?.expr ||
       inspected.metricDefineByMetricParams?.expr ||
       inspected.metricDefineByFieldParams?.expr ||
-      ''
+      (typeof inspected.expr === 'string' ? inspected.expr : '')
     );
   }, [inspected]);
 
@@ -370,6 +370,7 @@ export function MetricMarketPage() {
             value={view}
             onChange={switchView}
             size="sm"
+            testId="metric-market-view-toggle"
             ariaLabel={t('metricMarket.view.label')}
             options={[
               { value: 'table', label: t('metricMarket.view.table'), testId: 'metric-market-view-table' },
@@ -433,6 +434,7 @@ export function MetricMarketPage() {
               setPage(1);
             }}
             size="sm"
+            ariaLabel={t('metric.filter.sensitive')}
             options={[
               { value: '', label: t('metric.sensitive.all') },
               ...SENSITIVE_LEVELS.map((level) => ({
@@ -443,6 +445,7 @@ export function MetricMarketPage() {
           />
           <select
             className="s2-sr-only"
+            tabIndex={-1}
             aria-label={t('metric.filter.sensitive')}
             data-testid="metric-market-sensitive-filter"
             value={sensitiveLevel}
@@ -467,6 +470,7 @@ export function MetricMarketPage() {
               setPage(1);
             }}
             size="sm"
+            ariaLabel={t('metricMarket.filter.show')}
             options={[
               { value: '', label: t('metricMarket.filter.show.allShort') },
               { value: 'onlyShowMe', label: t('metricMarket.filter.show.onlyMine') },
@@ -475,6 +479,7 @@ export function MetricMarketPage() {
           />
           <select
             className="s2-sr-only"
+            tabIndex={-1}
             aria-label={t('metricMarket.filter.show')}
             data-testid="metric-market-show-filter"
             value={showFilter}
@@ -752,7 +757,7 @@ export function MetricMarketPage() {
         <aside className="s2-market-inspector" data-testid="metric-market-inspector">
           <section className="s2-card s2-perm-panel">
             <div className="s2-perm-panel-head">
-              <div className="s2-perm-panel-title-wrap">
+              <div className="s2-perm-panel-title-wrap s2-market-inspector-title-wrap">
                 <span className="s2-badge s2-badge-primary">{t('metricMarket.inspector.badge')}</span>
                 <h2 className="s2-perm-panel-title s2-market-inspector-name">
                   {inspected?.name || '-'}

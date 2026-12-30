@@ -467,7 +467,7 @@ export function MetricEditorPage() {
           <button
             type="button"
             className="s2-btn s2-btn-secondary s2-dse-back-btn"
-            aria-label={t('model.detail.back')}
+            aria-label={t('metric.editor.back')}
             data-testid="metric-editor-back"
             onClick={() => guarded(backToList)}
           >
@@ -811,12 +811,12 @@ export function MetricEditorPage() {
               setPendingNav(null);
               unsaved.stay();
             }}
-            ariaLabel={t('domain.leave.title')}
+            ariaLabel={t('metric.editor.leave.title')}
             testId="metric-leave-modal"
           >
             <div className="s2-modal-body">
-              <p className="s2-sql-title">{t('domain.leave.title')}</p>
-              <p className="s2-json-hint">{t('domain.leave.body')}</p>
+              <p className="s2-sql-title">{t('metric.editor.leave.title')}</p>
+              <p className="s2-json-hint">{t('metric.editor.leave.body')}</p>
               <div className="s2-editor-foot">
                 <button
                   type="button"
@@ -827,7 +827,7 @@ export function MetricEditorPage() {
                     unsaved.stay();
                   }}
                 >
-                  {t('domain.leave.stay')}
+                  {t('metric.editor.leave.stay')}
                 </button>
                 <button
                   type="button"
@@ -845,7 +845,7 @@ export function MetricEditorPage() {
                     }
                   }}
                 >
-                  {t('domain.leave.discard')}
+                  {t('metric.editor.leave.discard')}
                 </button>
               </div>
             </div>

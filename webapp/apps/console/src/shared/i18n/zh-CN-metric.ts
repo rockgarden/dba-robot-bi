@@ -54,6 +54,11 @@ export const zhCNMetric = {
   // ---- 编辑台(基本信息/表达式两节) ----
   'metric.editor.title.create': '创建指标',
   'metric.editor.title.edit': '编辑指标',
+  'metric.editor.back': '返回列表',
+  'metric.editor.leave.title': '未保存的修改',
+  'metric.editor.leave.body': '当前指标存在未保存的修改，离开将丢弃这些更改。',
+  'metric.editor.leave.stay': '留下',
+  'metric.editor.leave.discard': '离开',
   'metric.editor.tab.basic': '基本信息',
   'metric.editor.tab.expr': '表达式定义',
   'metric.editor.guide.title': 'ℹ️ 编辑约定',

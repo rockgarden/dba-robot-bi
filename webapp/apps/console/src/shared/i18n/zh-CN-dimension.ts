@@ -48,6 +48,11 @@ export const zhCNDimension = {
 
   // ---- 维度编辑台 ----
   'dimension.editor.title.edit': '编辑维度',
+  'dimension.editor.back': '返回列表',
+  'dimension.editor.leave.title': '未保存的修改',
+  'dimension.editor.leave.body': '当前维度存在未保存的修改，离开将丢弃这些更改。',
+  'dimension.editor.leave.stay': '留下',
+  'dimension.editor.leave.discard': '离开',
   'dimension.editor.load.error': '维度详情加载失败',
   'dimension.editor.dirty': '未保存',
   'dimension.editor.save': '保存',

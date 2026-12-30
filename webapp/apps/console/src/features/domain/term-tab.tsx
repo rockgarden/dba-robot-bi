@@ -76,6 +76,7 @@ export function TermTab({ domainId, editable }: TermTabProps) {
         setQuickError({});
       }
       await queryClient.invalidateQueries({ queryKey: ['domain', 'terms', domainId] });
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
     } catch {
       reportAction('domain.term.save', 'fail');
       message.error(t('domain.term.save.fail'));
@@ -102,6 +103,7 @@ export function TermTab({ domainId, editable }: TermTabProps) {
       setChecked([]);
       setDeleteTarget(null);
       await invalidate();
+      await queryClient.invalidateQueries({ queryKey: ['domain', 'list'] });
     } catch {
       reportAction('domain.term.delete', 'fail');
       message.error(t('domain.term.delete.fail'));

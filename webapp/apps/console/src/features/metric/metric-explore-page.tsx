@@ -142,13 +142,15 @@ export function MetricExplorePage() {
   const [transformState, setTransformState] = useState(false);
   const [queryNonce, setQueryNonce] = useState(0);
   const appliedRef = useRef<MetricStructQuery | null>(null);
-  const autoRanRef = useRef(false);
+  const autoRanIdRef = useRef<number | undefined>(undefined);
 
   // 路由切换至另一指标时重置探索状态与首查标记，避免沿用上一指标的筛选/下钻与查询结果
   useEffect(() => {
-    autoRanRef.current = false;
+    autoRanIdRef.current = undefined;
     appliedRef.current = null;
     setQueryNonce(0);
+    setRangeDays(7);
+    setTransformState(false);
     setDrillBizNames([]);
     setFilterRows([]);
     setSuggestions({});
@@ -156,11 +158,20 @@ export function MetricExplorePage() {
 
   const dateRange = useMemo(() => buildRecentDateRange(rangeDays), [rangeDays]);
 
-  const runQuery = () => {
+  const runQuery = (overrides?: {
+    drillBizNames?: string[];
+    filterRows?: FilterRowDraft[];
+    rangeDays?: RangeDays;
+    isTransform?: boolean;
+  }) => {
     if (!row?.id) {
       return;
     }
-    const filters: StructFilter[] = filterRows
+    const activeFilters = overrides?.filterRows ?? filterRows;
+    const activeDrill = overrides?.drillBizNames ?? drillBizNames;
+    const activeRange = overrides?.rangeDays != null ? buildRecentDateRange(overrides.rangeDays) : dateRange;
+    const activeTransform = overrides?.isTransform ?? transformState;
+    const filters: StructFilter[] = activeFilters
       .filter((item) => item.dimensionBizName && item.value.trim())
       .map((item) => ({
         bizName: item.dimensionBizName,
@@ -175,23 +186,23 @@ export function MetricExplorePage() {
       }));
     appliedRef.current = buildStructQuery({
       metric: { id: row.id, domainId: row.domainId as number },
-      dimensionBizNames: drillBizNames,
+      dimensionBizNames: activeDrill,
       dimensionList,
       filters,
-      dateRange,
-      isTransform: transformState,
+      dateRange: activeRange,
+      isTransform: activeTransform,
     });
     setQueryNonce((prev) => prev + 1);
   };
 
-  // hydrate 完成自动首查(legacy useEffect metircData→getMetricTrendData)。
+  // hydrate 完成自动首查(含路由切至已缓存指标时按 metricId 触发)。
   useEffect(() => {
-    if (ready && !autoRanRef.current) {
-      autoRanRef.current = true;
-      runQuery();
+    if (ready && row?.id != null && autoRanIdRef.current !== row.id) {
+      autoRanIdRef.current = row.id;
+      runQuery({ drillBizNames: [], filterRows: [], rangeDays: 7, isTransform: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [ready, row?.id]);
 
   const structQuery = useQuery({
     queryKey: ['metric', 'struct', metricId, queryNonce],
@@ -424,10 +435,10 @@ export function MetricExplorePage() {
       : '-';
   const sensitiveBadgeClass =
     row.sensitiveLevel === 2
-      ? 's2-badge s2-badge-danger'
+      ? 's2-badge s2-badge-error'
       : row.sensitiveLevel === 1
         ? 's2-badge s2-badge-warning'
-        : 's2-badge s2-badge-success';
+        : 's2-badge s2-badge-muted';
   const isPublished = row.isPublish === 1;
   const aliases = (row.alias ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   const classifications = Array.isArray(row.classifications) ? row.classifications : [];
@@ -469,7 +480,7 @@ export function MetricExplorePage() {
               </h1>
               <span className="s2-explore-biz s2-mono">{row.bizName || '-'}</span>
               <span className={sensitiveBadgeClass}>{sensitiveLabel}</span>
-              <span className={`s2-badge ${isPublished ? 's2-badge-success' : 's2-badge-neutral'}`}>
+              <span className={`s2-badge ${isPublished ? 's2-badge-success' : 's2-badge-muted'}`}>
                 {isPublished ? t('metric.publish.yes') : t('metric.publish.no')}
               </span>
               <button
@@ -503,32 +514,32 @@ export function MetricExplorePage() {
               {t('metricExplore.sider.drill.open')}
             </button>
           )}
+          {Boolean(row.hasAdminRes) && row.id != null && (
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              data-testid="metric-explore-edit"
+              onClick={() => navigate(`/metric/detail/edit/${row.id}`)}
+            >
+              {t('metricMarket.inspector.edit')}
+            </button>
+          )}
           {gotoModel && (
-            <>
-              <button
-                type="button"
-                className="s2-btn s2-btn-secondary"
-                data-testid="metric-explore-edit"
-                onClick={() => navigate(`/model/metric/${row.domainId}/${row.modelId}/${row.id}`)}
-              >
-                {t('metricMarket.inspector.edit')}
-              </button>
-              <button
-                type="button"
-                className="s2-link"
-                data-testid="metric-explore-goto-model"
-                onClick={() => navigate(`/model/model/${row.domainId}/${row.modelId}`)}
-              >
-                {t('metricExplore.sider.goto')}
-              </button>
-            </>
+            <button
+              type="button"
+              className="s2-link"
+              data-testid="metric-explore-goto-model"
+              onClick={() => navigate(`/model/model/${row.domainId}/${row.modelId}`)}
+            >
+              {t('metricExplore.sider.goto')}
+            </button>
           )}
           {showTrend && (
             <button
               type="button"
               className="s2-btn"
               data-testid="metric-explore-query"
-              onClick={runQuery}
+              onClick={() => runQuery()}
             >
               {t('metricExplore.query')}
             </button>
@@ -550,7 +561,7 @@ export function MetricExplorePage() {
       <div className="s2-explore-card" data-testid="metric-explore-basic">
         <div className="s2-explore-card-head">
           <h2 className="s2-explore-card-title">{t('metricExplore.info.define')}</h2>
-          <span className="s2-badge s2-badge-neutral s2-mono">#{row.id ?? '-'}</span>
+          <span className="s2-badge s2-badge-muted s2-mono">#{row.id ?? '-'}</span>
         </div>
         <div className="s2-explore-def-grid">
           <div className="s2-explore-def-item">
@@ -778,9 +789,21 @@ export function MetricExplorePage() {
                       className="s2-btn s2-btn-secondary"
                       aria-label={t('metricExplore.dimFilter.remove')}
                       data-testid={`metric-explore-filter-remove-${index}`}
-                      onClick={() =>
-                        setFilterRows((prev) => prev.filter((_, i) => i !== index))
-                      }
+                      onClick={() => {
+                        setFilterRows((prev) => prev.filter((_, i) => i !== index));
+                        setSuggestions((prev) => {
+                          const next: Record<number, string[]> = {};
+                          Object.entries(prev).forEach(([k, v]) => {
+                            const num = Number(k);
+                            if (num < index) {
+                              next[num] = v;
+                            } else if (num > index) {
+                              next[num - 1] = v;
+                            }
+                          });
+                          return next;
+                        });
+                      }}
                     >
                       ×
                     </button>
@@ -809,7 +832,7 @@ export function MetricExplorePage() {
             <div className="s2-explore-card s2-explore-chart-card">
               <div className="s2-explore-card-head">
                 <h2 className="s2-explore-card-title">{t('metricExplore.chart.title')}</h2>
-                <span className="s2-badge s2-badge-neutral">
+                <span className="s2-badge s2-badge-muted">
                   {t(`metricExplore.range.${rangeDays}` as 'metricExplore.range.7')}
                 </span>
               </div>
@@ -878,7 +901,9 @@ export function MetricExplorePage() {
                             className={col.key === metricBizName ? 's2-col-num' : ''}
                           >
                             {col.key === metricBizName
-                              ? formatTrendValue(Number(item[col.key]), format)
+                              ? item[col.key] != null && item[col.key] !== ''
+                                ? formatTrendValue(Number(item[col.key]), format)
+                                : '-'
                               : renderCellText(item[col.key])}
                           </td>
                         ))}

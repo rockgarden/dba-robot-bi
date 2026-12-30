@@ -242,7 +242,7 @@ export function DimensionEditorPage() {
           <button
             type="button"
             className="s2-btn s2-btn-secondary s2-dse-back-btn"
-            aria-label={t('model.detail.back')}
+            aria-label={t('dimension.editor.back')}
             data-testid="dimension-editor-back"
             onClick={() => guarded(backToList)}
           >
@@ -485,12 +485,12 @@ export function DimensionEditorPage() {
             setPendingNav(null);
             unsaved.stay();
           }}
-          ariaLabel={t('domain.leave.title')}
+          ariaLabel={t('dimension.editor.leave.title')}
           testId="dimension-editor-leave-modal"
         >
           <div className="s2-modal-body">
-            <p className="s2-sql-title">{t('domain.leave.title')}</p>
-            <p className="s2-json-hint">{t('domain.leave.body')}</p>
+            <p className="s2-sql-title">{t('dimension.editor.leave.title')}</p>
+            <p className="s2-json-hint">{t('dimension.editor.leave.body')}</p>
             <div className="s2-editor-foot">
               <button
                 type="button"
@@ -501,7 +501,7 @@ export function DimensionEditorPage() {
                   unsaved.stay();
                 }}
               >
-                {t('domain.leave.stay')}
+                {t('dimension.editor.leave.stay')}
               </button>
               <button
                 type="button"
@@ -519,7 +519,7 @@ export function DimensionEditorPage() {
                   }
                 }}
               >
-                {t('domain.leave.discard')}
+                {t('dimension.editor.leave.discard')}
               </button>
             </div>
           </div>

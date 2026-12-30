@@ -57,15 +57,22 @@ type SqlDiffData = { before?: unknown; after?: unknown };
 
 const asText = (v: unknown): string => (v == null ? '' : String(v));
 
-const TraceArtifactView = ({ artifact }: { artifact: TraceArtifactType }) => {
+const TraceArtifactView = ({
+  artifact,
+  suppressTestId,
+}: {
+  artifact: TraceArtifactType;
+  suppressTestId?: boolean;
+}) => {
   const { title, type, data } = artifact;
   if (data == null) {
     return null;
   }
+  const tid = (id: string) => (suppressTestId ? undefined : id);
 
   if (type === 'sql' && typeof data === 'string') {
     return (
-      <div className="cu-dbg-artifact" data-testid="cu-dbg-artifact-sql">
+      <div className="cu-dbg-artifact" data-testid={tid('cu-dbg-artifact-sql')}>
         <div className="cu-dbg-artifact-header">
           <span>{title}</span>
           <CopyBtn text={data} />
@@ -80,7 +87,7 @@ const TraceArtifactView = ({ artifact }: { artifact: TraceArtifactType }) => {
     const before = asText(diff.before);
     const after = asText(diff.after);
     return (
-      <div className="cu-dbg-artifact" data-testid="cu-dbg-artifact-sql-diff">
+      <div className="cu-dbg-artifact" data-testid={tid('cu-dbg-artifact-sql-diff')}>
         <div className="cu-dbg-artifact-header">
           <span>{title}</span>
         </div>
@@ -109,7 +116,7 @@ const TraceArtifactView = ({ artifact }: { artifact: TraceArtifactType }) => {
     const reqText = asText(io.request);
     const respText = asText(io.response);
     return (
-      <div className="cu-dbg-artifact" data-testid="cu-dbg-artifact-llm-io">
+      <div className="cu-dbg-artifact" data-testid={tid('cu-dbg-artifact-llm-io')}>
         <div className="cu-dbg-artifact-header">
           <span>{title}</span>
           {io.promptMeta != null && (
@@ -124,7 +131,7 @@ const TraceArtifactView = ({ artifact }: { artifact: TraceArtifactType }) => {
 
   if (type === 'kv' && typeof data === 'object') {
     return (
-      <div className="cu-dbg-artifact" data-testid="cu-dbg-artifact-kv">
+      <div className="cu-dbg-artifact" data-testid={tid('cu-dbg-artifact-kv')}>
         <div className="cu-dbg-artifact-header">{title}</div>
         <div className="cu-dbg-kv-list">
           {Object.entries(data as Record<string, unknown>).map(([k, v]) => (
@@ -140,7 +147,7 @@ const TraceArtifactView = ({ artifact }: { artifact: TraceArtifactType }) => {
 
   const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
   return (
-    <div className="cu-dbg-artifact" data-testid="cu-dbg-artifact-text">
+    <div className="cu-dbg-artifact" data-testid={tid('cu-dbg-artifact-text')}>
       <div className="cu-dbg-artifact-header">
         <span>{title}</span>
         <CopyBtn text={text} />
