@@ -1,6 +1,6 @@
 # 切片任务包：VA-F24 Copilot 渐变悬浮球、方案 B 宽屏模态框、两栏合一侧边栏与居中悬浮输入坞
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 8 — Chat / Copilot 方案 B 宽屏工作台与内嵌调试对齐（第 1 刀）
 - **前置依赖**：`va-f01`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §10 Task `F24`
@@ -73,6 +73,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p6-chat.spec.
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 `feat(chat-ui): upgrade Copilot and Chat to Mockup wide workspace, unified sidebar, and floating input dock`
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（40 test files passed）、`build`、`size`（`chat-ui` 47.92 kB / 48 kB、`chat-copilot` 1.74 kB / 8 kB）、`p6-chat` + `p6-4-copilot` + `p6-chat-render`（31/31 passed）、CSS `--s2-*` 静态检查（0 undefined / 0 hex）全部通过。

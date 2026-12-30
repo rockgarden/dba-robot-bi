@@ -20,7 +20,6 @@ type Props = {
   agentList: AgentType[];
   currentAgent?: AgentType;
   isMobile: boolean;
-  onToggleHistoryVisible: () => void;
   onInputMsgChange: (value: string) => void;
   onSendMsg: (value: string, modelId?: number) => void;
   onAddConversation: () => void;
@@ -35,7 +34,6 @@ export function Footer({
   agentList,
   currentAgent,
   isMobile,
-  onToggleHistoryVisible,
   onInputMsgChange,
   onSendMsg,
   onAddConversation,
@@ -189,44 +187,58 @@ export function Footer({
           ))}
         </ul>
       )}
-      <div className="cu-footer-input-row">
-        <input
-          ref={inputElement}
-          id="chatInput"
-          className="cu-footer-input"
-          data-testid="chat-input"
-          placeholder={PLACE_HOLDER}
-          value={inputMsg}
-          onChange={(event) => onValueChange(event.target.value)}
-          onKeyDown={onKeyDown}
-          onCompositionStart={() => setIsComposing(true)}
-          onCompositionEnd={() => setIsComposing(false)}
-        />
-        <button
-          type="button"
-          className="s2-btn cu-footer-send"
-          data-testid="chat-send"
-          disabled={inputMsg.trim() === ''}
-          onClick={trySend}
-        >
-          发送
-        </button>
-      </div>
-      <div className="cu-footer-tools">
-        <button type="button" className="cu-tool" data-testid="chat-new-conversation" onClick={onAddConversation}>
-          新对话
-        </button>
-        {!isMobile && (
-          <button type="button" className="cu-tool" data-testid="chat-history-toggle" onClick={onToggleHistoryVisible}>
-            历史对话
+      <div className="cu-footer-dock">
+        <div className="cu-footer-input-row">
+          <input
+            ref={inputElement}
+            id="chatInput"
+            className="cu-footer-input"
+            data-testid="chat-input"
+            placeholder={PLACE_HOLDER}
+            value={inputMsg}
+            onChange={(event) => onValueChange(event.target.value)}
+            onKeyDown={onKeyDown}
+            onCompositionStart={() => setIsComposing(true)}
+            onCompositionEnd={() => setIsComposing(false)}
+          />
+        </div>
+        <div className="cu-footer-bar">
+          <div className="cu-footer-tools">
+            {!isMobile ? (
+              <span className="cu-footer-hint">Enter 发送 · / 快速切换助理</span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="cu-tool"
+                  data-testid="chat-new-conversation"
+                  onClick={onAddConversation}
+                >
+                  新对话
+                </button>
+                {agentList.length > 1 && (
+                  <button
+                    type="button"
+                    className="cu-tool"
+                    data-testid="chat-agents-toggle"
+                    onClick={onOpenAgents}
+                  >
+                    智能助理
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            className="s2-btn cu-footer-send"
+            data-testid="chat-send"
+            disabled={inputMsg.trim() === ''}
+            onClick={trySend}
+          >
+            发送 ➤
           </button>
-        )}
-        {/* legacy 语义:多助理(agentList.length>1)才显示,桌面开合侧栏/移动端开底部抽屉 */}
-        {agentList.length > 1 && (
-          <button type="button" className="cu-tool" data-testid="chat-agents-toggle" onClick={onOpenAgents}>
-            智能助理
-          </button>
-        )}
+        </div>
       </div>
     </div>
   );

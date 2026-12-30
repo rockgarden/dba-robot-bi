@@ -90,7 +90,7 @@
 
 | 序号 | 任务号 | 切片任务包路径 | 前置依赖 | 核心交付物 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 29 | `F24` | `docs/plans/slices/va-f24-copilot-wide-modal-sidebar.md` | `F01` | `54×54` 渐变悬浮球 + 方案 B 宽屏模态 + 统一 `276px` 侧栏 + 居中 `860px` 输入坞 | `[ ] 待开工` |
+| 29 | `F24` | `docs/plans/slices/va-f24-copilot-wide-modal-sidebar.md` | `F01` | `54×54` 渐变悬浮球 + 方案 B 宽屏模态 + 统一 `276px` 侧栏 + 居中 `860px` 输入坞 | `[x] 已完工` |
 | 30 | `F25` | `docs/plans/slices/va-f25-debug-panel-side-by-side.md` | `F24` | 窗口内嵌全链路调试工作台（支持 **`⊞ 与对话并排`** 对照栏与窄屏树/详情切换） | `[ ] 待开工` |
 
 ### Phase 9 — URL 状态同步与双主题视觉总验收

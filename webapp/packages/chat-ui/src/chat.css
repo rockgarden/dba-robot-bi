@@ -3,6 +3,7 @@
 
 /* ---- 布局骨架 ---- */
 .cu-chat {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -15,20 +16,62 @@
   display: flex;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+
+.cu-sidebar {
+  display: none;
+  flex: none;
+  width: 276px;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+}
+
+.cu-sidebar-open {
+  display: flex;
+}
+
+.cu-sidebar-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--s2-color-border);
+  flex-shrink: 0;
+}
+
+.cu-sidebar-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cu-sidebar-brand-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.cu-sidebar-new-btn {
+  width: 100%;
+  justify-content: center;
+  border-radius: 10px;
 }
 
 .cu-chat-app {
   display: flex;
   flex: 1;
   min-width: 0;
-  justify-content: center;
+  min-height: 0;
 }
 
 .cu-chat-body {
   display: flex;
   flex: 1;
-  max-width: 860px;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
 }
 
@@ -43,32 +86,100 @@
   height: 100vh;
 }
 
-/* ---- 头部 ---- */
+/* ---- 单行工作台顶栏 ---- */
 .cu-chat-header {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
-  padding: 10px 4px;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--s2-color-border);
+  background: var(--s2-color-bg-container);
+  flex-shrink: 0;
+}
+
+.cu-chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cu-chat-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cu-header-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cu-header-icon-btn:hover {
+  border-color: var(--s2-color-primary);
+  color: var(--s2-color-primary);
+}
+
+.cu-header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cu-header-btn:hover {
+  border-color: var(--s2-color-primary);
+  color: var(--s2-color-primary);
 }
 
 .cu-chat-header-title {
   font-weight: 600;
-  font-size: 15px;
-}
-
-.cu-chat-header-tip {
-  flex: 1;
+  font-size: 14px;
+  color: var(--s2-color-text-primary);
   overflow: hidden;
-  color: var(--s2-color-text-secondary);
-  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.cu-chat-header-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--s2-color-bg-subtle);
+  color: var(--s2-color-text-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
 .cu-chat-header-mode {
   display: inline-flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 8px;
+  background: var(--s2-color-bg-subtle);
   cursor: pointer;
   font-size: 12px;
   color: var(--s2-color-text-secondary);
@@ -78,7 +189,7 @@
 .cu-messages {
   flex: 1;
   min-height: 0;
-  padding: 8px 16px 16px;
+  padding: 16px 24px;
   overflow-y: auto;
 }
 
@@ -86,6 +197,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  max-width: 860px;
+  margin: 0 auto;
 }
 
 .cu-message {
@@ -411,12 +524,31 @@
   }
 }
 
-/* ---- 输入区 ---- */
+/* ---- 居中悬浮输入坞 ---- */
 .cu-footer {
   position: relative;
-  padding: 8px 16px 12px;
-  border-top: 1px solid var(--s2-color-border);
+  padding: 8px 24px 16px;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.cu-footer-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 16px;
   background: var(--s2-color-bg-container);
+  box-shadow: var(--s2-shadow-lg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cu-footer-dock:focus-within {
+  border-color: var(--s2-color-primary);
+  box-shadow: 0 0 0 3px var(--s2-color-primary-soft), var(--s2-shadow-lg);
 }
 
 .cu-footer-input-row {
@@ -426,27 +558,41 @@
 
 .cu-footer-input {
   flex: 1;
-  padding: 8px 12px;
-  border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
-  background: var(--s2-color-bg-page);
+  padding: 6px 4px;
+  border: none;
+  background: transparent;
   color: var(--s2-color-text-primary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .cu-footer-input:focus {
   outline: none;
-  border-color: var(--s2-color-primary);
+}
+
+.cu-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.cu-footer-hint {
+  font-size: 12px;
+  color: var(--s2-color-text-secondary);
 }
 
 .cu-footer-send {
   flex: none;
+  border-radius: 10px;
+  padding: 5px 14px;
 }
 
 .cu-footer-tools {
   display: flex;
-  gap: 16px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 14px;
 }
 
 .cu-tool {
@@ -506,13 +652,13 @@
   white-space: nowrap;
 }
 
-/* ---- 会话侧栏 ---- */
+/* ---- 会话侧栏（内嵌于统一 276px 左栏）---- */
 .cu-conversation {
   display: none;
-  flex: none;
-  width: 260px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   flex-direction: column;
-  border-left: 1px solid var(--s2-color-border);
   background: var(--s2-color-bg-container);
 }
 
@@ -524,17 +670,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 10px 12px 6px;
 }
 
 .cu-conversation-title {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
+  color: var(--s2-color-text-secondary);
 }
 
-.cu-conversation-head-ops {
-  display: flex;
-  gap: 10px;
+.cu-conversation-count {
+  font-size: 11px;
+  color: var(--s2-color-text-secondary);
 }
 
 .cu-conversation-search {
@@ -666,13 +813,14 @@
   font-size: 12px;
 }
 
-/* ---- 助理栏 ---- */
+/* ---- 助理栏（内嵌于统一 276px 左栏中区）---- */
 .cu-agent-list {
   display: flex;
   flex: none;
-  width: 200px;
+  width: 100%;
+  max-height: 220px;
   flex-direction: column;
-  border-right: 1px solid var(--s2-color-border);
+  border-bottom: 1px solid var(--s2-color-border);
   background: var(--s2-color-bg-container);
 }
 
@@ -680,12 +828,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 10px 12px 4px;
 }
 
 .cu-agent-list-title {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
+  color: var(--s2-color-text-secondary);
 }
 
 .cu-agent-list-add {
@@ -739,8 +888,9 @@
 }
 
 .cu-agent-item-active {
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-primary-soft);
   color: var(--s2-color-primary);
+  font-weight: 500;
 }
 
 .cu-agent-item-name {
@@ -1768,7 +1918,7 @@
   padding: 4px 8px 0;
 }
 
-/* ===== P6-4 Copilot 浮窗（cu-copilot-*）===== */
+/* ===== P6-4 / VA-F24 Copilot 渐变悬浮球与方案 B 宽屏模态（cu-copilot-*）===== */
 .cu-copilot-fab {
   position: fixed;
   right: 24px;
@@ -1777,18 +1927,26 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
+  border: 2px solid var(--s2-color-bg-container);
   border-radius: 50%;
-  background: var(--s2-color-primary);
-  color: var(--s2-color-bg-container);
-  font-size: 22px;
+  background: linear-gradient(135deg, var(--s2-color-primary), var(--s2-copilot-grad-end));
+  color: rgb(255 255 255 / 100%);
   cursor: pointer;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+  box-shadow: var(--s2-shadow-lg);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .cu-copilot-fab:hover {
-  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 28%);
+}
+
+.cu-copilot-fab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cu-copilot-fab-min .cu-copilot-fab-icon {
@@ -1820,28 +1978,50 @@
   position: fixed;
   inset: 0;
   z-index: 1090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .cu-copilot-mask {
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 38%);
+  background: var(--s2-overlay);
+  backdrop-filter: blur(3px);
 }
 
 .cu-copilot-popover {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  bottom: 24px;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  width: 560px;
-  max-width: calc(100vw - 48px);
+  width: min(1320px, calc(100vw - 104px));
+  height: min(840px, calc(100vh - 104px));
   overflow: hidden;
   border: 1px solid var(--s2-color-border);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 26%);
+  border-radius: 16px;
+  box-shadow: var(--s2-shadow-lg);
   background: var(--s2-color-bg-container);
+}
+
+.cu-copilot-fallback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cu-copilot-spacer {
+  flex: 1;
+}
+
+@media (width <= 640px) {
+  .cu-copilot-popover {
+    width: 100vw;
+    height: 100vh;
+    border: none;
+    border-radius: 0;
+  }
 }
 
 .cu-copilot-header {

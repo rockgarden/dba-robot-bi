@@ -243,6 +243,7 @@ export default function AppShell() {
           token={getToken() ?? ''}
           isDeveloper={Boolean(user?.superAdmin)}
           onOpenChatPage={(agentId) => navigate(agentId ? `/chat?agentId=${agentId}` : '/chat')}
+          onConfigureAgent={(agentId) => navigate(`/agent/${agentId}`)}
         />
       </Suspense>
     </div>

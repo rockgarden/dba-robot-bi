@@ -23,6 +23,8 @@ type Props = {
   isDeveloper?: boolean;
   /** 「在新页面打开」回调（legacy onOpenChatPage：跳转 /chat?agentId=xx） */
   onOpenChatPage?: (agentId?: number) => void;
+  /** 「配置此助理」回调（跳转 /agent/:id 并关闭 Copilot） */
+  onConfigureAgent?: (agentId: number) => void;
   onReportMsgEvent?: (msg: string, valid: boolean) => void;
 };
 
@@ -31,7 +33,10 @@ type CopilotHandle = {
 };
 
 const Copilot = forwardRef<CopilotHandle, Props>(
-  ({ token, agentIds, noInput, isDeveloper, onOpenChatPage, onReportMsgEvent }, ref) => {
+  (
+    { token, agentIds, noInput, isDeveloper, onOpenChatPage, onConfigureAgent, onReportMsgEvent },
+    ref,
+  ) => {
     const [chatVisible, setChatVisible] = useState(false);
     const [minimized, setMinimized] = useState(false);
     const [currentAgent, setCurrentAgent] = useState<AgentType>();
@@ -78,6 +83,34 @@ const Copilot = forwardRef<CopilotHandle, Props>(
       setMinimized(true);
     };
 
+    const windowActions = (
+      <>
+        {onOpenChatPage && (
+          <button
+            type="button"
+            className="cu-copilot-action"
+            title="在新页面打开"
+            aria-label="在新页面打开"
+            data-testid="copilot-open-page"
+            onClick={() => onOpenChatPage(currentAgent?.id)}
+          >
+            ↗
+          </button>
+        )}
+        <span className="cu-copilot-esc-hint">ESC</span>
+        <button
+          type="button"
+          className="cu-copilot-action"
+          title="关闭 (ESC)"
+          aria-label="关闭"
+          data-testid="copilot-close"
+          onClick={() => setChatVisible(false)}
+        >
+          ✕
+        </button>
+      </>
+    );
+
     return (
       <>
         <div
@@ -88,7 +121,15 @@ const Copilot = forwardRef<CopilotHandle, Props>(
           data-testid="copilot-fab"
         >
           <span className="cu-copilot-fab-icon" aria-hidden>
-            ✦
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                clipRule="evenodd"
+                d="M8.2 4.5C6.4 4.5 5 5.9 5 7.7V9.4C3.5 9.9 2.4 11.3 2.4 13V15.4C2.4 16.5 3.1 17.5 4.2 17.8L4.9 18C6.1 19.8 8.8 20.8 12 20.8C15.2 20.8 17.9 19.8 19.1 18L19.8 17.8C20.9 17.5 21.6 16.5 21.6 15.4V13C21.6 11.3 20.5 9.9 19 9.4V7.7C19 5.9 17.6 4.5 15.8 4.5H14.1C13.3 4.5 12.5 4.9 12 5.5C11.5 4.9 10.7 4.5 9.9 4.5H8.2ZM8.3 6.3H9.7C10.5 6.3 11.1 6.9 11.1 7.7V8.4C11.1 9.1 10.5 9.7 9.7 9.7H8.3C7.5 9.7 6.9 9.1 6.9 8.4V7.7C6.9 6.9 7.5 6.3 8.3 6.3ZM14.3 6.3H15.7C16.5 6.3 17.1 6.9 17.1 7.7V8.4C17.1 9.1 16.5 9.7 15.7 9.7H14.3C13.5 9.7 12.9 9.1 12.9 8.4V7.7C12.9 6.9 13.5 6.3 14.3 6.3ZM7.6 11.4H16.4C17.9 11.4 19 12.5 19 14V15C19 16.5 17.9 17.7 16.4 17.7H7.6C6.1 17.7 5 16.5 5 15V14C5 12.5 6.1 11.4 7.6 11.4Z"
+              />
+              <rect x="8.4" y="13" width="1.9" height="3.2" rx="0.95" />
+              <rect x="13.7" y="13" width="1.9" height="3.2" rx="0.95" />
+            </svg>
           </span>
           <span
             className="cu-copilot-fab-minimize"
@@ -103,38 +144,20 @@ const Copilot = forwardRef<CopilotHandle, Props>(
           <div className="cu-copilot-content" data-testid="copilot-popover">
             <div className="cu-copilot-mask" onClick={() => setChatVisible(false)} />
             <div className="cu-copilot-popover">
-              <div className="cu-copilot-header">
-                <span className="cu-copilot-brand" aria-hidden>
-                  ✦
-                </span>
-                <span className="cu-copilot-title">SuperSonic Copilot</span>
-                <span className="cu-copilot-ai-tag">AI</span>
-                <span className="cu-copilot-esc-hint">ESC</span>
-                {onOpenChatPage && (
-                  <button
-                    type="button"
-                    className="cu-copilot-action"
-                    title="在新页面打开"
-                    aria-label="在新页面打开"
-                    data-testid="copilot-open-page"
-                    onClick={() => onOpenChatPage(currentAgent?.id)}
-                  >
-                    ↗
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="cu-copilot-action"
-                  title="关闭 (ESC)"
-                  aria-label="关闭"
-                  data-testid="copilot-close"
-                  onClick={() => setChatVisible(false)}
-                >
-                  ✕
-                </button>
-              </div>
               <div className="cu-copilot-chat">
-                <Suspense fallback={<div className="cu-loading">加载中...</div>}>
+                <Suspense
+                  fallback={
+                    <div className="cu-copilot-fallback">
+                      <div className="cu-copilot-header">
+                        <span className="cu-copilot-title">SuperSonic Copilot</span>
+                        <span className="cu-copilot-ai-tag">AI</span>
+                        <span className="cu-copilot-spacer" />
+                        {windowActions}
+                      </div>
+                      <div className="cu-loading">加载中...</div>
+                    </div>
+                  }
+                >
                   <LazyChat
                     token={token ?? ''}
                     agentIds={agentIds}
@@ -142,7 +165,16 @@ const Copilot = forwardRef<CopilotHandle, Props>(
                     isDeveloper={isDeveloper}
                     isCopilot
                     chatVisible={chatVisible}
+                    headerExtra={windowActions}
                     onCurrentAgentChange={setCurrentAgent}
+                    onConfigureAgent={
+                      onConfigureAgent
+                        ? (agentId) => {
+                            setChatVisible(false);
+                            onConfigureAgent(agentId);
+                          }
+                        : undefined
+                    }
                     onReportMsgEvent={onReportMsgEvent}
                     ref={handleChatRef}
                   />

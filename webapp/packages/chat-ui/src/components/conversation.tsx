@@ -35,7 +35,7 @@ export type ConversationHandle = {
 };
 
 export const Conversation = forwardRef<ConversationHandle, Props>(function Conversation(
-  { currentAgent, currentConversation, historyVisible, onSelectConversation, onCloseConversation },
+  { currentAgent, currentConversation, historyVisible, onSelectConversation },
   ref,
 ) {
   const [conversations, setConversations] = useState<ConversationDetailType[]>([]);
@@ -115,30 +115,18 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
   const now = dayjs();
 
   return (
-    <aside
+    <div
       className={cx('cu-conversation', historyVisible && 'cu-conversation-visible')}
       data-testid="chat-conversation"
     >
       <div className="cu-conversation-head">
         <span className="cu-conversation-title">历史对话</span>
-        <div className="cu-conversation-head-ops">
-          <button type="button" className="cu-tool" data-testid="chat-conversation-add" onClick={() => void onAddConversation()}>
-            新对话
-          </button>
-          <button
-            type="button"
-            className="cu-tool"
-            aria-label="收起历史对话"
-            onClick={onCloseConversation}
-          >
-            收起
-          </button>
-        </div>
+        <span className="cu-conversation-count">{conversations.length} 条</span>
       </div>
       <div className="cu-conversation-search">
         <input
           className="cu-conversation-search-input"
-          placeholder="搜索"
+          placeholder="搜索历史对话…"
           aria-label="搜索历史对话"
           value={searchValue}
           onChange={(event) => setSearchValue(event.target.value)}
@@ -288,6 +276,6 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
           </div>
         </div>
       )}
-    </aside>
+    </div>
   );
 });

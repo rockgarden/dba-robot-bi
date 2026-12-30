@@ -5,6 +5,7 @@
 // P6-4 收口：Copilot 浮窗（本组件 forwardRef.sendCopilotMsg 已就位）+ MobileAgents。
 import {
   forwardRef,
+  type ReactNode,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -58,7 +59,9 @@ export type ChatProps = {
   isCopilot?: boolean;
   forceMobile?: boolean;
   disableUrlSync?: boolean;
+  headerExtra?: ReactNode;
   onCurrentAgentChange?: (agent?: AgentType) => void;
+  onConfigureAgent?: (agentId: number) => void;
   onReportMsgEvent?: (msg: string, valid: boolean) => void;
   onAddAgent?: () => void;
 };
@@ -80,7 +83,9 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
     isCopilot,
     forceMobile,
     disableUrlSync,
+    headerExtra,
     onCurrentAgentChange,
+    onConfigureAgent,
     onReportMsgEvent,
     onAddAgent,
   },
@@ -95,15 +100,14 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
   const [currentConversation, setCurrentConversation] = useState<ConversationDetailType | undefined>(
     isMobile ? { chatId: 0, chatName: '问答', createTime: '', creator: '', lastQuestion: '', lastTime: '' } : undefined,
   );
-  // Copilot 窄壳（560px）内默认单列：历史侧栏 260px + 助理栏 200px 会把主对话列压到 ~100px
-  const [historyVisible, setHistoryVisible] = useState(!isMobile && !isCopilot);
+  // 方案 B 宽屏工作台：桌面端（含 Copilot 宽屏模态）默认展开统一 276px 左栏
+  const [historyVisible, setHistoryVisible] = useState(!isMobile);
   const [agentList, setAgentList] = useState<AgentType[]>([]);
   const [agentListLoading, setAgentListLoading] = useState(false);
   // 移动端「智能助理」底部抽屉（legacy Chat mobileAgentsVisible 同源；P6-4 收口补）
   const [mobileAgentsVisible, setMobileAgentsVisible] = useState(false);
   const [currentAgent, setCurrentAgent] = useState<AgentType>();
-  // Copilot 窄壳内默认收起助理栏（与 sendCopilotMsg 收起语义同源，legacy 亦在 copilot 场景收起）
-  const [agentListShown, setAgentListShown] = useState(!isCopilot);
+  const [agentListShown, setAgentListShown] = useState(true);
   const [isSimpleMode, setIsSimpleMode] = useState(false);
   const [isDebugMode, setIsDebugMode] = useState(true);
 
@@ -362,29 +366,82 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
     inputFocus();
   };
 
+  const isSingleAgentLocked = Boolean(agentIds && agentIds.length === 1);
+  const showAgentSection =
+    !isMobile &&
+    !isSingleAgentLocked &&
+    agentListShown &&
+    agentListVisible(agentListLoading, agentList.length);
+  const showTopBar = isCopilot || chatHeaderVisible(isMobile, noInput, Boolean(currentAgent));
+  const dataSetCount = Array.isArray(currentAgent?.dataSetIds) ? currentAgent.dataSetIds.length : 0;
+
   return (
     <div
       className={cx('cu-chat', isMobile && 'cu-chat-mobile', historyVisible && 'cu-chat-history-open')}
       data-testid="chat-root"
     >
       <div className="cu-chat-section">
-        {!isMobile && agentListShown && agentListVisible(agentListLoading, agentList.length) && (
-          <AgentList
-            agentList={agentList}
+        <aside className={cx('cu-sidebar', !isMobile && historyVisible && 'cu-sidebar-open')}>
+          {!isMobile && (
+            <div className="cu-sidebar-top">
+              <div className="cu-sidebar-brand-row">
+                <span className="cu-sidebar-brand-name">
+                  {isCopilot ? 'Copilot' : '智能问答'}
+                </span>
+                <span className="cu-copilot-ai-tag">AI</span>
+              </div>
+              <button
+                type="button"
+                className="s2-btn cu-sidebar-new-btn"
+                data-testid="chat-conversation-add"
+                onClick={onAddConversation}
+              >
+                ＋ 新建对话
+              </button>
+            </div>
+          )}
+          {showAgentSection && (
+            <AgentList
+              agentList={agentList}
+              currentAgent={currentAgent}
+              loading={agentListLoading}
+              onSelectAgent={onSelectAgent}
+              onAddAgent={onAddAgent}
+            />
+          )}
+          <Conversation
+            ref={conversationRef}
             currentAgent={currentAgent}
-            loading={agentListLoading}
-            onSelectAgent={onSelectAgent}
-            onAddAgent={onAddAgent}
+            currentConversation={currentConversation}
+            historyVisible={!isMobile && historyVisible}
+            onSelectConversation={onSelectConversation}
+            onCloseConversation={() => setHistoryVisible(false)}
           />
-        )}
+        </aside>
         <div className="cu-chat-app">
-          {currentConversation && (
-            <div className="cu-chat-body">
-              <div className="cu-chat-content">
-                {chatHeaderVisible(isMobile, noInput, Boolean(currentAgent)) && (
-                  <div className="cu-chat-header">
-                    <div className="cu-chat-header-title">{currentAgent?.name}</div>
-                    <div className="cu-chat-header-tip">{currentAgent?.description}</div>
+          <div className="cu-chat-body">
+            {showTopBar && (
+              <div className="cu-chat-header">
+                <div className="cu-chat-header-left">
+                  {!isMobile && (
+                    <button
+                      type="button"
+                      className="cu-header-icon-btn"
+                      data-testid="chat-history-toggle"
+                      title="展开/收起侧边栏"
+                      aria-label="展开/收起侧边栏"
+                      onClick={() => setHistoryVisible((prev) => !prev)}
+                    >
+                      ☰
+                    </button>
+                  )}
+                  <span className="cu-chat-header-title">{currentAgent?.name}</span>
+                  {dataSetCount > 0 && (
+                    <span className="cu-chat-header-badge">{dataSetCount} 个数据集</span>
+                  )}
+                </div>
+                <div className="cu-chat-header-right">
+                  {currentAgent && (
                     <label
                       className="cu-chat-header-mode"
                       title="精简模式下，问答结果将以文本形式输出"
@@ -398,8 +455,23 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                       />
                       <span>精简模式</span>
                     </label>
-                  </div>
-                )}
+                  )}
+                  {onConfigureAgent && currentAgent?.id != null && (
+                    <button
+                      type="button"
+                      className="cu-header-btn"
+                      data-testid="chat-configure-agent"
+                      onClick={() => onConfigureAgent(currentAgent.id)}
+                    >
+                      ⚙ 配置此助理
+                    </button>
+                  )}
+                  {headerExtra}
+                </div>
+              </div>
+            )}
+            {currentConversation && (
+              <div className="cu-chat-content">
                 <MessageContainer
                   chatId={currentConversation?.chatId}
                   messageList={messageList}
@@ -419,7 +491,6 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                     agentList={agentList}
                     currentAgent={currentAgent}
                     isMobile={isMobile}
-                    onToggleHistoryVisible={() => setHistoryVisible((prev) => !prev)}
                     onInputMsgChange={setInputMsg}
                     onSendMsg={sendMsg}
                     onAddConversation={onAddConversation}
@@ -431,17 +502,9 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                   />
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-        <Conversation
-          ref={conversationRef}
-          currentAgent={currentAgent}
-          currentConversation={currentConversation}
-          historyVisible={historyVisible}
-          onSelectConversation={onSelectConversation}
-          onCloseConversation={() => setHistoryVisible(false)}
-        />
       </div>
       <MobileAgents
         open={mobileAgentsVisible}
