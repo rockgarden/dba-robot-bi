@@ -77,17 +77,20 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
   };
 
   return (
-    <div className="s2-qa-editor" data-testid="plugin-editor">
-      <div className="s2-qa-editor-head">
-        <div>
-          <div className="s2-qa-editor-title">
-            <span>{draft.name || t('plugin.editor.unnamed')}</span>
-            <span className="s2-badge">
-              {mode === 'create' ? t('plugin.editor.new') : mode === 'legacy' ? t('plugin.editor.legacy') : t('plugin.editor.edit')}
-            </span>
-            {mode === 'legacy' && <span className="s2-badge s2-badge-warn">{t('plugin.legacy.tag')}</span>}
-          </div>
-          {mode === 'legacy' && <p className="s2-hint">{t('plugin.editor.legacyHint')}</p>}
+    <section className="s2-card s2-plugin-editor-card" data-testid="plugin-editor">
+      <div className="s2-plugin-ed-head">
+        <div className="s2-plugin-ed-head-left">
+          <span className="s2-badge s2-badge-primary">
+            {mode === 'create'
+              ? t('plugin.editor.new')
+              : mode === 'legacy'
+                ? t('plugin.editor.legacy')
+                : t('plugin.editor.edit')}
+          </span>
+          <h3 className="s2-plugin-ed-title">{draft.name || t('plugin.editor.unnamed')}</h3>
+          {mode === 'legacy' && (
+            <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
+          )}
         </div>
         {mode !== 'create' && editable && (
           <button
@@ -102,52 +105,57 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
         )}
       </div>
 
-      <label className="s2-field">
-        <span className="s2-field-label">{t('plugin.field.name')} *</span>
-        <input
-          className="s2-input"
-          aria-label={t('plugin.field.name')}
-          data-testid="plugin-name-input"
-          value={draft.name}
-          disabled={disabled}
-          onChange={(event) => onPatch({ name: event.target.value })}
-        />
-        {errors.name && <span className="s2-field-error">{t('plugin.field.name.required')}</span>}
-      </label>
-
-      <div className="s2-field-row">
-        <label className="s2-field">
-          <span className="s2-field-label">{t('plugin.field.type')}</span>
-          <select
-            className="s2-input"
-            aria-label={t('plugin.field.type')}
-            value={EDITABLE_PLUGIN_TYPES.includes(draft.type as (typeof EDITABLE_PLUGIN_TYPES)[number]) ? draft.type : PLUGIN_TYPE_LEGACY}
-            disabled={disabled}
-            onChange={(event) => onPatch({ type: event.target.value })}
-          >
-            {EDITABLE_PLUGIN_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(`plugin.type.${type}`)}
-              </option>
-            ))}
-            {draft.type === PLUGIN_TYPE_LEGACY && <option value={PLUGIN_TYPE_LEGACY}>{PLUGIN_TYPE_LEGACY}</option>}
-          </select>
-        </label>
+      <div className="s2-plugin-ed-body">
+        {mode === 'legacy' && <p className="s2-hint">{t('plugin.editor.legacyHint')}</p>}
 
         <label className="s2-field">
-          <span className="s2-field-label">{t('plugin.field.parseMode')}</span>
-          <select
+          <span className="s2-field-label">
+            <span className="s2-field-required">*</span> {t('plugin.field.name')}
+          </span>
+          <input
             className="s2-input"
-            aria-label={t('plugin.field.parseMode')}
-            value={draft.parseMode}
+            aria-label={t('plugin.field.name')}
+            data-testid="plugin-name-input"
+            value={draft.name}
             disabled={disabled}
-            onChange={(event) => onPatch({ parseMode: event.target.value })}
-          >
-            <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
-            <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
-          </select>
+            onChange={(event) => onPatch({ name: event.target.value })}
+          />
+          {errors.name && <span className="s2-field-error">{t('plugin.field.name.required')}</span>}
         </label>
-      </div>
+
+        <div className="s2-plugin-ed-grid2">
+          <div className="s2-field">
+            <span className="s2-field-label">{t('plugin.field.type')}</span>
+            <select
+              className="s2-input"
+              aria-label={t('plugin.editor.typeLabel')}
+              value={EDITABLE_PLUGIN_TYPES.includes(draft.type as (typeof EDITABLE_PLUGIN_TYPES)[number]) ? draft.type : PLUGIN_TYPE_LEGACY}
+              disabled={disabled}
+              onChange={(event) => onPatch({ type: event.target.value })}
+            >
+              {EDITABLE_PLUGIN_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(`plugin.type.${type}`)}
+                </option>
+              ))}
+              {draft.type === PLUGIN_TYPE_LEGACY && <option value={PLUGIN_TYPE_LEGACY}>{PLUGIN_TYPE_LEGACY}</option>}
+            </select>
+          </div>
+
+          <div className="s2-field">
+            <span className="s2-field-label">{t('plugin.field.parseMode')}</span>
+            <select
+              className="s2-input"
+              aria-label={t('plugin.editor.parseModeLabel')}
+              value={draft.parseMode}
+              disabled={disabled}
+              onChange={(event) => onPatch({ parseMode: event.target.value })}
+            >
+              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
+              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
+            </select>
+          </div>
+        </div>
 
       <label className="s2-field">
         <span className="s2-field-label">{t('plugin.field.pattern')}</span>
@@ -213,28 +221,28 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
       </div>
 
       <div className="s2-field">
-        <span className="s2-field-label">{t('plugin.field.datasets')}</span>
+        <div className="s2-plugin-label-row">
+          <span className="s2-field-label">{t('plugin.field.datasets')}</span>
+          <span className="s2-hint">{t('plugin.editor.datasetsHint')}</span>
+        </div>
         <div className="s2-plugin-ds-pool" data-testid="plugin-ds-list">
           <div className="s2-plugin-ds-chips">
-            <label
+            <button
+              type="button"
+              aria-pressed={draft.dataSetList.includes(-1)}
+              disabled={disabled}
               className={`s2-plugin-ds-chip${draft.dataSetList.includes(-1) ? ' s2-selected' : ''}`}
+              onClick={() => {
+                const checked = draft.dataSetList.includes(-1);
+                onPatch({
+                  dataSetList: checked
+                    ? draft.dataSetList.filter((id) => id !== -1)
+                    : [-1, ...draft.dataSetList],
+                });
+              }}
             >
-              <input
-                type="checkbox"
-                className="s2-plugin-ds-chip-input"
-                aria-label={t('plugin.dataset.default')}
-                disabled={disabled}
-                checked={draft.dataSetList.includes(-1)}
-                onChange={(event) =>
-                  onPatch({
-                    dataSetList: event.target.checked
-                      ? [-1, ...draft.dataSetList]
-                      : draft.dataSetList.filter((id) => id !== -1),
-                  })
-                }
-              />
-              <span>{t('plugin.dataset.default')}</span>
-            </label>
+              {t('plugin.dataset.default')}
+            </button>
           </div>
           {(() => {
             const groups: Array<{ key: string; name?: string; items: typeof flat }> = [];
@@ -259,26 +267,22 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                   {group.items.map((node) => {
                     const checked = draft.dataSetList.includes(node.id);
                     return (
-                      <label
+                      <button
                         key={node.id}
+                        type="button"
+                        aria-pressed={checked}
+                        disabled={disabled}
                         className={`s2-plugin-ds-chip${checked ? ' s2-selected' : ''}`}
+                        onClick={() =>
+                          onPatch({
+                            dataSetList: checked
+                              ? draft.dataSetList.filter((id) => id !== node.id)
+                              : [...draft.dataSetList, node.id],
+                          })
+                        }
                       >
-                        <input
-                          type="checkbox"
-                          className="s2-plugin-ds-chip-input"
-                          aria-label={node.name}
-                          disabled={disabled}
-                          checked={checked}
-                          onChange={(event) =>
-                            onPatch({
-                              dataSetList: event.target.checked
-                                ? [...draft.dataSetList, node.id]
-                                : draft.dataSetList.filter((id) => id !== node.id),
-                            })
-                          }
-                        />
-                        <span>{node.name}</span>
-                      </label>
+                        {node.name}
+                      </button>
                     );
                   })}
                 </div>
@@ -289,9 +293,11 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
       </div>
 
       <label className="s2-field">
-        <span className="s2-field-label">{t('plugin.field.url')} *</span>
+        <span className="s2-field-label">
+          <span className="s2-field-required">*</span> {t('plugin.field.url')}
+        </span>
         <input
-          className="s2-input"
+          className="s2-input s2-mono"
           aria-label={t('plugin.field.url')}
           data-testid="plugin-url-input"
           placeholder={t('plugin.url.placeholder')}
@@ -416,26 +422,31 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
         />
       </label>
 
+      </div>
+
       {!readOnly && (
-        <div className="s2-editor-foot">
-          <button type="button" className="s2-btn s2-btn-secondary" data-testid="plugin-reset" disabled={saving} onClick={onReset}>
-            {t('plugin.reset')}
-          </button>
-          <button
-            type="button"
-            className="s2-btn"
-            data-testid="plugin-save"
-            disabled={saving}
-            onClick={() => {
-              setAttempted(true);
-              onSave();
-            }}
-          >
-            {saving ? t('plugin.saving') : mode === 'create' ? t('plugin.create.confirm') : t('plugin.save')}
-          </button>
+        <div className="s2-plugin-ed-foot">
+          <span className="s2-hint">{t('plugin.editor.instantHint')}</span>
+          <div className="s2-plugin-ed-foot-actions">
+            <button type="button" className="s2-btn s2-btn-secondary" data-testid="plugin-reset" disabled={saving} onClick={onReset}>
+              {t('plugin.reset')}
+            </button>
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="plugin-save"
+              disabled={saving}
+              onClick={() => {
+                setAttempted(true);
+                onSave();
+              }}
+            >
+              {saving ? t('plugin.saving') : mode === 'create' ? t('plugin.create.confirm') : t('plugin.save')}
+            </button>
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
