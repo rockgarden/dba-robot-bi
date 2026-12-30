@@ -1,6 +1,6 @@
 # 切片任务包：VA-F23 指标探索页 `/metric/detail/:id` 四段式与「左趋势图 + 右 `400px` 明细表」双栏对齐
 
-- **状态**：待开工（完工后由执行代理回填 commit hash 与日期）
+- **状态**：已完工（2026-12-30）
 - **阶段归属**：Phase 7 — 指标市场与指标探索对齐（第 2 刀 · Phase 7 收官）
 - **前置依赖**：`va-f02`
 - **总计划引用**：`docs/plans/mockup-visual-alignment-plan.md` §9 Task `F23`
@@ -63,6 +63,6 @@ pnpm --config.verify-deps-before-run=false npx playwright test e2e/p5-market-exp
 
 ## 3. 实施注记（完工时由执行代理回填）
 
-- 完工状态：
-- Commit：
-- 门禁执行摘要：
+- 完工状态：已完工（2026-12-30）
+- Commit：见 `feat(console): align MetricExplorePage 4-column definition card and chart/table split layout with Mockup`
+- 门禁执行摘要：`typecheck`、`lint`（0 errors）、`test`（40 test files passed）、`build`、`size`（指标探索 chunk 7.85 kB / 20 kB）、`e2e/p5-market-explore.spec.ts`（12/12 passed）、CSS `--s2-*` 静态检查（0 undefined / 0 hex）全部通过。

@@ -422,6 +422,13 @@ export function MetricExplorePage() {
     row.sensitiveLevel != null
       ? t(`metric.sensitive.${row.sensitiveLevel}` as 'metric.sensitive.0')
       : '-';
+  const sensitiveBadgeClass =
+    row.sensitiveLevel === 2
+      ? 's2-badge s2-badge-danger'
+      : row.sensitiveLevel === 1
+        ? 's2-badge s2-badge-warning'
+        : 's2-badge s2-badge-success';
+  const isPublished = row.isPublish === 1;
   const aliases = (row.alias ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   const classifications = Array.isArray(row.classifications) ? row.classifications : [];
   const showTrend = row.containsPartitionDimensions !== false;
@@ -429,263 +436,383 @@ export function MetricExplorePage() {
     Boolean(row.hasAdminRes) &&
     row.domainId != null &&
     row.modelId != null;
+  const dataFormatSummary =
+    row.dataFormatType === 'percent'
+      ? t('metricExplore.info.formatPercent')
+      : row.dataFormatType === 'decimal'
+        ? t('metricExplore.info.formatDecimal')
+        : t('metricExplore.info.formatDefault');
+  const creatorUpdated = [
+    row.createdBy ? String(row.createdBy) : '-',
+    row.updatedAt ? String(row.updatedAt).slice(0, 10) : '-',
+  ].join(' · ');
 
   return (
-    <section className="s2-db-page" data-testid="metric-explore-page">
-      <div className="s2-qa-toolbar">
-        <button
-          type="button"
-          className="s2-btn s2-btn-secondary"
-          data-testid="metric-explore-back"
-          onClick={() => navigate('/metric')}
-        >
-          ← {t('metricExplore.back')}
-        </button>
-        <button
-          type="button"
-          className={`s2-btn s2-btn-secondary${starState ? ' s2-star-on' : ''}`}
-          data-testid="metric-explore-star"
-          aria-label={starState ? t('metricExplore.star.remove') : t('metricExplore.star.add')}
-          disabled={starBusy}
-          onClick={() => void onStar()}
-        >
-          {starState ? '★' : '☆'}
-        </button>
-        <span className="s2-db-title" data-testid="metric-explore-title">{row.name || '-'}</span>
-        <span className="s2-hint">{row.bizName || '-'}</span>
-        <span className="s2-badge">{sensitiveLabel}</span>
-        <span className="s2-toolbar-spacer" />
-        <span className="s2-hint" data-testid="metric-explore-drill-count">
-          {t('metricExplore.sider.drill')} {t('metricExplore.sider.drill.count').replace('{count}', String(drillCount))}
-        </span>
-        {Boolean(row.hasAdminRes) && (
+    <section className="s2-db-page s2-explore-page" data-testid="metric-explore-page">
+      {/* 1. 顶栏圆角白卡 */}
+      <header className="s2-explore-head-card">
+        <div className="s2-explore-head-left">
+          <button
+            type="button"
+            className="s2-btn s2-btn-secondary s2-explore-back-btn"
+            data-testid="metric-explore-back"
+            aria-label={t('metricExplore.back')}
+            title={t('metricExplore.back')}
+            onClick={() => navigate('/metric')}
+          >
+            ←
+          </button>
+          <div className="s2-explore-head-info">
+            <div className="s2-explore-title-row">
+              <h1 className="s2-explore-title" data-testid="metric-explore-title">
+                {row.name || '-'}
+              </h1>
+              <span className="s2-explore-biz s2-mono">{row.bizName || '-'}</span>
+              <span className={sensitiveBadgeClass}>{sensitiveLabel}</span>
+              <span className={`s2-badge ${isPublished ? 's2-badge-success' : 's2-badge-neutral'}`}>
+                {isPublished ? t('metric.publish.yes') : t('metric.publish.no')}
+              </span>
+              <button
+                type="button"
+                className={`s2-btn s2-btn-secondary s2-explore-star-btn${starState ? ' s2-star-on' : ''}`}
+                data-testid="metric-explore-star"
+                aria-label={starState ? t('metricExplore.star.remove') : t('metricExplore.star.add')}
+                disabled={starBusy}
+                onClick={() => void onStar()}
+              >
+                {starState ? '★' : '☆'}
+              </button>
+            </div>
+            <p className="s2-explore-desc">
+              {row.description || t('metricMarket.inspector.noDesc')}
+            </p>
+          </div>
+        </div>
+        <div className="s2-explore-head-actions">
+          <span className="s2-hint" data-testid="metric-explore-drill-count">
+            {t('metricExplore.sider.drill')}{' '}
+            {t('metricExplore.sider.drill.count').replace('{count}', String(drillCount))}
+          </span>
+          {Boolean(row.hasAdminRes) && (
+            <button
+              type="button"
+              className="s2-btn s2-btn-secondary"
+              data-testid="metric-explore-drill-open"
+              onClick={openDrillModal}
+            >
+              {t('metricExplore.sider.drill.open')}
+            </button>
+          )}
+          {gotoModel && (
+            <>
+              <button
+                type="button"
+                className="s2-btn s2-btn-secondary"
+                data-testid="metric-explore-edit"
+                onClick={() => navigate(`/model/metric/${row.domainId}/${row.modelId}/${row.id}`)}
+              >
+                {t('metricMarket.inspector.edit')}
+              </button>
+              <button
+                type="button"
+                className="s2-link"
+                data-testid="metric-explore-goto-model"
+                onClick={() => navigate(`/model/model/${row.domainId}/${row.modelId}`)}
+              >
+                {t('metricExplore.sider.goto')}
+              </button>
+            </>
+          )}
+          {showTrend && (
+            <button
+              type="button"
+              className="s2-btn"
+              data-testid="metric-explore-query"
+              onClick={runQuery}
+            >
+              {t('metricExplore.query')}
+            </button>
+          )}
           <button
             type="button"
             className="s2-btn s2-btn-secondary"
-            data-testid="metric-explore-drill-open"
-            onClick={openDrillModal}
+            data-testid="metric-explore-download"
+            disabled={downloading || !structQuery.isSuccess}
+            title={structQuery.isSuccess ? undefined : t('metricExplore.table.download.disabled')}
+            onClick={() => void onDownload()}
           >
-            {t('metricExplore.sider.drill.open')}
+            {t('metricExplore.table.download')}
           </button>
-        )}
-        {gotoModel && (
-          <button
-            type="button"
-            className="s2-link"
-            data-testid="metric-explore-goto-model"
-            onClick={() => navigate(`/model/model/${row.domainId}/${row.modelId}`)}
-          >
-            {t('metricExplore.sider.goto')}
-          </button>
-        )}
-      </div>
+        </div>
+      </header>
 
-      {/* 基础信息(定义信息等价移植,MetricBasicInfo 三节;mockup 2.7b 单页双卡形态) */}
-      <div className="s2-dse-card" data-testid="metric-explore-basic">
-        <p className="s2-sql-title">{t('metricExplore.info.metric')}</p>
-        <div className="s2-info-grid">
-          <span className="s2-info-label">{t('metricExplore.info.id')}</span>
-          <span>{row.id ?? '-'}</span>
-          <span className="s2-info-label">{t('metricExplore.info.name')}</span>
-          <span>{row.name || '-'}</span>
-          <span className="s2-info-label">{t('metricExplore.info.bizName')}</span>
-          <span>{row.bizName || '-'}</span>
-          <span className="s2-info-label">{t('metricExplore.info.alias')}</span>
-          <span className="s2-tag-row">
-            {aliases.length > 0
-              ? aliases.map((alias) => (
-                  <span key={alias} className="s2-badge">{alias}</span>
-                ))
-              : '-'}
-          </span>
-          <span className="s2-info-label">{t('metricExplore.info.classifications')}</span>
-          <span className="s2-tag-row">
-            {classifications.length > 0
-              ? classifications.map((name) => (
-                  <span key={String(name)} className="s2-badge">{String(name)}</span>
-                ))
-              : '-'}
-          </span>
+      {/* 2. 4 列紧凑口径定义圆角卡 */}
+      <div className="s2-explore-card" data-testid="metric-explore-basic">
+        <div className="s2-explore-card-head">
+          <h2 className="s2-explore-card-title">{t('metricExplore.info.define')}</h2>
+          <span className="s2-badge s2-badge-neutral s2-mono">#{row.id ?? '-'}</span>
         </div>
-        <p className="s2-sql-title">{t('metricExplore.info.model')}</p>
-        <div className="s2-info-grid">
-          <span className="s2-info-label">{t('metricExplore.info.modelName')}</span>
-          <span data-testid="metric-explore-model-name">{row.modelName ? String(row.modelName) : t('metricExplore.sider.model.empty')}</span>
-          <span className="s2-info-label">{t('metricExplore.info.modelId')}</span>
-          <span>{row.modelId ?? '-'}</span>
-          <span className="s2-info-label">{t('metricExplore.info.modelBizName')}</span>
-          <span>{row.modelBizName ? String(row.modelBizName) : '-'}</span>
+        <div className="s2-explore-def-grid">
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.name')}</span>
+            <span className="s2-explore-def-val">{row.name || '-'}</span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.bizName')}</span>
+            <span className="s2-explore-def-val s2-mono">{row.bizName || '-'}</span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.alias')}</span>
+            <span className="s2-explore-def-val s2-tag-row">
+              {aliases.length > 0
+                ? aliases.map((alias) => (
+                    <span key={alias} className="s2-badge">
+                      {alias}
+                    </span>
+                  ))
+                : '-'}
+            </span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.classifications')}</span>
+            <span className="s2-explore-def-val s2-tag-row">
+              {classifications.length > 0
+                ? classifications.map((name) => (
+                    <span key={String(name)} className="s2-badge s2-badge-primary">
+                      {String(name)}
+                    </span>
+                  ))
+                : '-'}
+            </span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.modelName')}</span>
+            <span className="s2-explore-def-val" data-testid="metric-explore-model-name">
+              {row.modelName ? String(row.modelName) : t('metricExplore.sider.model.empty')}
+            </span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.defineType')}</span>
+            <span className="s2-explore-def-val" data-testid="metric-explore-define-type">
+              {defineInfo ? defineInfo.name : t('metricExplore.info.define.empty')}
+            </span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.dataFormat')}</span>
+            <span className="s2-explore-def-val">{dataFormatSummary}</span>
+          </div>
+          <div className="s2-explore-def-item">
+            <span className="s2-explore-def-label">{t('metricExplore.info.creatorUpdated')}</span>
+            <span className="s2-explore-def-val">{creatorUpdated}</span>
+          </div>
         </div>
-        <p className="s2-sql-title">{t('metricExplore.info.define')}</p>
+
         {defineInfo ? (
-          <>
-            <div className="s2-info-grid">
-              <span className="s2-info-label">{t('metricExplore.info.defineType')}</span>
-              <span data-testid="metric-explore-define-type">{defineInfo.name}</span>
-              <span className="s2-info-label">{t('metricExplore.info.expr')}</span>
-              <span className="s2-mono">{defineInfo.expr || '-'}</span>
+          <div className="s2-explore-define-detail">
+            <div className="s2-explore-expr-wrap">
+              <span className="s2-explore-def-label">{t('metricExplore.info.expr')}</span>
+              <pre className="s2-explore-expr-code s2-mono">{defineInfo.expr || '-'}</pre>
             </div>
-            <p className="s2-hint">{defineInfo.listName}</p>
-            <table className="s2-table" data-testid="metric-explore-define-table">
-              <thead>
-                <tr>{defineInfo.cols.map((col) => <th key={col.key}>{col.title}</th>)}</tr>
-              </thead>
-              <tbody>
-                {defineInfo.rows.map((item, index) => (
-                  <tr key={index}>
-                    {defineInfo.cols.map((col) => (
-                      <td key={col.key} className={col.key === 'constraint' ? 's2-col-desc' : ''}>
-                        {renderCellText(item[col.key])}
-                      </td>
+            <div className="s2-explore-define-list">
+              <p className="s2-explore-def-label">{defineInfo.listName}</p>
+              <div className="s2-table-scroll">
+                <table className="s2-table" data-testid="metric-explore-define-table">
+                  <thead>
+                    <tr>
+                      {defineInfo.cols.map((col) => (
+                        <th key={col.key}>{col.title}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {defineInfo.rows.map((item, index) => (
+                      <tr key={index}>
+                        {defineInfo.cols.map((col) => (
+                          <td
+                            key={col.key}
+                            className={col.key === 'constraint' ? 's2-col-desc' : ''}
+                          >
+                            {renderCellText(item[col.key])}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         ) : (
           <p className="s2-empty">{t('metricExplore.info.define.empty')}</p>
         )}
       </div>
 
-      {/* 指标探索(containsPartitionDimensions===false 时仅明细,legacy 守卫) */}
-      <div className="s2-dse-card" data-testid="metric-explore-section">
+      {/* 3. 查询与下钻条件圆角卡 + 4. 左趋势图 / 右 400px 明细表双栏 */}
+      <div className="s2-explore-section" data-testid="metric-explore-section">
         {showTrend && (
-          <>
-            <p className="s2-sql-title">{t('metricExplore.tab.explore')}</p>
-            <div className="s2-qa-toolbar s2-qa-toolbar-wrap">
-              <label className="s2-hint" htmlFor="metric-explore-range">{t('metricExplore.range')}</label>
-              <select
-                id="metric-explore-range"
-                className="s2-input s2-qa-select"
-                data-testid="metric-explore-range"
-                value={rangeDays}
-                onChange={(event) => setRangeDays(Number(event.target.value) as RangeDays)}
-              >
-                <option value={7}>{t('metricExplore.range.7')}</option>
-                <option value={30}>{t('metricExplore.range.30')}</option>
-                <option value={90}>{t('metricExplore.range.90')}</option>
-              </select>
-              <span className="s2-hint">{t('metricExplore.drillGroup')}</span>
-              <div className="s2-view-toggle s2-view-toggle-wrap" data-testid="metric-explore-drill-group">
-                {relationOptions.length === 0 && <span className="s2-hint">-</span>}
-                {relationOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`s2-btn s2-btn-secondary${drillBizNames.includes(option.value) ? ' s2-view-btn-active' : ''}`}
-                    data-testid={`metric-explore-drill-opt-${option.value}`}
-                    aria-pressed={drillBizNames.includes(option.value)}
-                    onClick={() =>
-                      setDrillBizNames((prev) =>
-                        prev.includes(option.value)
-                          ? prev.filter((item) => item !== option.value)
-                          : [...prev, option.value],
-                      )
-                    }
-                  >
-                    {option.label}
-                  </button>
-                ))}
+          <div className="s2-explore-card s2-explore-query-card">
+            <div className="s2-explore-query-row">
+              <div className="s2-explore-control-group">
+                <label className="s2-explore-def-label" htmlFor="metric-explore-range">
+                  {t('metricExplore.range')}
+                </label>
+                <select
+                  id="metric-explore-range"
+                  className="s2-input s2-qa-select"
+                  data-testid="metric-explore-range"
+                  value={rangeDays}
+                  onChange={(event) => setRangeDays(Number(event.target.value) as RangeDays)}
+                >
+                  <option value={7}>{t('metricExplore.range.7')}</option>
+                  <option value={30}>{t('metricExplore.range.30')}</option>
+                  <option value={90}>{t('metricExplore.range.90')}</option>
+                </select>
               </div>
-              <button
-                type="button"
-                className="s2-btn"
-                data-testid="metric-explore-query"
-                onClick={runQuery}
-              >
-                {t('metricExplore.query')}
-              </button>
-            </div>
 
-            <div className="s2-qa-toolbar s2-qa-toolbar-wrap" data-testid="metric-explore-filters">
-              <span className="s2-hint">{t('metricExplore.dimFilter')}</span>
-              {filterRows.map((draft, index) => (
-                <div key={index} className="s2-filter-row">
-                  <select
-                    className="s2-input s2-qa-select"
-                    aria-label={t('metricExplore.dimFilter.dim')}
-                    data-testid={`metric-explore-filter-dim-${index}`}
-                    value={draft.dimensionBizName}
-                    onChange={(event) => setFilterRow(index, { dimensionBizName: event.target.value })}
-                  >
-                    <option value="">{t('metricExplore.dimFilter.dim')}</option>
-                    {relationOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
+              <div className="s2-explore-control-group s2-explore-drill-wrap">
+                <span className="s2-explore-def-label">{t('metricExplore.drillGroup')}</span>
+                <div
+                  className="s2-explore-pill-group"
+                  data-testid="metric-explore-drill-group"
+                >
+                  {relationOptions.length === 0 && <span className="s2-hint">-</span>}
+                  {relationOptions.map((option) => {
+                    const active = drillBizNames.includes(option.value);
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`s2-explore-pill${active ? ' s2-selected' : ''}`}
+                        data-testid={`metric-explore-drill-opt-${option.value}`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          setDrillBizNames((prev) =>
+                            prev.includes(option.value)
+                              ? prev.filter((item) => item !== option.value)
+                              : [...prev, option.value],
+                          )
+                        }
+                      >
                         {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="s2-input s2-qa-select s2-qa-select-narrow"
-                    aria-label="operator"
-                    data-testid={`metric-explore-filter-op-${index}`}
-                    value={draft.operator}
-                    onChange={(event) => setFilterRow(index, { operator: event.target.value })}
-                  >
-                    {OPERATORS.map((operator) => (
-                      <option key={operator} value={operator}>
-                        {operator}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    className="s2-input s2-qa-search"
-                    list={`metric-explore-dimvalues-${index}`}
-                    placeholder={
-                      draft.dimensionBizName
-                        ? t('metricExplore.dimFilter.value')
-                        : t('metricExplore.dimFilter.value.first')
-                    }
-                    aria-label={t('metricExplore.dimFilter.value')}
-                    data-testid={`metric-explore-filter-value-${index}`}
-                    value={draft.value}
-                    onChange={(event) => setFilterRow(index, { value: event.target.value })}
-                  />
-                  <datalist id={`metric-explore-dimvalues-${index}`}>
-                    {(suggestions[index] ?? []).map((value) => (
-                      <option key={value} value={value} />
-                    ))}
-                  </datalist>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    data-testid={`metric-explore-filter-pick-${index}`}
-                    disabled={!draft.dimensionBizName || pickBusyRow != null}
-                    onClick={() => void pickSuggestions(index)}
-                  >
-                    {t('metricExplore.dimFilter.pickValues')}
-                  </button>
-                  <button
-                    type="button"
-                    className="s2-btn s2-btn-secondary"
-                    aria-label={t('metricExplore.dimFilter.remove')}
-                    data-testid={`metric-explore-filter-remove-${index}`}
-                    onClick={() =>
-                      setFilterRows((prev) => prev.filter((_, i) => i !== index))
-                    }
-                  >
-                    ×
-                  </button>
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
+              </div>
+
               <button
                 type="button"
-                className="s2-btn s2-btn-secondary"
-                data-testid="metric-explore-filter-add"
-                onClick={() =>
-                  setFilterRows((prev) => [
-                    ...prev,
-                    { dimensionBizName: '', operator: 'IN', value: '' },
-                  ])
-                }
+                className={`s2-btn s2-btn-secondary s2-explore-transform-btn${transformState ? ' s2-selected' : ''}`}
+                data-testid="metric-explore-transform"
+                aria-pressed={transformState}
+                title={t('metricExplore.table.transform')}
+                onClick={onTransform}
               >
-                ＋ {t('metricExplore.dimFilter.add')}
+                ⇄ {t('metricExplore.table.transform')}
               </button>
             </div>
 
-            <div className="s2-dse-card">
-              <p className="s2-sql-title">{t('metricExplore.chart.title')}</p>
+            <div className="s2-explore-filter-row" data-testid="metric-explore-filters">
+              <span className="s2-explore-def-label">{t('metricExplore.dimFilter')}</span>
+              <div className="s2-explore-filter-list">
+                {filterRows.map((draft, index) => (
+                  <div key={index} className="s2-filter-row">
+                    <select
+                      className="s2-input s2-qa-select"
+                      aria-label={t('metricExplore.dimFilter.dim')}
+                      data-testid={`metric-explore-filter-dim-${index}`}
+                      value={draft.dimensionBizName}
+                      onChange={(event) =>
+                        setFilterRow(index, { dimensionBizName: event.target.value })
+                      }
+                    >
+                      <option value="">{t('metricExplore.dimFilter.dim')}</option>
+                      {relationOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="s2-input s2-qa-select s2-qa-select-narrow"
+                      aria-label="operator"
+                      data-testid={`metric-explore-filter-op-${index}`}
+                      value={draft.operator}
+                      onChange={(event) => setFilterRow(index, { operator: event.target.value })}
+                    >
+                      {OPERATORS.map((operator) => (
+                        <option key={operator} value={operator}>
+                          {operator}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      className="s2-input s2-qa-search"
+                      list={`metric-explore-dimvalues-${index}`}
+                      placeholder={
+                        draft.dimensionBizName
+                          ? t('metricExplore.dimFilter.value')
+                          : t('metricExplore.dimFilter.value.first')
+                      }
+                      aria-label={t('metricExplore.dimFilter.value')}
+                      data-testid={`metric-explore-filter-value-${index}`}
+                      value={draft.value}
+                      onChange={(event) => setFilterRow(index, { value: event.target.value })}
+                    />
+                    <datalist id={`metric-explore-dimvalues-${index}`}>
+                      {(suggestions[index] ?? []).map((value) => (
+                        <option key={value} value={value} />
+                      ))}
+                    </datalist>
+                    <button
+                      type="button"
+                      className="s2-btn s2-btn-secondary"
+                      data-testid={`metric-explore-filter-pick-${index}`}
+                      disabled={!draft.dimensionBizName || pickBusyRow != null}
+                      onClick={() => void pickSuggestions(index)}
+                    >
+                      {t('metricExplore.dimFilter.pickValues')}
+                    </button>
+                    <button
+                      type="button"
+                      className="s2-btn s2-btn-secondary"
+                      aria-label={t('metricExplore.dimFilter.remove')}
+                      data-testid={`metric-explore-filter-remove-${index}`}
+                      onClick={() =>
+                        setFilterRows((prev) => prev.filter((_, i) => i !== index))
+                      }
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="s2-btn s2-btn-secondary"
+                  data-testid="metric-explore-filter-add"
+                  onClick={() =>
+                    setFilterRows((prev) => [
+                      ...prev,
+                      { dimensionBizName: '', operator: 'IN', value: '' },
+                    ])
+                  }
+                >
+                  ＋ {t('metricExplore.dimFilter.add')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className={showTrend ? 's2-explore-split' : 's2-explore-single'}>
+          {showTrend && (
+            <div className="s2-explore-card s2-explore-chart-card">
+              <div className="s2-explore-card-head">
+                <h2 className="s2-explore-card-title">{t('metricExplore.chart.title')}</h2>
+                <span className="s2-badge s2-badge-neutral">
+                  {t(`metricExplore.range.${rangeDays}` as 'metricExplore.range.7')}
+                </span>
+              </div>
               {authMessage && (
                 <p className="s2-field-error" data-testid="metric-explore-auth">
                   {authMessage}
@@ -702,64 +829,66 @@ export function MetricExplorePage() {
                 />
               )}
             </div>
-          </>
-        )}
+          )}
 
-        <div className="s2-dse-card">
-          <div className="s2-qa-toolbar">
-            <p className="s2-sql-title">{t('metricExplore.table.title')}</p>
-            <span className="s2-toolbar-spacer" />
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="metric-explore-download"
-              disabled={downloading || !structQuery.isSuccess}
-              title={structQuery.isSuccess ? undefined : t('metricExplore.table.download.disabled')}
-              onClick={() => void onDownload()}
-            >
-              {t('metricExplore.table.download')}
-            </button>
-            <button
-              type="button"
-              className={`s2-btn s2-btn-secondary${transformState ? ' s2-view-btn-active' : ''}`}
-              data-testid="metric-explore-transform"
-              aria-pressed={transformState}
-              title={t('metricExplore.table.transform')}
-              onClick={onTransform}
-            >
-              ⇄
-            </button>
-          </div>
-          {detailCols.length === 0 ? (
-            <p className="s2-empty">{t('metricExplore.chart.empty')}</p>
-          ) : (
-            <div className="s2-table-scroll">
-              <table className="s2-table" data-testid="metric-explore-table">
-                <thead>
-                  <tr>
-                    {detailCols.map((col) => (
-                      <th key={col.key} className={col.isDate ? 's2-col-date' : ''}>
-                        {col.title}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((item, index) => (
-                    <tr key={index}>
+          <div className="s2-explore-card s2-explore-table-card">
+            <div className="s2-explore-card-head">
+              <h2 className="s2-explore-card-title">{t('metricExplore.table.title')}</h2>
+              <span className="s2-badge s2-badge-primary">
+                {t('metricExplore.table.rows').replace('{count}', String(rows.length))}
+              </span>
+              {!showTrend && (
+                <button
+                  type="button"
+                  className={`s2-btn s2-btn-secondary${transformState ? ' s2-selected' : ''}`}
+                  data-testid="metric-explore-transform"
+                  aria-pressed={transformState}
+                  title={t('metricExplore.table.transform')}
+                  onClick={onTransform}
+                >
+                  ⇄
+                </button>
+              )}
+            </div>
+            {!showTrend && authMessage && (
+              <p className="s2-field-error" data-testid="metric-explore-auth">
+                {authMessage}
+              </p>
+            )}
+            {detailCols.length === 0 ? (
+              <p className="s2-empty">{t('metricExplore.chart.empty')}</p>
+            ) : (
+              <div className="s2-explore-table-scroll">
+                <table className="s2-table" data-testid="metric-explore-table">
+                  <thead>
+                    <tr>
                       {detailCols.map((col) => (
-                        <td key={col.key} className={col.key === metricBizName ? 's2-col-num' : ''}>
-                          {col.key === metricBizName
-                            ? formatTrendValue(Number(item[col.key]), format)
-                            : renderCellText(item[col.key])}
-                        </td>
+                        <th key={col.key} className={col.isDate ? 's2-col-date' : ''}>
+                          {col.title}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody>
+                    {rows.map((item, index) => (
+                      <tr key={index}>
+                        {detailCols.map((col) => (
+                          <td
+                            key={col.key}
+                            className={col.key === metricBizName ? 's2-col-num' : ''}
+                          >
+                            {col.key === metricBizName
+                              ? formatTrendValue(Number(item[col.key]), format)
+                              : renderCellText(item[col.key])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import type { TrendFormat } from './explore-logic';
 import { formatAxisValue, formatTrendValue } from './explore-logic';
 import type { TrendSeries } from './explore-logic';
 
-const PALETTE = ['#4f7cf0', '#3fbf7f', '#f0a24f', '#b05ff0', '#f05f7c', '#5fb8f0'];
+const PALETTE = ['var(--s2-color-primary)', '#3fbf7f', '#f0a24f', '#b05ff0', '#f05f7c', '#5fb8f0'];
 const VB_W = 800;
 const VB_H = 320;
 const PAD = { left: 60, right: 16, top: 20, bottom: 30 };
@@ -126,6 +126,12 @@ export function TrendChart(props: {
         }}
         onMouseLeave={() => setHoverIndex(null)}
       >
+        <defs>
+          <linearGradient id={`${testIdPrefix}-area-grad`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--s2-color-primary)" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="var(--s2-color-primary)" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
         {ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -163,30 +169,64 @@ export function TrendChart(props: {
         {hoverX != null && hoverIndex != null && (
           <line x1={hoverX} x2={hoverX} y1={PAD.top} y2={PAD.top + plotH} className="s2-trend-hover" />
         )}
-        {points.map((line, index) => (
-          <polyline
-            key={line.name}
-            data-testid={`${testIdPrefix}-series-${index}`}
-            points={line.points
-              .filter((pt) => pt.y != null)
-              .map((pt) => `${pt.x},${pt.y}`)
-              .join(' ')}
-            fill="none"
-            stroke={PALETTE[series.findIndex((item) => item.name === line.name) % PALETTE.length]}
-            strokeWidth={2}
-          />
-        ))}
-        {points.map((line) => {
-          const first = line.points[0];
-          return first && first.y != null && line.points.length === 1 ? (
-            <circle
-              key={`dot-${line.name}`}
-              cx={first.x}
-              cy={first.y}
-              r={3}
-              fill={PALETTE[series.findIndex((item) => item.name === line.name) % PALETTE.length]}
-            />
-          ) : null;
+        {points[0] &&
+          (() => {
+            const validPts = points[0].points.filter(
+              (pt): pt is { x: number; y: number } => pt.y != null,
+            );
+            const firstPt = validPts[0];
+            const lastPt = validPts[validPts.length - 1];
+            if (validPts.length < 2 || !firstPt || !lastPt) {
+              return null;
+            }
+            const baseY = PAD.top + plotH;
+            const d = [
+              `M ${firstPt.x} ${baseY}`,
+              ...validPts.map((pt) => `L ${pt.x} ${pt.y}`),
+              `L ${lastPt.x} ${baseY}`,
+              'Z',
+            ].join(' ');
+            return <path d={d} fill={`url(#${testIdPrefix}-area-grad)`} />;
+          })()}
+        {points.map((line, index) => {
+          const stroke =
+            PALETTE[series.findIndex((item) => item.name === line.name) % PALETTE.length];
+          const validPts = line.points.filter(
+            (pt): pt is { x: number; y: number } => pt.y != null,
+          );
+          const showAllDots = validPts.length <= 35;
+          return (
+            <g key={line.name}>
+              <polyline
+                data-testid={`${testIdPrefix}-series-${index}`}
+                points={validPts.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {line.points.map((pt, ptIndex) => {
+                if (pt.y == null) {
+                  return null;
+                }
+                const isHover = hoverIndex === ptIndex;
+                if (!showAllDots && !isHover && validPts.length > 1) {
+                  return null;
+                }
+                return (
+                  <circle
+                    key={`${line.name}-${ptIndex}`}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={isHover ? 4.5 : 3}
+                    fill={stroke}
+                    className="s2-trend-dot"
+                  />
+                );
+              })}
+            </g>
+          );
         })}
       </svg>
       {hoverIndex != null && visibleSeries.length > 0 && (
