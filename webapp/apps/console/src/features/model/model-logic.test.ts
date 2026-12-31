@@ -285,7 +285,7 @@ describe('buildCanvasData(树+join 边)', () => {
     expect(nodes.filter((n) => n.nodeType === 'dimension')).toHaveLength(20);
     expect(nodes.filter((n) => n.nodeType === 'metric')).toHaveLength(1);
     expect(edges).toContainEqual({ source: 'domain-root', target: 'model-11' });
-    expect(edges).toContainEqual({ source: 'model-11', target: 'model-12', relaId: 8 });
+    expect(edges).toContainEqual({ source: 'model-11', target: 'model-12', relaId: 8, label: 'left join' });
   });
 
   it('join 边仅指向已存在模型节点时仍保留(画布以 rela 数据为真源)', () => {

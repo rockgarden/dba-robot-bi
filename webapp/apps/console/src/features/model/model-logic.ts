@@ -389,6 +389,8 @@ export type CanvasEdgeDatum = {
   target: string;
   /** join 边带 relaId,供边点击打开关系抽屉。 */
   relaId?: number;
+  /** join 边展示 join 类型(对齐 Mockup 画布 join 边中点标签);树边无。 */
+  label?: string;
 };
 
 /** 树+join 边数据装配(纯函数;root id 固定 'domain-root')。 */
@@ -435,6 +437,7 @@ export function buildCanvasData(
       source: `model-${rela.fromModelId}`,
       target: `model-${rela.toModelId}`,
       relaId: rela.id,
+      label: rela.joinType,
     });
   });
   return { nodes, edges };

@@ -42,6 +42,7 @@ export const zhCNModel = {
   'model.canvas.node.detail.open': '进入模型工作台',
   'model.canvas.node.dimensions': '维度 {n}',
   'model.canvas.node.metrics': '指标 {n}',
+  'model.canvas.node.fields': '{n} 项维度/指标',
   'model.canvas.legend.domain': '主题域',
   'model.canvas.legend.model': '数据模型',
   'model.canvas.legend.dimension': '维度',

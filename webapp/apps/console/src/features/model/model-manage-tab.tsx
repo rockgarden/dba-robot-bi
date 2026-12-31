@@ -370,6 +370,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                 <CanvasGraph
                   nodes={canvasData.nodes}
                   edges={canvasData.edges}
+                  selectedId={selectedNode?.id ?? null}
                   onNodeClick={(node) => setSelectedNode(node)}
                   onEdgeClick={(edge) => {
                     if (!editable) {
