@@ -311,18 +311,26 @@ export function AgentQaTab(props: AgentQaTabProps) {
   const lineDelta = promptLines - systemLines;
 
   const variableChips = useMemo(() => {
+    // 变量中文说明取自场景 tips 行('-{{token}} :说明'),胶囊内常驻可见(对齐 mockup)。
+    const tipByToken = new Map<string, string>();
+    for (const tip of selectedTips) {
+      const m = tip.match(/\{\{([\w.-]+)\}\}\s*[:：]\s*(.+)$/);
+      if (m) {
+        tipByToken.set(m[1]!, m[2]!.trim());
+      }
+    }
     const result: Array<{ name: string; required?: boolean; tip?: string }> = [];
     const seen = new Set<string>();
     for (const req of selectedCatalog?.requiredVariables ?? []) {
       if (!seen.has(req)) {
         seen.add(req);
-        result.push({ name: req, required: true });
+        result.push({ name: req, required: true, tip: tipByToken.get(req) });
       }
     }
     for (const opt of selectedCatalog?.optionalVariables ?? []) {
       if (!seen.has(opt)) {
         seen.add(opt);
-        result.push({ name: opt, required: false });
+        result.push({ name: opt, required: false, tip: tipByToken.get(opt) });
       }
     }
     for (const tip of selectedTips) {
@@ -330,7 +338,7 @@ export function AgentQaTab(props: AgentQaTabProps) {
       const token = match?.[1];
       if (token && !seen.has(token)) {
         seen.add(token);
-        result.push({ name: token, tip });
+        result.push({ name: token, tip: tipByToken.get(token) ?? tip });
       }
     }
     return result;
@@ -740,6 +748,13 @@ export function AgentQaTab(props: AgentQaTabProps) {
                         <div className="s2-qa-split-col">
                           <div className="s2-qa-split-head">
                             <span className="s2-hint">{t('agent.qa.editor.split.custom')}</span>
+                            {!promptFollowSystem && systemTemplate && (
+                              <span className="s2-badge s2-badge-muted">
+                                {t('agent.qa.editor.split.lineDelta', {
+                                  delta: lineDelta >= 0 ? `+${lineDelta}` : String(lineDelta),
+                                })}
+                              </span>
+                            )}
                           </div>
                           <textarea
                             ref={promptRef}
@@ -761,13 +776,6 @@ export function AgentQaTab(props: AgentQaTabProps) {
                         <div className="s2-qa-split-col">
                           <div className="s2-qa-split-head">
                             <span className="s2-hint">{t('agent.qa.editor.split.system')}</span>
-                            {!promptFollowSystem && systemTemplate && (
-                              <span className="s2-badge s2-badge-muted">
-                                {t('agent.qa.editor.split.lineDelta', {
-                                  delta: lineDelta >= 0 ? `+${lineDelta}` : String(lineDelta),
-                                })}
-                              </span>
-                            )}
                           </div>
                           <pre className="s2-qa-system-pre s2-mono" data-testid="agent-qa-system-template">
                             {systemTemplate || t('agent.qa.editor.split.emptySystem')}
@@ -821,6 +829,7 @@ export function AgentQaTab(props: AgentQaTabProps) {
                               onClick={() => insertVariable(item.name)}
                             >
                               {`{{${item.name}}}`}
+                              {item.tip && <span className="s2-qa-var-tip">{item.tip}</span>}
                               {item.required !== undefined && (
                                 <span className="s2-qa-var-tag">
                                   {item.required ? t('agent.qa.vars.required') : t('agent.qa.vars.optional')}

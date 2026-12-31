@@ -101,7 +101,7 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     await waitForTable();
     // 首行=501(ENABLED,更新时间倒序)
     await user.click(screen.getAllByRole('button', { name: '编辑' })[0]!);
-    expect(screen.getByText('已启用记忆锁定编辑;先切换为待评估或已禁用再修改')).toBeInTheDocument();
+    expect(screen.getByText('已启用记忆锁定编辑;先切换为待定或已禁用再修改')).toBeInTheDocument();
     expect(screen.getByTestId('agent-memory-edit-save')).toBeDisabled();
     expect(screen.getByLabelText('管理员评估意见')).toBeDisabled();
   });

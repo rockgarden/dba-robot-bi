@@ -19,6 +19,7 @@ export const zhCNDomain = {
   'domain.tree.collapse': '收起',
   'domain.tree.filter.empty': '无匹配主题域',
   'domain.tree.child.tag': '子域',
+  'domain.tree.countPill': '{ds}集/{model}模',
   'domain.node.edit': '编辑',
   'domain.node.delete': '删除',
   // ---- 工作台页签 ----
@@ -33,6 +34,7 @@ export const zhCNDomain = {
   'domain.header.models': '{n} 模型',
   'domain.header.metrics': '{n} 指标',
   'domain.header.dimensions': '{n} 维度',
+  'domain.header.scale': '{metrics} 指标 · {dims} 维度',
   'domain.header.noDomain': '未选择主题域',
   'domain.child.empty': '子主题域的管理入口为模型管理页签,该页签将随 P4b 上线;当前可在目录中切换到顶层主题域',
   // ---- 域新建/编辑模态 ----

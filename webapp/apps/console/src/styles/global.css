@@ -714,12 +714,6 @@ a:focus-visible,
   border-color: var(--s2-color-primary);
 }
 
-.s2-agent-header-badges {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-
 .s2-agent-name {
   font-weight: 600;
 }
@@ -1033,10 +1027,29 @@ a:focus-visible,
   color: var(--s2-color-text-primary);
 }
 
+.s2-metric-name-cell {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.s2-metric-type-tag {
+  flex: none;
+  padding: 1px 5px;
+  font-size: 10px;
+  border-radius: 4px;
+}
+
 .s2-qa-var-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 6px;
+}
+
+.s2-qa-var-tip {
+  font-size: 11px;
+  color: var(--s2-color-text-secondary);
 }
 
 .s2-qa-var-tag {
@@ -1862,6 +1875,15 @@ a:focus-visible,
   border-radius: 999px;
 }
 
+/* 变量目录芯片:说明行内联(跨 chip 两行),覆盖默认圆角胶囊居中布局 */
+.s2-qa-var-list .s2-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .s2-chip-active {
   color: var(--s2-color-primary);
   border-color: var(--s2-color-primary);
@@ -2052,6 +2074,18 @@ a:focus-visible,
   gap: 10px;
   align-items: center;
   justify-content: space-between;
+}
+
+.s2-agent-perm-head-left {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.s2-agent-perm-card-desc {
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
+  text-align: right;
 }
 
 .s2-agent-perm-access-title {
@@ -2279,6 +2313,30 @@ a:focus-visible,
   flex: none;
   display: inline-flex;
   gap: 6px;
+
+  /* mockup 树行仅计数胶囊;编辑/删除降为悬停显现,触屏设备常显 */
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.s2-domain-node:hover .s2-domain-node-actions,
+.s2-domain-node:focus-within .s2-domain-node-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .s2-domain-node-actions {
+    opacity: 1;
+  }
+}
+
+.s2-domain-node-count {
+  flex: none;
+  font-size: 11px;
+}
+
+.s2-domain-tree-create {
+  white-space: nowrap;
 }
 
 .s2-domain-child-tag {
@@ -4809,13 +4867,9 @@ a:focus-visible,
   align-items: center;
 }
 
-.s2-system-key-pill {
-  padding: 1px 6px;
+.s2-system-key-line {
   font-size: 11px;
   color: var(--s2-color-text-secondary);
-  background: var(--s2-color-bg-subtle);
-  border: 1px solid var(--s2-color-border);
-  border-radius: 4px;
 }
 
 .s2-system-admins-head {
@@ -4849,10 +4903,51 @@ a:focus-visible,
   color: var(--s2-color-text-primary);
 }
 
+/* 模块区卡头(P3 对齐 mockup:图标块+主色标题+说明+右侧「N 项已修改/N 项」徽标) */
+.s2-system-group-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.s2-system-group-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+  background: var(--s2-color-primary-soft);
+  border-radius: var(--s2-radius-card);
+}
+
+.s2-system-group-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
 .s2-system-group-title {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 15px;
   color: var(--s2-color-primary);
+}
+
+.s2-system-group-desc {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s2-system-group-meta {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  align-items: center;
 }
 
 /* 参数行两栏(走查 P2-13,对齐 Mockup 左文右控件):左=标签+Key+说明,右=控件+默认值/恢复 */
@@ -5117,8 +5212,8 @@ a:focus-visible,
   background: var(--s2-color-bg-container);
 }
 
-.s2-system-anchor-title {
-  padding: 2px 6px 6px;
+.s2-system-anchor-group {
+  padding: 8px 6px 2px;
   font-size: var(--s2-fs-caption);
   font-weight: 600;
   color: var(--s2-color-text-secondary);
@@ -5137,8 +5232,16 @@ a:focus-visible,
   overflow-wrap: anywhere;
 }
 
-.s2-system-anchor-name {
+.s2-system-anchor-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   min-width: 0;
+}
+
+.s2-system-anchor-icon {
+  flex-shrink: 0;
+  font-size: 13px;
 }
 
 .s2-system-anchor-meta {
@@ -5864,6 +5967,42 @@ a:focus-visible,
   gap: 6px;
 }
 
+.s2-plugin-card-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.s2-plugin-card-url {
+  overflow: hidden;
+  font-family: var(--s2-font-mono, ui-monospace, monospace);
+  font-size: var(--s2-fs-caption);
+  color: var(--s2-color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s2-plugin-card-close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  color: var(--s2-color-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.s2-plugin-card-close:hover {
+  color: var(--s2-color-text-primary);
+  background: var(--s2-color-fill-quaternary);
+}
+
 .s2-plugin-card-desc {
   display: -webkit-box;
   margin: 0;
@@ -5888,11 +6027,6 @@ a:focus-visible,
   padding-top: 8px;
   margin-top: auto;
   border-top: 1px solid var(--s2-color-border);
-}
-
-.s2-plugin-card-actions {
-  display: flex;
-  gap: 10px;
 }
 
 .s2-plugin-ds-pool {

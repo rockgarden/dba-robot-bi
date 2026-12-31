@@ -77,7 +77,7 @@ export default function LoginPage() {
         >
           <div className="s2-field">
             <label htmlFor="s2-login-name" className="s2-login-label">
-              {t('login.name.placeholder')}
+              {t('login.name.label')}
             </label>
             <input
               id="s2-login-name"
@@ -93,7 +93,7 @@ export default function LoginPage() {
           </div>
           <div className="s2-field">
             <label htmlFor="s2-login-password" className="s2-login-label">
-              {t('login.password.placeholder')}
+              {t('login.password.label')}
             </label>
             <input
               id="s2-login-password"

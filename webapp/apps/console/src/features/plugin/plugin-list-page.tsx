@@ -25,6 +25,7 @@ import {
   dataSetListLabels,
   emptyDraft,
   flattenDataSetTree,
+  parsePluginConfig,
   rowToDraft,
   serializePluginBody,
   validateDraft,
@@ -413,6 +414,8 @@ export function PluginListPage() {
                 const active = draft?.id === row.id;
                 const manageable = canManagePlugin(row, userQuery.data);
                 const dsList = dataSetLabels(row, namesById);
+                // url 存于 config JSON(契约 ChatPlugin 无顶层 url 字段),容错解析取出
+                const cardUrl = parsePluginConfig(row.config).url;
                 return (
                   <article
                     key={row.id}
@@ -421,15 +424,32 @@ export function PluginListPage() {
                     onClick={() => openRow(row)}
                   >
                     <header className="s2-plugin-card-head">
-                      <span className="s2-plugin-name">{row.name}</span>
-                      <div className="s2-plugin-card-badges">
-                        <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>
-                        <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
-                        {row.type === PLUGIN_TYPE_LEGACY && (
-                          <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
-                        )}
+                      <div className="s2-plugin-card-id">
+                        <span className="s2-plugin-name">{row.name}</span>
+                        {cardUrl && <div className="s2-plugin-card-url">{cardUrl}</div>}
                       </div>
+                      {manageable && row.type !== PLUGIN_TYPE_LEGACY && (
+                        <button
+                          type="button"
+                          className="s2-plugin-card-close"
+                          title={t('plugin.editor.delete')}
+                          aria-label={`${t('plugin.editor.delete')} ${row.name}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setDeleteTarget(row);
+                          }}
+                        >
+                          ✕
+                        </button>
+                      )}
                     </header>
+                    <div className="s2-plugin-card-badges">
+                      <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>
+                      <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
+                      {row.type === PLUGIN_TYPE_LEGACY && (
+                        <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
+                      )}
+                    </div>
                     <p className="s2-plugin-card-desc">{row.pattern || '-'}</p>
                     <div className="s2-plugin-card-chips">
                       {dsList.length === 0 ? (
@@ -449,22 +469,6 @@ export function PluginListPage() {
                       <span className="s2-hint">
                         {row.updatedBy || '-'} · {formatUpdatedAt(row.updatedAt)}
                       </span>
-                      <div className="s2-plugin-card-actions">
-                        <button type="button" className="s2-link" onClick={() => openRow(row)}>
-                          {manageable && row.type !== PLUGIN_TYPE_LEGACY
-                            ? t('plugin.row.edit')
-                            : t('plugin.row.view')}
-                        </button>
-                        {manageable && (
-                          <button
-                            type="button"
-                            className="s2-link s2-link-danger"
-                            onClick={() => setDeleteTarget(row)}
-                          >
-                            {t('plugin.editor.delete')}
-                          </button>
-                        )}
-                      </div>
                     </footer>
                   </article>
                 );

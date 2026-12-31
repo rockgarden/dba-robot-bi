@@ -638,7 +638,9 @@ export function AgentDetailPage() {
               </label>
             )}
             {qaReady && qaDraft && (
-              <span className="s2-badge s2-badge-muted">{promptProfileLabel}</span>
+              <span className="s2-badge s2-badge-muted">
+                {t('agent.detail.profilePill', { label: promptProfileLabel })}
+              </span>
             )}
           </div>
           <div className="s2-db-filters">

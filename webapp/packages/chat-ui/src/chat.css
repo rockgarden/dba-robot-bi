@@ -832,6 +832,19 @@
   padding: 10px 12px 4px;
 }
 
+/* 「N 个可用」计数 + 「＋ 助理」(P3 对齐 mockup cp 侧栏头) */
+.cu-agent-list-head-right {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  align-items: center;
+}
+
+.cu-agent-list-count {
+  color: var(--s2-color-text-secondary);
+  font-size: 11px;
+}
+
 .cu-agent-list-title {
   font-weight: 600;
   font-size: 12px;

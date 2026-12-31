@@ -14,6 +14,8 @@ export const zhCNMetric = {
   'metric.filter.empty': '无匹配指标',
   'metric.col.name': '指标名称',
   'metric.col.bizName': '英文名称',
+  'metric.type.atomic': '原子',
+  'metric.type.derived': '衍生',
   'metric.col.sensitive': '敏感度',
   'metric.col.status': '状态',
   'metric.col.publish': '发布',

@@ -42,7 +42,8 @@ describe('大模型连接列表', () => {
     expect(screen.getByText('demo-ollama')).toBeInTheDocument();
     expect(screen.getByText('demo-dify')).toBeInTheDocument();
     expect(screen.getByText('共 3 个模型')).toBeInTheDocument();
-    const providerBadge = screen.getByText('OPEN_AI');
+    // P3 对齐 mockup:协议枚举渲染友好名(OpenAI),原始枚举仅作搜索匹配值
+    const providerBadge = screen.getByText('OpenAI');
     expect(providerBadge).toHaveClass('s2-badge-muted');
     expect(screen.getByText('底层模型')).toBeInTheDocument();
     // 红线:fixture 的假 secretKey 占位不得渲染进 DOM

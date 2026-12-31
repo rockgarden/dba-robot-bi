@@ -2,7 +2,7 @@
 // registerMessages 在组件模块加载时注册,不进首屏 bundle(i18n 懒注册第八刀)。
 export const zhCNMarket = {
   // ---- 指标市场页 ----
-  'metricMarket.title': '指标市场',
+  'metricMarket.title': '指标管理',
   'metricMarket.subtitle': '集中管理原子 / 衍生指标的定义、敏感度、所属模型与发布状态，供语义建模与问答检索复用',
   'metricMarket.total': '共 {count} 个指标',
   'metricMarket.search': '搜索指标 ID/名称/英文名…',

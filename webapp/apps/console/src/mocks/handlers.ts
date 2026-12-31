@@ -184,6 +184,12 @@ export function resetVersionRows(): void {
   versionRows.push(...(versionRowsFixture.map((row) => ({ ...row })) as AgentVersion[]));
 }
 
+/** 测试辅助:重置助理行副本(启停 PUT/删除 DELETE 会改写 agentRows;与 resetVersionRows 同约定)。 */
+export function resetAgentRows(): void {
+  agentRows.length = 0;
+  agentRows.push(...(agentFixtures.map((row) => ({ ...row })) as Agent[]));
+}
+
 /** 有状态副本:记忆行(p3-3 §4;update/create/batchDelete 在副本上维护)。 */
 const memoryRows = memoryRowsFixture.map((row) => ({ ...row })) as ChatMemory[];
 

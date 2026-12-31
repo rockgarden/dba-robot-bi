@@ -15,6 +15,7 @@ import {
   API_KEY_MASK,
   createChatModel,
   getModelParameters,
+  llmProviderLabel,
   testConnection,
   updateChatModel,
   type ChatModel,
@@ -385,7 +386,7 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
               : param.candidateValues!
             ).map((candidate) => (
               <option key={candidate} value={candidate}>
-                {candidate}
+                {name === 'provider' ? llmProviderLabel(candidate) : candidate}
               </option>
             ))}
           </select>

@@ -183,7 +183,8 @@ export default function CanvasGraph({
     }
     palette = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
     const data: GraphData = {
-      nodes: (nodes as GraphData['nodes']).map((n) => ({
+      // G6 v4 GraphData['nodes'] 可选(undefined):props 恒为数组,空兜底后 map
+      nodes: (nodes ?? []).map((n) => ({
         ...n,
         selected: n.id === selectedIdRef.current,
       })),

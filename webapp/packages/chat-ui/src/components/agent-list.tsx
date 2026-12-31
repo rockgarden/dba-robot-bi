@@ -46,9 +46,14 @@ export function AgentList({
     <aside className="cu-agent-list" data-testid="chat-agent-list">
       <div className="cu-agent-list-head">
         <span className="cu-agent-list-title">智能助理</span>
-        <button type="button" className="cu-agent-list-add" aria-label="新建助理" onClick={onAdd}>
-          ＋
-        </button>
+        <span className="cu-agent-list-head-right">
+          {!loading && (
+            <span className="cu-agent-list-count">{agentList.length} 个可用</span>
+          )}
+          <button type="button" className="cu-agent-list-add" aria-label="新建助理" onClick={onAdd}>
+            ＋ 助理
+          </button>
+        </span>
       </div>
       {hintVisible && <div className="cu-agent-list-hint">正在开发中</div>}
       <div className="cu-agent-list-items">

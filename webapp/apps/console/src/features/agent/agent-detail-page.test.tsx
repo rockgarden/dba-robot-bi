@@ -70,7 +70,7 @@ describe('助理详情骨架(p3-2 qa 页签启用;p3-3 五页签全启用)', () 
     renderAt('/agent/999');
     expect(await screen.findByText('助理不存在或已被删除')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '返回' }));
-    expect(await screen.findByText('共 4 个助理')).toBeInTheDocument();
+    expect(await screen.findByText('共 4 个 · 3 个已启用')).toBeInTheDocument();
   });
 });
 
@@ -133,7 +133,7 @@ describe('用例 5:未保存离开拦截', () => {
 
     await user.click(screen.getByRole('button', { name: '返回' }));
     await user.click(await screen.findByRole('button', { name: '放弃并返回' }));
-    expect(await screen.findByText('共 4 个助理')).toBeInTheDocument();
+    expect(await screen.findByText('共 4 个 · 3 个已启用')).toBeInTheDocument();
   });
 });
 

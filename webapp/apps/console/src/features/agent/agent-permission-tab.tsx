@@ -115,7 +115,13 @@ export function AgentPermissionTab(props: AgentPermissionTabProps) {
       <div className="s2-agent-perm-layout">
         <div className="s2-perm-main">
           <section className="s2-card s2-basic-card">
-            <h2 className="s2-basic-card-title">{t('agent.perm.card.manage')}</h2>
+            <div className="s2-agent-perm-card-head">
+              <div className="s2-agent-perm-head-left">
+                <h2 className="s2-basic-card-title">{t('agent.perm.card.manage')}</h2>
+                <span className="s2-badge s2-badge-muted">{t('agent.perm.manage.instant')}</span>
+              </div>
+              <span className="s2-agent-perm-card-desc">{t('agent.perm.manage.desc')}</span>
+            </div>
             <PersonPicker
               label={t('agent.perm.field.admins')}
               users={users}

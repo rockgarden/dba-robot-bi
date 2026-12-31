@@ -11,8 +11,8 @@ export type ChatModelUsageResp = components['schemas']['ChatModelUsageResp'];
 export type AgentUsage = components['schemas']['AgentUsage'];
 export type Parameter = components['schemas']['Parameter'];
 
-/** 后端 API_KEY_MASK(叶子模块 constants;此处转出保持既有导入路径不变)。 */
-export { API_KEY_MASK } from './constants';
+/** 后端 API_KEY_MASK 与协议展示名(叶子模块 constants;此处转出保持既有导入路径不变)。 */
+export { API_KEY_MASK, llmProviderLabel } from './constants';
 
 /**
  * 列表唯一契约源:GET /json(后端 maskApiKey;任务包 §0.b-1——getModelList 存在但

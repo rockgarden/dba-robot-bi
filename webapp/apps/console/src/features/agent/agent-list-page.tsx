@@ -140,11 +140,8 @@ export function AgentListPage() {
         title={t('agent.title')}
         badge={
           listQuery.isSuccess ? (
-            <span className="s2-agent-header-badges">
-              <span className="s2-badge s2-badge-primary">{t('agent.count', { n: rows.length })}</span>
-              <span className="s2-badge s2-badge-success">
-                {t('agent.enabledCount', { n: enabledCount })}
-              </span>
+            <span className="s2-badge s2-badge-primary">
+              {t('agent.countSummary', { n: rows.length, enabled: enabledCount })}
             </span>
           ) : undefined
         }

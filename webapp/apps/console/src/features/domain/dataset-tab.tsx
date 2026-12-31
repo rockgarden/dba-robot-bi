@@ -263,10 +263,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
                       {t('domain.header.models').replace('{n}', String(scale.models))}
                     </span>
                     <span className="s2-badge s2-badge-muted">
-                      {t('domain.header.metrics').replace('{n}', String(scale.metrics))}
-                    </span>
-                    <span className="s2-badge s2-badge-muted">
-                      {t('domain.header.dimensions').replace('{n}', String(scale.dims))}
+                      {t('domain.header.scale', { metrics: scale.metrics, dims: scale.dims })}
                     </span>
                   </div>
                 )}

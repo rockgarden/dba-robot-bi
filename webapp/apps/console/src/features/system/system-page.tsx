@@ -2,7 +2,7 @@
 // superAdmin 门控在 router loader(非超管抛 401 → 壳 errorElement 401 分流,任务包签字点 5)。
 // 组件零 antd(原生控件+手写 s2-system-*);message 走 App.useApp。
 // 真机红线:/system 只开不提交——保存按钮在 standalone 上 0 点击(任务包 §5)。
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { FloatingSaveBar } from '../../shared/ui/floating-save-bar';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -33,6 +33,25 @@ import {
 } from './system-logic';
 
 registerMessages(zhCNLoginSystem);
+
+/**
+ * 模块展示元数据(P3 对齐 mockup SYS_MODULES:锚点/区卡的图标、分组与说明)。
+ * key=后端 module 原值(common/*Config.java MODULE_NAME),未收录模块回退默认图标、
+ * 无分组说明——后端新增模块时页面不破相。
+ */
+const SYSTEM_MODULE_META: Record<string, { group: string; icon: string; desc: string }> = {
+  对话模型配置: { group: '模型与向量', icon: '💬', desc: '平台默认对话大模型的接入参数' },
+  嵌入模型配置: { group: '模型与向量', icon: '🧬', desc: '用于指标、维度及维度值语义召回的向量化模型' },
+  向量数据库配置: { group: '模型与向量', icon: '🗄️', desc: '存储与检索向量的数据库' },
+  语义解析配置: { group: '问答链路', icon: '🧠', desc: 'Text2SQL 生成、意图识别与数据集路由的全局默认值' },
+  Mapper相关配置: { group: '问答链路', icon: '🧭', desc: 'Schema 映射探测的召回数量与相似度阈值' },
+  语义翻译配置: { group: '问答链路', icon: '🔁', desc: 'S2SQL 翻译为物理 SQL 时的规则' },
+  查询执行配置: { group: '问答链路', icon: '⚙️', desc: '基于执行结果的 SQL 自动修正' },
+};
+const MODULE_FALLBACK_META = { group: '', icon: '📋', desc: '' };
+const moduleMeta = (module: string) => SYSTEM_MODULE_META[module] ?? MODULE_FALLBACK_META;
+/** 锚点分组展示序(未知分组按首现顺序排在其后)。 */
+const MODULE_GROUP_ORDER = ['模型与向量', '问答链路'];
 
 export default function SystemPage() {
   const message = useMessage();
@@ -139,6 +158,21 @@ export default function SystemPage() {
     }));
     return filterActive ? mapped.filter((group) => group.items.length > 0) : mapped;
   }, [groups, values, baselineValues, keyword, onlyDirty, filterActive]);
+  /** 锚点分组标题序(按固定序,未收录分组按首现序追加在尾部)。 */
+  const navGroups = useMemo(() => {
+    const seen: string[] = [];
+    for (const group of visibleGroups) {
+      const name = moduleMeta(group.module).group;
+      if (name && !seen.includes(name)) {
+        seen.push(name);
+      }
+    }
+    return seen.sort((a, b) => {
+      const ia = MODULE_GROUP_ORDER.indexOf(a);
+      const ib = MODULE_GROUP_ORDER.indexOf(b);
+      return (ia === -1 ? MODULE_GROUP_ORDER.length : ia) - (ib === -1 ? MODULE_GROUP_ORDER.length : ib);
+    });
+  }, [visibleGroups]);
 
   const setValue = (name: string, value: string) => {
     setValues((prev) => {
@@ -250,7 +284,7 @@ export default function SystemPage() {
 
       <div className="s2-system-layout">
         <aside className="s2-system-anchor" data-testid="system-anchor" aria-label={t('system.nav.title')}>
-          <div className="s2-system-anchor-title">{t('system.nav.title')}</div>
+          <div className="s2-system-anchor-group">{t('system.nav.group.general')}</div>
           {(!onlyDirty || adminsDirty) && (
             <a
               href="#system-admins"
@@ -260,37 +294,88 @@ export default function SystemPage() {
                 document.getElementById('system-admins')?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              <span>{t('system.admins')}</span>
+              <span className="s2-system-anchor-label">
+                <span className="s2-system-anchor-icon" aria-hidden="true">
+                  👤
+                </span>
+                {t('system.admins')}
+              </span>
               {adminsDirty && <span className="s2-system-anchor-dot" aria-hidden="true" />}
             </a>
           )}
-          {visibleGroups.map((group) => {
-            const modDirty = dirtyByModule.get(group.module) ?? 0;
-            return (
-              <a
-                key={group.module}
-                href={`#system-module-${group.module}`}
-                className="s2-system-anchor-link"
-                onClick={(event) => {
-                  event.preventDefault();
-                  document
-                    .getElementById(`system-module-${group.module}`)
-                    ?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                <span className="s2-system-anchor-name">{group.module}</span>
-                <span className="s2-system-anchor-meta">
-                  {modDirty > 0 ? (
-                    <span className="s2-badge s2-badge-primary">
-                      {t('system.nav.dirtyCount', { n: String(modDirty) })}
+          {navGroups.map((groupName) => (
+            <Fragment key={groupName}>
+              <div className="s2-system-anchor-group">{groupName}</div>
+              {visibleGroups
+                .filter((group) => moduleMeta(group.module).group === groupName)
+                .map((group) => {
+                  const modDirty = dirtyByModule.get(group.module) ?? 0;
+                  return (
+                    <a
+                      key={group.module}
+                      href={`#system-module-${group.module}`}
+                      className="s2-system-anchor-link"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        document
+                          .getElementById(`system-module-${group.module}`)
+                          ?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                    >
+                      <span className="s2-system-anchor-label">
+                        <span className="s2-system-anchor-icon" aria-hidden="true">
+                          {moduleMeta(group.module).icon}
+                        </span>
+                        {group.module}
+                      </span>
+                      <span className="s2-system-anchor-meta">
+                        {modDirty > 0 ? (
+                          <span className="s2-badge s2-badge-primary">
+                            {t('system.nav.dirtyCount', { n: String(modDirty) })}
+                          </span>
+                        ) : (
+                          <span className="s2-hint">{group.items.length}</span>
+                        )}
+                      </span>
+                    </a>
+                  );
+                })}
+            </Fragment>
+          ))}
+          {visibleGroups
+            .filter((group) => !moduleMeta(group.module).group)
+            .map((group) => {
+              const modDirty = dirtyByModule.get(group.module) ?? 0;
+              return (
+                <a
+                  key={group.module}
+                  href={`#system-module-${group.module}`}
+                  className="s2-system-anchor-link"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    document
+                      .getElementById(`system-module-${group.module}`)
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                >
+                  <span className="s2-system-anchor-label">
+                    <span className="s2-system-anchor-icon" aria-hidden="true">
+                      {moduleMeta(group.module).icon}
                     </span>
-                  ) : (
-                    <span className="s2-hint">{group.items.length}</span>
-                  )}
-                </span>
-              </a>
-            );
-          })}
+                    {group.module}
+                  </span>
+                  <span className="s2-system-anchor-meta">
+                    {modDirty > 0 ? (
+                      <span className="s2-badge s2-badge-primary">
+                        {t('system.nav.dirtyCount', { n: String(modDirty) })}
+                      </span>
+                    ) : (
+                      <span className="s2-hint">{group.items.length}</span>
+                    )}
+                  </span>
+                </a>
+              );
+            })}
         </aside>
 
         <div className="s2-system-main">
@@ -302,27 +387,49 @@ export default function SystemPage() {
               <AdminsField value={admins} dirty={adminsDirty} onChange={setAdmins} />
             </section>
           )}
-          {visibleGroups.map((group) => (
-            <section
-              key={group.module}
-              className="s2-system-card s2-system-group"
-              id={`system-module-${group.module}`}
-              data-testid="system-group"
-            >
-              <h3 className="s2-system-group-title">{group.module}</h3>
-              {group.items.map((item) => (
-                <SystemField
-                  key={item.name}
-                  item={item}
-                  value={values[item.name] ?? ''}
-                  dirty={(values[item.name] ?? '') !== (baselineValues[item.name] ?? '')}
-                  error={fieldErrors[item.name]}
-                  showKey={showKey}
-                  onChange={setValue}
-                />
-              ))}
-            </section>
-          ))}
+          {visibleGroups.map((group) => {
+            const meta = moduleMeta(group.module);
+            const modDirty = dirtyByModule.get(group.module) ?? 0;
+            return (
+              <section
+                key={group.module}
+                className="s2-system-card s2-system-group"
+                id={`system-module-${group.module}`}
+                data-testid="system-group"
+              >
+                <div className="s2-system-group-head">
+                  <span className="s2-system-group-icon" aria-hidden="true">
+                    {meta.icon}
+                  </span>
+                  <div className="s2-system-group-title-wrap">
+                    <h3 className="s2-system-group-title">{group.module}</h3>
+                    {meta.desc && <p className="s2-system-group-desc">{meta.desc}</p>}
+                  </div>
+                  <div className="s2-system-group-meta">
+                    {modDirty > 0 && (
+                      <span className="s2-badge s2-badge-primary">
+                        {t('system.group.dirtyCount', { n: String(modDirty) })}
+                      </span>
+                    )}
+                    <span className="s2-badge s2-badge-muted">
+                      {t('system.group.itemCount', { n: String(group.items.length) })}
+                    </span>
+                  </div>
+                </div>
+                {group.items.map((item) => (
+                  <SystemField
+                    key={item.name}
+                    item={item}
+                    value={values[item.name] ?? ''}
+                    dirty={(values[item.name] ?? '') !== (baselineValues[item.name] ?? '')}
+                    error={fieldErrors[item.name]}
+                    showKey={showKey}
+                    onChange={setValue}
+                  />
+                ))}
+              </section>
+            );
+          })}
           {filterActive && visibleGroups.length === 0 && !(onlyDirty && adminsDirty) && (
             <div className="s2-system-card s2-system-state">
               <p>{t('system.filter.empty')}</p>
@@ -709,10 +816,11 @@ function SystemField({
               <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
             ) : null}
           </label>
-          {showKey && <code className="s2-mono s2-system-key-pill">{item.name}</code>}
           {dirty && <span className="s2-badge s2-badge-primary">{t('system.dirty.tag')}</span>}
         </div>
         {item.description && <p className="s2-system-field-desc">{item.description}</p>}
+        {/* Key 独立成行(P3 对齐 mockup sysRowHtml:key 与默认值以弱化 mono 行呈现,不挤标题行) */}
+        {showKey && <code className="s2-mono s2-system-key-line">{item.name}</code>}
       </div>
       <div className="s2-system-field-side">
         {control}

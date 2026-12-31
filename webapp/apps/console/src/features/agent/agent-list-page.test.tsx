@@ -6,14 +6,18 @@ import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { agentHandlers, resetVersionRows } from '../../mocks/handlers';
+import { agentHandlers, resetAgentRows, resetVersionRows } from '../../mocks/handlers';
 import { agentFixtures, modelAppListFixture } from '../../mocks/agent-fixtures';
 import AgentDetailPage from './agent-detail-page';
 import AgentListPage from './agent-list-page';
 
 const server = setupServer(...agentHandlers);
 beforeAll(() => server.listen());
-beforeEach(() => resetVersionRows());
+beforeEach(() => {
+  resetVersionRows();
+  // 启停 PUT 会改写 agentRows(状态副本跨用例残留),统计徽标断言依赖初始启停数
+  resetAgentRows();
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();
@@ -45,7 +49,7 @@ describe('助理列表', () => {
     expect(screen.getByText('客服助手')).toBeInTheDocument();
     expect(screen.getByText('运维巡检助理')).toBeInTheDocument();
     expect(screen.getByText('指标解读助手')).toBeInTheDocument();
-    expect(screen.getByText('共 4 个助理')).toBeInTheDocument();
+    expect(screen.getByText('共 4 个 · 3 个已启用')).toBeInTheDocument();
     // 启停开关 4 个;前 3 行可操作(id 3 非 admin 行禁用)
     const switches = screen.getAllByRole('switch');
     expect(switches).toHaveLength(4);
@@ -146,7 +150,7 @@ describe('助理列表', () => {
     await user.click(await screen.findByRole('button', { name: '确认删除' }));
     expect(await screen.findByText('无操作权限(fixture 模拟)')).toBeInTheDocument();
     expect(screen.getByText('指标解读助手')).toBeInTheDocument();
-    expect(screen.getByText('共 4 个助理')).toBeInTheDocument();
+    expect(screen.getByText('共 4 个 · 3 个已启用')).toBeInTheDocument();
   });
 
   it('用例 6:删除确认文案含级联范围(版本记录),确认后 DELETE 且列表刷新', async () => {
@@ -165,7 +169,7 @@ describe('助理列表', () => {
     expect(modal.textContent).toContain('记忆数据保留');
     await user.click(screen.getByRole('button', { name: '确认删除' }));
     await waitFor(() => expect(deletes).toEqual(['/api/chat/agent/2']));
-    await waitFor(() => expect(screen.getByText('共 3 个助理')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('共 3 个 · 3 个已启用')).toBeInTheDocument());
     expect(screen.queryByText('客服助手')).not.toBeInTheDocument();
     server.events.removeAllListeners();
   });

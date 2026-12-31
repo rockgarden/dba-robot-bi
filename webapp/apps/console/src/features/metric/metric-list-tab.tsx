@@ -421,8 +421,24 @@ export function MetricListTab({ domainId, modelId, editable, onTotalChange }: Me
                       />
                     </td>
                   )}
-                  <td>{row.name || '-'}</td>
-                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
+                  <td>
+                    <span className="s2-metric-name-cell">
+                      {row.name || '-'}
+                      {row.metricDefineType === 'MEASURE' && (
+                        <span className="s2-badge s2-badge-primary s2-metric-type-tag">
+                          {t('metric.type.atomic')}
+                        </span>
+                      )}
+                      {row.metricDefineType === 'METRIC' && (
+                        <span className="s2-badge s2-badge-warning s2-metric-type-tag">
+                          {t('metric.type.derived')}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td className="s2-col-desc s2-mono">
+                    {[row.bizName, row.id != null ? `#${row.id}` : ''].filter(Boolean).join(' · ') || '-'}
+                  </td>
                   <td>{sensitiveBadge(row.sensitiveLevel)}</td>
                   <td>
                     <span className="s2-ds-card-status-wrap">

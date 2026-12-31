@@ -9,7 +9,7 @@ import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
-import { deleteChatModel, getModelUsages, getChatModelJsonConfig } from './api';
+import { deleteChatModel, getModelUsages, getChatModelJsonConfig, llmProviderLabel } from './api';
 import type { ChatModel } from './api';
 import type { EditorTarget } from './llm-editor-panel';
 
@@ -221,7 +221,7 @@ export function LlmListPage() {
                       <td className="s2-llm-name">{row.name}</td>
                       <td className="s2-mono">{row.config?.modelName || '—'}</td>
                       <td>
-                        <span className="s2-badge s2-badge-muted">{row.config?.provider || '—'}</span>
+                        <span className="s2-badge s2-badge-muted">{llmProviderLabel(row.config?.provider) || '—'}</span>
                       </td>
                       <td className="s2-col-desc">{row.description}</td>
                       <td>{row.createdBy}</td>

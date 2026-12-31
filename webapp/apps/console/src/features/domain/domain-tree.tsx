@@ -105,6 +105,11 @@ export function DomainTree(props: DomainTreeProps) {
             {row.name || '-'}
             {depth > 0 && <span className="s2-badge s2-badge-muted s2-domain-child-tag">{t('domain.tree.child.tag')}</span>}
           </span>
+          {(row.datasetCount != null || row.modelCount != null) && (
+            <span className="s2-badge s2-badge-muted s2-domain-node-count">
+              {t('domain.tree.countPill', { ds: row.datasetCount ?? 0, model: row.modelCount ?? 0 })}
+            </span>
+          )}
           <span className="s2-domain-node-actions" onClick={(event) => event.stopPropagation()}>
             {editable && (
               <>
@@ -146,7 +151,7 @@ export function DomainTree(props: DomainTreeProps) {
           </span>
         </div>
         <div className="s2-domain-tree-head-actions">
-          <button type="button" className="s2-btn s2-btn-secondary" data-testid="domain-create" onClick={onCreate}>
+          <button type="button" className="s2-btn s2-btn-secondary s2-domain-tree-create" data-testid="domain-create" onClick={onCreate}>
             {t('domain.tree.create')}
           </button>
           {onCloseDrawer && (

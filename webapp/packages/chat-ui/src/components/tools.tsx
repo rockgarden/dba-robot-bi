@@ -1,5 +1,6 @@
 // Tools 工具行（legacy Tools 平移）：点赞/点踩（updateQAFeedback 5/1/0）、导出数据、导出图片（ChartItemContext.call）、再试一次。
 // iconfont 不可移植，按钮用文字（s2 风格收敛）；评分/导出回调由 chat-item 注入。
+// 文案对齐 mockup cpTools「👍 准确 / 👎 纠偏」（走查 P3）。
 import { useContext, useState } from 'react';
 import { ChartItemContext } from '../chat-item-context';
 
@@ -51,7 +52,7 @@ export function Tools({
         disabled={feedbackLoading}
         onClick={() => toggleScore(5)}
       >
-        点赞
+        👍 准确
       </button>
       <button
         type="button"
@@ -60,7 +61,7 @@ export function Tools({
         disabled={feedbackLoading}
         onClick={() => toggleScore(1)}
       >
-        点踩
+        👎 纠偏
       </button>
       {!isParserError && (
         <button type="button" data-testid="chat-tool-export" className="cu-tool-btn" onClick={onExportData}>
