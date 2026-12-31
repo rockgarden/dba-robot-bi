@@ -6,6 +6,7 @@ import yaml
 import json
 import time
 import jwt
+from urllib.parse import urlparse
 
 
 def get_authorization():
@@ -22,11 +23,21 @@ def get_url_pre():
         config = yaml.safe_load(file)
     return config["url"]
 
+# 评估脚本只允许请求本地评估后端(SSRF 门禁):基址来自 config.yaml,
+# host 白名单显式化该假设,防配置误写内网/远端地址
+ALLOWED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
+
+def guard_url(url):
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in ALLOWED_HOSTS:
+        raise ValueError(f"evaluation script only allows local backend URLs, got: {url}")
+    return url
+
 def get_list(url):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.get(url=url, headers=header)
+    resp=requests.get(url=guard_url(url), headers=header)
     json_data=resp.json()
     if json_data["code"]==200:
         return json_data["data"]
@@ -54,7 +65,7 @@ def build_domain():
         authorization=get_authorization()
         header = {}
         header["Authorization"] =authorization
-        resp=requests.post(url=url, headers=header,json=json_dict)
+        resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
         url=get_url_pre()+"/api/semantic/domain/getDomainList"
         domain_list=get_list(url)
     domain_id=domain_list[len(domain_list)-1]["id"]
@@ -83,7 +94,7 @@ def build_model_1(domain_id):
         authorization=get_authorization()
         header = {}
         header["Authorization"] =authorization
-        resp=requests.post(url=url, headers=header,json=json_dict)
+        resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
         url=get_url_pre()+"/api/semantic/model/getModelList/"+str(domain_id)
         model_list=get_list(url)
     model_id=model_list[len(model_list)-1]["id"]
@@ -111,7 +122,7 @@ def build_model_2(domain_id):
         authorization=get_authorization()
         header = {}
         header["Authorization"] =authorization
-        resp=requests.post(url=url, headers=header,json=json_dict)
+        resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
         url=get_url_pre()+"/api/semantic/model/getModelList/"+str(domain_id)
         model_list=get_list(url)
     model_id=model_list[len(model_list)-1]["id"]
@@ -139,7 +150,7 @@ def build_model_3(domain_id):
         authorization=get_authorization()
         header = {}
         header["Authorization"] =authorization
-        resp=requests.post(url=url, headers=header,json=json_dict)
+        resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
         url=get_url_pre()+"/api/semantic/model/getModelList/"+str(domain_id)
         model_list=get_list(url)
     model_id=model_list[len(model_list)-1]["id"]
@@ -167,7 +178,7 @@ def build_model_4(domain_id):
         authorization=get_authorization()
         header = {}
         header["Authorization"] =authorization
-        resp=requests.post(url=url, headers=header,json=json_dict)
+        resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
         url=get_url_pre()+"/api/semantic/model/getModelList/"+str(domain_id)
         model_list=get_list(url)
     model_id=model_list[len(model_list)-1]["id"]
@@ -183,7 +194,7 @@ def build_model_rela1(domain_id,from_model_id,to_model_id):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 
 def build_model_rela2(domain_id,from_model_id,to_model_id):
     json_data='{"domainId":4,"fromModelId":9,"toModelId":11,"joinType":"inner join","joinConditions":[{"leftField":"company_id","rightField":"company_id","operator":"="}]}'
@@ -195,7 +206,7 @@ def build_model_rela2(domain_id,from_model_id,to_model_id):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 
 def build_model_rela3(domain_id,from_model_id,to_model_id):
     json_data='{"domainId":4,"fromModelId":10,"toModelId":11,"joinType":"inner join","joinConditions":[{"leftField":"brand_id","rightField":"brand_id","operator":"="}]}'
@@ -207,7 +218,7 @@ def build_model_rela3(domain_id,from_model_id,to_model_id):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 
 def build_model_rela4(domain_id,from_model_id,to_model_id):
     json_data='{"domainId":4,"fromModelId":10,"toModelId":12,"joinType":"inner join","joinConditions":[{"leftField":"brand_id","rightField":"brand_id","operator":"="}]}'
@@ -219,7 +230,7 @@ def build_model_rela4(domain_id,from_model_id,to_model_id):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 def get_id_list(data_list):
     id_list=[]
     if data_list is not None:
@@ -265,7 +276,7 @@ def build_dataSet(domain_id,model_id1,model_id2,model_id3,model_id4):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 
     url=get_url_pre()+"/api/semantic/dataSet/getDataSetList?domainId="+str(domain_id)
     print(url)
@@ -315,13 +326,13 @@ def build_agent(dataSetId):
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header,json=json_dict)
+    resp=requests.post(url=guard_url(url), headers=header,json=json_dict)
 def build_chat(agentId):
     url=get_url_pre()+"/api/chat/manage/save?chatName=DuSQL问答&agentId="+str(agentId)
     authorization=get_authorization()
     header = {}
     header["Authorization"] =authorization
-    resp=requests.post(url=url, headers=header)
+    resp=requests.post(url=guard_url(url), headers=header)
 
     url=get_url_pre()+"/api/chat/manage/getAll?agentId="+str(agentId)
     data=get_list(url)
@@ -337,7 +348,7 @@ def build_dim_value_dict(modelIds,info):
         "modelAndDimPair":info["dim"]
     }
     print(data)
-    resp=requests.post(url=url, headers=header,json=data)
+    resp=requests.post(url=guard_url(url), headers=header,json=data)
 
 
 def build():
