@@ -182,7 +182,7 @@ export const zhCN = {
   'agent.action.configure': '进入配置',
   'agent.col.name': '助理名称',
   'agent.col.description': '描述',
-  'agent.col.capabilities': '能力与范围',
+  'agent.col.capabilities': '版本与能力',
   'agent.col.status': '状态',
   'agent.toolsCount': '{n} 个工具',
   'agent.scope.public': '全员公开',

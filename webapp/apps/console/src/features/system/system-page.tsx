@@ -696,37 +696,41 @@ function SystemField({
 
   return (
     <div className={`s2-field s2-system-field s2-system-row${dirty ? ' s2-system-row-dirty' : ''}`}>
-      <div className="s2-system-field-head">
-        <label className="s2-field-label">
-          {item.comment}
-          {item.require ? (
-            <span className="s2-field-required" aria-hidden="true">
-              *
-            </span>
-          ) : null}
-          {isLegacyNotRecommended(item.name) ? (
-            <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
-          ) : null}
-        </label>
-        {showKey && <code className="s2-mono s2-system-key-pill">{item.name}</code>}
-        {dirty && <span className="s2-badge s2-badge-primary">{t('system.dirty.tag')}</span>}
-      </div>
-      {item.description && <p className="s2-system-field-desc">{item.description}</p>}
-      {control}
-      {defaultVal !== null && (
-        <div className="s2-system-field-meta">
-          <span className="s2-hint">{t('system.field.default', { value: defaultVal })}</span>
-          {value !== defaultVal && (
-            <button
-              type="button"
-              className="s2-link"
-              onClick={() => onChange(item.name, defaultVal)}
-            >
-              {t('system.field.resetDefault')}
-            </button>
-          )}
+      <div className="s2-system-field-main">
+        <div className="s2-system-field-head">
+          <label className="s2-field-label">
+            {item.comment}
+            {item.require ? (
+              <span className="s2-field-required" aria-hidden="true">
+                *
+              </span>
+            ) : null}
+            {isLegacyNotRecommended(item.name) ? (
+              <span className="s2-system-tag-legacy">{t('system.bool.legacyTag')}</span>
+            ) : null}
+          </label>
+          {showKey && <code className="s2-mono s2-system-key-pill">{item.name}</code>}
+          {dirty && <span className="s2-badge s2-badge-primary">{t('system.dirty.tag')}</span>}
         </div>
-      )}
+        {item.description && <p className="s2-system-field-desc">{item.description}</p>}
+      </div>
+      <div className="s2-system-field-side">
+        {control}
+        {defaultVal !== null && (
+          <div className="s2-system-field-meta">
+            <span className="s2-hint">{t('system.field.default', { value: defaultVal })}</span>
+            {value !== defaultVal && (
+              <button
+                type="button"
+                className="s2-link"
+                onClick={() => onChange(item.name, defaultVal)}
+              >
+                {t('system.field.resetDefault')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {showSelfConsistencyTip(item, value) && (
         <p className="s2-system-tip" data-testid="system-self-consistency-tip">
           {t('system.selfConsistency.tip', { count: String(Number(value)) })}

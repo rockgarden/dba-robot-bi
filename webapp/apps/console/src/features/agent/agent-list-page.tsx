@@ -350,6 +350,9 @@ export function AgentListPage() {
                         <td className="s2-col-desc">{row.description}</td>
                         <td>
                           <div className="s2-agent-card-chips">
+                            {row.configVersion != null && (
+                              <span className="s2-badge s2-badge-muted">v{row.configVersion}</span>
+                            )}
                             <span className="s2-badge s2-badge-muted">
                               {t('agent.toolsCount', { n: toolCount })}
                             </span>

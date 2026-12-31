@@ -501,7 +501,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                 <th>{t('model.col.status')}</th>
                 <th>{t('model.col.createdBy')}</th>
                 <th>{t('model.col.updatedAt')}</th>
-                <th className="s2-col-action">{t('model.col.actions')}</th>
+                <th className="s2-col-action s2-col-action-wide">{t('model.col.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -534,7 +534,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                   </td>
                   <td>{row.createdBy || '-'}</td>
                   <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
-                  <td className="s2-col-action">{actions(row)}</td>
+                  <td className="s2-col-action s2-col-action-wide">{actions(row)}</td>
                 </tr>
               ))}
             </tbody>

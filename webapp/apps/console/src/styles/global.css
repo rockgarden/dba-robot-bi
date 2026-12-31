@@ -254,6 +254,11 @@ a:focus-visible,
   text-align: right;
 }
 
+/* 4 操作列(模型表:编辑/启停/详情/删除);140px 会把 2 字链接挤到逐字竖排折行(走查 P2-10) */
+.s2-col-action-wide {
+  width: 200px;
+}
+
 .s2-btn {
   padding: 4px 12px;
   font-size: 13px;
@@ -4850,8 +4855,37 @@ a:focus-visible,
   color: var(--s2-color-primary);
 }
 
+/* 参数行两栏(走查 P2-13,对齐 Mockup 左文右控件):左=标签+Key+说明,右=控件+默认值/恢复 */
 .s2-system-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  gap: 4px 20px;
+  align-items: start;
   margin-bottom: 14px;
+}
+
+.s2-system-field-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.s2-system-field-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.s2-system-tip,
+.s2-field-error {
+  grid-column: 1 / -1;
+}
+
+@media (width <= 1024px) {
+  .s2-system-field {
+    grid-template-columns: 1fr;
+  }
 }
 
 .s2-system-row {
