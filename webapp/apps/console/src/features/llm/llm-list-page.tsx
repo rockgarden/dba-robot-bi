@@ -63,7 +63,9 @@ export function LlmListPage() {
         row.name?.toLowerCase().includes(kw) ||
         row.description?.toLowerCase().includes(kw) ||
         row.config?.modelName?.toLowerCase().includes(kw) ||
-        row.config?.provider?.toLowerCase().includes(kw),
+        row.config?.provider?.toLowerCase().includes(kw) ||
+        // 徽标展示的是协议友好名(OpenAI/通义千问…),按可见文本搜才搜得到
+        llmProviderLabel(row.config?.provider).toLowerCase().includes(kw),
     );
   }, [rows, keyword]);
 

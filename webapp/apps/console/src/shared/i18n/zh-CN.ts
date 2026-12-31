@@ -98,7 +98,7 @@ export const zhCN = {
   'database.sql.empty': '暂无结果',
   'database.sql.fail': 'SQL 执行失败',
   'database.sql.close': '关闭',
-  'llm.title': '大模型配置',
+  'llm.title': '模型配置',
   'llm.subtitle': '统一管理对话模型协议、凭据与连接调试',
   'llm.count': '共 {n} 个模型',
   'llm.search.placeholder': '搜索模型名称或描述',

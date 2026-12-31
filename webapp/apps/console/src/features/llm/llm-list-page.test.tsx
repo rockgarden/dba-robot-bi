@@ -62,6 +62,11 @@ describe('大模型连接列表', () => {
     await user.type(searchInput, 'OPEN_AI');
     expect(screen.getByText('demo-openai')).toBeInTheDocument();
     expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
+    // 徽标展示的协议友好名也可搜(P3 审核:可见文本 OpenAI 要能搜到)
+    await user.clear(searchInput);
+    await user.type(searchInput, 'OpenAI');
+    expect(screen.getByText('demo-openai')).toBeInTheDocument();
+    expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
   });
 
   it('用例 6:有 agent 引用的模型禁删并提示引用清单,不进确认态', async () => {
