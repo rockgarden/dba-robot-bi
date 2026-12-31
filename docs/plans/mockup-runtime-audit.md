@@ -119,3 +119,9 @@
 
 1. **SQL 抽屉语义**：App 为调试工作台 vs mockup 为建 SQL 数据源——产品语义问题，非实现缺陷，需产品定性（P3 已记录形态差异）。
 2. **P2-9 权限生效语义**（显式保存 vs 自动保存）：可能是刻意设计，建议确认后决定是否对齐 mockup。
+
+### 确认结论（2026-12-31 复核定性）
+
+1. **SQL 抽屉语义 → 定性：现状为「运行预览调试台」，mockup 的「保存 SQL 数据源」是未定义完整的原型桩**（`supersonic_redesign_mockup.html:8552` 保存仅 toast + 关闭，无名称/主题域/落库实体）。后端 `ModelDetail.queryType='sql_query'` 能力已备（模型编辑向导已分流），若要对齐需在抽屉补「名称 + 主题域」表单走 `createModel`，属前端独立新切片；短期可先在抽屉副标题注明仅运行不保存，消除「SQL 编辑」称谓的语义歧义。**建议单独立项**。
+2. **P2-9 生效语义 → 定性：刻意设计，保留显式保存，不对齐 mockup 自动保存**。证据：`agent-permission-tab.tsx:1` 注释明示本页签重构即「修正旧版 onValuesChange 自动保存缺陷，签字点 4」；UI 已自述语义（dirty 徽标、保存钮随 dirty 启用、「变更即时生效」绿横幅 `:170`）；与全 App 显式保存模型一致。审计项关闭。
+3. **P2-12 查询设置区块 → 定性：真功能缺口，纯前端可补，建议单独立项（无需等后端）**。mockup 四控件（默认时间范围/查询模式/查询 Limit/明细展示字段）；后端 `DataSetReq.queryConfig`（聚合/明细两套 `timeDefaultConfig{unit,period,timeMode}+limit`）完整承接时间范围与 Limit，且前端 `domain/api.ts` PUT 已整对象透传 `queryConfig/dataSetDetail`；明细展示字段可走 `dataSetDetail.ext`（App 已有 `descModelSnapshots` 存 ext 先例）。唯一待对齐点：「查询模式」是否被问答链路消费，立项时确认。优先级建议高于其余 P2 遗留（功能缺口 > 交互形态差异）。
