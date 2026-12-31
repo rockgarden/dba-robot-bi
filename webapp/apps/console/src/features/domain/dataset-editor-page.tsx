@@ -367,7 +367,7 @@ export function DatasetEditorPage() {
   const visibleMetrics = metricList.filter(fieldHit);
 
   return (
-    <div className="s2-db-page" data-testid="dse-page">
+    <div className="s2-db-page s2-wide-page" data-testid="dse-page">
       {domainQuery.isLoading || (mode === 'edit' && detailQuery.isLoading) ? (
         <p className="s2-empty">{t('common.loading')}</p>
       ) : detailQuery.isError ? (

@@ -225,7 +225,7 @@ export function PluginListPage() {
       : (value ?? '-');
 
   return (
-    <div className="s2-db-page s2-plugin-page" data-testid="plugin-page">
+    <div className="s2-db-page s2-wide-page" data-testid="plugin-page">
       <PageHeader
         title={t('plugin.title')}
         badge={

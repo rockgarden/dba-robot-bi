@@ -117,7 +117,7 @@ export function DatabaseListPage() {
   };
 
   return (
-    <div className="s2-db-page">
+    <div className="s2-db-page s2-wide-page">
       <PageHeader
         title={t('database.title')}
         badge={

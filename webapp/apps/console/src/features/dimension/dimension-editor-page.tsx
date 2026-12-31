@@ -236,7 +236,7 @@ export function DimensionEditorPage() {
         : 's2-badge s2-badge-muted';
 
   return (
-    <div className="s2-db-page s2-dse-stack" data-testid="dimension-editor-page">
+    <div className="s2-db-page s2-wide-page s2-dse-stack" data-testid="dimension-editor-page">
       <header className="s2-card s2-dse-head">
         <div className="s2-dse-head-left">
           <button

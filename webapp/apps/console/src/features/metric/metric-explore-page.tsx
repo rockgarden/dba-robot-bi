@@ -459,7 +459,7 @@ export function MetricExplorePage() {
   ].join(' · ');
 
   return (
-    <section className="s2-db-page s2-explore-page" data-testid="metric-explore-page">
+    <section className="s2-db-page s2-wide-page s2-explore-page" data-testid="metric-explore-page">
       {/* 1. 顶栏圆角白卡 */}
       <header className="s2-explore-head-card">
         <div className="s2-explore-head-left">

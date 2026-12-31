@@ -350,7 +350,7 @@ export function DomainListPage() {
   };
 
   return (
-    <div className="s2-db-page" data-testid="domain-page">
+    <div className="s2-db-page s2-wide-page" data-testid="domain-page">
       <nav className="s2-domain-crumbs" aria-label={t('domain.crumbs.aria')} data-testid="domain-breadcrumbs">
         <button
           type="button"

@@ -135,7 +135,7 @@ export function AgentListPage() {
   };
 
   return (
-    <div className="s2-db-page">
+    <div className="s2-db-page s2-wide-page">
       <PageHeader
         title={t('agent.title')}
         badge={
@@ -172,8 +172,30 @@ export function AgentListPage() {
               ariaLabel={t('agent.view.toggle')}
               size="sm"
               options={[
-                { value: 'table', label: t('agent.view.table'), testId: 'agent-view-table' },
-                { value: 'cards', label: t('agent.view.cards'), testId: 'agent-view-cards' },
+                {
+                  value: 'table',
+                  label: (
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2" />
+                      <path d="M3 10h18M9 10v10" />
+                    </svg>
+                  ),
+                  title: t('agent.view.table'),
+                  testId: 'agent-view-table',
+                },
+                {
+                  value: 'cards',
+                  label: (
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <rect x="3" y="4" width="8" height="7" rx="1.5" />
+                      <rect x="13" y="4" width="8" height="7" rx="1.5" />
+                      <rect x="3" y="13" width="8" height="7" rx="1.5" />
+                      <rect x="13" y="13" width="8" height="7" rx="1.5" />
+                    </svg>
+                  ),
+                  title: t('agent.view.cards'),
+                  testId: 'agent-view-cards',
+                },
               ]}
             />
             <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
@@ -202,16 +224,8 @@ export function AgentListPage() {
 
       {listQuery.isSuccess && (
         <div className="s2-db-body">
-          <div className="s2-card s2-table-wrap">
-            {visibleRows.length === 0 ? (
-              <div className="s2-empty">
-                <p>{t('agent.empty')}</p>
-                <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
-                  {t('agent.action.create')}
-                </button>
-              </div>
-            ) : view === 'cards' ? (
-              <div className="s2-agent-cards" data-testid="agent-cards">
+          {view === 'cards' && visibleRows.length > 0 ? (
+            <div className="s2-agent-cards" data-testid="agent-cards">
                 {visibleRows.map((row) => {
                   const editable = canEditAgent(row, userQuery.data);
                   const enabled = row.status === AGENT_STATUS_ENABLED;
@@ -311,9 +325,18 @@ export function AgentListPage() {
                     </div>
                   );
                 })}
-              </div>
-            ) : (
-              <table className="s2-table">
+            </div>
+          ) : (
+            <div className="s2-card s2-table-wrap">
+              {visibleRows.length === 0 ? (
+                <div className="s2-empty">
+                  <p>{t('agent.empty')}</p>
+                  <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
+                    {t('agent.action.create')}
+                  </button>
+                </div>
+              ) : (
+                <table className="s2-table">
                 <thead>
                   <tr>
                     <th className="s2-col-id">ID</th>
@@ -395,8 +418,9 @@ export function AgentListPage() {
                   })}
                 </tbody>
               </table>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

@@ -164,9 +164,15 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1200px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: var(--s2-space-page);
+}
+
+/* 宽表格/编辑器页：放开 1480px 可读上限，铺满视口（保留页边距） */
+.s2-db-page.s2-wide-page {
+  max-width: none;
+  padding: var(--s2-space-page) 32px;
 }
 
 .s2-db-toolbar {
@@ -720,9 +726,10 @@ a:focus-visible,
 
 .s2-agent-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 14px;
-  padding: 14px;
 }
 
 .s2-agent-card {
@@ -801,9 +808,10 @@ a:focus-visible,
   align-items: center;
 }
 
+/* 窄屏下限收窄，保证 2 列仍放得下 */
 @media (width <= 1100px) {
   .s2-agent-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 }
 
@@ -4354,6 +4362,8 @@ a:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  max-width: 1480px;
+  margin: 0 auto;
   height: var(--s2-shell-bar-h);
   padding: 0 20px;
 }
@@ -5757,10 +5767,6 @@ a:focus-visible,
 /* ---- va-f08:插件管理列表/卡片双视图与胶囊数据集选择器 ---- */
 
 /* ---- 插件管理工作台（对齐 Mockup L1101–1216）---- */
-
-.s2-plugin-page {
-  max-width: 1480px;
-}
 
 .s2-plugin-search {
   min-width: 190px;

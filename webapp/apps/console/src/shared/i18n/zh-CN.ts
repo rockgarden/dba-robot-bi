@@ -178,7 +178,7 @@ export const zhCN = {
   'agent.filter.all': '全部',
   'agent.search.placeholder': '搜索助理名称或描述',
   'agent.action.create': '新建助理',
-  'agent.action.configure': '进入配置',
+  'agent.action.configure': '配置',
   'agent.col.name': '助理名称',
   'agent.col.description': '描述',
   'agent.col.capabilities': '版本与能力',
