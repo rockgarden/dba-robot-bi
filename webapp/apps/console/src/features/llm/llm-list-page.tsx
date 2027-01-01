@@ -50,6 +50,12 @@ export function LlmListPage() {
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
 
   useEffect(() => {
+    if (!editorTarget && rows[0]) {
+      setEditorTarget({ mode: 'edit', model: rows[0] });
+    }
+  }, [editorTarget, rows]);
+
+  useEffect(() => {
     if (listQuery.isError) {
       reportAction('llm.load', 'fail');
     }
@@ -133,7 +139,7 @@ export function LlmListPage() {
   };
 
   return (
-    <div className="s2-db-page s2-wide-page">
+    <div className="s2-db-page">
       <PageHeader
         title={t('llm.title')}
         badge={
@@ -227,7 +233,7 @@ export function LlmListPage() {
                       </td>
                       <td className="s2-col-desc">{row.description}</td>
                       <td>{row.createdBy}</td>
-                      <td>{formatUpdatedAt(row.updatedAt)}</td>
+                      <td>{formatUpdatedAt(row.updatedAt).slice(0, 16)}</td>
                       <td className="s2-col-action">
                         <button
                           type="button"

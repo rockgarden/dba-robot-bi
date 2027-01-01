@@ -1,6 +1,6 @@
 // 大模型列表页状态机测试(切片 p2-3 §6 用例 1/6 的单测部分;JSON 模态红线单测见本文件末)。
 // 删除语义:usages 预检有引用 → 禁删;无引用 → 行内两步确认(P2-1 模式)。
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -36,37 +36,38 @@ function renderPage() {
 }
 
 describe('大模型连接列表', () => {
-  it('用例 1:渲染 3 行、徽标计数、底层模型与 provider 胶囊;DOM 无 secretKey 明文', async () => {
+  it('用例 1:渲染 3 行、徽标计数、模型名称与 provider 胶囊;DOM 无 secretKey 明文', async () => {
     renderPage();
-    expect(await screen.findByText('demo-openai')).toBeInTheDocument();
-    expect(screen.getByText('demo-ollama')).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('demo-openai')).toBeInTheDocument();
+    expect(within(table).getByText('demo-ollama')).toBeInTheDocument();
     expect(screen.getByText('demo-dify')).toBeInTheDocument();
-    expect(screen.getByText('共 3 个模型')).toBeInTheDocument();
+    expect(screen.getByText('共 3 个连接')).toBeInTheDocument();
     // P3 对齐 mockup:协议枚举渲染友好名(OpenAI),原始枚举仅作搜索匹配值
     const providerBadge = screen.getByText('OpenAI');
     expect(providerBadge).toHaveClass('s2-badge-muted');
-    expect(screen.getByText('底层模型')).toBeInTheDocument();
+    expect(screen.getByText('模型名称')).toBeInTheDocument();
     // 红线:fixture 的假 secretKey 占位不得渲染进 DOM
     expect(document.body.innerHTML).not.toContain(SECRET_KEY_PLACEHOLDER);
   });
 
-  it('搜索:关键字按连接名/协议/底层模型综合过滤本地行', async () => {
+  it('搜索:关键字按连接名/协议/模型名称综合过滤本地行', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('demo-openai');
+    const table = await screen.findByRole('table');
     const searchInput = screen.getByLabelText('搜索模型名称或描述');
     await user.type(searchInput, 'ollama');
-    expect(screen.queryByText('demo-openai')).not.toBeInTheDocument();
-    expect(screen.getByText('demo-ollama')).toBeInTheDocument();
+    expect(within(table).queryByText('demo-openai')).not.toBeInTheDocument();
+    expect(within(table).getByText('demo-ollama')).toBeInTheDocument();
     await user.clear(searchInput);
     await user.type(searchInput, 'OPEN_AI');
-    expect(screen.getByText('demo-openai')).toBeInTheDocument();
-    expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
+    expect(within(table).getByText('demo-openai')).toBeInTheDocument();
+    expect(within(table).queryByText('demo-ollama')).not.toBeInTheDocument();
     // 徽标展示的协议友好名也可搜(P3 审核:可见文本 OpenAI 要能搜到)
     await user.clear(searchInput);
     await user.type(searchInput, 'OpenAI');
-    expect(screen.getByText('demo-openai')).toBeInTheDocument();
-    expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
+    expect(within(table).getByText('demo-openai')).toBeInTheDocument();
+    expect(within(table).queryByText('demo-ollama')).not.toBeInTheDocument();
   });
 
   it('用例 6:有 agent 引用的模型禁删并提示引用清单,不进确认态', async () => {
@@ -102,7 +103,7 @@ describe('大模型连接列表', () => {
     await user.click(row.querySelector('.s2-link-danger')!);
     await user.click(await screen.findByRole('button', { name: '确认' }));
     await waitFor(() => expect(deletes).toEqual(['/api/chat/model/2']));
-    await waitFor(() => expect(screen.getByText('共 2 个模型')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('共 2 个连接')).toBeInTheDocument());
     expect(screen.queryByText('demo-ollama')).not.toBeInTheDocument();
     server.events.removeAllListeners();
   });

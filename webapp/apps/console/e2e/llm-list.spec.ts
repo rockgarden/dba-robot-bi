@@ -76,7 +76,7 @@ test('用例 1(e2e):/llm 渲染 3 行、徽标计数;apiKey 占位形态、secre
   await expect(page.getByText('demo-openai')).toBeVisible();
   await expect(page.getByText('demo-ollama')).toBeVisible();
   await expect(page.getByText('demo-dify')).toBeVisible();
-  await expect(page.getByText('共 3 个模型')).toBeVisible();
+  await expect(page.getByText('共 3 个连接')).toBeVisible();
   const html = await page.evaluate(() => document.documentElement.outerHTML);
   expect(html).not.toContain(SECRET_KEY_PLACEHOLDER);
 });
@@ -84,7 +84,7 @@ test('用例 1(e2e):/llm 渲染 3 行、徽标计数;apiKey 占位形态、secre
 test('用例 2(e2e):行点击进编辑台;密钥盲输入(DOM 红线)', async ({ page }) => {
   await installLlmRoutes(page);
   await page.goto('/llm');
-  await page.getByText('demo-openai').click();
+  await page.getByRole('table').getByText('demo-openai').click();
   const editor = page.getByTestId('llm-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
   await expect(editor.getByLabel('模型名称')).toHaveValue('demo-openai');
@@ -106,7 +106,7 @@ test('用例 5(e2e):测试连接成功提示;调试抽屉 AUTH_ERROR 展示分�
     }
   });
   await page.goto('/llm');
-  await page.getByText('demo-openai').click();
+  await page.getByRole('table').getByText('demo-openai').click();
   const editor = page.getByTestId('llm-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
   await editor.getByRole('button', { name: '测试连接' }).click();
