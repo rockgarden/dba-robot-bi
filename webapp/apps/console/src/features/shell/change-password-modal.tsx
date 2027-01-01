@@ -68,7 +68,7 @@ export function ChangePasswordModal({ onClose }: Props) {
     >
       <div className="s2-acct-head">
         <div className="s2-acct-head-title">
-          <span className="s2-badge s2-badge-primary">{t('password.title')}</span>
+          <h2 className="s2-acct-title">{t('password.title')}</h2>
           <span className="s2-hint">{t('password.subtitle')}</span>
         </div>
         <button

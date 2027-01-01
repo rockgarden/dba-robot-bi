@@ -43,13 +43,12 @@ export function MyDataModal({ onClose }: Props) {
     >
       <div className="s2-acct-head s2-mydata-head">
         <div className="s2-acct-head-title">
-          <span className="s2-badge s2-badge-primary">{t('myData.title')}</span>
-          <span className="s2-badge-muted" data-testid="shell-mydata-summary">
+          <h2 className="s2-acct-title">{t('myData.title')}</h2>
+          <span className="s2-badge s2-badge-primary" data-testid="shell-mydata-summary">
             {t('myData.summary')
               .replace('{total}', String(filtered.length))
               .replace('{authorized}', String(authorizedCount))}
           </span>
-          <span className="s2-hint s2-mydata-subtitle">{t('myData.subtitle')}</span>
         </div>
         <div className="s2-mydata-filters">
           <input

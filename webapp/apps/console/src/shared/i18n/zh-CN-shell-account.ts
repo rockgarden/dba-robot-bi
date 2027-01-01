@@ -72,7 +72,6 @@ export const zhCNShellAccount = {
 
   // ---- 我的数据 ----
   'myData.title': '我的数据',
-  'myData.subtitle': '当前账号可见的数据集及其授权状态',
   'myData.search': '搜索数据集名称 / 英文名',
   'myData.auth.all': '全部授权状态',
   'myData.auth.authorized': '已授权',
