@@ -68,10 +68,8 @@ export function ChangePasswordModal({ onClose }: Props) {
     >
       <div className="s2-acct-head">
         <div className="s2-acct-head-title">
-          <div>
-            <h2 className="s2-acct-title">{t('password.title')}</h2>
-            <p className="s2-hint">{t('password.subtitle')}</p>
-          </div>
+          <span className="s2-badge s2-badge-primary">{t('password.title')}</span>
+          <span className="s2-hint">{t('password.subtitle')}</span>
         </div>
         <button
           type="button"
@@ -90,33 +88,36 @@ export function ChangePasswordModal({ onClose }: Props) {
         }}
       >
         <div className="s2-modal-body">
-        <p className="s2-acct-rule-hint">{t('password.ruleHint')}</p>
         <label className="s2-field">
-          <span className="s2-field-label">{t('password.old')}</span>
+          <span className="s2-field-label"><span className="s2-required" aria-hidden="true">*</span> {t('password.old')}</span>
           <input
             type="password"
-            className="s2-input"
+            className="s2-input s2-input-lg s2-mono"
             data-testid="shell-password-old"
+            placeholder={t('password.old.placeholder')}
             value={oldPassword}
             onChange={(event) => setOldPassword(event.target.value)}
           />
         </label>
         <label className="s2-field">
-          <span className="s2-field-label">{t('password.new')}</span>
+          <span className="s2-field-label"><span className="s2-required" aria-hidden="true">*</span> {t('password.new')}</span>
           <input
             type="password"
-            className="s2-input"
+            className="s2-input s2-input-lg s2-mono"
             data-testid="shell-password-new"
+            placeholder={t('password.new.placeholder')}
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
           />
         </label>
+        <p className="s2-hint s2-pwd-rule">{t('password.ruleHint')}</p>
         <label className="s2-field">
-          <span className="s2-field-label">{t('password.confirm')}</span>
+          <span className="s2-field-label"><span className="s2-required" aria-hidden="true">*</span> {t('password.confirm')}</span>
           <input
             type="password"
-            className="s2-input"
+            className="s2-input s2-input-lg s2-mono"
             data-testid="shell-password-confirm"
+            placeholder={t('password.confirm.placeholder')}
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
           />

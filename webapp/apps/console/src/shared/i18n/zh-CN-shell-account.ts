@@ -132,7 +132,10 @@ export const zhCNShellAccount = {
   'password.new.length': '密码须在6-10字符之间!',
   'password.confirm.required': '请确认密码!',
   'password.confirm.mismatch': '两次输入的密码不一致!',
-  'password.submit': '提交',
+  'password.submit': '确认修改',
+  'password.old.placeholder': '请输入原密码',
+  'password.new.placeholder': '请输入新密码',
+  'password.confirm.placeholder': '请再次输入新密码',
   'password.cancel': '取消',
   'password.success': '修改成功，下次登录请使用新密码',
 } as const;
