@@ -81,9 +81,9 @@ test('用例 2(e2e):点击行打开编辑台;密码不回显(DOM 红线)', async
   await installDatabaseRoutes(page);
   await installEditorRoutes(page);
   await page.goto('/database');
-  await expect(page.getByText('demo-mysql')).toBeVisible();
+  await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
 
-  await page.getByText('demo-mysql').click();
+  await page.getByRole('table').getByText('demo-mysql').click();
   const editor = page.getByTestId('database-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
   // 断言收窄到编辑台容器:列表搜索框 aria-label「搜索连接名称或描述」会子串撞「连接名称」
@@ -105,7 +105,7 @@ test('用例 4(e2e):编辑台测试连接成功提示', async ({ page }) => {
   await installDatabaseRoutes(page);
   await installEditorRoutes(page);
   await page.goto('/database');
-  await page.getByText('demo-mysql').click();
+  await page.getByRole('table').getByText('demo-mysql').click();
   await expect(page.getByTestId('database-editor')).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: '测试连接' }).click();
@@ -116,12 +116,12 @@ test('用例 1:打开 /database 渲染 3 行、徽标计数与时间格式化', 
   await installDatabaseRoutes(page);
   await page.goto('/database');
   await expect(page.getByRole('table')).toBeVisible();
-  await expect(page.getByText('demo-mysql')).toBeVisible();
+  await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
   await expect(page.getByText('demo-clickhouse')).toBeVisible();
   await expect(page.getByText('readonly-hive')).toBeVisible();
   await expect(page.getByText('共 3 个连接')).toBeVisible();
-  // 更新时间 YYYY-MM-DD HH:mm:ss 形状 × 3 行（依赖本地时区，只断形状）
-  await expect(page.locator('td', { hasText: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/ })).toHaveCount(3);
+  // 更新时间 YYYY-MM-DD HH:mm 形状 × 3 行（依赖本地时区，只断形状）
+  await expect(page.locator('td', { hasText: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/ })).toHaveCount(3);
 });
 
 test('用例 4:删除确认发出 DELETE 且列表刷新;取消不发请求', async ({ page }) => {
@@ -133,19 +133,19 @@ test('用例 4:删除确认发出 DELETE 且列表刷新;取消不发请求', as
     }
   });
   await page.goto('/database');
-  await expect(page.getByText('demo-mysql')).toBeVisible();
+  await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
 
   // 取消分支:无 DELETE 请求
   await page.getByRole('button', { name: '删除' }).first().click();
   await page.getByRole('button', { name: '取消' }).click();
-  await expect(page.getByText('demo-mysql')).toBeVisible();
+  await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
   expect(deleteCalls).toHaveLength(0);
 
   // 确认分支:DELETE /api/semantic/database/1 + 列表刷新为 2 行
   await page.getByRole('button', { name: '删除' }).first().click();
   await page.getByRole('button', { name: '确认' }).click();
   await expect(page.getByText('共 2 个连接')).toBeVisible();
-  await expect(page.getByText('demo-mysql')).toHaveCount(0);
+  await expect(page.getByRole('table').getByText('demo-mysql')).toHaveCount(0);
   expect(deleteCalls).toHaveLength(1);
   expect(deleteCalls[0]).toContain('/api/semantic/database/1');
 });
@@ -161,7 +161,7 @@ test('用例 5(e2e):留空沿用+改 URL → 拦截提示重输密码;输入新�
     return route.fulfill({ json: envelope({ id: 1, name: 'demo-mysql' }) });
   });
   await page.goto('/database');
-  await page.getByText('demo-mysql').click();
+  await page.getByRole('table').getByText('demo-mysql').click();
   const editor = page.getByTestId('database-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
 

@@ -61,6 +61,12 @@ export function DatabaseListPage() {
     }
   }, [listQuery.isError]);
 
+  useEffect(() => {
+    if (!editorTarget && editableRows[0]?.id !== undefined) {
+      setEditorTarget({ mode: 'edit', id: editableRows[0].id });
+    }
+  }, [editorTarget, editableRows]);
+
   const types = useMemo(
     () => [...new Set(rows.map((row) => row.type).filter((x): x is string => Boolean(x)))],
     [rows],
@@ -117,7 +123,7 @@ export function DatabaseListPage() {
   };
 
   return (
-    <div className="s2-db-page s2-wide-page">
+    <div className="s2-db-page">
       <PageHeader
         title={t('database.title')}
         badge={
@@ -225,11 +231,11 @@ export function DatabaseListPage() {
                       <td className="s2-col-id">{row.id}</td>
                       <td>{row.name}</td>
                       <td>
-                        <span className="s2-badge s2-badge-muted">{row.type}</span>
+                        <span className={`s2-badge ${{ mysql: 's2-badge-primary', clickhouse: 's2-badge-warning', starrocks: 's2-badge-success', postgresql: 's2-badge-accent' }[row.type ?? ''] ?? 's2-badge-muted'}`}>{row.type?.toUpperCase()}</span>
                       </td>
                       <td className="s2-col-desc">{row.description}</td>
                       <td>{row.createdBy}</td>
-                      <td>{formatUpdatedAt(row.updatedAt)}</td>
+                      <td>{formatUpdatedAt(row.updatedAt).slice(0, 16)}</td>
                       <td className="s2-col-action">
                         {row.hasEditPermission ? (
                           confirmId === row.id ? (

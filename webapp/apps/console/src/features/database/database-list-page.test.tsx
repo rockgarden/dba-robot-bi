@@ -54,8 +54,8 @@ describe('数源连接列表页', () => {
     expect(screen.getByText('demo-mysql')).toBeInTheDocument();
     expect(screen.getByText('readonly-hive')).toBeInTheDocument();
     expect(screen.getByText('共 3 个连接')).toBeInTheDocument();
-    // 更新时间格式化:YYYY-MM-DD HH:mm:ss 形状 × 3 行(字面量依赖本地时区,CI 是 UTC,只断形状)
-    expect(screen.getAllByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)).toHaveLength(3);
+    // 更新时间格式化:YYYY-MM-DD HH:mm 形状（VA-F33 去秒） × 3 行(字面量依赖本地时区,CI 是 UTC,只断形状)
+    expect(screen.getAllByText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toHaveLength(3);
     // 脱敏:fixture 的空密码不应以任何「密码」列出现
     expect(screen.queryByText('password')).not.toBeInTheDocument();
   });
@@ -138,12 +138,13 @@ describe('数源连接列表页', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('demo-mysql');
-    await user.type(screen.getByRole('textbox'), 'hive');
-    await waitFor(() => expect(screen.queryByText('demo-mysql')).not.toBeInTheDocument());
-    await user.clear(screen.getByRole('textbox'));
-    await user.selectOptions(screen.getByRole('combobox'), 'clickhouse');
+    const table = await screen.findByRole('table');
+    await user.type(screen.getByPlaceholderText(/搜索连接/), 'hive');
+    await waitFor(() => expect(within(table).queryByText('demo-mysql')).not.toBeInTheDocument());
+    await user.clear(screen.getByPlaceholderText(/搜索连接/));
+    await user.selectOptions(screen.getByRole('combobox', { name: '类型' }), 'clickhouse');
     await waitFor(() => {
-      expect(screen.queryByText('demo-mysql')).not.toBeInTheDocument();
+      expect(within(table).queryByText('demo-mysql')).not.toBeInTheDocument();
       expect(screen.getByText('demo-clickhouse')).toBeInTheDocument();
     });
   });
