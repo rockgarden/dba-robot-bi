@@ -161,7 +161,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
         </div>
         <div className="s2-acct-head-actions">
           <input
-            className="s2-input s2-search-narrow"
+            className="s2-input s2-mydata-search"
             data-testid="shell-usermgmt-search"
             placeholder={t('userMgmt.search')}
             aria-label={t('userMgmt.search')}
@@ -171,7 +171,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               setPage(0);
             }}
           />
-          <button type="button" className="s2-btn" data-testid="shell-usermgmt-create" onClick={openCreate}>
+          <button type="button" className="s2-btn s2-btn-sm" data-testid="shell-usermgmt-create" onClick={openCreate}>
             {t('userMgmt.create')}
           </button>
           <button
@@ -272,6 +272,13 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               </tbody>
             </table>
           </div>
+          <div className="s2-usermgmt-pagerbar">
+            <span className="s2-hint">
+              {t('userMgmt.pageInfo')
+                .replace('{from}', String(users.length === 0 ? 0 : safePage * PAGE_SIZE + 1))
+                .replace('{to}', String(safePage * PAGE_SIZE + pageRows.length))
+                .replace('{total}', String(users.length))}
+            </span>
           {users.length > PAGE_SIZE && (
             <div className="s2-pager" data-testid="shell-usermgmt-pager">
               <button
@@ -297,6 +304,7 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               </button>
             </div>
           )}
+          </div>
         </div>
 
         <aside className="s2-usermgmt-side">
@@ -310,12 +318,15 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               }}
             >
               <div className="s2-usermgmt-side-head">
-                <h4 className="s2-acct-title">
+                <span className="s2-badge s2-badge-primary">
                   {editing ? t('userMgmt.edit.modalTitle') : t('userMgmt.create.modalTitle')}
-                </h4>
+                </span>
+                <h4 className="s2-usermgmt-side-name">{name || t('userMgmt.create.modalTitle')}</h4>
               </div>
+              <div className="s2-usermgmt-form-card">
+              <div className="s2-usermgmt-grid2">
               <label className="s2-field">
-                <span className="s2-field-label">{t('userMgmt.form.name')}</span>
+                <span className="s2-field-label"><span className="s2-required" aria-hidden="true">*</span> {t('userMgmt.form.name')}</span>
                 <input
                   className="s2-input"
                   data-testid="shell-usermgmt-name"
@@ -345,10 +356,11 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
                   onChange={(event) => setDisplayName(event.target.value)}
                 />
               </label>
+              </div>
               <label className="s2-field">
                 <span className="s2-field-label">{t('userMgmt.form.email')}</span>
                 <input
-                  className="s2-input"
+                  className="s2-input s2-input-lg s2-mono"
                   data-testid="shell-usermgmt-email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
@@ -356,33 +368,36 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
               </label>
               {editing && (
                 <div className="s2-usermgmt-role-card">
-                  <label className="s2-field">
-                    <span className="s2-field-label">{t('userMgmt.form.isAdmin')}</span>
-                    <select
-                      className="s2-input s2-qa-select"
-                      data-testid="shell-usermgmt-isadmin"
-                      value={isAdmin}
-                      onChange={(event) => setIsAdmin(event.target.value === '1' ? 1 : 0)}
-                    >
-                      <option value={0}>{t('userMgmt.isAdmin.no')}</option>
-                      <option value={1}>{t('userMgmt.isAdmin.yes')}</option>
-                    </select>
-                  </label>
+                  <div>
+                    <div className="s2-usermgmt-role-title">{t('userMgmt.form.role')}</div>
+                    <p className="s2-hint">{t('userMgmt.form.role.desc')}</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label={t('userMgmt.form.role')}
+                    data-testid="shell-usermgmt-isadmin"
+                    className="s2-toggle s2-toggle-lg"
+                    checked={isAdmin === 1}
+                    onChange={(event) => setIsAdmin(event.target.checked ? 1 : 0)}
+                  />
                 </div>
               )}
+              </div>
               {formError && <p className="s2-field-error">{formError}</p>}
-              <div className="s2-editor-foot">
+              <div className="s2-usermgmt-form-foot">
+                <span className="s2-hint">{t('userMgmt.form.savedHint')}</span>
                 <button
                   type="button"
-                  className="s2-btn s2-btn-secondary"
+                  className="s2-btn s2-btn-secondary s2-btn-sm"
                   data-testid="shell-usermgmt-form-cancel"
                   onClick={closeForm}
                 >
-                  {t('userMgmt.form.cancel')}
+                  {t('userMgmt.form.reset')}
                 </button>
                 <button
                   type="submit"
-                  className="s2-btn"
+                  className="s2-btn s2-btn-sm"
                   data-testid="shell-usermgmt-confirm"
                   disabled={busy}
                 >
@@ -399,11 +414,6 @@ export function UserManagementModal({ currentUser, onClose }: Props) {
         </aside>
       </div>
 
-      <div className="s2-acct-foot">
-        <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={onClose}>
-          {t('shell.modal.close')}
-        </button>
-      </div>
     </Modal>
   );
 }

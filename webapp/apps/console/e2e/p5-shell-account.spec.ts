@@ -264,7 +264,7 @@ test.describe('P5-2 应用壳与账户模态组', () => {
     await expect(page.getByTestId('shell-usermgmt-name')).toBeDisabled();
     await expect(page.getByTestId('shell-usermgmt-name')).toHaveValue('占位用户乙');
     await expect(page.getByTestId('shell-usermgmt-isadmin')).toBeVisible();
-    await page.getByTestId('shell-usermgmt-isadmin').selectOption('1');
+    await page.getByTestId('shell-usermgmt-isadmin').click();
     await page.getByTestId('shell-usermgmt-confirm').click();
     await expect.poll(() => capture.updateBodies.length).toBe(1);
     expect(capture.updateBodies[0] as Record<string, unknown>).toMatchObject({ id: 2, name: '占位用户乙', isAdmin: 1 });
