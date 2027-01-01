@@ -142,7 +142,7 @@ describe('数源连接列表页', () => {
     await user.type(screen.getByPlaceholderText(/搜索连接/), 'hive');
     await waitFor(() => expect(within(table).queryByText('demo-mysql')).not.toBeInTheDocument());
     await user.clear(screen.getByPlaceholderText(/搜索连接/));
-    await user.selectOptions(screen.getByRole('combobox', { name: '类型' }), 'clickhouse');
+    await user.selectOptions(screen.getAllByRole('combobox', { name: '类型' })[0]!, 'clickhouse');
     await waitFor(() => {
       expect(within(table).queryByText('demo-mysql')).not.toBeInTheDocument();
       expect(screen.getByText('demo-clickhouse')).toBeInTheDocument();

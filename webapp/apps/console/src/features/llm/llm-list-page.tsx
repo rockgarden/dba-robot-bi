@@ -50,7 +50,7 @@ export function LlmListPage() {
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
 
   useEffect(() => {
-    if (!editorTarget && rows[0]) {
+    if (window.innerWidth > 1024 && !editorTarget && rows[0]) {
       setEditorTarget({ mode: 'edit', model: rows[0] });
     }
   }, [editorTarget, rows]);

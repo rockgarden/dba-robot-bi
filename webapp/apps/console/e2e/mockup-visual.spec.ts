@@ -547,7 +547,7 @@ for (const theme of THEMES) {
 
         // 4. /database (+ SQL drawer)
         await page.goto('/database');
-        await expect(page.getByText('占位主库')).toBeVisible();
+        await expect(page.getByRole('table').getByText('占位主库')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.getByRole('button', { name: 'SQL 编辑' }).click();
         await expect(page.locator('.s2-sql-drawer')).toBeVisible();
@@ -556,7 +556,7 @@ for (const theme of THEMES) {
 
         // 5. /llm
         await page.goto('/llm');
-        await expect(page.getByText('占位模型配置')).toBeVisible();
+        await expect(page.getByRole('table').getByText('占位模型配置')).toBeVisible();
         await assertViewHealth(page, theme);
 
         // 6. /system (左侧 Sticky 模块导航 + FloatingSaveBar 硬断言)

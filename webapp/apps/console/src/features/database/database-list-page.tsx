@@ -62,7 +62,7 @@ export function DatabaseListPage() {
   }, [listQuery.isError]);
 
   useEffect(() => {
-    if (!editorTarget && editableRows[0]?.id !== undefined) {
+    if (window.innerWidth > 1024 && !editorTarget && editableRows[0]?.id !== undefined) {
       setEditorTarget({ mode: 'edit', id: editableRows[0].id });
     }
   }, [editorTarget, editableRows]);

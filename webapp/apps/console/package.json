@@ -52,12 +52,6 @@
       "limit": "12 KB"
     },
     {
-      "name": "G6 画布共享 chunk（懒加载,模型页签画布+关系抽屉共用）",
-      "path": "dist/assets/graph-canvas-*.js",
-      "gzip": true,
-      "limit": "460 KB"
-    },
-    {
       "name": "编辑器 chunk（懒加载）",
       "path": "dist/assets/codemirror-sql-editor-*.js",
       "gzip": true,

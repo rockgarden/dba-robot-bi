@@ -73,7 +73,7 @@ test('用例 1(e2e):/llm 渲染 3 行、徽标计数;apiKey 占位形态、secre
   await installLlmRoutes(page);
   await page.goto('/llm');
   await expect(page.getByRole('table')).toBeVisible();
-  await expect(page.getByText('demo-openai')).toBeVisible();
+  await expect(page.getByRole('table').getByText('demo-openai')).toBeVisible();
   await expect(page.getByText('demo-ollama')).toBeVisible();
   await expect(page.getByText('demo-dify')).toBeVisible();
   await expect(page.getByText('共 3 个连接')).toBeVisible();
