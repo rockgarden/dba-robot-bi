@@ -3,6 +3,7 @@
 // 注册入口 legacy 已注释死代码不迁(任务包签字点 1);忘记密码同。
 // 组件零 antd(原生 input+手写 s2-login-*);message 走 App.useApp。
 import { useState } from 'react';
+import { LogoLockup } from '../../shared/ui/logo';
 import { useMessage } from '../../shared/ui/toast';
 import { useNavigate, useSearchParams } from 'react-router';
 import { TOKEN_KEY } from '../../app/auth';
@@ -58,13 +59,7 @@ export default function LoginPage() {
       <div className="s2-login-card">
         <div className="s2-login-brand">
           <h1 className="s2-login-title" data-testid="login-title">
-            <svg viewBox="0 0 1351 1024" className="s2-login-logo-svg" aria-hidden="true">
-              <path d="M1062.126063 574.592788l-211.344474 446.40516 126.686602 3.002052 211.344474-447.00557-126.686602-2.401642zM777.531516 1020.397537l127.587218-268.68367-126.686603-2.401642-127.287012 268.08326 126.386397 3.002052z" />
-              <path d="M1350.923483 162.411023c-7.50513-7.50513-180.123131-146.500147-280.391674-160.609792a190.930519 190.930519 0 0 0-90.061566 9.906773 210.143653 210.143653 0 0 0-110.47552 92.763412L688.070361 510.348871a32.722369 32.722369 0 0 1-24.016418 15.610672 347.937848 347.937848 0 1 0-214.946936 480.328349l-45.030783-188.829082a155.206098 155.206098 0 1 1 99.367927-150.102609l27.61888 300.205218a350.639695 350.639695 0 0 0 142.597479-172.01759L930.636177 279.491058a108.374084 108.374084 0 0 1 129.98886-43.529756c36.024626 12.608619 159.408971 78.353562 192.431545 64.844327C1327.507476 270.184697 1357.227792 169.916154 1350.923483 162.411023z" />
-            </svg>
-            <span className="s2-logo-wordmark">
-              SuperSonic<sup className="s2-r-mark">R</sup>
-            </span>
+            <LogoLockup size={40} />
           </h1>
           <p className="s2-login-subtitle">{t('login.subtitle')}</p>
         </div>

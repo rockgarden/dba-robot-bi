@@ -10,7 +10,7 @@ export const zhCNShellAccount = {
   'shell.nav.llm': '模型配置',
   'shell.nav.system': '系统设置',
   'shell.nav.ariaLabel': '主导航',
-  'shell.logo.title': 'SuperSonic R 版（重构版本）',
+  'shell.logo.title': 'Osmos · 数据工程师的 AI 伙伴',
   'shell.theme.toggle': '切换主题',
   'shell.account.trigger': '账户菜单',
   'shell.account.menu': '账户菜单',

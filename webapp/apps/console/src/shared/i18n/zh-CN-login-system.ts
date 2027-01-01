@@ -1,7 +1,7 @@
 // 第十刀:登录页+系统设置页文案(切片 p5-3;i18n 懒注册——MessageKey 类型侧合并零首屏增量)。
 export const zhCNLoginSystem = {
   // ---- 登录页(#14) ----
-  'login.subtitle': 'Chat BI 与 Headless BI 一体化数据分析平台',
+  'login.subtitle': '数据工程师的 AI 伙伴 · 让每一次分析都有据可依',
   'login.name.label': '用户名',
   'login.password.label': '密码',
   'login.name.placeholder': '用户名: admin',

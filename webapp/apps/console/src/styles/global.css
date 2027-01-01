@@ -6396,11 +6396,10 @@ select.s2-input-lg {
 .s2-logo-wordmark {
   position: relative;
   display: inline-block;
-  font-size: 19px;
-  font-style: italic;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   line-height: 1;
-  color: var(--s2-color-primary);
+  color: var(--s2-color-text-primary);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -9038,4 +9037,16 @@ select.s2-input-lg {
   display: inline-flex;
   gap: 6px;
   align-items: center;
+}
+
+.s2-logo-mark {
+  flex-shrink: 0;
+}
+
+.s2-logo-grad-start {
+  stop-color: var(--s2-color-primary);
+}
+
+.s2-logo-grad-end {
+  stop-color: var(--s2-copilot-grad-end);
 }
