@@ -621,8 +621,6 @@ const DebugPanel = ({
       <button type="button" className="cu-dbg-trigger-btn" onClick={handleOpen}>
         全链路调试
       </button>
-      {Boolean(parseTimeMs) && <span className="cu-dbg-mini-cost">解析 {parseTimeMs}ms</span>}
-      {Boolean(queryTimeMs) && <span className="cu-dbg-mini-cost">执行 {queryTimeMs}ms</span>}
 
       {open && (
         <div

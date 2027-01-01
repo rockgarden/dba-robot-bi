@@ -343,12 +343,15 @@ describe('会话列表', () => {
 
 describe('输入联想与头部', () => {
   const agents = [agent({ id: 1, name: '占位助理甲' }), agent({ id: 2, name: '占位助理乙' })];
-  it('buildFooterSuggestions：/ 前缀出助理项并按关键字过滤', () => {
+  it('buildFooterSuggestions：/ 前缀出助理项并按关键字过滤,单独 / 列出全部', () => {
     const options = buildFooterSuggestions('/占位', agents, []);
     expect(options).toHaveLength(2);
     expect(options[0]).toMatchObject({ kind: 'agent', value: '/占位助理甲' });
     expect(buildFooterSuggestions('/乙', agents, [])).toHaveLength(1);
-    expect(buildFooterSuggestions('/', agents, [])).toEqual([]);
+    expect(buildFooterSuggestions('/', agents, []).map((o) => o.value)).toEqual([
+      '/占位助理甲',
+      '/占位助理乙',
+    ]);
   });
   it('buildFooterSuggestions：普通输入出推荐项（截 10）', () => {
     const recommends = Array.from({ length: 12 }, (_, i) => ({

@@ -288,7 +288,6 @@
 .cu-item-time {
   color: var(--s2-color-text-secondary);
   font-size: 11px;
-  min-height: 14px;
 }
 
 .cu-item-content {
@@ -443,7 +442,8 @@
 .cu-execute-summary {
   font-size: 14.5px;
   line-height: 1.8;
-  white-space: pre-wrap;
+  /* 不加 pre-wrap:内容经 react-markdown 渲染,其块间结构性 "\n" 文本节点在
+     pre-wrap 下会渲染成真实空行,把每个块间距翻倍(3 项列表曾因此多出 88px) */
 }
 
 .cu-table {
@@ -464,11 +464,23 @@
 }
 
 /* ---- 拆解结果 ---- */
+/* 多子问题视图卡片化(mockup 未覆盖该视图,自设计):对齐 .cu-viz 卡片语言 */
 .cu-decomp {
   display: flex;
   flex-direction: column;
   gap: 0;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 14px;
+  background: var(--s2-color-bg-container);
   font-size: 13px;
+}
+
+/* 卡内加载/错误行同样留出卡片内边距 */
+.cu-decomp > .cu-execute,
+.cu-decomp > .cu-execute-tip {
+  padding: 12px 16px;
 }
 
 .cu-decomp-groups {
@@ -501,12 +513,12 @@
 }
 
 .cu-decomp-result {
-  padding: 14px 0;
+  padding: 12px 16px;
   border-top: 1px solid var(--s2-color-border);
 }
 
-.cu-decomp-result:first-of-type {
-  padding-top: 2px;
+/* 首个子问题块直接贴卡顶;若前面有加载/错误行,分隔线保留在其下方 */
+.cu-decomp > .cu-decomp-result:first-child {
   border-top: 0;
 }
 
@@ -571,11 +583,16 @@
 
 .cu-footer-input {
   flex: 1;
+  display: block;
   padding: 6px 4px;
   border: none;
   background: transparent;
   color: var(--s2-color-text-primary);
   font-size: 14px;
+  line-height: 1.5;
+  /* 多行输入(textarea):禁手柄,增高由 JS 依内容自适应(上限 120px 后内部滚动) */
+  resize: none;
+  overflow-y: auto;
 }
 
 .cu-footer-input:focus {
@@ -714,23 +731,33 @@
 .cu-conversation-list {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 8px;
   overflow-y: auto;
 }
 
+/* 历史项对齐 mockup:圆角卡(透明边框占位),激活行 primary-soft 底 + 标题主色 */
 .cu-conversation-item {
   position: relative;
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid var(--s2-color-border);
+  border: 1px solid transparent;
+  border-radius: 8px;
   font-size: 12px;
 }
 
 .cu-conversation-item:hover {
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-bg-subtle);
 }
 
 .cu-conversation-item-active {
-  background: var(--s2-color-bg-page);
+  background: var(--s2-color-primary-soft);
+}
+
+.cu-conversation-item-active .cu-conversation-name {
+  color: var(--s2-color-primary);
 }
 
 .cu-conversation-top {
@@ -747,12 +774,6 @@
   white-space: nowrap;
 }
 
-.cu-conversation-current {
-  flex: none;
-  color: var(--s2-color-primary);
-  font-size: 11px;
-}
-
 .cu-conversation-time {
   flex: none;
   color: var(--s2-color-text-secondary);
@@ -763,15 +784,33 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .cu-conversation-sub {
   flex: 1;
   overflow: hidden;
   color: var(--s2-color-text-secondary);
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 行内删除按钮 hover/focus 才显现(mockup 行内无删除;功能保留,右键菜单仍可直达) */
+.cu-conversation-delete {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.cu-conversation-item:hover .cu-conversation-delete,
+.cu-conversation-item:focus-within .cu-conversation-delete {
+  opacity: 1;
+}
+
+.cu-conversation-empty {
+  padding: 24px 0;
+  color: var(--s2-color-text-secondary);
+  text-align: center;
 }
 
 .cu-conversation-confirm {
@@ -969,6 +1008,14 @@
   flex-direction: column;
   gap: 8px;
   margin-top: 12px;
+  padding: 8px 12px;
+  background: var(--s2-color-bg-subtle);
+  border-radius: 8px;
+}
+
+/* 相关指标/下钻均为空时容器不留空面板(子组件各自返回 null) */
+.cu-chat-msg-tools:empty {
+  display: none;
 }
 
 /* 文本结果 */
@@ -1153,6 +1200,28 @@
   margin-bottom: 8px;
 }
 
+/* 图表卡内日期聚合/视图选择统一为 mockup 槽内分段(pill-in-pit)语言;
+   仅作用于图表工具行,不影响 .cu-metric-options/.cu-drill-down 的胶囊 chips */
+.cu-chart-tools .cu-date-options {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--s2-color-bg-subtle);
+}
+
+.cu-chart-tools .cu-options-chip {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.cu-chart-tools .cu-options-chip-active {
+  background: var(--s2-color-bg-container);
+  color: var(--s2-color-primary);
+  font-weight: 600;
+}
+
 .cu-chart-loading {
   display: flex;
   align-items: center;
@@ -1205,19 +1274,29 @@
   gap: 6px;
 }
 
-/* Tools 工具行 */
+/* 答案脚注行:Tools 工具行靠左、全链路调试靠右(用户指定),间距由本行统一给 */
+.cu-answer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+/* Tools 工具行(位于 .cu-answer-foot 内,外距由脚注行统一) */
 .cu-tools {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 8px;
 }
 
+/* 按钮语言与 .cu-dbg-trigger-btn 统一:细边框小圆角浅底 */
 .cu-tool-btn {
-  padding: 5px 9px;
-  border: none;
-  border-radius: 8px;
-  background: none;
+  padding: 3px 10px;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 6px;
+  background: var(--s2-color-bg-container);
   color: var(--s2-color-text-secondary);
   font-size: 12px;
   cursor: pointer;
@@ -1345,11 +1424,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  /* 无工具行时独自成 foot 也保持靠右(用户指定:全链路调试一律在右) */
+  margin-left: auto;
 }
 
 .cu-dbg-trigger-btn {
-  padding: 2px 10px;
+  padding: 3px 10px;
   border: 1px solid var(--s2-color-border);
   border-radius: 6px;
   background: var(--s2-color-bg-container);
@@ -2320,10 +2400,16 @@
   background: var(--s2-color-bg-container);
 }
 
+/* 图表型答案:结论文本(textSummary)收进卡内,置于"结果视图"区上方(mockup 回答卡 body 语义) */
+.cu-viz > .cu-execute-summary {
+  padding: 12px 16px;
+}
+
+/* 卡头仅承载图表/表格切换(无标题文本),靠右;border-b 分隔上方结论文本与图表区 */
 .cu-viz-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 8px 14px;
   border-bottom: 1px solid var(--s2-color-border);
   color: var(--s2-color-text-secondary);

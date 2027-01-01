@@ -166,98 +166,109 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
         />
       </div>
       <div className="cu-conversation-list">
-        {filterConversations(conversations, searchValue).map((item) => {
-          const active = currentConversation?.chatId === item.chatId;
+        {(() => {
+          const visibleConversations = filterConversations(conversations, searchValue);
           return (
-            <div
-              key={item.chatId}
-              className={cx('cu-conversation-item', active && 'cu-conversation-item-active')}
-              data-testid="chat-conversation-item"
-              onClick={() => onSelectConversation(item)}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setMenuFor(menuFor === item.chatId ? null : item.chatId);
-              }}
-            >
-              <div className="cu-conversation-top">
-                <span className="cu-conversation-name">{item.chatName}</span>
-                {active && <span className="cu-conversation-current">当前对话</span>}
-                <span className="cu-conversation-time">{formatConversationTime(item.lastTime, now)}</span>
-              </div>
-              <div className="cu-conversation-bottom">
-                <span className="cu-conversation-sub">{item.lastQuestion}</span>
-                {canDelete &&
-                (confirmDeleteId === item.chatId ? (
-                  <span className="cu-conversation-confirm">
-                    <button
-                      type="button"
-                      className="cu-link-danger"
-                      data-testid="chat-conversation-delete-confirm"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void onDeleteConversation(item.chatId);
-                      }}
-                    >
-                      确认删除
-                    </button>
-                    <button
-                      type="button"
-                      className="cu-link"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setConfirmDeleteId(null);
-                      }}
-                    >
-                      取消
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="cu-link-danger"
-                    data-testid="chat-conversation-delete"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setConfirmDeleteId(item.chatId);
-                      setMenuFor(null);
-                    }}
-                  >
-                    删除
-                  </button>
-                ))}
-              </div>
-              {menuFor === item.chatId && (
-                <div className="cu-context-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setEditConversation(item);
-                      setEditName(item.chatName);
-                      setMenuFor(null);
-                    }}
-                  >
-                    修改对话名称
-                  </button>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setMenuFor(null);
-                        setConfirmDeleteId(item.chatId);
-                      }}
-                    >
-                      删除
-                    </button>
-                  )}
-                </div>
+            <>
+              {visibleConversations.length === 0 && (
+                // 空态对齐 mockup「暂无匹配对话」
+                <div className="cu-conversation-empty">暂无匹配对话</div>
               )}
-            </div>
+              {visibleConversations.map((item) => {
+                const active = currentConversation?.chatId === item.chatId;
+                return (
+                  <div
+                    key={item.chatId}
+                    className={cx('cu-conversation-item', active && 'cu-conversation-item-active')}
+                    data-testid="chat-conversation-item"
+                    onClick={() => onSelectConversation(item)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setMenuFor(menuFor === item.chatId ? null : item.chatId);
+                    }}
+                  >
+                    <div className="cu-conversation-top">
+                      <span className="cu-conversation-name">{item.chatName}</span>
+                      <span className="cu-conversation-time">{formatConversationTime(item.lastTime, now)}</span>
+                    </div>
+                    <div className="cu-conversation-bottom">
+                      <span className="cu-conversation-sub">{item.lastQuestion}</span>
+                      {canDelete &&
+                      (confirmDeleteId === item.chatId ? (
+                        <span className="cu-conversation-confirm">
+                          <button
+                            type="button"
+                            className="cu-link-danger"
+                            data-testid="chat-conversation-delete-confirm"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void onDeleteConversation(item.chatId);
+                            }}
+                          >
+                            确认删除
+                          </button>
+                          <button
+                            type="button"
+                            className="cu-link"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setConfirmDeleteId(null);
+                            }}
+                          >
+                            取消
+                          </button>
+                        </span>
+                      ) : (
+                        // 行内删除 hover 才显现(mockup 行内无删除;功能保留,右键菜单仍可直达)
+                        <button
+                          type="button"
+                          className="cu-link-danger cu-conversation-delete"
+                          data-testid="chat-conversation-delete"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setConfirmDeleteId(item.chatId);
+                            setMenuFor(null);
+                          }}
+                        >
+                          删除
+                        </button>
+                      ))}
+                    </div>
+                    {menuFor === item.chatId && (
+                      <div className="cu-context-menu" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setEditConversation(item);
+                            setEditName(item.chatName);
+                            setMenuFor(null);
+                          }}
+                        >
+                          修改对话名称
+                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setMenuFor(null);
+                              setConfirmDeleteId(item.chatId);
+                            }}
+                          >
+                            删除
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
           );
-        })}
+        })()}
       </div>
 
       {editConversation && (

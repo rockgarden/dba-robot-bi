@@ -20,7 +20,6 @@ export function ExecuteItem({
   question = '',
   chartIndex = 0,
   triggerResize,
-  showTimeCost = false,
   isSimpleMode,
   onMsgContentTypeChange,
 }: {
@@ -32,7 +31,6 @@ export function ExecuteItem({
   question?: string;
   chartIndex?: number;
   triggerResize?: boolean;
-  showTimeCost?: boolean;
   isSimpleMode?: boolean;
   onMsgContentTypeChange?: (type: string) => void;
 }) {
@@ -86,12 +84,16 @@ export function ExecuteItem({
       />
     );
   };
+  const summaryBlock = data?.textSummary ? (
+    <div className="cu-execute-summary" data-testid="chat-execute-summary">
+      <MsgMarkDownLazy textResult={data.textSummary} />
+    </div>
+  ) : null;
   return (
     <div className="cu-execute" data-testid="chat-execute-item">
-      {(executeTip || (showTimeCost && data?.queryTimeCost)) && (
+      {executeTip && (
         <div className="cu-execute-tip" role="status">
           {executeTip}
-          {showTimeCost && data?.queryTimeCost ? ` 查询耗时 ${data.queryTimeCost}ms` : ''}
         </div>
       )}
       {executeErrorMsg && <div className="cu-execute-error">{executeErrorMsg}</div>}
@@ -119,15 +121,11 @@ export function ExecuteItem({
           <Spinner /> <span>解读生成中…</span>
         </div>
       )}
-      {data?.textSummary && (
-        <div className="cu-execute-summary" data-testid="chat-execute-summary">
-          <MsgMarkDownLazy textResult={data.textSummary} />
-        </div>
-      )}
       {isChartType ? (
         <div className="cu-viz">
+          {/* mockup 回答卡语义:结论文本收进卡内,位于图表区上方;头部仅保留图表/表格切换 */}
+          {summaryBlock}
           <div className="cu-viz-head">
-            <span>结果视图</span>
             <div className="cu-viz-seg">
               <button
                 type="button"
@@ -150,7 +148,10 @@ export function ExecuteItem({
           {renderContent()}
         </div>
       ) : (
-        renderContent()
+        <>
+          {summaryBlock}
+          {renderContent()}
+        </>
       )}
     </div>
   );

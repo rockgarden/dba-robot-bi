@@ -74,9 +74,6 @@ export function ChatMsg({
     if (isSimpleMode) {
       return MsgContentTypeEnum.MARKDOWN;
     }
-    if (forceShowTable) {
-      return MsgContentTypeEnum.TABLE;
-    }
     const isDslMetricCard =
       queryMode === 'LLM_S2SQL' && singleData && metricFields.length === 1 && columns.length === 1;
     const isMetricCard = (queryMode.includes('METRIC') || isDslMetricCard) && singleData;
@@ -135,18 +132,23 @@ export function ChatMsg({
     return MsgContentTypeEnum.TABLE;
   };
 
-  const contentType = useMemo(
+  // 决策链只算"自然形态"(不读 forceShowTable):图表↔表格切换时自然形态恒定,
+  // 上报值因此稳定——ExecuteItem 的 cu-viz 包装/切换按钮与父层 hasChart 都以它门控,
+  // 不会因切到表格而整体卸载(此前切表格后按钮消失无法切回,根因即上报值翻转为 TABLE)。
+  // 实际渲染形态另由 forceShowTable 决定。
+  const naturalContentType = useMemo(
     () => getMsgContentType(),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 决策链读 state 多值，同 legacy 依赖 data/columns/isSimpleMode
-    [data, columns, isSimpleMode, forceShowTable],
+    [data, columns, isSimpleMode],
   );
+  const contentType = forceShowTable ? MsgContentTypeEnum.TABLE : naturalContentType;
 
   useEffect(() => {
-    if (contentType) {
-      onMsgContentTypeChange?.(contentType);
+    if (naturalContentType) {
+      onMsgContentTypeChange?.(naturalContentType);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在内容形态变化时上报
-  }, [contentType]);
+  }, [naturalContentType]);
 
   const metricFields = columns.filter((item) => item.showType === 'NUMBER');
 
@@ -232,7 +234,8 @@ export function ChatMsg({
       return queryColumns.length > 5 ? { width: targetWidth } : { minWidth: `min(${targetWidth}px, 100%)` };
     }
     if (contentType === MsgContentTypeEnum.METRIC_TREND || contentType === MsgContentTypeEnum.METRIC_PIE) {
-      return { width: 'calc(100vw - 410px)' };
+      // legacy 用 calc(100vw-410px) 适配旧全宽布局,现卡片内随容器自适应(宽由 .cu-viz 决定)
+      return undefined;
     }
     return undefined;
   };
@@ -249,8 +252,13 @@ export function ChatMsg({
     (queryMode.includes('METRIC') || queryMode === 'LLM_S2SQL') &&
     contentType !== MsgContentTypeEnum.TEXT &&
     !isEntityMode;
+  // 推荐指标须排除答案已用的指标:聚合列的 bizName 常带别名后缀(与指标 bizName 不等),
+  // 仅比 bizName 会漏排,出现"点击重查同一指标、页面毫无反馈"的死芯片——按展示名兜底。
   const recommendMetrics = (chatContext?.metrics || []).filter((metric) =>
-    columns.every((queryColumn) => queryColumn.bizName !== metric.bizName),
+    columns.every(
+      (queryColumn) =>
+        queryColumn.bizName !== metric.bizName && queryColumn.name !== metric.name,
+    ),
   );
   const isMultipleMetric =
     (queryMode.includes('METRIC') || queryMode === 'LLM_S2SQL') &&

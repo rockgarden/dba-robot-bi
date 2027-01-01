@@ -113,7 +113,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
   const [isDebugMode, setIsDebugMode] = useState(true);
 
   const conversationRef = useRef<ConversationHandle>(null);
-  const footerInputRef = useRef<HTMLInputElement | null>(null);
+  const footerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const lastScrollRunRef = useRef(0);
   // 分页加载期间的 messageList 快照（避免 setState 异步导致前插丢页）
   const messageListRef = useRef<MessageItem[]>([]);

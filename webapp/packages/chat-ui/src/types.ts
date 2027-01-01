@@ -35,6 +35,8 @@ export type MessageItem = {
   score?: number;
   feedback?: string;
   filters?: FilterItemType[];
+  /** 提问时间(epoch ms)：回答卡时间行兜底（parseTimeCost.parseStartTime 缺失时用） */
+  createTime?: number;
 };
 
 export type ConversationDetailType = {

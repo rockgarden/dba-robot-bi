@@ -180,7 +180,7 @@ export type QuestionMsgInput = {
   filters?: MessageItem['filters'];
 };
 
-/** 组装 QUESTION 消息项（id 由调用方 uuid 生成；modelId===-1 视为未指定）。 */
+/** 组装 QUESTION 消息项（id 由调用方 uuid 生成；modelId===-1 视为未指定）。createTime 供回答卡时间行兜底。 */
 export function buildQuestionMsg(input: QuestionMsgInput, mentionAgent?: AgentType): Omit<MessageItem, 'id'> {
   const { msg, modelId, agentId, filters } = input;
   return {
@@ -190,6 +190,7 @@ export function buildQuestionMsg(input: QuestionMsgInput, mentionAgent?: AgentTy
     modelId: modelId === -1 ? undefined : modelId,
     agentId: mentionAgent?.id ?? agentId,
     filters,
+    createTime: Date.now(),
   };
 }
 
@@ -201,17 +202,21 @@ export function buildHelloMsg(agentName: string | undefined): Omit<MessageItem, 
 // ---- 历史消息（Chat.updateHistoryMsg/convertHistoryMsg）----
 
 export function convertHistoryMsg(list: HistoryMsgItemType[], agentId?: number): MessageItem[] {
-  return list.map((item) => ({
-    id: item.questionId,
-    questionId: item.questionId,
-    type: MessageTypeEnum.QUESTION,
-    msg: item.queryText,
-    parseInfos: item.parseInfos,
-    parseTimeCost: item.parseTimeCost,
-    msgData: { ...item.queryResult, similarQueries: item.similarQueries },
-    score: item.score,
-    agentId,
-  }));
+  return list.map((item) => {
+    const created = dayjs(item.createTime);
+    return {
+      id: item.questionId,
+      questionId: item.questionId,
+      type: MessageTypeEnum.QUESTION,
+      msg: item.queryText,
+      parseInfos: item.parseInfos,
+      parseTimeCost: item.parseTimeCost,
+      msgData: { ...item.queryResult, similarQueries: item.similarQueries },
+      score: item.score,
+      agentId,
+      createTime: created.isValid() ? created.valueOf() : undefined,
+    };
+  });
 }
 
 /** 历史分页合并：page 1 整体替换，page>1 前插（updateHistoryMsg:228）。 */
@@ -410,11 +415,14 @@ export function buildFooterSuggestions(
   agentList: AgentType[],
   recommends: SearchRecommendItem[],
 ): FooterSuggestion[] {
-  if (inputValue.startsWith('/') && inputValue.length > 1) {
+  if (inputValue.startsWith('/')) {
+    // '/' 单独输入即列出全部助理(placeholder 承诺"输入 / 切换助理");带关键字时本地包含过滤
     const keyword = inputValue.slice(1).toLowerCase();
-    return agentList
-      .filter((agent) => agent.name.toLowerCase().includes(keyword))
-      .map((agent) => ({ kind: 'agent' as const, value: `/${agent.name}`, agent }));
+    const pool =
+      keyword === ''
+        ? agentList
+        : agentList.filter((agent) => agent.name.toLowerCase().includes(keyword));
+    return pool.map((agent) => ({ kind: 'agent' as const, value: `/${agent.name}`, agent }));
   }
   return recommends.slice(0, 10).map((item) => ({
     kind: 'recommend' as const,

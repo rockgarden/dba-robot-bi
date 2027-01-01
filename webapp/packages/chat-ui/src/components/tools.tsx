@@ -1,11 +1,10 @@
-// Tools 工具行（legacy Tools 平移）：点赞/点踩（updateQAFeedback 5/1/0）、导出数据、导出图片（ChartItemContext.call）、再试一次。
-// iconfont 不可移植，按钮用文字（s2 风格收敛）；评分/导出回调由 chat-item 注入。
-// 文案对齐 mockup cpTools「👍 准确 / 👎 纠偏」（走查 P3）。
+// Tools 工具行（legacy Tools 平移）：点赞/点踩（updateQAFeedback 5/1/0）、重试、导出数据、导出图片（ChartItemContext.call）。
+// iconfont 不可移植，按钮为纯符号(用户指定)；语义经 title/aria-label 保留，testid 不变。
+// 排列顺序（用户指定）：准确、纠偏、重试、导出数据、导出图片。
 import { useContext, useState } from 'react';
 import { ChartItemContext } from '../chat-item-context';
 
 export function Tools({
-  isLastMessage,
   questionId,
   scoreValue,
   isParserError,
@@ -15,7 +14,6 @@ export function Tools({
   onExportData,
   onReExecute,
 }: {
-  isLastMessage: boolean;
   questionId: number;
   scoreValue?: number;
   isParserError: boolean;
@@ -50,22 +48,44 @@ export function Tools({
         data-testid="chat-tool-like"
         className={score === 5 ? 'cu-tool-btn cu-tool-btn-active' : 'cu-tool-btn'}
         disabled={feedbackLoading}
+        title="准确"
+        aria-label="准确"
         onClick={() => toggleScore(5)}
       >
-        👍 准确
+        👍
       </button>
       <button
         type="button"
         data-testid="chat-tool-dislike"
         className={score === 1 ? 'cu-tool-btn cu-tool-btn-active' : 'cu-tool-btn'}
         disabled={feedbackLoading}
+        title="纠偏"
+        aria-label="纠偏"
         onClick={() => toggleScore(1)}
       >
-        👎 纠偏
+        👎
+      </button>
+      {/* 重试对齐 mockup cpTools:每张回答卡都提供,点击将原问题重新发送(会话末尾追加新回答) */}
+      <button
+        type="button"
+        data-testid="chat-tool-retry"
+        className="cu-tool-btn"
+        title="重试"
+        aria-label="重试"
+        onClick={() => onReExecute(questionId)}
+      >
+        ↻
       </button>
       {!isParserError && (
-        <button type="button" data-testid="chat-tool-export" className="cu-tool-btn" onClick={onExportData}>
-          导出数据
+        <button
+          type="button"
+          data-testid="chat-tool-export"
+          className="cu-tool-btn"
+          title="导出数据"
+          aria-label="导出数据"
+          onClick={onExportData}
+        >
+          ⬇
         </button>
       )}
       {hasChart && !isParserError && (
@@ -73,14 +93,11 @@ export function Tools({
           type="button"
           data-testid="chat-tool-export-image"
           className="cu-tool-btn"
+          title="导出图片"
+          aria-label="导出图片"
           onClick={() => chartContext.call('downloadChartAsImage', { chartIndex })}
         >
-          导出图片
-        </button>
-      )}
-      {isLastMessage && (
-        <button type="button" data-testid="chat-tool-retry" className="cu-tool-btn" onClick={() => onReExecute(questionId)}>
-          再试一次
+          🖼
         </button>
       )}
     </div>

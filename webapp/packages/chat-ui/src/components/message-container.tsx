@@ -62,7 +62,7 @@ function MessageContainerInner({
   return (
     <div id="messageContainer" className={cx('cu-messages', MOBILE && 'cu-messages-mobile')}>
       <div className="cu-messages-list">
-        {messageList.map((msgItem: MessageItem, index: number) => {
+        {messageList.map((msgItem: MessageItem) => {
           const {
             id: msgId,
             questionId,
@@ -77,6 +77,7 @@ function MessageContainerInner({
             parseTimeCost,
             msgData,
             filters,
+            createTime,
           } = msgItem;
           return (
             <div key={msgId} id={`${msgId}`} className="cu-message">
@@ -103,6 +104,7 @@ function MessageContainerInner({
                     msg={msgValue || msg || ''}
                     parseInfos={parseInfos}
                     parseTimeCostValue={parseTimeCost}
+                    createTime={createTime}
                     msgData={msgData}
                     conversationId={chatId}
                     modelId={modelId}
@@ -115,7 +117,6 @@ function MessageContainerInner({
                       onMsgDataLoaded(data, msgId, msgValue || msg || '', valid, isRefresh);
                     }}
                     onSendMsg={onSendMsg}
-                    isLastMessage={index === messageList.length - 1}
                   />
                 </>
               )}

@@ -63,6 +63,8 @@ type Props = {
   filter?: FilterItemType[];
   parseInfos?: ChatContextType[];
   parseTimeCostValue?: ParseTimeCostType;
+  /** 提问时间(epoch ms)：时间行兜底（非数据问答等 parseStartTime 缺失场景），保证所有回复卡都有时间 */
+  createTime?: number;
   msgData?: MsgDataType;
   chartIndex?: number;
   triggerResize?: boolean;
@@ -70,7 +72,6 @@ type Props = {
   isSimpleMode?: boolean;
   isDebugMode?: boolean;
   currentAgent?: AgentType;
-  isLastMessage?: boolean;
   onMsgDataLoaded?: (data: MsgDataType, valid: boolean, isRefresh?: boolean) => void;
   onSendMsg?: (msg: string) => void;
 };
@@ -83,13 +84,13 @@ export function ChatItem({
   filter,
   parseInfos,
   parseTimeCostValue,
+  createTime,
   msgData,
   chartIndex = 0,
   questionId,
   score,
   isDeveloper,
   isDebugMode,
-  isLastMessage,
   triggerResize,
   isSimpleMode,
   currentAgent,
@@ -466,9 +467,8 @@ export function ChatItem({
       : bizStatus === BizStatusEnum.OUT_OF_SCOPE
         ? '超出数据范围'
         : '';
-  const timeLabel = parseTimeCost?.parseStartTime
-    ? dayjs(parseTimeCost.parseStartTime).format('M月D日 HH:mm')
-    : '';
+  const timeValue = parseTimeCost?.parseStartTime ?? createTime;
+  const timeLabel = timeValue ? dayjs(timeValue).format('M月D日 HH:mm') : '';
 
   // 图表实例注册（ChartItemContext）：Tools「导出图片」经 call('downloadChartAsImage') 取实例 getDataURL
   const chartMapRef = useRef(new Map<number, ECharts>());
@@ -607,7 +607,6 @@ export function ChatItem({
                   question={msg}
                   chartIndex={chartIndex}
                   triggerResize={triggerResize}
-                  showTimeCost={Boolean(isDeveloper && isDebugMode)}
                   isSimpleMode={isSimpleMode}
                   onMsgContentTypeChange={setItemContentType}
                 />
@@ -615,40 +614,44 @@ export function ChatItem({
             </div>
           )}
         </div>
-        {isDeveloper && isDebugMode && !isSimpleMode && Boolean(effectiveQueryId) && (
-          <Suspense fallback={null}>
-            <DebugPanelLazy
-              queryId={effectiveQueryId}
-              agentId={agentId}
-              question={msg}
-              parseTimeMs={parseTimeCost?.parseTime}
-              queryTimeMs={data?.queryTimeCost}
-              interpretStreaming={Boolean(data?.interpretStreaming)}
-              chatAppConfig={currentAgent?.chatAppConfig}
-            />
-          </Suspense>
-        )}
-        {showTools && (
-          <Tools
-            isLastMessage={Boolean(isLastMessage)}
-            questionId={questionId ?? 0}
-            scoreValue={score}
-            isParserError={Boolean(data?.errorMsg)}
-            chartIndex={chartIndex}
-            hasChart={
-              itemContentType === 'METRIC_TREND' ||
-              itemContentType === 'METRIC_BAR' ||
-              itemContentType === 'METRIC_PIE'
-            }
-            onScoreChange={(qid, nextScore) => {
-              void updateQAFeedback(qid, nextScore);
-            }}
-            onExportData={() => {
-              void handleExportData();
-            }}
-            onReExecute={() => onSendMsg?.(msg)}
-          />
-        )}
+        {(isDeveloper && isDebugMode && !isSimpleMode && Boolean(effectiveQueryId)) || showTools ? (
+          // 答案脚注行:工具行靠左、全链路调试靠右(用户指定;无内容时不渲染)
+          <div className="cu-answer-foot">
+            {showTools && (
+              <Tools
+                questionId={questionId ?? 0}
+                scoreValue={score}
+                isParserError={Boolean(data?.errorMsg)}
+                chartIndex={chartIndex}
+                hasChart={
+                  itemContentType === 'METRIC_TREND' ||
+                  itemContentType === 'METRIC_BAR' ||
+                  itemContentType === 'METRIC_PIE'
+                }
+                onScoreChange={(qid, nextScore) => {
+                  void updateQAFeedback(qid, nextScore);
+                }}
+                onExportData={() => {
+                  void handleExportData();
+                }}
+                onReExecute={() => onSendMsg?.(msg)}
+              />
+            )}
+            {isDeveloper && isDebugMode && !isSimpleMode && Boolean(effectiveQueryId) && (
+              <Suspense fallback={null}>
+                <DebugPanelLazy
+                  queryId={effectiveQueryId}
+                  agentId={agentId}
+                  question={msg}
+                  parseTimeMs={parseTimeCost?.parseTime}
+                  queryTimeMs={data?.queryTimeCost}
+                  interpretStreaming={Boolean(data?.interpretStreaming)}
+                  chatAppConfig={currentAgent?.chatAppConfig}
+                />
+              </Suspense>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
     </ChartItemContext.Provider>

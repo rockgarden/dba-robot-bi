@@ -1,6 +1,7 @@
 // 输入区：chat-sdk Chat/ChatFooter 等价移植（零 antd，AutoComplete → 手写下拉）。
 // 保留 legacy 关键交互：200ms 防抖联想 + fetchRef 竞态守卫、compositionstart/end 中文输入
-// 守卫（Enter 不误发）、'/' 前缀助理切换、↑↓ 选择、Enter 发送。
+// 守卫（Enter 不误发）、'/' 前缀助理切换、↑↓ 选择、Enter 发送；textarea 支持多行
+// （Shift+Enter 换行,Enter 发送,对齐 mockup 输入行提示）。
 import { useEffect, useRef, useState } from 'react';
 import { searchRecommend } from '../service';
 import {
@@ -25,7 +26,7 @@ type Props = {
   onAddConversation: () => void;
   onSelectAgent: (agent: AgentType) => void;
   onOpenAgents: () => void;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 };
 
 export function Footer({
@@ -46,7 +47,7 @@ export function Footer({
   const [isComposing, setIsComposing] = useState(false);
   const fetchSeqRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const localInputRef = useRef<HTMLInputElement | null>(null);
+  const localInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inputElement = inputRef ?? localInputRef;
 
   useEffect(() => {
@@ -56,6 +57,16 @@ export function Footer({
       }
     };
   }, []);
+
+  // 多行输入自动增高:随内容自适应(上限 120px 后内部滚动),发送清空后收回单行
+  useEffect(() => {
+    const el = inputElement.current;
+    if (!el) {
+      return;
+    }
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [inputMsg, inputElement]);
 
   const fetchRecommend = (value: string) => {
     const seq = ++fetchSeqRef.current;
@@ -124,7 +135,8 @@ export function Footer({
       }
     }
     const value = inputMsg.trim();
-    if (value === '') {
+    if (value === '' || value === '/') {
+      // 裸 '/' 是助理快切前缀而非提问文本,不外发(列表已弹出,由 ↑↓/点击选择)
       return;
     }
     setOptions([]);
@@ -132,7 +144,7 @@ export function Footer({
     onSendMsg(value);
   };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'ArrowDown' && options.length > 0) {
       event.preventDefault();
       setActiveIndex((prev) => (prev + 1) % options.length);
@@ -144,6 +156,10 @@ export function Footer({
       return;
     }
     if (event.key === 'Enter') {
+      if (event.shiftKey) {
+        // Shift+Enter 换行:放行默认行为插入换行,不发送
+        return;
+      }
       event.preventDefault();
       trySend();
       return;
@@ -191,11 +207,12 @@ export function Footer({
           </ul>
         )}
         <div className="cu-footer-input-row">
-          <input
+          <textarea
             ref={inputElement}
             id="chatInput"
             className="cu-footer-input"
             data-testid="chat-input"
+            rows={1}
             placeholder={PLACE_HOLDER}
             value={inputMsg}
             onChange={(event) => onValueChange(event.target.value)}
@@ -207,7 +224,7 @@ export function Footer({
         <div className="cu-footer-bar">
           <div className="cu-footer-tools">
             {!isMobile ? (
-              <span className="cu-footer-hint">Enter 发送 · / 快速切换助理</span>
+              <span className="cu-footer-hint">Enter 发送 · Shift+Enter 换行 · / 快速切换助理</span>
             ) : (
               <>
                 <button
@@ -235,7 +252,7 @@ export function Footer({
             type="button"
             className="s2-btn cu-footer-send"
             data-testid="chat-send"
-            disabled={inputMsg.trim() === ''}
+            disabled={inputMsg.trim() === '' || inputMsg.trim() === '/'}
             onClick={trySend}
           >
             发送 ➤
