@@ -17,6 +17,7 @@ export function MyDataModal({ onClose }: Props) {
   const [keyword, setKeyword] = useState('');
   const [authFilter, setAuthFilter] = useState<MyDataAuthFilter>('all');
   const [adminFilter, setAdminFilter] = useState<MyDataAdminFilter>('all');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const filtered = useMemo(
     () => filterMyData(listQuery.data ?? [], keyword, authFilter, adminFilter),
@@ -40,23 +41,19 @@ export function MyDataModal({ onClose }: Props) {
       testId="shell-mydata-modal"
       dialogClassName="s2-modal s2-acct-modal s2-acct-modal-mydata"
     >
-      <div className="s2-acct-head">
+      <div className="s2-acct-head s2-mydata-head">
         <div className="s2-acct-head-title">
-          <h2 className="s2-acct-title">{t('myData.title')}</h2>
-          <span className="s2-badge-primary" data-testid="shell-mydata-summary">
+          <span className="s2-badge s2-badge-primary">{t('myData.title')}</span>
+          <span className="s2-badge-muted" data-testid="shell-mydata-summary">
             {t('myData.summary')
               .replace('{total}', String(filtered.length))
               .replace('{authorized}', String(authorizedCount))}
           </span>
+          <span className="s2-hint s2-mydata-subtitle">{t('myData.subtitle')}</span>
         </div>
-        <button type="button" className="s2-acct-close" aria-label={t('shell.modal.close')} onClick={onClose}>
-          ×
-        </button>
-      </div>
-      <div className="s2-modal-body">
-        <div className="s2-filter-row">
+        <div className="s2-mydata-filters">
           <input
-            className="s2-input s2-search-narrow"
+            className="s2-input s2-mydata-search"
             data-testid="shell-mydata-search"
             placeholder={t('myData.search')}
             aria-label={t('myData.search')}
@@ -64,7 +61,7 @@ export function MyDataModal({ onClose }: Props) {
             onChange={(event) => setKeyword(event.target.value)}
           />
           <select
-            className="s2-input s2-qa-select"
+            className="s2-input s2-mydata-select"
             data-testid="shell-mydata-auth-filter"
             aria-label={t('myData.col.authorized')}
             value={authFilter}
@@ -75,7 +72,7 @@ export function MyDataModal({ onClose }: Props) {
             <option value="unauthorized">{t('myData.auth.unauthorized')}</option>
           </select>
           <select
-            className="s2-input s2-qa-select"
+            className="s2-input s2-mydata-select"
             data-testid="shell-mydata-admin-filter"
             aria-label={t('myData.col.admin')}
             value={adminFilter}
@@ -86,6 +83,11 @@ export function MyDataModal({ onClose }: Props) {
             <option value="viewer">{t('myData.admin.viewer')}</option>
           </select>
         </div>
+        <button type="button" className="s2-acct-close" aria-label={t('shell.modal.close')} onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <div className="s2-modal-body s2-mydata-body">
         {grouped.length === 0 ? (
           <p className="s2-empty" data-testid="shell-mydata-empty">
             {t('myData.empty')}
@@ -93,12 +95,26 @@ export function MyDataModal({ onClose }: Props) {
         ) : (
           grouped.map(([domainName, items]) => (
             <section key={domainName} className="s2-group-block" data-testid={`shell-mydata-group-${domainName}`}>
-              <div className="s2-group-head">
-                <span>{domainName}</span>
-                <span className="s2-badge-muted">
+              <button
+                type="button"
+                className="s2-group-head s2-mydata-group-head"
+                aria-expanded={!collapsed.has(domainName)}
+                onClick={() =>
+                  setCollapsed((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(domainName)) next.delete(domainName);
+                    else next.add(domainName);
+                    return next;
+                  })
+                }
+              >
+                <span className={collapsed.has(domainName) ? 's2-mydata-caret' : 's2-mydata-caret s2-mydata-caret-open'} aria-hidden="true">▶</span>
+                <span className="s2-mydata-domain">{domainName}</span>
+                <span className="s2-hint">
                   {t('myData.group.count').replace('{count}', String(items.length))}
                 </span>
-              </div>
+              </button>
+              {!collapsed.has(domainName) && (
               <div className="s2-table-scroll">
                 <table className="s2-table">
                   <thead>
@@ -144,6 +160,7 @@ export function MyDataModal({ onClose }: Props) {
                   </tbody>
                 </table>
               </div>
+              )}
             </section>
           ))
         )}
