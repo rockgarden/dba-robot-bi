@@ -38,6 +38,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
   const [attempted, setAttempted] = useState(false);
   /** SEMANTIC 参数维度联动缓存(dataSetId → dimensions;与旧版 updateDimensionList 同语义)。 */
   const [dimensionCache, setDimensionCache] = useState<Record<number, DataSetDimension[]>>({});
+  const [dsQuery, setDsQuery] = useState('');
 
   const readOnly = mode === 'legacy' || (mode === 'edit' && !editable);
   const disabled = readOnly || saving;
@@ -52,6 +53,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
   useEffect(() => {
     setAttempted(false);
     setDimensionCache({});
+    setDsQuery('');
   }, [draft.id, mode]);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
     <section className="s2-card s2-plugin-editor-card" data-testid="plugin-editor">
       <div className="s2-plugin-ed-head">
         <div className="s2-plugin-ed-head-left">
-          <span className="s2-badge s2-badge-primary">
+          <span className={`s2-badge s2-plugin-parse-badge ${mode === 'create' ? 's2-badge-success' : 's2-badge-primary'}`}>
             {mode === 'create'
               ? t('plugin.editor.new')
               : mode === 'legacy'
@@ -116,6 +118,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             className="s2-input"
             aria-label={t('plugin.field.name')}
             data-testid="plugin-name-input"
+            placeholder={t('plugin.name.placeholder')}
             value={draft.name}
             disabled={disabled}
             onChange={(event) => onPatch({ name: event.target.value })}
@@ -135,7 +138,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             >
               {EDITABLE_PLUGIN_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {t(`plugin.type.${type}`)}
+                  {t(`plugin.type.${type}`)} ({type})
                 </option>
               ))}
               {draft.type === PLUGIN_TYPE_LEGACY && <option value={PLUGIN_TYPE_LEGACY}>{PLUGIN_TYPE_LEGACY}</option>}
@@ -151,8 +154,8 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
               disabled={disabled}
               onChange={(event) => onPatch({ parseMode: event.target.value })}
             >
-              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
-              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
+              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')} (FUNCTION_CALL)</option>
+              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')} (EMBEDDING_RECALL)</option>
             </select>
           </div>
         </div>
@@ -200,12 +203,12 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             />
             <button
               type="button"
-              className="s2-link s2-link-danger"
-              aria-label={`${t('plugin.example.remove')} ${index + 1}`}
+              className="s2-plugin-row-remove"
+              aria-label={`${t('plugin.example.remove')}  ${index + 1}`}
               disabled={disabled}
               onClick={() => onPatch({ examples: draft.examples.filter((_, i) => i !== index) })}
             >
-              {t('plugin.example.remove')}
+              ✕
             </button>
           </div>
         ))}
@@ -216,7 +219,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
           disabled={disabled}
           onClick={() => onPatch({ examples: [...draft.examples, ''] })}
         >
-          + {t('plugin.example.add')}
+          ＋ {t('plugin.example.add')}
         </button>
       </div>
 
@@ -226,7 +229,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
           <span className="s2-hint">{t('plugin.editor.datasetsHint')}</span>
         </div>
         <div className="s2-plugin-ds-pool" data-testid="plugin-ds-list">
-          <div className="s2-plugin-ds-chips">
+          <div className="s2-plugin-ds-toolbar">
             <button
               type="button"
               aria-pressed={draft.dataSetList.includes(-1)}
@@ -241,10 +244,24 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                 });
               }}
             >
-              {t('plugin.dataset.default')}
+              {draft.dataSetList.includes(-1) ? '✓ ' : ''}{t('plugin.dataset.default')}
             </button>
+            <input
+              className="s2-input s2-plugin-ds-search"
+              type="search"
+              placeholder={t('plugin.dataset.search')}
+              aria-label={t('plugin.dataset.search')}
+              value={dsQuery}
+              disabled={disabled}
+              onChange={(event) => setDsQuery(event.target.value)}
+            />
+            <span className="s2-plugin-ds-count">
+              {t('plugin.dataset.selectedCount', { n: draft.dataSetList.filter((id) => id !== -1).length })}
+            </span>
           </div>
+          <div className="s2-plugin-ds-scroll">
           {(() => {
+            const query = dsQuery.trim().toLowerCase();
             const groups: Array<{ key: string; name?: string; items: typeof flat }> = [];
             for (const node of flat) {
               if (node.type === 'DOMAIN') {
@@ -255,14 +272,29 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                   current = { key: 'ungrouped', items: [] };
                   groups.push(current);
                 }
-                current.items.push(node);
+                if (!query || (node.name ?? '').toLowerCase().includes(query) || (current.name ?? '').toLowerCase().includes(query)) {
+                  current.items.push(node);
+                }
               }
             }
-            return groups
-              .filter((group) => group.items.length > 0)
-              .map((group) => (
+            const visible = groups.filter((group) => group.items.length > 0);
+            if (visible.length === 0) {
+              return <p className="s2-plugin-ds-empty">{t('plugin.dataset.noMatch')}</p>;
+            }
+            return visible.map((group) => {
+              const selectedInGroup = group.items.filter((node) => draft.dataSetList.includes(node.id)).length;
+              return (
               <div key={group.key} className="s2-plugin-ds-group">
-                {group.name && <div className="s2-plugin-ds-domain">{group.name}</div>}
+                {group.name && (
+                  <div className="s2-plugin-ds-domain">
+                    <span>{group.name}</span>
+                    <span className="s2-plugin-ds-domain-meta">
+                      {selectedInGroup > 0
+                        ? t('plugin.dataset.groupSelected', { n: selectedInGroup, total: group.items.length })
+                        : t('plugin.dataset.groupCount', { n: group.items.length })}
+                    </span>
+                  </div>
+                )}
                 <div className="s2-plugin-ds-chips">
                   {group.items.map((node) => {
                     const checked = draft.dataSetList.includes(node.id);
@@ -281,14 +313,16 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
                           })
                         }
                       >
-                        {node.name}
+                        {checked ? '✓ ' : ''}{node.name}
                       </button>
                     );
                   })}
                 </div>
               </div>
-            ));
+              );
+            });
           })()}
+          </div>
         </div>
       </div>
 
@@ -309,7 +343,10 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
       </label>
 
       <div className="s2-field">
-        <span className="s2-field-label">{t('plugin.field.params')}</span>
+        <div className="s2-plugin-label-row">
+          <span className="s2-field-label">{t('plugin.field.params')}</span>
+          <span className="s2-hint">{t('plugin.param.hint')}</span>
+        </div>
         {draft.params.map((row, index) => (
           <div className="s2-field-row" key={index} data-testid={`plugin-param-row-${index}`}>
             <input
@@ -384,12 +421,12 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             )}
             <button
               type="button"
-              className="s2-link s2-link-danger"
-              aria-label={`${t('plugin.param.remove')} ${index + 1}`}
+              className="s2-plugin-row-remove"
+              aria-label={`${t('plugin.param.remove')}  ${index + 1}`}
               disabled={disabled}
               onClick={() => onPatch({ params: draft.params.filter((_, i) => i !== index) })}
             >
-              {t('plugin.param.remove')}
+              ✕
             </button>
           </div>
         ))}
@@ -404,7 +441,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             })
           }
         >
-          + {t('plugin.param.add')}
+          ＋ {t('plugin.param.add')}
         </button>
       </div>
 

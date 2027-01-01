@@ -150,13 +150,13 @@ test.describe('插件管理 /plugin', () => {
     expect(queryBodies[0]).toEqual({});
 
     // 搜索词发 pattern(OR 双搜);不发 model 死参
-    await page.getByLabel('搜索插件名称、函数描述').fill('占位插件A');
+    await page.getByLabel('搜索插件名称、函数描述…').fill('占位插件A');
     await expect.poll(() => queryBodies.at(-1)).toMatchObject({ pattern: '占位插件A' });
     await expect(page.getByTestId('plugin-row-7')).toBeVisible();
     await expect(page.getByTestId('plugin-row-8')).toHaveCount(0);
-    await page.getByLabel('搜索插件名称、函数描述').fill('');
+    await page.getByLabel('搜索插件名称、函数描述…').fill('');
 
-    // 类型/解析模式/数据集三下拉
+    // 类型/解析模式两下拉（VA-F29 决策3：去掉数据集筛选）
     await page.getByLabel('插件类型').selectOption('WEB_PAGE');
     await expect.poll(() => queryBodies.at(-1)).toMatchObject({ type: 'WEB_PAGE' });
     await expect(page.getByTestId('plugin-row-8')).toBeVisible();
@@ -166,10 +166,6 @@ test.describe('插件管理 /plugin', () => {
     await expect.poll(() => queryBodies.at(-1)).toMatchObject({ parseMode: 'EMBEDDING_RECALL' });
     await page.getByLabel('解析模式').selectOption('');
 
-    await page.getByLabel('数据集').selectOption('11');
-    await expect.poll(() => queryBodies.at(-1)).toMatchObject({ dataSet: '11' });
-    await expect(page.getByTestId('plugin-row-7')).toBeVisible();
-    await page.getByLabel('数据集').selectOption('');
     expect(queryBodies.every((body) => !('model' in body))).toBe(true);
   });
 
@@ -292,7 +288,7 @@ test.describe('插件管理 /plugin', () => {
   test('筛选无结果空态', async ({ page }) => {
     await installPluginRoutes(page);
     await page.goto('/plugin');
-    await page.getByLabel('搜索插件名称、函数描述').fill('不匹配词');
+    await page.getByLabel('搜索插件名称、函数描述…').fill('不匹配词');
     await expect(page.getByTestId('plugin-empty')).toHaveText('无匹配插件');
   });
 });

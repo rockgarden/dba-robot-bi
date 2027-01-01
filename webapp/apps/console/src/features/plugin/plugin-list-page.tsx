@@ -65,7 +65,6 @@ export function PluginListPage() {
     PARSE_MODE_FUNCTION_CALL,
     PARSE_MODE_EMBEDDING,
   ]);
-  const [dataSet, setDataSet] = useState('');
   /** 默认视图保持 table，兼容既有 E2E 首屏对 plugin-row-{id} 的断言。 */
   const [view, setView] = useUrlParam<'table' | 'card'>('view', 'table', ['table', 'card']);
   /** 编辑台草稿与形态(null=未选中;切行直接丢弃未保存修改——mockup 语义,签字点 4)。 */
@@ -82,9 +81,8 @@ export function PluginListPage() {
       pattern: search.trim() || undefined,
       type: type || undefined,
       parseMode: parseMode || undefined,
-      dataSet: dataSet || undefined,
     }),
-    [search, type, parseMode, dataSet],
+    [search, type, parseMode],
   );
 
   const listQuery = useQuery({
@@ -108,7 +106,7 @@ export function PluginListPage() {
   );
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
   /** 筛选是否生效(空结果区分「暂无插件」与「无匹配插件」)。 */
-  const filterActive = Boolean(filter.pattern || filter.type || filter.parseMode || filter.dataSet);
+  const filterActive = Boolean(filter.pattern || filter.type || filter.parseMode);
 
   useEffect(() => {
     reportAction('plugin.page_view', 'success');
@@ -225,7 +223,7 @@ export function PluginListPage() {
       : (value ?? '-');
 
   return (
-    <div className="s2-db-page s2-wide-page" data-testid="plugin-page">
+    <div className="s2-db-page s2-plugin-page" data-testid="plugin-page">
       <PageHeader
         title={t('plugin.title')}
         badge={
@@ -265,27 +263,10 @@ export function PluginListPage() {
               <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
               <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
             </select>
-            <select
-              className="s2-input"
-              aria-label={t('plugin.filter.dataSet')}
-              value={dataSet}
-              onChange={(event) => setDataSet(event.target.value)}
-            >
-              <option value="">{t('plugin.filter.dataSetAll')}</option>
-              <option value="-1">{t('plugin.dataset.default')}</option>
-              {flat
-                .filter((node) => node.type === 'DATASET')
-                .map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.name}
-                  </option>
-                ))}
-            </select>
             <Segmented
               value={view}
               onChange={setView}
               ariaLabel={t('plugin.view.label')}
-              size="sm"
               options={[
                 { value: 'table', label: t('plugin.view.table'), testId: 'plugin-view-table' },
                 { value: 'card', label: t('plugin.view.card'), testId: 'plugin-view-card' },
@@ -345,8 +326,8 @@ export function PluginListPage() {
                             </td>
                             <td>
                               <div className="s2-plugin-cell-badges">
-                                <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>
-                                <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
+                                <span className={`s2-badge ${row.type === PLUGIN_TYPE_WEB_PAGE ? 's2-badge-warning' : 's2-badge-primary'}`}>{typeLabel(row.type)}</span>
+                                <span className={`s2-badge s2-plugin-parse-badge ${row.parseMode === PARSE_MODE_FUNCTION_CALL ? 's2-badge-success' : 's2-badge-muted'}`}>{parseLabel(row.parseMode)}</span>
                                 {row.type === PLUGIN_TYPE_LEGACY && (
                                   <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
                                 )}
@@ -365,7 +346,7 @@ export function PluginListPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="s2-col-desc" title={row.pattern || undefined}>
+                            <td className="s2-plugin-pattern-cell" title={row.pattern || undefined}>
                               {row.pattern || '-'}
                             </td>
                             <td className="s2-plugin-updated-cell">
@@ -425,7 +406,7 @@ export function PluginListPage() {
                   >
                     <header className="s2-plugin-card-head">
                       <div className="s2-plugin-card-id">
-                        <span className="s2-plugin-name">{row.name}</span>
+                        <span className={active ? 's2-plugin-name s2-plugin-name-active' : 's2-plugin-name'}>{row.name}</span>
                         {cardUrl && <div className="s2-plugin-card-url">{cardUrl}</div>}
                       </div>
                       {manageable && row.type !== PLUGIN_TYPE_LEGACY && (
@@ -444,8 +425,8 @@ export function PluginListPage() {
                       )}
                     </header>
                     <div className="s2-plugin-card-badges">
-                      <span className="s2-badge s2-badge-primary">{typeLabel(row.type)}</span>
-                      <span className="s2-badge s2-badge-muted">{parseLabel(row.parseMode)}</span>
+                      <span className={`s2-badge ${row.type === PLUGIN_TYPE_WEB_PAGE ? 's2-badge-warning' : 's2-badge-primary'}`}>{typeLabel(row.type)}</span>
+                      <span className={`s2-badge s2-plugin-parse-badge ${row.parseMode === PARSE_MODE_FUNCTION_CALL ? 's2-badge-success' : 's2-badge-muted'}`}>{parseLabel(row.parseMode)}</span>
                       {row.type === PLUGIN_TYPE_LEGACY && (
                         <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
                       )}
