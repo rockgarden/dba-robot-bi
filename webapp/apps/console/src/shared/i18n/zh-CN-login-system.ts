@@ -13,7 +13,7 @@ export const zhCNLoginSystem = {
 
   // ---- 系统设置页(#17 本体) ----
   'system.title': '系统设置',
-  'system.subtitle': '全局运行参数与超级管理员配置，保存后立即对平台生效',
+  'system.subtitle': '平台级默认参数，对所有助理生效；助理「问答配置」中的同名配置优先级更高',
   'system.badge.global': '全局生效',
   'system.filter.search': '搜索参数名、说明或 Key',
   'system.filter.onlyDirty': '仅看已修改',
