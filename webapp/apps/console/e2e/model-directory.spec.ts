@@ -524,7 +524,7 @@ test.describe('语义建模 /model 模型管理', () => {
 
     await page.getByTestId('model-view-canvas').click();
     await expect(page.getByTestId('model-canvas')).toBeVisible();
-    await expect(page.locator('[data-testid="model-canvas"] canvas')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="model-canvas-card-"]').first()).toBeVisible();
 
     await page.getByTestId('model-relation-create').click();
     await expect(page.getByTestId('model-relation-drawer')).toBeVisible();

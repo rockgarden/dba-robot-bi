@@ -8419,3 +8419,82 @@ select.s2-input-lg {
 .s2-domain-page .s2-term-quick-sub .s2-field-label {
   display: none;
 }
+
+/* VA-F31 编辑器对齐:模型关系画布 */
+.s2-rela-stage {
+  overflow-x: auto;
+  padding: 16px;
+  background: var(--s2-color-bg-editor, var(--s2-color-bg-subtle));
+}
+
+.s2-rela-svg {
+  display: block;
+}
+
+.s2-rela-edge {
+  cursor: pointer;
+}
+
+.s2-rela-edge path {
+  stroke: var(--s2-color-primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.s2-rela-edge rect {
+  fill: var(--s2-color-bg-container);
+  stroke: var(--s2-color-border);
+}
+
+.s2-rela-edge text {
+  font-size: 11px;
+  fill: var(--s2-color-text-secondary);
+}
+
+.s2-rela-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 240px;
+  height: 104px;
+  padding: 14px 16px;
+  text-align: left;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.s2-rela-card-active {
+  border: 2.5px solid var(--s2-color-primary);
+}
+
+.s2-rela-card-offline {
+  background: var(--s2-color-bg-subtle);
+  border-style: dashed;
+  opacity: 0.72;
+}
+
+.s2-rela-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
+}
+
+.s2-rela-card-active .s2-rela-card-name {
+  color: var(--s2-color-primary);
+}
+
+.s2-rela-card-biz {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--s2-color-text-secondary);
+}
+
+.s2-rela-card-meta {
+  margin-top: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--s2-color-primary);
+}

@@ -30,7 +30,6 @@ import {
   type CanvasNodeDatum,
 } from './model-logic';
 import { MODEL_STATUS_OFFLINE, MODEL_STATUS_ONLINE } from './model-logic';
-import CanvasGraph from './canvas-graph';
 
 // 向导含类型卡+两步表单,独立 chunk 按需加载(size-limit model-wizard-modal 条目)
 const ModelWizardModal = lazy(() => import('./model-wizard-modal'));
@@ -290,6 +289,24 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
     };
   }, [selectedNode, modelById, schemaByModelId]);
 
+  useEffect(() => {
+    if (view === 'canvas' && !selectedNode && rows[0]?.id != null) {
+      setSelectedNode({ id: `model-${rows[0].id}`, label: rows[0].name ?? '', nodeType: 'model', modelId: rows[0].id });
+    }
+  }, [view, selectedNode, rows]);
+
+  const canvasCards = useMemo(() => {
+    const relas = relaQuery.data ?? [];
+    const targetIds = new Set(relas.map((r) => r.toModelId));
+    const left = rows.filter((r) => !targetIds.has(r.id));
+    const right = rows.filter((r) => targetIds.has(r.id));
+    const pos = new Map<number, { x: number; y: number }>();
+    left.forEach((r, i) => { if (r.id != null) pos.set(r.id, { x: 16, y: 16 + i * 120 }); });
+    right.forEach((r, i) => { if (r.id != null) pos.set(r.id, { x: 430, y: 76 + i * 120 }); });
+    const height = Math.max(left.length * 120 + 32, right.length * 120 + 92, 372);
+    return { relas, pos, height };
+  }, [rows, relaQuery.data]);
+
   const nodeTypeLabel = (type: CanvasNodeDatum['nodeType']) =>
     t(`model.canvas.legend.${type}` as 'model.canvas.legend.model');
 
@@ -344,40 +361,47 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
             </div>
           ) : (
             <div className="s2-model-canvas s2-model-canvas-grid" data-testid="model-canvas">
-              <div className="s2-model-canvas-stage">
-                <div className="s2-model-canvas-legend" aria-hidden="true">
-                  <span className="s2-model-legend-item">
-                    <span className="s2-model-legend-dot s2-model-legend-domain" />
-                    {t('model.canvas.legend.domain')}
-                  </span>
-                  <span className="s2-model-legend-item">
-                    <span className="s2-model-legend-dot s2-model-legend-model" />
-                    {t('model.canvas.legend.model')}
-                  </span>
-                  <span className="s2-model-legend-item">
-                    <span className="s2-model-legend-dot s2-model-legend-dimension" />
-                    {t('model.canvas.legend.dimension')}
-                  </span>
-                  <span className="s2-model-legend-item">
-                    <span className="s2-model-legend-dot s2-model-legend-metric" />
-                    {t('model.canvas.legend.metric')}
-                  </span>
-                </div>
-                <CanvasGraph
-                  nodes={canvasData.nodes}
-                  edges={canvasData.edges}
-                  selectedId={selectedNode?.id ?? null}
-                  onNodeClick={(node) => setSelectedNode(node)}
-                  onEdgeClick={(edge) => {
-                    if (!editable) {
-                      return;
-                    }
-                    const row = (relaQuery.data ?? []).find((item) => item.id === edge.relaId);
-                    if (row) {
-                      setRelation({ mode: 'edit', row });
-                    }
-                  }}
-                />
+              <div className="s2-model-canvas-stage s2-rela-stage">
+                <svg className="s2-rela-svg" width="700" height={canvasCards.height} viewBox={`0 0 700 ${canvasCards.height}`}>
+                  {canvasCards.relas.map((rela) => {
+                    const a = rela.fromModelId != null ? canvasCards.pos.get(rela.fromModelId) : undefined;
+                    const b = rela.toModelId != null ? canvasCards.pos.get(rela.toModelId) : undefined;
+                    if (!a || !b) return null;
+                    const x1 = a.x + 240, y1 = a.y + 52, x2 = b.x, y2 = b.y + 52;
+                    const cond = rela.joinConditions?.[0];
+                    const label = cond ? `${cond.leftField} ${cond.operator} ${cond.rightField}` : rela.joinType || 'join';
+                    return (
+                      <g key={rela.id ?? `${rela.fromModelId}-${rela.toModelId}`}
+                        className="s2-rela-edge" onClick={() => editable && setRelation({ mode: 'edit', row: rela })}>
+                        <path d={`M ${x1} ${y1} C ${x1 + 70} ${y1}, ${x2 - 70} ${y2}, ${x2} ${y2}`} fill="none" />
+                        <rect x={(x1 + x2) / 2 - 68} y={(y1 + y2) / 2 - 11} width="136" height="22" rx="4" />
+                        <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 4} textAnchor="middle">{label}</text>
+                      </g>
+                    );
+                  })}
+                </svg>
+                {rows.map((row) => {
+                  const p = row.id != null ? canvasCards.pos.get(row.id) : undefined;
+                  if (!p) return null;
+                  const stats = row.id != null ? schemaByModelId.get(row.id) : undefined;
+                  const active = selectedNode?.modelId === row.id;
+                  const offline = row.status !== MODEL_STATUS_ONLINE;
+                  return (
+                    <button key={row.id} type="button" data-testid={`model-canvas-card-${row.id}`}
+                      className={`s2-rela-card${active ? ' s2-rela-card-active' : ''}${offline ? ' s2-rela-card-offline' : ''}`}
+                      style={{ left: p.x, top: p.y }}
+                      onClick={() => row.id != null && setSelectedNode({ id: `model-${row.id}`, label: row.name ?? '', nodeType: 'model', modelId: row.id })}>
+                      <span className="s2-rela-card-name">{row.name || '-'}</span>
+                      <span className="s2-rela-card-biz">{row.bizName || '-'}</span>
+                      <span className="s2-rela-card-meta">
+                        {offline ? `${t('model.status.offline')} · ` : ''}
+                        {t('model.canvas.node.dimensions').replace('{n}', String(stats?.dims ?? 0))}
+                        {' · '}
+                        {t('model.canvas.node.metrics').replace('{n}', String(stats?.metrics ?? 0))}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               <aside className="s2-model-canvas-inspector" data-testid="model-canvas-inspector">
@@ -399,6 +423,9 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     <h3 className="s2-model-inspector-title">{resolvedNodeMeta.node.label}</h3>
                     {resolvedNodeMeta.bizName && (
                       <code className="s2-mono s2-ds-bizname">{resolvedNodeMeta.bizName}</code>
+                    )}
+                    {resolvedNodeMeta.parentModel?.description && (
+                      <p className="s2-hint">{resolvedNodeMeta.parentModel.description}</p>
                     )}
                     {resolvedNodeMeta.parentModel && resolvedNodeMeta.node.nodeType !== 'model' && (
                       <p className="s2-hint">

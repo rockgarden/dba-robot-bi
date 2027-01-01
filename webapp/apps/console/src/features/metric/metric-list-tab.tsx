@@ -284,18 +284,6 @@ export function MetricListTab({ domainId, modelId, editable, onTotalChange }: Me
             ))}
           </select>
         </div>
-        <div className="s2-dataset-toolbar-right">
-          {editable && (
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="metric-create"
-              onClick={() => navigate(`/model/metric/${domainId}/${modelId}/new`)}
-            >
-              {t('metric.action.create')}
-            </button>
-          )}
-        </div>
       </div>
 
       {editable && selectedIds.length > 0 && (
