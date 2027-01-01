@@ -43,7 +43,6 @@ import type {
   ParseTimeCostType,
   SubQuestionGroupType,
 } from './types';
-import { BotAvatar } from './components/avatar';
 import { ParseTip } from './components/parse-tip';
 import { ExecuteItem } from './components/execute-item';
 import { DecompositionResults } from './components/decomposition-results';
@@ -532,7 +531,6 @@ export function ChatItem({
   return (
     <ChartItemContext.Provider value={chartContextValue}>
     <div className="cu-item" data-testid="chat-item">
-      <BotAvatar className="cu-item-avatar" />
       <div className="cu-item-body">
         <div className="cu-item-time">{timeLabel}</div>
         <div className="cu-item-content">

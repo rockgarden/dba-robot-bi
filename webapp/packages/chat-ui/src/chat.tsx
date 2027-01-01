@@ -374,7 +374,6 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
     agentListShown &&
     agentListVisible(agentListLoading, agentList.length);
   const showTopBar = isCopilot || chatHeaderVisible(isMobile, noInput, Boolean(currentAgent));
-  const dataSetCount = Array.isArray(currentAgent?.dataSetIds) ? currentAgent.dataSetIds.length : 0;
 
   return (
     <div
@@ -437,9 +436,6 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                     </button>
                   )}
                   <span className="cu-chat-header-title">{currentAgent?.name}</span>
-                  {dataSetCount > 0 && (
-                    <span className="cu-chat-header-badge">{dataSetCount} 个数据集</span>
-                  )}
                 </div>
                 <div className="cu-chat-header-right">
                   {currentAgent && (

@@ -1,7 +1,9 @@
-// 拆解结果（P6-1 骨架）：子问题分组状态列表 + relatedResults 文本摘要。
-// 完整渲染（每子问题图表/明细）随 P6-2 ChatMsg 全家替换。
+// 拆解结果：子问题编号小节平铺（主流 chat 流式排版，不套卡片）。
+// 以 groups 为骨架逐节渲染，relatedResults 按 subQuestionId 对位；
+// 缺结果的子问题显示状态而非整节丢失。执行中显示进度提示。
 import type { MsgDataType, SubQuestionGroupType } from '../types';
 import { Spinner } from './spinner';
+import { MsgMarkDownLazy } from './msg-markdown-lazy';
 
 const GROUP_STATUS_LABEL: Record<SubQuestionGroupType['status'], string> = {
   PENDING: '待执行',
@@ -21,19 +23,26 @@ export function DecompositionResults({
   executionError: string;
 }) {
   const related = data?.relatedResults ?? [];
+  const relatedById = new Map(related.map((result) => [result.subQuestionId, result]));
+  // 历史回放可能无 groups：退化为 relatedResults 顺序成节
+  const sections =
+    groups.length > 0
+      ? groups.map((group) => ({
+          key: group.subQuestionId,
+          title: group.rewrittenQuestion,
+          status: group.status as SubQuestionGroupType['status'] | undefined,
+          errorMsg: group.errorMsg as string | undefined,
+          result: relatedById.get(group.subQuestionId),
+        }))
+      : related.map((result, index) => ({
+          key: result.subQuestionId ?? index,
+          title: result.subQuestionText ?? '',
+          status: undefined as SubQuestionGroupType['status'] | undefined,
+          errorMsg: undefined as string | undefined,
+          result,
+        }));
   return (
     <div className="cu-decomp" data-testid="chat-decomposition">
-      {groups.length > 0 && (
-        <ol className="cu-decomp-groups">
-          {groups.map((group) => (
-            <li key={group.subQuestionId} className={`cu-decomp-group cu-decomp-${group.status.toLowerCase()}`}>
-              <span className="cu-decomp-status">{GROUP_STATUS_LABEL[group.status]}</span>
-              <span className="cu-decomp-question">{group.rewrittenQuestion}</span>
-              {group.errorMsg && <span className="cu-decomp-error">{group.errorMsg}</span>}
-            </li>
-          ))}
-        </ol>
-      )}
       {loading && (
         <div className="cu-execute" role="status">
           <Spinner /> <span>拆解执行中…</span>
@@ -44,13 +53,31 @@ export function DecompositionResults({
           {executionError}
         </div>
       )}
-      {related.map((result, index) => (
-        <div className="cu-decomp-result" key={result.subQuestionId ?? index}>
-          {result.subQuestionText && (
-            <div className="cu-decomp-result-title">{result.subQuestionText}</div>
+      {sections.map((section, index) => (
+        <section className="cu-decomp-result" key={section.key}>
+          {section.title && (
+            <div className="cu-decomp-result-title">
+              <span className="cu-decomp-num">{index + 1}</span>
+              {section.title}
+            </div>
           )}
-          {result.textSummary && <div className="cu-execute-summary">{result.textSummary}</div>}
-        </div>
+          {section.result?.textSummary ? (
+            <div className="cu-execute-summary">
+              <MsgMarkDownLazy textResult={section.result.textSummary} />
+            </div>
+          ) : section.result?.textResult ? (
+            <div className="cu-execute-summary">
+              <MsgMarkDownLazy textResult={section.result.textResult} />
+            </div>
+          ) : (
+            !loading && (
+              <div className="cu-decomp-pending">
+                {section.errorMsg ||
+                  (section.status ? GROUP_STATUS_LABEL[section.status] : '暂无结果')}
+              </div>
+            )
+          )}
+        </section>
       ))}
       {data?.decompositionWarning && (
         <div className="cu-execute-warning" role="status">

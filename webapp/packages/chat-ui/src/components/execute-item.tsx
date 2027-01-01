@@ -119,23 +119,38 @@ export function ExecuteItem({
           <Spinner /> <span>解读生成中…</span>
         </div>
       )}
-      {renderContent()}
-      {isChartType && (
-        <div className="cu-execute-chart-switch">
-          <button
-            type="button"
-            data-testid="chat-chart-switch"
-            className="cu-tool-btn"
-            onClick={() => setShowTable((v) => !v)}
-          >
-            {showTable ? '图表' : '表格'}
-          </button>
-        </div>
-      )}
       {data?.textSummary && (
         <div className="cu-execute-summary" data-testid="chat-execute-summary">
           <MsgMarkDownLazy textResult={data.textSummary} />
         </div>
+      )}
+      {isChartType ? (
+        <div className="cu-viz">
+          <div className="cu-viz-head">
+            <span>结果视图</span>
+            <div className="cu-viz-seg">
+              <button
+                type="button"
+                data-testid="chat-chart-switch"
+                className={!showTable ? 'cu-viz-seg-on' : ''}
+                onClick={() => setShowTable(false)}
+              >
+                图表
+              </button>
+              <button
+                type="button"
+                data-testid="chat-table-switch"
+                className={showTable ? 'cu-viz-seg-on' : ''}
+                onClick={() => setShowTable(true)}
+              >
+                表格
+              </button>
+            </div>
+          </div>
+          {renderContent()}
+        </div>
+      ) : (
+        renderContent()
       )}
     </div>
   );

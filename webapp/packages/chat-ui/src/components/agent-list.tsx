@@ -47,9 +47,6 @@ export function AgentList({
       <div className="cu-agent-list-head">
         <span className="cu-agent-list-title">智能助理</span>
         <span className="cu-agent-list-head-right">
-          {!loading && (
-            <span className="cu-agent-list-count">{agentList.length} 个可用</span>
-          )}
           <button type="button" className="cu-agent-list-add" aria-label="新建助理" onClick={onAdd}>
             ＋ 助理
           </button>
