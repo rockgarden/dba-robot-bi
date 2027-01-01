@@ -309,6 +309,7 @@ test.describe('语义建模 /model', () => {
 
     // 编辑:回填+改名;保存体恰十键,权限字段保留行基线(整对象覆盖防清空)
     await page.goto('/model?domainId=1');
+    await page.getByTestId('domain-node-1').hover();
     await page.getByTestId('domain-node-edit-1').click();
     await expect(page.getByTestId('domain-modal')).toContainText('编辑主题域');
     await expect(page.getByTestId('domain-field-name')).toHaveValue('占位域甲');
@@ -330,10 +331,12 @@ test.describe('语义建模 /model', () => {
     await expect(page.getByTestId('domain-head')).toContainText('占位域甲改');
 
     // 删除两步:取消无变化;确认行消失+计数刷新
+    await page.getByTestId('domain-node-2').hover();
     await page.getByTestId('domain-node-delete-2').click();
     await expect(page.getByTestId('domain-delete-modal')).toContainText('占位域乙');
     await page.getByTestId('domain-delete-cancel').click();
     await expect(page.getByTestId('domain-node-2')).toBeVisible();
+    await page.getByTestId('domain-node-2').hover();
     await page.getByTestId('domain-node-delete-2').click();
     await page.getByTestId('domain-delete-confirm').click();
     await expect(page.getByTestId('domain-node-2')).toHaveCount(0);
@@ -381,14 +384,14 @@ test.describe('语义建模 /model', () => {
     await page.goto('/model?domainId=1');
 
     // 启用→停用:PUT body 整对象+status 翻转
-    await expect(page.getByTestId('dataset-toggle-11')).toHaveText('停用');
-    await page.getByTestId('dataset-toggle-11').click();
+    const dsSwitch = page.getByTestId('dataset-card-11').getByRole('switch');
+    await expect(dsSwitch).toBeChecked();
+    await dsSwitch.click();
     await expect.poll(() => capture.dataSetToggles.at(-1)).toMatchObject({ id: 11, name: '占位数据集甲', bizName: 'ds_a', status: 2 });
-    await expect(page.getByTestId('dataset-card-11')).toContainText('已停用');
-    await expect(page.getByTestId('dataset-toggle-11')).toHaveText('启用');
-    await page.getByTestId('dataset-toggle-11').click();
+    await expect(dsSwitch).not.toBeChecked();
+    await dsSwitch.click();
     await expect.poll(() => capture.dataSetToggles.at(-1)).toMatchObject({ id: 11, status: 1 });
-    await expect(page.getByTestId('dataset-card-11')).toContainText('已启用');
+    await expect(dsSwitch).toBeChecked();
 
     // 删除两步:取消无变化;确认行消失+域头计数刷新
     await page.getByTestId('dataset-delete-12').click();

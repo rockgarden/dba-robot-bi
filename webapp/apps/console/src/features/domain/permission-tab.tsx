@@ -84,7 +84,7 @@ export function PersonPicker(props: {
 }
 
 export function DomainPermissionTab(props: DomainPermissionTabProps) {
-  const { editable, saving, draft, users, orgTree, dirty, onPatch, onSave } = props;
+  const { editable, draft, users, orgTree, onPatch } = props;
   const flatOrgs = useMemo(() => flattenOrgTree(orgTree), [orgTree]);
   const open = draft.isOpen === 1;
 
@@ -194,27 +194,6 @@ export function DomainPermissionTab(props: DomainPermissionTabProps) {
         </section>
       </div>
 
-      {editable && (
-        <div className="s2-card s2-perm-savebar">
-          <div className="s2-perm-savebar-left">
-            <span className="s2-qa-title">{t('domain.perm.title')}</span>
-            {dirty && (
-              <span className="s2-badge s2-badge-warning" data-testid="domain-perm-dirty">
-                {t('domain.perm.dirty.tag')}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            className="s2-btn"
-            data-testid="domain-perm-save"
-            disabled={saving || !dirty}
-            onClick={onSave}
-          >
-            {saving ? t('domain.perm.saving') : t('domain.perm.save')}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

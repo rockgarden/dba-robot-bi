@@ -32,6 +32,15 @@ export function TermTab({ domainId, editable }: TermTabProps) {
   const queryClient = useQueryClient();
   const [queryKey, setQueryKey] = useState('');
   const [quick, setQuick] = useState<TermDraft>(emptyDraft);
+  useEffect(() => {
+    const handler = (e: Event) => {
+      if ((e as CustomEvent).detail === 'termManage') {
+        document.querySelector<HTMLInputElement>('[data-testid="term-quick-name"]')?.focus();
+      }
+    };
+    window.addEventListener('s2-domain-primary', handler);
+    return () => window.removeEventListener('s2-domain-primary', handler);
+  }, []);
   const [quickError, setQuickError] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState<number[]>([]);
   const [editing, setEditing] = useState<{ row: TermRow; draft: TermDraft } | null>(null);

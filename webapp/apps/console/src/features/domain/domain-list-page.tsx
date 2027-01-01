@@ -4,7 +4,7 @@
 // 权限页签显式保存+dirty 离开守卫——签字点 4,守卫为页内拦截,P3-3 agent 同款无 router blocker)。
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDomain } from '../../shared/i18n/zh-CN-domain';
@@ -84,6 +84,7 @@ function buildDomainPath(rows: DomainRow[], current: DomainRow | undefined): Dom
 }
 
 export function DomainListPage() {
+  const navigate = useNavigate();
   const message = useMessage();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -350,8 +351,12 @@ export function DomainListPage() {
   };
 
   return (
-    <div className="s2-db-page s2-wide-page" data-testid="domain-page">
+    <div className="s2-db-page s2-domain-page" data-testid="domain-page">
       <nav className="s2-domain-crumbs" aria-label={t('domain.crumbs.aria')} data-testid="domain-breadcrumbs">
+        <button type="button" className="s2-link" onClick={() => guarded(() => updateParams({ tab: 'overview' }))}>
+          {t('domain.crumbs.home')}
+        </button>
+        <span className="s2-domain-crumb-sep" aria-hidden="true">/</span>
         <button
           type="button"
           className="s2-link"
@@ -462,18 +467,11 @@ export function DomainListPage() {
                       >
                         {t('domain.tree.toggle')}
                       </button>
-                      <span
-                        className={`s2-domain-hero-icon${selected.icon ? ' s2-domain-hero-icon-emoji' : ''}`}
-                        aria-hidden="true"
-                      >
-                        {selected.icon || (selected.name || '?').trim().slice(0, 1)}
-                      </span>
                       <div className="s2-domain-head-info">
                         <div className="s2-domain-head-title-row">
-                          <h1 className="s2-domain-head-title">{selected.name || '-'}</h1>
-                          {selected.bizName && (
-                            <code className="s2-mono s2-domain-bizname">{selected.bizName}</code>
-                          )}
+                          <h1 className="s2-domain-head-title">
+                            {t('domain.title')} / {selected.icon ? `${selected.icon} ` : ''}{selected.name || '-'}
+                          </h1>
                           {headStatsText && (
                             <span className="s2-badge s2-badge-primary" data-testid="domain-head-count">
                               {headStatsText}
@@ -485,6 +483,26 @@ export function DomainListPage() {
                         )}
                       </div>
                     </div>
+                    {editable && effectiveTab === 'permissonSetting' && permDirty && (
+                      <span className="s2-badge s2-badge-warning" data-testid="domain-perm-dirty">
+                        {t('domain.perm.dirty.tag')}
+                      </span>
+                    )}
+                    {editable && (
+                      <button
+                        type="button"
+                        className="s2-btn s2-domain-primary"
+                        data-testid={effectiveTab === 'overview' ? 'dataset-create' : effectiveTab === 'modelManage' ? 'model-create' : effectiveTab === 'permissonSetting' ? 'domain-perm-save' : 'domain-primary'}
+                        disabled={effectiveTab === 'permissonSetting' && (permSaving || !permDirty)}
+                        onClick={() => {
+                          if (effectiveTab === 'overview') navigate(`/model/dataset/${selectedId}/new`);
+                          else if (effectiveTab === 'permissonSetting') void onPermSave();
+                          else window.dispatchEvent(new CustomEvent('s2-domain-primary', { detail: effectiveTab }));
+                        }}
+                      >
+                        {t(`domain.primary.${effectiveTab === 'overview' ? 'dataset' : effectiveTab === 'modelManage' ? 'model' : effectiveTab === 'termManage' ? 'term' : 'perm'}` as 'domain.primary.dataset')}
+                      </button>
+                    )}
                   </div>
 
                   {visibleTabs.length > 0 && (
@@ -503,7 +521,7 @@ export function DomainListPage() {
                             <span>{t(`domain.tab.${key}` as 'domain.tab.overview')}</span>
                             {cnt != null && (
                               <span
-                                className={`s2-badge ${isActive ? 's2-badge-primary' : 's2-badge-muted'}`}
+                                className={`s2-badge ${key === 'overview' ? 's2-badge-primary' : 's2-badge-muted'} s2-domain-tab-count`}
                               >
                                 {cnt}
                               </span>

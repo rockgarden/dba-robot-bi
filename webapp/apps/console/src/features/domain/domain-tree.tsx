@@ -92,9 +92,7 @@ export function DomainTree(props: DomainTreeProps) {
             >
               {isCollapsed ? '▸' : '▾'}
             </button>
-          ) : (
-            <span className="s2-domain-fold" />
-          )}
+          ) : null}
           <span
             className={`s2-domain-node-avatar${row.icon ? ' s2-domain-node-avatar-emoji' : ''}`}
             aria-hidden="true"
@@ -105,11 +103,6 @@ export function DomainTree(props: DomainTreeProps) {
             {row.name || '-'}
             {depth > 0 && <span className="s2-badge s2-badge-muted s2-domain-child-tag">{t('domain.tree.child.tag')}</span>}
           </span>
-          {(row.datasetCount != null || row.modelCount != null) && (
-            <span className="s2-badge s2-badge-muted s2-domain-node-count">
-              {t('domain.tree.countPill', { ds: row.datasetCount ?? 0, model: row.modelCount ?? 0 })}
-            </span>
-          )}
           <span className="s2-domain-node-actions" onClick={(event) => event.stopPropagation()}>
             {editable && (
               <>
@@ -146,7 +139,7 @@ export function DomainTree(props: DomainTreeProps) {
       <div className="s2-domain-tree-head">
         <div className="s2-domain-tree-title-wrap">
           <span className="s2-domain-tree-title">{t('domain.tree.title')}</span>
-          <span className="s2-badge s2-badge-muted" data-testid="domain-count">
+          <span className="s2-badge s2-badge-muted s2-domain-tree-count" data-testid="domain-count">
             {t('domain.count').replace('{n}', String(totalCount))}
           </span>
         </div>

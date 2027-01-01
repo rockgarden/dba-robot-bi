@@ -51,6 +51,13 @@ type RelationState = { mode: 'create' } | { mode: 'edit'; row: ModelRelaRow };
 export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
   const message = useMessage();
   const navigate = useNavigate();
+  useEffect(() => {
+    const handler = (e: Event) => {
+      if ((e as CustomEvent).detail === 'modelManage') setWizard({ mode: 'create' });
+    };
+    window.addEventListener('s2-domain-primary', handler);
+    return () => window.removeEventListener('s2-domain-primary', handler);
+  }, []);
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [view, setView] = useState<'list' | 'canvas'>('list');
@@ -291,7 +298,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
       <div className="s2-card s2-dataset-toolbar">
         <div className="s2-dataset-toolbar-left">
           <input
-            className="s2-input s2-qa-search"
+            className="s2-input s2-ds-search"
             type="search"
             placeholder={t('model.search')}
             aria-label={t('model.search')}
@@ -305,7 +312,6 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
           <Segmented
             value={view}
             onChange={setView}
-            size="sm"
             ariaLabel={t('model.view.label')}
             options={[
               { value: 'list', label: t('model.view.list'), testId: 'model-view-list' },
@@ -320,16 +326,6 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
               onClick={() => setRelation({ mode: 'create' })}
             >
               {t('model.canvas.relation.create')}
-            </button>
-          )}
-          {editable && view === 'list' && (
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="model-create"
-              onClick={() => setWizard({ mode: 'create' })}
-            >
-              {t('model.create')}
             </button>
           )}
         </div>
@@ -496,10 +492,8 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
             <thead>
               <tr>
                 <th className="s2-col-id">{t('model.col.id')}</th>
-                <th>{t('model.col.name')}</th>
-                <th>{t('model.col.bizName')}</th>
+                <th>{t('model.col.name')} · {t('model.col.bizName')}</th>
                 <th>{t('model.col.status')}</th>
-                <th>{t('model.col.createdBy')}</th>
                 <th>{t('model.col.updatedAt')}</th>
                 <th className="s2-col-action s2-col-action-wide">{t('model.col.actions')}</th>
               </tr>
@@ -516,8 +510,8 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     >
                       {row.name || '-'}
                     </button>
+                    {row.bizName && <code className="s2-mono s2-ds-bizname">{row.bizName}</code>}
                   </td>
-                  <td className="s2-col-desc s2-mono">{row.bizName || '-'}</td>
                   <td>
                     <span className="s2-ds-card-status-wrap">
                       {statusBadge(row)}
@@ -532,7 +526,6 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                       )}
                     </span>
                   </td>
-                  <td>{row.createdBy || '-'}</td>
                   <td className="s2-col-desc">{formatUpdatedAt(row.updatedAt)}</td>
                   <td className="s2-col-action s2-col-action-wide">{actions(row)}</td>
                 </tr>
