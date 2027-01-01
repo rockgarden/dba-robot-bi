@@ -626,7 +626,7 @@ export function DatasetEditorPage() {
                         className={`s2-dse-model-chip${config.id === modelId ? ' s2-selected' : ''}`}
                         onClick={() => setModelId(config.id)}
                       >
-                        <span aria-hidden="true">📦</span>
+                        
                         <span>{modelName(config.id)}</span>
                         <span className="s2-badge s2-badge-muted">
                           {config.dimensions.length + config.metrics.length}

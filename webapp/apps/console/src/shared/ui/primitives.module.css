@@ -125,12 +125,8 @@
 }
 
 .page-header {
-  padding: 20px;
+  padding: 4px 2px 16px;
   margin-bottom: 0;
-  background: var(--s2-color-bg-container);
-  border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-xl);
-  box-shadow: var(--s2-shadow);
 }
 
 .page-header-top {
@@ -157,8 +153,8 @@
 
 .page-header-title {
   margin: 0;
-  font-size: var(--s2-fs-title);
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
   line-height: 1.5;
   color: var(--s2-color-text-primary);
 }

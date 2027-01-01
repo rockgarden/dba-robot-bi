@@ -374,7 +374,12 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     const label = cond ? `${cond.leftField} ${cond.operator} ${cond.rightField}` : rela.joinType || 'join';
                     return (
                       <g key={rela.id ?? `${rela.fromModelId}-${rela.toModelId}`}
-                        className={`s2-rela-edge${relation?.mode === 'edit' && relation.row.id === rela.id ? ' s2-rela-edge-active' : ''}`} onClick={(e) => { e.stopPropagation(); if (editable) { setSelectedNode(null); setRelation({ mode: 'edit', row: rela }); } }}>
+                        className={`s2-rela-edge${relation?.mode === 'edit' && relation.row.id === rela.id ? ' s2-rela-edge-active' : ''}`}
+                        tabIndex={editable ? 0 : undefined}
+                        role={editable ? 'button' : undefined}
+                        aria-label={label}
+                        onKeyDown={(e) => { if (editable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedNode(null); setRelation({ mode: 'edit', row: rela }); } }}
+                        onClick={(e) => { e.stopPropagation(); if (editable) { setSelectedNode(null); setRelation({ mode: 'edit', row: rela }); } }}>
                         <path d={`M ${x1} ${y1} C ${x1 + 70} ${y1}, ${x2 - 70} ${y2}, ${x2} ${y2}`} fill="none" />
                         <rect x={(x1 + x2) / 2 - 68} y={(y1 + y2) / 2 - 11} width="136" height="22" rx="4" />
                         <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 4} textAnchor="middle">{label}</text>

@@ -195,7 +195,7 @@ test.describe('P5-3 系统设置页', () => {
     await installSystemRoutes(page);
     await page.goto('/system');
 
-    await expect(page.getByTestId('system-save')).toBeVisible();
+    await expect(page.getByTestId('system-save')).toHaveCount(0);
     await expect(page.getByTestId('system-anchor')).toBeVisible();
     const groups = page.getByTestId('system-group');
     await expect(groups).toHaveCount(2);

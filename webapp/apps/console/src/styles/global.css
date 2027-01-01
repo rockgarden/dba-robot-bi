@@ -6939,7 +6939,9 @@ select.s2-input-lg {
   justify-content: center;
   width: 32px;
   height: 32px;
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--s2-color-primary);
   background: var(--s2-color-primary-soft);
   border-radius: var(--s2-radius-card);
 }
@@ -7263,8 +7265,17 @@ select.s2-input-lg {
 }
 
 .s2-system-anchor-icon {
+  display: inline-flex;
   flex-shrink: 0;
-  font-size: 13px;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+  border-radius: 6px;
 }
 
 .s2-system-anchor-meta {
@@ -7436,6 +7447,7 @@ select.s2-input-lg {
 
 .s2-row-active {
   background: var(--s2-color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--s2-color-primary);
 }
 
 @keyframes s2-pop {
@@ -7881,9 +7893,11 @@ select.s2-input-lg {
 
 .s2-plugin-row-actions {
   display: inline-flex;
+  flex-wrap: nowrap;
   gap: 10px;
   align-items: center;
   justify-content: flex-end;
+  white-space: nowrap;
 }
 
 .s2-plugin-aside {
@@ -9018,4 +9032,10 @@ select.s2-input-lg {
   .s2-table-wrap-menu-open {
     overflow: visible;
   }
+}
+
+.s2-switch-label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }

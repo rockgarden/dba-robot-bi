@@ -289,7 +289,7 @@ test('用例 1(p3-1):/agent 默认卡片渲染 4 个、徽标计数;搜索本地
   // id 3 非 admin 卡片:开关与删除均禁用;已禁用助理(id 2)对话入口禁用
   const card3 = page.getByTestId('agent-card-3');
   await expect(card3.getByRole('switch')).toBeDisabled();
-  await expect(card3.getByRole('button', { name: '删除助理' })).toBeDisabled();
+  await expect(page.getByTestId('agent-more-3')).toHaveCount(0);
   await expect(page.getByTestId('agent-card-2').getByRole('button', { name: '对话', exact: true })).toBeDisabled();
   await expect(page.getByTestId('agent-card-1').getByRole('button', { name: '对话', exact: true })).toBeEnabled();
   // 搜索本地过滤
@@ -380,8 +380,8 @@ test('用例 6(p3-1):删除两步确认文案含级联范围;成功刷新;403 �
   await installAgentRoutes(page);
   await page.goto('/agent');
   // 成功档:删除「客服助手」
-  const card2 = page.getByTestId('agent-card-2');
-  await card2.getByRole('button', { name: '删除助理' }).click();
+  await page.getByTestId('agent-more-2').click();
+  await page.getByTestId('agent-delete-2').click();
   const modal = page.getByTestId('agent-delete-modal');
   await expect(modal).toBeVisible({ timeout: 15_000 });
   await expect(modal).toContainText('版本记录');
@@ -392,8 +392,8 @@ test('用例 6(p3-1):删除两步确认文案含级联范围;成功刷新;403 �
   await expect(page.getByText('客服助手')).toHaveCount(0);
 
   // 失败档:id 4(注入桩)→ 403 message + 列表不变
-  const card4 = page.getByTestId('agent-card-4');
-  await card4.getByRole('button', { name: '删除助理' }).click();
+  await page.getByTestId('agent-more-4').click();
+  await page.getByTestId('agent-delete-4').click();
   const modal4 = page.getByTestId('agent-delete-modal');
   await expect(modal4).toBeVisible({ timeout: 15_000 });
   await modal4.getByRole('button', { name: '确认删除' }).click();

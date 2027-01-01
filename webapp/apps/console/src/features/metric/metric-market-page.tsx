@@ -68,6 +68,13 @@ export function MetricMarketPage() {
     'hasCollect',
   ]);
   const [keywordInput, setKeywordInput] = useState(keyword);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setKeyword(keywordInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [keywordInput]);
   const sensitiveLevel: number | '' = sensitiveParam === '' ? '' : Number(sensitiveParam);
   const setSensitiveLevel = (next: number | '') => {
     const s = next === '' ? '' : String(next);
@@ -435,17 +442,6 @@ export function MetricMarketPage() {
               }
             }}
           />
-          <button
-            type="button"
-            className="s2-btn s2-btn-secondary"
-            data-testid="metric-market-search-btn"
-            onClick={() => {
-              setKeyword(keywordInput.trim());
-              setPage(1);
-            }}
-          >
-            {t('metric.search.btn')}
-          </button>
           <select
             className="s2-input s2-qa-select"
             aria-label={t('metricMarket.filter.domain')}

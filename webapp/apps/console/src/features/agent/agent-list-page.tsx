@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { reportAction } from '../telemetry/telemetry';
 import { AGENT_STATUS_DISABLED, AGENT_STATUS_ENABLED } from './constants';
 import { canEditAgent } from './permission';
@@ -314,19 +315,21 @@ export function AgentListPage() {
                           >
                             {t('agent.action.configure')}
                           </button>
-                          <button
-                            type="button"
-                            className="s2-btn s2-btn-secondary s2-agent-card-delete"
-                            aria-label={t('agent.action.deleteIcon')}
-                            title={editable ? t('agent.delete.label') : t('agent.toggle.noPerm')}
-                            disabled={!editable || deletingId === row.id}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setDeleteTarget(row);
-                            }}
-                          >
-                            ✕
-                          </button>
+                          {editable && (
+                            <MoreMenu
+                              label={t('common.more')}
+                              testId={`agent-more-${row.id}`}
+                              items={[
+                                {
+                                  label: t('agent.delete.label'),
+                                  danger: true,
+                                  testId: `agent-delete-${row.id}`,
+                                  disabled: deletingId === row.id,
+                                  onClick: () => setDeleteTarget(row),
+                                },
+                              ]}
+                            />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -438,18 +441,21 @@ export function AgentListPage() {
                             >
                               {t('agent.action.configure')}
                             </button>
-                            <button
-                              type="button"
-                              className="s2-link s2-link-danger"
-                              title={editable ? undefined : t('agent.toggle.noPerm')}
-                              disabled={!editable || deletingId === row.id}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setDeleteTarget(row);
-                              }}
-                            >
-                              {t('agent.delete.label')}
-                            </button>
+                            {editable && (
+                              <MoreMenu
+                                label={t('common.more')}
+                                testId={`agent-more-${row.id}`}
+                                items={[
+                                  {
+                                    label: t('agent.delete.label'),
+                                    danger: true,
+                                    testId: `agent-delete-${row.id}`,
+                                    disabled: deletingId === row.id,
+                                    onClick: () => setDeleteTarget(row),
+                                  },
+                                ]}
+                              />
+                            )}
                           </div>
                         </td>
                       </tr>

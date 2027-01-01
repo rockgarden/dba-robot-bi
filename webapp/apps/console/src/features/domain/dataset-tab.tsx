@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { Modal } from '../../shared/ui/modal';
 import { Segmented } from '../../shared/ui/segmented';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { Switch } from '../../shared/ui/switch';
 import { reportAction } from '../telemetry/telemetry';
 import { deleteDataSet, getAllModelByDomainId, getDataSetList, updateDataSet } from './api';
@@ -138,12 +139,11 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
   };
   const chips = (row: DataSetRow, compact = false) => {
     const scale = summarizeScale(row);
-    const agg = aggregateFromRow(row);
     return (
       <div className="s2-ds-card-chips">
         {configsFromRow(row).map((cfg) => (
-          <span key={cfg.id} className="s2-badge s2-badge-primary s2-ds-model-chip">
-            📦 {modelNameById.get(cfg.id) ?? `#${cfg.id}`}
+          <span key={cfg.id} className="s2-badge s2-badge-neutral s2-ds-model-chip">
+            {modelNameById.get(cfg.id) ?? `#${cfg.id}`}
           </span>
         ))}
         {scale && (
@@ -152,7 +152,6 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
           </span>
         )}
         {!compact && <span className="s2-badge s2-badge-neutral">{rangeLabel(row)}</span>}
-        <span className="s2-badge s2-badge-muted">{t('domain.ds.limit', { n: agg.limit })}</span>
       </div>
     );
   };
@@ -163,7 +162,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
       return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
     }
     return (
-      <span className={`s2-badge ${key === 'online' ? 's2-badge-success' : 's2-badge-warning'}`}>
+      <span className={`s2-status-dot ${key === 'online' ? 's2-status-dot-success' : 's2-status-dot-warning'}`}>
         {t(`domain.ds.status.${key}` as 'domain.ds.status.online')}
       </span>
     );
@@ -182,14 +181,18 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
         >
           {editLabel ?? t('domain.ds.settings')}
         </button>
-        <button
-          type="button"
-          className="s2-link s2-link-danger"
-          data-testid={`dataset-delete-${row.id}`}
-          onClick={(e) => { e.stopPropagation(); setDeleteTarget(row); }}
-        >
-          {t('domain.ds.action.delete')}
-        </button>
+        <MoreMenu
+          label={t('common.more')}
+          testId={`dataset-more-${row.id}`}
+          items={[
+            {
+              label: t('domain.ds.action.delete'),
+              danger: true,
+              testId: `dataset-delete-${row.id}`,
+              onClick: () => setDeleteTarget(row),
+            },
+          ]}
+        />
       </span>
     );
 
@@ -259,11 +262,12 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
                     <span className="s2-badge s2-badge-muted s2-ds-id">#{row.id}</span>
                   </div>
                   {editable && isToggleable(row) ? (
-                    <span onClick={(e) => e.stopPropagation()}>
+                    <span className="s2-switch-label" onClick={(e) => e.stopPropagation()}>
                       <Switch size="sm" checked={row.status === DATA_SET_STATUS_ONLINE}
                         disabled={togglingId != null}
                         ariaLabel={`${row.name || ''} ${t('domain.ds.status')}`}
                         onChange={() => void onToggle(row)} />
+                      <span className="s2-hint">{t(row.status === DATA_SET_STATUS_ONLINE ? 'domain.ds.status.online' : 'domain.ds.status.offline')}</span>
                     </span>
                   ) : statusBadge(row)}
                 </div>
@@ -299,11 +303,12 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
                     {row.bizName && <code className="s2-mono s2-ds-bizname">{row.bizName}</code>}</td>
                   <td>{chips(row, true)}</td>
                   <td>{editable && isToggleable(row) ? (
-                    <span onClick={(e) => e.stopPropagation()}>
+                    <span className="s2-switch-label" onClick={(e) => e.stopPropagation()}>
                       <Switch size="sm" checked={row.status === DATA_SET_STATUS_ONLINE}
                         disabled={togglingId != null}
                         ariaLabel={`${row.name || ''} ${t('domain.ds.status')}`}
                         onChange={() => void onToggle(row)} />
+                      <span className="s2-hint">{t(row.status === DATA_SET_STATUS_ONLINE ? 'domain.ds.status.online' : 'domain.ds.status.offline')}</span>
                     </span>) : statusBadge(row)}</td>
                   <td className="s2-col-desc">{row.createdBy || '-'}<br />{formatUpdatedAt(row.updatedAt)}</td>
                   <td className="s2-col-action">{actions(row, t('domain.node.edit'))}</td>

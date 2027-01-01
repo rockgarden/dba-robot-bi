@@ -138,7 +138,7 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
             >
               {EDITABLE_PLUGIN_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {t(`plugin.type.${type}`)} ({type})
+                  {t(`plugin.type.${type}`)}
                 </option>
               ))}
               {draft.type === PLUGIN_TYPE_LEGACY && <option value={PLUGIN_TYPE_LEGACY}>{PLUGIN_TYPE_LEGACY}</option>}
@@ -154,8 +154,8 @@ export function PluginEditorPanel(props: PluginEditorPanelProps) {
               disabled={disabled}
               onChange={(event) => onPatch({ parseMode: event.target.value })}
             >
-              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')} (FUNCTION_CALL)</option>
-              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')} (EMBEDDING_RECALL)</option>
+              <option value={PARSE_MODE_FUNCTION_CALL}>{t('plugin.parse.FUNCTION_CALL')}</option>
+              <option value={PARSE_MODE_EMBEDDING}>{t('plugin.parse.EMBEDDING_RECALL')}</option>
             </select>
           </div>
         </div>

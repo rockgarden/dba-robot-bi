@@ -316,7 +316,6 @@ test.describe('P5-1 指标市场与指标探索', () => {
     await expect.poll(() => capture.marketBodies.at(-1)).toMatchObject({ hasCollect: true });
 
     await page.getByTestId('metric-market-search').fill('placeholder_market_103');
-    await page.getByTestId('metric-market-search-btn').click();
     await expect.poll(() => capture.marketBodies.at(-1)).toMatchObject({ key: 'placeholder_market_103' });
     await expect(page.getByTestId('metric-market-row-103')).toBeVisible();
   });

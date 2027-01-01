@@ -3,7 +3,7 @@
 // 新 antd 组件(保 vendor-antd 155KB 预算),原生元素+token 样式;message 走 App.useApp()。
 // 筛选修正(签字点 2):搜索词发 pattern 字段(后端 pattern 筛选自带 name OR pattern
 // 双搜语义);数据集筛选发 dataSet(旧版 model 死参从未生效);无权限降级(签字点 4)。
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Segmented } from '../../shared/ui/segmented';
@@ -71,7 +71,6 @@ export function PluginListPage() {
   /** 编辑台草稿与形态(null=未选中;切行直接丢弃未保存修改——mockup 语义,签字点 4)。 */
   const [draft, setDraft] = useState<PluginDraft | null>(null);
   const [editorMode, setEditorMode] = useState<PluginEditorMode | null>(null);
-  const autoSelectedRef = useRef(false);
   /** 两步删除确认(deleteTarget→确认弹层)。 */
   const [deleteTarget, setDeleteTarget] = useState<PluginRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -119,18 +118,6 @@ export function PluginListPage() {
     }
   }, [listQuery.isError]);
 
-  // 首载自动在右侧 440px 编辑台预览首条插件（对齐 Mockup）；保存后仍回到选择提示态兼容 E2E
-  useEffect(() => {
-    if (autoSelectedRef.current || rows.length === 0 || draft != null) {
-      return;
-    }
-    const first = rows[0];
-    if (first) {
-      autoSelectedRef.current = true;
-      setDraft(rowToDraft(first));
-      setEditorMode(first.type === PLUGIN_TYPE_LEGACY ? 'legacy' : 'edit');
-    }
-  }, [rows, draft]);
 
   const openRow = (row: PluginRow) => {
     setDraft(rowToDraft(row));

@@ -39,16 +39,16 @@ registerMessages(zhCNLoginSystem);
  * key=后端 module 原值(common/*Config.java MODULE_NAME),未收录模块回退默认图标、
  * 无分组说明——后端新增模块时页面不破相。
  */
-const SYSTEM_MODULE_META: Record<string, { group: string; icon: string; desc: string }> = {
-  对话模型配置: { group: '模型与向量', icon: '💬', desc: '平台默认对话大模型的接入参数' },
-  嵌入模型配置: { group: '模型与向量', icon: '🧬', desc: '用于指标、维度及维度值语义召回的向量化模型' },
-  向量数据库配置: { group: '模型与向量', icon: '🗄️', desc: '存储与检索向量的数据库' },
-  语义解析配置: { group: '问答链路', icon: '🧠', desc: 'Text2SQL 生成、意图识别与数据集路由的全局默认值' },
-  Mapper相关配置: { group: '问答链路', icon: '🧭', desc: 'Schema 映射探测的召回数量与相似度阈值' },
-  语义翻译配置: { group: '问答链路', icon: '🔁', desc: 'S2SQL 翻译为物理 SQL 时的规则' },
-  查询执行配置: { group: '问答链路', icon: '⚙️', desc: '基于执行结果的 SQL 自动修正' },
+const SYSTEM_MODULE_META: Record<string, { group: string; desc: string }> = {
+  对话模型配置: { group: '模型与向量', desc: '平台默认对话大模型的接入参数' },
+  嵌入模型配置: { group: '模型与向量', desc: '用于指标、维度及维度值语义召回的向量化模型' },
+  向量数据库配置: { group: '模型与向量', desc: '存储与检索向量的数据库' },
+  语义解析配置: { group: '问答链路', desc: 'Text2SQL 生成、意图识别与数据集路由的全局默认值' },
+  Mapper相关配置: { group: '问答链路', desc: 'Schema 映射探测的召回数量与相似度阈值' },
+  语义翻译配置: { group: '问答链路', desc: 'S2SQL 翻译为物理 SQL 时的规则' },
+  查询执行配置: { group: '问答链路', desc: '基于执行结果的 SQL 自动修正' },
 };
-const MODULE_FALLBACK_META = { group: '', icon: '📋', desc: '' };
+const MODULE_FALLBACK_META = { group: '', desc: '' };
 const moduleMeta = (module: string) => SYSTEM_MODULE_META[module] ?? MODULE_FALLBACK_META;
 /** 锚点分组展示序(未知分组按首现顺序排在其后)。 */
 const MODULE_GROUP_ORDER = ['模型与向量', '问答链路'];
@@ -269,15 +269,6 @@ export default function SystemPage() {
               />
               <span>{t('system.filter.showKey')}</span>
             </label>
-            <button
-              type="button"
-              className="s2-btn"
-              data-testid="system-save"
-              disabled={saving}
-              onClick={() => void onSave()}
-            >
-              {t('system.save')}
-            </button>
           </div>
         }
       />
@@ -296,7 +287,7 @@ export default function SystemPage() {
             >
               <span className="s2-system-anchor-label">
                 <span className="s2-system-anchor-icon" aria-hidden="true">
-                  👤
+                  {t('system.admins').slice(0, 1)}
                 </span>
                 {t('system.admins')}
               </span>
@@ -324,7 +315,7 @@ export default function SystemPage() {
                     >
                       <span className="s2-system-anchor-label">
                         <span className="s2-system-anchor-icon" aria-hidden="true">
-                          {moduleMeta(group.module).icon}
+                          {group.module.slice(0, 1)}
                         </span>
                         {group.module}
                       </span>
@@ -360,7 +351,7 @@ export default function SystemPage() {
                 >
                   <span className="s2-system-anchor-label">
                     <span className="s2-system-anchor-icon" aria-hidden="true">
-                      {moduleMeta(group.module).icon}
+                      {group.module.slice(0, 1)}
                     </span>
                     {group.module}
                   </span>
@@ -399,7 +390,7 @@ export default function SystemPage() {
               >
                 <div className="s2-system-group-head">
                   <span className="s2-system-group-icon" aria-hidden="true">
-                    {meta.icon}
+                    {group.module.slice(0, 1)}
                   </span>
                   <div className="s2-system-group-title-wrap">
                     <h3 className="s2-system-group-title">{group.module}</h3>
@@ -474,6 +465,7 @@ export default function SystemPage() {
             <button
               type="button"
               className="s2-btn"
+              data-testid="system-save"
               disabled={saving}
               onClick={() => void onSave()}
             >

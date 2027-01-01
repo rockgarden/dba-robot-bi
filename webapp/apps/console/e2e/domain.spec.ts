@@ -394,10 +394,12 @@ test.describe('语义建模 /model', () => {
     await expect(dsSwitch).toBeChecked();
 
     // 删除两步:取消无变化;确认行消失+域头计数刷新
+    await page.getByTestId('dataset-more-12').click();
     await page.getByTestId('dataset-delete-12').click();
     await expect(page.getByTestId('dataset-delete-modal')).toContainText('占位数据集乙');
     await page.getByTestId('dataset-delete-cancel').click();
     await expect(page.getByTestId('dataset-card-12')).toBeVisible();
+    await page.getByTestId('dataset-more-12').click();
     await page.getByTestId('dataset-delete-12').click();
     await page.getByTestId('dataset-delete-confirm').click();
     await expect(page.getByTestId('dataset-card-12')).toHaveCount(0);
