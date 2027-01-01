@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
@@ -272,16 +273,18 @@ export function LlmListPage() {
                             </button>
                           </>
                         ) : (
-                          <button
-                            type="button"
-                            className="s2-link s2-link-danger"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void onDeleteClick(row);
-                            }}
-                          >
-                            {t('database.action.delete')}
-                          </button>
+                          <MoreMenu
+                            label={t('common.more')}
+                            testId={`llm-more-${row.id}`}
+                            items={[
+                              {
+                                label: t('database.action.delete'),
+                                danger: true,
+                                testId: `llm-delete-${row.id}`,
+                                onClick: () => void onDeleteClick(row),
+                              },
+                            ]}
+                          />
                         )}
                       </td>
                     </tr>

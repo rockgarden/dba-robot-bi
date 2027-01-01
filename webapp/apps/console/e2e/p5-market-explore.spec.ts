@@ -326,20 +326,24 @@ test.describe('P5-1 指标市场与指标探索', () => {
     const capture = await installMarketRoutes(page);
     await page.goto('/metric');
 
+    await page.getByTestId('metric-market-more-101').click();
     await expect(page.getByTestId('metric-market-publish-101')).toHaveText('下架');
     await page.getByTestId('metric-market-publish-101').click();
     await expect.poll(() => capture.unpublishBodies.at(-1)).toEqual({ ids: [101] });
 
+    await page.getByTestId('metric-market-more-103').click();
     await expect(page.getByTestId('metric-market-publish-103')).toHaveText('下架');
     await page.getByTestId('metric-market-publish-103').click();
     await expect.poll(() => capture.unpublishBodies.at(-1)).toEqual({ ids: [103] });
 
+    await page.getByTestId('metric-market-more-101').click();
     await page.getByTestId('metric-market-delete-101').click();
     await expect(page.getByTestId('metric-market-delete-modal')).toBeVisible();
     await page.getByTestId('metric-market-delete-cancel').click();
     await expect(page.getByTestId('metric-market-delete-modal')).toHaveCount(0);
     expect(capture.deleteIds).toEqual([]);
 
+    await page.getByTestId('metric-market-more-101').click();
     await page.getByTestId('metric-market-delete-101').click();
     await page.getByTestId('metric-market-delete-confirm').click();
     await expect.poll(() => capture.deleteIds).toEqual([101]);

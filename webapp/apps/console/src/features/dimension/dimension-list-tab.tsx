@@ -11,6 +11,7 @@ import { registerMessages, t } from '../../shared/i18n';
 import { zhCNDimension } from '../../shared/i18n/zh-CN-dimension';
 import { Modal } from '../../shared/ui/modal';
 import { Switch } from '../../shared/ui/switch';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { reportAction } from '../telemetry/telemetry';
 import {
   batchUpdateDimensionSensitiveLevel,
@@ -167,10 +168,10 @@ export function DimensionListTab({ domainId, modelId, editable, onTotalChange }:
 
   const statusBadge = (row: DimensionRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge s2-badge-success">{t('dimension.status.online')}</span>;
+      return <span className="s2-status-dot s2-status-dot-success">{t('dimension.status.online')}</span>;
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warning">{t('dimension.status.offline')}</span>;
+      return <span className="s2-status-dot s2-status-dot-warning">{t('dimension.status.offline')}</span>;
     }
     return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
@@ -179,9 +180,7 @@ export function DimensionListTab({ domainId, modelId, editable, onTotalChange }:
     if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
       return <span className="s2-hint">-</span>;
     }
-    const cls =
-      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
-    return <span className={cls}>{t(`dimension.sensitive.${value}` as 'dimension.sensitive.0')}</span>;
+    return <span className="s2-badge s2-badge-neutral">{t(`dimension.sensitive.${value}` as 'dimension.sensitive.0')}</span>;
   };
 
   const actions = (row: DimensionRow) =>
@@ -205,23 +204,24 @@ export function DimensionListTab({ domainId, modelId, editable, onTotalChange }:
         >
           {t('dimension.action.valueSetting')}
         </button>
-        <button
-          type="button"
-          className="s2-link"
-          data-testid={`dimension-toggle-${row.id}`}
-          disabled={busyId != null}
-          onClick={() => void onToggle(row)}
-        >
-          {row.status === STATUS_ONLINE ? t('dimension.action.disable') : t('dimension.action.enable')}
-        </button>
-        <button
-          type="button"
-          className="s2-link s2-link-danger"
-          data-testid={`dimension-delete-${row.id}`}
-          onClick={() => setDeleteTarget(row)}
-        >
-          {t('dimension.action.delete')}
-        </button>
+        <MoreMenu
+          label={t('common.more')}
+          testId={`dimension-more-${row.id}`}
+          items={[
+            {
+              label: row.status === STATUS_ONLINE ? t('dimension.action.disable') : t('dimension.action.enable'),
+              testId: `dimension-toggle-${row.id}`,
+              disabled: busyId != null,
+              onClick: () => void onToggle(row),
+            },
+            {
+              label: t('dimension.action.delete'),
+              danger: true,
+              testId: `dimension-delete-${row.id}`,
+              onClick: () => setDeleteTarget(row),
+            },
+          ]}
+        />
       </span>
     );
 

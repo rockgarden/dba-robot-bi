@@ -13,6 +13,7 @@ import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { Modal } from '../../shared/ui/modal';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Segmented } from '../../shared/ui/segmented';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { useUrlParam } from '../../shared/ui/use-url-state';
 import { reportAction } from '../telemetry/telemetry';
 import { getDomainList } from '../domain/api';
@@ -307,28 +308,34 @@ export function MetricMarketPage() {
 
   const statusBadge = (row: MetricRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge s2-badge-success">{t('metric.status.online')}</span>;
+      return (
+        <span className="s2-status-dot s2-status-dot-success">{t('metric.status.online')}</span>
+      );
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warning">{t('metric.status.offline')}</span>;
+      return (
+        <span className="s2-status-dot s2-status-dot-warning">{t('metric.status.offline')}</span>
+      );
     }
-    return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
+    return <span className="s2-status-dot">{String(row.status ?? '-')}</span>;
   };
 
   const publishBadge = (row: MetricRow) =>
     row.isPublish === 1 ? (
-      <span className="s2-badge s2-badge-success">● {t('metricMarket.published')}</span>
+      <span className="s2-status-dot s2-status-dot-success">{t('metricMarket.published')}</span>
     ) : (
-      <span className="s2-badge s2-badge-muted">● {t('metricMarket.unpublished')}</span>
+      <span className="s2-status-dot">{t('metricMarket.unpublished')}</span>
     );
 
   const sensitiveBadge = (value: number | undefined) => {
     if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
       return <span className="s2-hint">-</span>;
     }
-    const cls =
-      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
-    return <span className={cls}>{t(`metric.sensitive.${value}` as 'metric.sensitive.0')}</span>;
+    return (
+      <span className="s2-badge s2-badge-neutral">
+        {t(`metric.sensitive.${value}` as 'metric.sensitive.0')}
+      </span>
+    );
   };
 
   const defineTypeLabel = (type?: string) => {
@@ -353,31 +360,39 @@ export function MetricMarketPage() {
   const editHref = (id: number) => `/model/metric/edit/${id}`;
 
   const actions = (row: MetricRow) => (
-      <span className="s2-ds-actions" onClick={(event) => event.stopPropagation()}>
-        {hasAdminResOf(row) && (
-          <button type="button" className="s2-link" data-testid={`metric-market-publish-${row.id}`}
-            disabled={busyId != null} onClick={() => void onTogglePublish(row, row.isPublish !== 1)}>
-            {row.isPublish === 1 ? t('metricMarket.action.unpublish') : t('metricMarket.action.publish')}
+    <span className="s2-ds-actions s2-row-actions" onClick={(event) => event.stopPropagation()}>
+      <button type="button" className="s2-link" data-testid={`metric-market-explore-${row.id}`}
+        onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}>
+        {t('metricMarket.action.explore')}
+      </button>
+      {hasAdminResOf(row) && (
+        <>
+          <button type="button" className="s2-link" data-testid={`metric-market-edit-${row.id}`}
+            onClick={() => row.id != null && navigate(editHref(row.id))}>
+            {t('metric.action.edit')}
           </button>
-        )}
-        <button type="button" className="s2-link" data-testid={`metric-market-explore-${row.id}`}
-          onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}>
-          {t('metricMarket.action.explore')}
-        </button>
-        {hasAdminResOf(row) && (
-          <>
-            <button type="button" className="s2-link" data-testid={`metric-market-edit-${row.id}`}
-              onClick={() => row.id != null && navigate(editHref(row.id))}>
-              {t('metric.action.edit')}
-            </button>
-            <button type="button" className="s2-link s2-link-danger" data-testid={`metric-market-delete-${row.id}`}
-              onClick={() => setDeleteTarget(row)}>
-              {t('metricMarket.action.delete')}
-            </button>
-          </>
-        )}
-      </span>
-    );
+          <MoreMenu
+            label={t('common.more')}
+            testId={`metric-market-more-${row.id}`}
+            items={[
+              {
+                label: row.isPublish === 1 ? t('metricMarket.action.unpublish') : t('metricMarket.action.publish'),
+                testId: `metric-market-publish-${row.id}`,
+                disabled: busyId != null,
+                onClick: () => void onTogglePublish(row, row.isPublish !== 1),
+              },
+              {
+                label: t('metricMarket.action.delete'),
+                danger: true,
+                testId: `metric-market-delete-${row.id}`,
+                onClick: () => setDeleteTarget(row),
+              },
+            ]}
+          />
+        </>
+      )}
+    </span>
+  );
 
   return (
     <section className="s2-db-page s2-dataset-tab" data-testid="metric-market-page">
@@ -658,7 +673,7 @@ export function MetricMarketPage() {
               </p>
             </div>
           ) : (
-            <div className="s2-card s2-table-wrap">
+            <div className="s2-card s2-table-wrap s2-table-wrap-menu-open">
               <table className="s2-table">
                 <thead>
                   <tr>

@@ -255,7 +255,8 @@ test.describe('插件管理 /plugin', () => {
   test('删除两步确认', async ({ page }) => {
     await installPluginRoutes(page);
     await page.goto('/plugin');
-    await page.getByTestId('plugin-row-8').getByRole('button', { name: '删除' }).click();
+    await page.getByTestId('plugin-more-8').click();
+    await page.getByTestId('plugin-delete-8').click();
     const modal = page.getByTestId('plugin-delete-modal');
     await expect(modal).toBeVisible();
     // 取消不删除
@@ -263,7 +264,8 @@ test.describe('插件管理 /plugin', () => {
     await expect(modal).toHaveCount(0);
     await expect(page.getByTestId('plugin-row-8')).toBeVisible();
     // 确认删除 → 行消失+计数刷新
-    await page.getByTestId('plugin-row-8').getByRole('button', { name: '删除' }).click();
+    await page.getByTestId('plugin-more-8').click();
+    await page.getByTestId('plugin-delete-8').click();
     await page.getByTestId('plugin-delete-confirm').click();
     await expect(page.getByTestId('plugin-row-8')).toHaveCount(0);
     await expect(page.getByTestId('plugin-count')).toHaveText('共 2 个插件');

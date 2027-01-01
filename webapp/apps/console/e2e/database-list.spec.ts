@@ -136,13 +136,15 @@ test('用例 4:删除确认发出 DELETE 且列表刷新;取消不发请求', as
   await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
 
   // 取消分支:无 DELETE 请求
-  await page.getByRole('button', { name: '删除' }).first().click();
+  await page.getByTestId('database-more-1').click();
+  await page.getByTestId('database-delete-1').click();
   await page.getByRole('button', { name: '取消' }).click();
   await expect(page.getByRole('table').getByText('demo-mysql')).toBeVisible();
   expect(deleteCalls).toHaveLength(0);
 
   // 确认分支:DELETE /api/semantic/database/1 + 列表刷新为 2 行
-  await page.getByRole('button', { name: '删除' }).first().click();
+  await page.getByTestId('database-more-1').click();
+  await page.getByTestId('database-delete-1').click();
   await page.getByRole('button', { name: '确认' }).click();
   await expect(page.getByText('共 2 个连接')).toBeVisible();
   await expect(page.getByRole('table').getByText('demo-mysql')).toHaveCount(0);

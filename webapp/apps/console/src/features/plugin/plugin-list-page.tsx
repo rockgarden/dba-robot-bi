@@ -13,6 +13,7 @@ import { registerMessages, t } from '../../shared/i18n';
 import { zhCNPlugin } from '../../shared/i18n/zh-CN-plugin';
 import { getCurrentUser, type User } from '../../shared/api/auth-api';
 import { Modal } from '../../shared/ui/modal';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { reportAction } from '../telemetry/telemetry';
 import { createPlugin, deletePlugin, getDomainDataSetTree, getPluginList, updatePlugin } from './api';
 import type { PluginRow } from './api';
@@ -326,8 +327,8 @@ export function PluginListPage() {
                             </td>
                             <td>
                               <div className="s2-plugin-cell-badges">
-                                <span className={`s2-badge ${row.type === PLUGIN_TYPE_WEB_PAGE ? 's2-badge-warning' : 's2-badge-primary'}`}>{typeLabel(row.type)}</span>
-                                <span className={`s2-badge s2-plugin-parse-badge ${row.parseMode === PARSE_MODE_FUNCTION_CALL ? 's2-badge-success' : 's2-badge-muted'}`}>{parseLabel(row.parseMode)}</span>
+                                <span className="s2-badge s2-badge-neutral">{typeLabel(row.type)}</span>
+                                <span className="s2-badge s2-badge-neutral s2-plugin-parse-badge">{parseLabel(row.parseMode)}</span>
                                 {row.type === PLUGIN_TYPE_LEGACY && (
                                   <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
                                 )}
@@ -361,13 +362,18 @@ export function PluginListPage() {
                                     : t('plugin.row.view')}
                                 </button>
                                 {canManagePlugin(row, userQuery.data) && (
-                                  <button
-                                    type="button"
-                                    className="s2-link s2-link-danger"
-                                    onClick={() => setDeleteTarget(row)}
-                                  >
-                                    {t('plugin.editor.delete')}
-                                  </button>
+                                  <MoreMenu
+                                    label={t('common.more')}
+                                    testId={`plugin-more-${row.id}`}
+                                    items={[
+                                      {
+                                        label: t('plugin.editor.delete'),
+                                        danger: true,
+                                        testId: `plugin-delete-${row.id}`,
+                                        onClick: () => setDeleteTarget(row),
+                                      },
+                                    ]}
+                                  />
                                 )}
                               </div>
                             </td>
@@ -425,8 +431,8 @@ export function PluginListPage() {
                       )}
                     </header>
                     <div className="s2-plugin-card-badges">
-                      <span className={`s2-badge ${row.type === PLUGIN_TYPE_WEB_PAGE ? 's2-badge-warning' : 's2-badge-primary'}`}>{typeLabel(row.type)}</span>
-                      <span className={`s2-badge s2-plugin-parse-badge ${row.parseMode === PARSE_MODE_FUNCTION_CALL ? 's2-badge-success' : 's2-badge-muted'}`}>{parseLabel(row.parseMode)}</span>
+                      <span className="s2-badge s2-badge-neutral">{typeLabel(row.type)}</span>
+                      <span className="s2-badge s2-badge-neutral s2-plugin-parse-badge">{parseLabel(row.parseMode)}</span>
                       {row.type === PLUGIN_TYPE_LEGACY && (
                         <span className="s2-badge s2-badge-warning">{t('plugin.legacy.tag')}</span>
                       )}

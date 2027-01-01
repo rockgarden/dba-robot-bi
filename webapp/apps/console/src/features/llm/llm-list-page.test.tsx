@@ -81,7 +81,8 @@ describe('大模型连接列表', () => {
     );
     renderPage();
     const row = (await screen.findByText('demo-openai')).closest('tr')!;
-    await user.click(row.querySelector('.s2-link-danger')!);
+    await user.click(within(row).getByRole('button', { name: /更多/ }));
+    await user.click(within(row).getByRole('menuitem', { name: '删除' }));
     expect(await screen.findByText(/被 2 个智能体引用/)).toBeInTheDocument();
     expect(screen.getByText(/客服助手、数据分析/)).toBeInTheDocument();
     // 未进入两步确认态,也未发 DELETE
@@ -100,7 +101,8 @@ describe('大模型连接列表', () => {
     });
     renderPage();
     const row = (await screen.findByText('demo-ollama')).closest('tr')!;
-    await user.click(row.querySelector('.s2-link-danger')!);
+    await user.click(within(row).getByRole('button', { name: /更多/ }));
+    await user.click(within(row).getByRole('menuitem', { name: '删除' }));
     await user.click(await screen.findByRole('button', { name: '确认' }));
     await waitFor(() => expect(deletes).toEqual(['/api/chat/model/2']));
     await waitFor(() => expect(screen.getByText('共 2 个连接')).toBeInTheDocument());

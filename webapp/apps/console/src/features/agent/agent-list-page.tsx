@@ -267,7 +267,7 @@ export function AgentListPage() {
                       <p className="s2-agent-card-desc">{row.description}</p>
                       <div className="s2-agent-card-chips">
                         {row.configVersion != null ? (
-                          <span className="s2-badge s2-badge-success">
+                          <span className="s2-status-dot s2-status-dot-success">
                             {t('agent.version.active', { version: row.configVersion })}
                           </span>
                         ) : (
@@ -279,7 +279,7 @@ export function AgentListPage() {
                         <span className="s2-badge s2-badge-muted">
                           {t('agent.memoryCount', { n: row.memoryCount ?? 0 })}
                         </span>
-                        <span className={`s2-badge ${isPublic ? 's2-badge-primary' : 's2-badge-warning'}`}>
+                        <span className="s2-badge s2-badge-neutral">
                           {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
                         </span>
                       </div>
@@ -377,7 +377,7 @@ export function AgentListPage() {
                         <td className="s2-agent-col-capability">
                           <div className="s2-agent-card-chips">
                             {row.configVersion != null ? (
-                              <span className="s2-badge s2-badge-success">v{row.configVersion}</span>
+                              <span className="s2-status-dot s2-status-dot-success">v{row.configVersion}</span>
                             ) : (
                               <span className="s2-badge s2-badge-muted">{t('agent.version.unpublished')}</span>
                             )}
@@ -390,7 +390,7 @@ export function AgentListPage() {
                           </div>
                         </td>
                         <td className="s2-agent-col-scope">
-                          <span className={`s2-badge ${isPublic ? 's2-badge-primary' : 's2-badge-warning'}`}>
+                          <span className="s2-badge s2-badge-neutral">
                             {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
                           </span>
                         </td>

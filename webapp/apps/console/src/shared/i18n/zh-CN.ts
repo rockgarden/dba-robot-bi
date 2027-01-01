@@ -31,6 +31,7 @@ export const zhCN = {
   'home.legacy.link': '返回旧版界面',
   'common.loading': '加载中…',
   'common.retry': '重试',
+  'common.more': '更多',
   'app.errorFallback.title': '页面出错了，请刷新重试',
   'app.errorFallback.retry': '刷新重试',
   'database.title': '数源配置',

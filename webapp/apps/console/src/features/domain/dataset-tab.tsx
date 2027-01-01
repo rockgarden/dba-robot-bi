@@ -151,7 +151,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
             {compact ? `${scale.metrics}指/${scale.dims}维` : t('domain.header.scale', { metrics: scale.metrics, dims: scale.dims })}
           </span>
         )}
-        {!compact && <span className="s2-badge s2-badge-success">{rangeLabel(row)}</span>}
+        {!compact && <span className="s2-badge s2-badge-neutral">{rangeLabel(row)}</span>}
         <span className="s2-badge s2-badge-muted">{t('domain.ds.limit', { n: agg.limit })}</span>
       </div>
     );

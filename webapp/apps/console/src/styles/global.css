@@ -3084,7 +3084,7 @@ select.s2-input-lg {
   padding: 2px 10px;
   font-size: 12px;
   cursor: pointer;
-  color: var(--s2-color-text);
+  color: var(--s2-color-text-primary);
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
   border-radius: 999px;
@@ -8920,4 +8920,102 @@ select.s2-input-lg {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
+}
+
+/* UI 评审 P0：状态=圆点+文字，类型/敏感度=中性描边 pill，行操作不换行+更多菜单 */
+.s2-status-dot {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--s2-color-text-muted);
+}
+
+.s2-status-dot::before {
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: var(--s2-color-text-muted);
+  border-radius: 50%;
+}
+
+.s2-status-dot-success {
+  color: var(--s2-color-text-primary);
+}
+
+.s2-status-dot-success::before {
+  background: var(--s2-color-success);
+}
+
+.s2-status-dot-warning {
+  color: var(--s2-color-text-primary);
+}
+
+.s2-status-dot-warning::before {
+  background: var(--s2-color-warning);
+}
+
+.s2-badge-neutral {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: var(--s2-fs-body-s);
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--s2-color-text-muted);
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: var(--s2-radius-pill);
+}
+
+.s2-row-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.s2-link-muted {
+  color: var(--s2-color-text-muted);
+}
+
+.s2-more-wrap {
+  position: relative;
+}
+
+.s2-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 112px;
+  padding: 4px;
+  background: var(--s2-color-bg-container);
+  border: 1px solid var(--s2-color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(28 25 23 / 12%);
+}
+
+.s2-more-menu button {
+  padding: 7px 10px;
+  font-size: var(--s2-fs-body-s);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.s2-more-menu button:hover {
+  background: var(--s2-color-bg-subtle);
+}
+
+.s2-more-menu .s2-more-danger {
+  color: var(--s2-color-error);
+}
+
+@media (width >= 1024px) {
+  .s2-table-wrap-menu-open {
+    overflow: visible;
+  }
 }

@@ -11,6 +11,7 @@ import { registerMessages, t } from '../../shared/i18n';
 import { zhCNMetric } from '../../shared/i18n/zh-CN-metric';
 import { Modal } from '../../shared/ui/modal';
 import { Switch } from '../../shared/ui/switch';
+import { MoreMenu } from '../../shared/ui/more-menu';
 import { reportAction } from '../telemetry/telemetry';
 import {
   batchDownloadMetric,
@@ -185,10 +186,10 @@ export function MetricListTab({ domainId, modelId, editable, onTotalChange }: Me
 
   const statusBadge = (row: MetricRow) => {
     if (row.status === STATUS_ONLINE) {
-      return <span className="s2-badge s2-badge-success">{t('metric.status.online')}</span>;
+      return <span className="s2-status-dot s2-status-dot-success">{t('metric.status.online')}</span>;
     }
     if (row.status === STATUS_OFFLINE) {
-      return <span className="s2-badge s2-badge-warning">{t('metric.status.offline')}</span>;
+      return <span className="s2-status-dot s2-status-dot-warning">{t('metric.status.offline')}</span>;
     }
     return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
@@ -197,9 +198,7 @@ export function MetricListTab({ domainId, modelId, editable, onTotalChange }: Me
     if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
       return <span className="s2-hint">-</span>;
     }
-    const cls =
-      value === 2 ? 's2-badge s2-badge-error' : value === 1 ? 's2-badge s2-badge-warning' : 's2-badge s2-badge-muted';
-    return <span className={cls}>{t(`metric.sensitive.${value}` as 'metric.sensitive.0')}</span>;
+    return <span className="s2-badge s2-badge-neutral">{t(`metric.sensitive.${value}` as 'metric.sensitive.0')}</span>;
   };
 
   const actions = (row: MetricRow) =>
@@ -215,23 +214,24 @@ export function MetricListTab({ domainId, modelId, editable, onTotalChange }: Me
         >
           {t('metric.action.edit')}
         </button>
-        <button
-          type="button"
-          className="s2-link"
-          data-testid={`metric-toggle-${row.id}`}
-          disabled={busyId != null}
-          onClick={() => void onToggle(row)}
-        >
-          {row.status === STATUS_ONLINE ? t('metric.action.disable') : t('metric.action.enable')}
-        </button>
-        <button
-          type="button"
-          className="s2-link s2-link-danger"
-          data-testid={`metric-delete-${row.id}`}
-          onClick={() => setDeleteTarget(row)}
-        >
-          {t('metric.action.delete')}
-        </button>
+        <MoreMenu
+          label={t('common.more')}
+          testId={`metric-more-${row.id}`}
+          items={[
+            {
+              label: row.status === STATUS_ONLINE ? t('metric.action.disable') : t('metric.action.enable'),
+              testId: `metric-toggle-${row.id}`,
+              disabled: busyId != null,
+              onClick: () => void onToggle(row),
+            },
+            {
+              label: t('metric.action.delete'),
+              danger: true,
+              testId: `metric-delete-${row.id}`,
+              onClick: () => setDeleteTarget(row),
+            },
+          ]}
+        />
       </span>
     );
 
