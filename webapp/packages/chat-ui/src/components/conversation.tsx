@@ -12,7 +12,7 @@ import {
   saveConversation,
   updateConversationName,
 } from '../service';
-import { filterConversations, cx, formatConversationTime } from '../chat-logic';
+import { canDeleteConversation, filterConversations, cx, formatConversationTime } from '../chat-logic';
 import { CONVERSATION_LIST_LIMIT, DEFAULT_CONVERSATION_NAME } from '../constants';
 import type { AgentType, ConversationDetailType } from '../types';
 import dayjs from 'dayjs';
@@ -143,6 +143,9 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
   };
 
   const now = dayjs();
+  // 仅剩一个会话时不提供删除入口(删最后一个后 initData 立即自动补建同款空会话,按钮属无效供给);
+  // 按未过滤全集计,搜索筛出的"唯一可见项"仍可删。
+  const canDelete = canDeleteConversation(conversations.length);
 
   return (
     <div
@@ -183,7 +186,8 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
               </div>
               <div className="cu-conversation-bottom">
                 <span className="cu-conversation-sub">{item.lastQuestion}</span>
-                {confirmDeleteId === item.chatId ? (
+                {canDelete &&
+                (confirmDeleteId === item.chatId ? (
                   <span className="cu-conversation-confirm">
                     <button
                       type="button"
@@ -220,7 +224,7 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
                   >
                     删除
                   </button>
-                )}
+                ))}
               </div>
               {menuFor === item.chatId && (
                 <div className="cu-context-menu" role="menu">
@@ -236,17 +240,19 @@ export const Conversation = forwardRef<ConversationHandle, Props>(function Conve
                   >
                     修改对话名称
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setMenuFor(null);
-                      setConfirmDeleteId(item.chatId);
-                    }}
-                  >
-                    删除
-                  </button>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setMenuFor(null);
+                        setConfirmDeleteId(item.chatId);
+                      }}
+                    >
+                      删除
+                    </button>
+                  )}
                 </div>
               )}
             </div>

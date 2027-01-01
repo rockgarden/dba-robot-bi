@@ -3,7 +3,7 @@
 // 下钻/换指标/日期聚合重查经 queryData（chatContext 展开合并）。
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { MsgContentTypeEnum } from '../constants';
-import { isMobileUA } from '../chat-logic';
+import { isMobileUA, splitRenderColumns } from '../chat-logic';
 import { queryData } from '../service';
 import type { ColumnType, DrillDownDimensionType, FieldType, FilterItemType, MsgDataType } from '../types';
 import { MsgTable } from './msg-table';
@@ -42,17 +42,20 @@ export function ChatMsg({
   const { queryColumns, queryResults, chatContext, queryMode } = data || {};
   const { dimensionFilters, elementMatches } = chatContext || {};
 
-  const [columns, setColumns] = useState<ColumnType[]>([]);
-  const [referenceColumn, setReferenceColumn] = useState<ColumnType>();
+  // 列状态必须与 props 同步初始化(决策链首帧即终态):此前空数组起步靠 useEffect 异步填充,
+  // 首帧判定 TABLE→ExecuteItem 图表/表格包装结构翻转→ChatMsg 重挂载→列又清空→再判 TABLE…
+  // 形成 PIE/BAR/TREND 与 TABLE 间 ~30Hz 互转循环(回复区闪烁),根因即首帧非确定判定。
+  const [columnSplit, setColumnSplit] = useState(() => splitRenderColumns(queryColumns));
   const [dataSource, setDataSource] = useState<Record<string, unknown>[]>(queryResults);
+  const columns = columnSplit.columns;
+  const referenceColumn = columnSplit.referenceColumn;
   const [loading, setLoading] = useState(false);
   const context = useContext(ChartItemContext);
   void context; // 图表实例注册在 charts bundle 内完成；分发器仅保证 Provider 存在
 
   // showType==='more' 的列是参考信息列（参考资料），不进常规渲染列
   const updateColumns = (next: ColumnType[]) => {
-    setReferenceColumn(next.find((item) => item.showType === 'more'));
-    setColumns(next.filter((item) => item.showType !== 'more'));
+    setColumnSplit(splitRenderColumns(next));
   };
 
   useEffect(() => {

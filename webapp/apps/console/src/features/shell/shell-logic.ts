@@ -37,6 +37,11 @@ export function activeNavKey(pathname: string): string | null {
   return best?.key ?? null;
 }
 
+/** /chat 全页对话路由:壳层据此隐藏 Copilot 悬浮球(全页已是完整对话入口,悬浮球属重复入口)。 */
+export function isChatPagePath(pathname: string): boolean {
+  return pathname === '/chat' || pathname.startsWith('/chat/');
+}
+
 /** 目标用户是否当前登录者:优先 id 精确匹配,兜底用户名(legacy UserManagement.isSelf)。 */
 export function isSelf(record: UserItem, current: { id?: number; name?: string } | null): boolean {
   if (!current) {

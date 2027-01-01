@@ -8,6 +8,7 @@ import {
   buildUserSaveBody,
   filterMyData,
   groupMyData,
+  isChatPagePath,
   isSamePassword,
   isSelf,
   isValidEmail,
@@ -47,10 +48,23 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/nomatch')).toBe(null);
   });
 
-  it('导航八项（P6-1 增智能问答）且 system 项 P5-3 起放开', () => {
-    expect(SHELL_NAV_ITEMS).toHaveLength(8);
+  it('导航七项:智能问答入口已移除(/chat 路由保留),system 项 P5-3 起放开', () => {
+    expect(SHELL_NAV_ITEMS).toHaveLength(7);
     expect(SHELL_NAV_ITEMS.find((item) => item.key === 'system')?.enabled).toBe(true);
-    expect(SHELL_NAV_ITEMS.find((item) => item.key === 'chat')?.enabled).toBe(true);
+    expect(SHELL_NAV_ITEMS.find((item) => item.key === 'chat')).toBeUndefined();
+  });
+});
+
+describe('isChatPagePath', () => {
+  it('精确 /chat 与子路径命中', () => {
+    expect(isChatPagePath('/chat')).toBe(true);
+    expect(isChatPagePath('/chat/')).toBe(true);
+  });
+
+  it('段边界:查询串与其它路由不误伤(location.pathname 不含查询串)', () => {
+    expect(isChatPagePath('/chat?agentId=3')).toBe(false);
+    expect(isChatPagePath('/model')).toBe(false);
+    expect(isChatPagePath('/chatbot')).toBe(false);
   });
 });
 

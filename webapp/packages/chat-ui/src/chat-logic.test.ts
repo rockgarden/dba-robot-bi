@@ -8,6 +8,7 @@ import {
   buildHelloMsg,
   buildParseInfos,
   buildQuestionMsg,
+  canDeleteConversation,
   chatHeaderVisible,
   convertHistoryMsg,
   cx,
@@ -32,6 +33,7 @@ import {
   pickInitialAgent,
   prefixFor,
   resolveAgentMode,
+  splitRenderColumns,
   stripAgentMention,
   uuid,
 } from './chat-logic';
@@ -323,6 +325,11 @@ describe('会话列表', () => {
     expect(filterConversations(conversations, '销售')).toHaveLength(1);
     expect(filterConversations(conversations, '')).toHaveLength(2);
   });
+  it('canDeleteConversation 仅剩一个会话时隐藏删除入口(删除最后一个会自动补建同款空会话)', () => {
+    expect(canDeleteConversation(0)).toBe(false);
+    expect(canDeleteConversation(1)).toBe(false);
+    expect(canDeleteConversation(2)).toBe(true);
+  });
   it('formatConversationTime：刚刚/当天/昨天/更早/空值', () => {
     const now = dayjs('2026-12-28 15:30:00');
     expect(formatConversationTime('2026-12-28 15:29:40', now)).toBe('刚刚');
@@ -361,3 +368,23 @@ describe('输入联想与头部', () => {
 });
 
 type ChatContextTypeStub = { id: number; queryId?: number };
+
+describe('splitRenderColumns', () => {
+  const renderCol = (name: string) => ({ name, showType: 'CATEGORY' }) as unknown as ColumnType;
+  const moreCol = (name: string) => ({ name, showType: 'more' }) as unknown as ColumnType;
+
+  it("showType==='more' 归参考列,其余进渲染列,保序", () => {
+    const list = [renderCol('占位列甲'), moreCol('占位参考列'), renderCol('占位列乙')];
+    const split = splitRenderColumns(list);
+    expect(split.columns.map((c) => c.name)).toEqual(['占位列甲', '占位列乙']);
+    expect(split.referenceColumn?.name).toBe('占位参考列');
+  });
+
+  it('无 more 列时 referenceColumn 为 undefined;undefined 入参归空数组', () => {
+    expect(splitRenderColumns([renderCol('占位列甲')])).toEqual({
+      columns: [renderCol('占位列甲')],
+      referenceColumn: undefined,
+    });
+    expect(splitRenderColumns(undefined)).toEqual({ columns: [], referenceColumn: undefined });
+  });
+});

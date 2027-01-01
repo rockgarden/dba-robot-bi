@@ -12,6 +12,7 @@ import type {
   AgentType,
   ChatContextType,
   ClarificationOptionType,
+  ColumnType,
   ConversationDetailType,
   HistoryMsgItemType,
   MessageItem,
@@ -390,6 +391,13 @@ export function formatConversationTime(date: string | undefined, now: dayjs.Dayj
   return input.format('MM/DD');
 }
 
+/** 会话删除入口可见性：仅剩一个会话时隐藏——删最后一个后 initData 会立即自动补建同款空会话，
+ *  删除按钮属无效供给（点了原地换一个，易被误读为"删不掉"）。total 按未过滤全集计，
+ *  搜索筛出的"唯一可见项"仍可删。 */
+export function canDeleteConversation(total: number): boolean {
+  return total > 1;
+}
+
 // ---- 输入联想（ChatFooter）----
 
 /** 联想选项归一：'/' 前缀 → 助理项；否则搜索推荐项（ChatFooter option 组装）。 */
@@ -419,6 +427,18 @@ export function buildFooterSuggestions(
 /** 联想节流期竞态守卫：仅采纳最后一次发起（fetchRef 模式纯化）。 */
 export function pickLatestFetch<T>(seqA: number, seqB: number, valueA: T, valueB: T): T {
   return seqB >= seqA ? valueB : valueA;
+}
+
+/** 列拆分:showType==='more' 为参考资料列,其余进渲染列(ChatMsg 决策链输入,挂载与重查共用)。 */
+export function splitRenderColumns(list: ColumnType[] | undefined): {
+  columns: ColumnType[];
+  referenceColumn?: ColumnType;
+} {
+  const safe = list ?? [];
+  return {
+    columns: safe.filter((item) => item.showType !== 'more'),
+    referenceColumn: safe.find((item) => item.showType === 'more'),
+  };
 }
 
 // ---- Copilot/移动端（P6-1 预留判定；浮窗 P6-4）----

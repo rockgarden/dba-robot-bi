@@ -15,7 +15,7 @@ import { AccessTokensModal } from './access-tokens-modal';
 import { ChangePasswordModal } from './change-password-modal';
 import { MyDataModal } from './my-data-modal';
 import { UserManagementModal } from './user-management-modal';
-import { SHELL_NAV_ITEMS, activeNavKey } from './shell-logic';
+import { SHELL_NAV_ITEMS, activeNavKey, isChatPagePath } from './shell-logic';
 
 // P6-4：Copilot 悬浮球挂壳（legacy 全布局常驻语义；exports 子路径动态 import 独立懒块
 // chat-copilot，内部 Chat 共享 chat-ui chunk——不进首屏 size 门禁）。
@@ -237,14 +237,17 @@ export default function AppShell() {
       {activeModal === 'myData' && <MyDataModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'accessToken' && <AccessTokensModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'changePassword' && <ChangePasswordModal onClose={() => setActiveModal(null)} />}
-      <Suspense fallback={null}>
-        <Copilot
-          token={getToken() ?? ''}
-          isDeveloper={Boolean(user?.superAdmin)}
-          onOpenChatPage={(agentId) => navigate(agentId ? `/chat?agentId=${agentId}` : '/chat')}
-          onConfigureAgent={(agentId) => navigate(`/agent/${agentId}`)}
-        />
-      </Suspense>
+      {/* P6-4 补充:/chat 全页对话自带完整入口,悬浮球不再叠加(避免同页双入口)。 */}
+      {!isChatPagePath(location.pathname) && (
+        <Suspense fallback={null}>
+          <Copilot
+            token={getToken() ?? ''}
+            isDeveloper={Boolean(user?.superAdmin)}
+            onOpenChatPage={(agentId) => navigate(agentId ? `/chat?agentId=${agentId}` : '/chat')}
+            onConfigureAgent={(agentId) => navigate(`/agent/${agentId}`)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
