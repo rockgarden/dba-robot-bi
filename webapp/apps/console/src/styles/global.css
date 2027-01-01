@@ -8622,3 +8622,34 @@ select.s2-input-lg {
     display: none;
   }
 }
+
+/* 账户弹窗关闭按钮统一右上角 */
+.s2-acct-modal .s2-acct-head {
+  position: relative;
+  padding-right: 56px;
+}
+
+.s2-acct-modal .s2-acct-close {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+}
+
+.s2-mydata-head {
+  flex-wrap: nowrap;
+}
+
+.s2-mydata-filters {
+  flex-shrink: 0;
+}
+
+.s2-mydata-subtitle {
+  white-space: nowrap;
+}
+
+@media (width <= 1100px) {
+  .s2-mydata-subtitle {
+    display: none;
+  }
+}
