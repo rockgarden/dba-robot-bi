@@ -48,7 +48,8 @@ public class ChatManageServiceImpl implements ChatManageService {
         chatDO.setCreateTime(getCurrentTime());
         chatDO.setIsDelete(0);
         chatDO.setLastTime(getCurrentTime());
-        chatDO.setLastQuestion("Hello, welcome to using supersonic");
+        // 新会话占位文案:前端历史列表以此为"最新问题"预览(原 legacy 英文默认值已汉化)
+        chatDO.setLastQuestion("新对话，等待提问");
         chatDO.setIsTop(0);
         chatDO.setAgentId(agentId);
         return chatRepository.createChat(chatDO);
