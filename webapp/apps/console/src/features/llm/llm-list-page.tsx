@@ -10,7 +10,7 @@ import { useUrlParam } from '../../shared/ui/use-url-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from '../../shared/i18n';
 import { reportAction } from '../telemetry/telemetry';
-import { deleteChatModel, getModelUsages, getChatModelJsonConfig, llmProviderLabel } from './api';
+import { deleteChatModel, getModelUsages, getChatModelJsonConfig, llmProviderLabel, testConnection } from './api';
 import type { ChatModel } from './api';
 import type { EditorTarget } from './llm-editor-panel';
 
@@ -46,6 +46,7 @@ export function LlmListPage() {
   /** 调试目标:null 关闭;{modelId} 走后端已存配置。 */
   const [debugId, setDebugId] = useState<number | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
+  const [testingId, setTestingId] = useState<number | null>(null);
 
   const listQuery = useQuery({ queryKey: ['llm', 'list'], queryFn: getChatModelJsonConfig });
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
@@ -94,6 +95,28 @@ export function LlmListPage() {
       reportAction('llm.usages.load', 'fail');
     }
     return null;
+  };
+
+  /** 列表行测试连接:用已存配置(modelId 沿用后端 Key),结果 toast。 */
+  const onTestRow = async (row: ChatModel) => {
+    if (testingId !== null) {
+      return;
+    }
+    setTestingId(row.id ?? null);
+    const start = Date.now();
+    try {
+      const ok = await testConnection(row.config ?? {}, row.id);
+      if (!ok) {
+        throw new Error(t('llm.editor.test.fail'));
+      }
+      reportAction('llm.test', 'success', Date.now() - start);
+      void message.success(t('llm.editor.test.success'));
+    } catch (error) {
+      reportAction('llm.test', 'fail', Date.now() - start);
+      void message.error(error instanceof Error ? error.message : t('llm.editor.test.fail'));
+    } finally {
+      setTestingId(null);
+    }
   };
 
   const onDeleteClick = async (row: ChatModel) => {
@@ -234,12 +257,13 @@ export function LlmListPage() {
                         <button
                           type="button"
                           className="s2-link"
+                          disabled={testingId === row.id}
                           onClick={(event) => {
                             event.stopPropagation();
-                            setEditorTarget(null); setDebugId(row.id ?? null);
+                            void onTestRow(row);
                           }}
                         >
-                          {t('llm.debug.open')}
+                          {testingId === row.id ? t('llm.editor.testing') : t('llm.editor.test')}
                         </button>
                         {confirmId === row.id ? (
                           <>
@@ -270,6 +294,14 @@ export function LlmListPage() {
                             label={t('common.more')}
                             testId={`llm-more-${row.id}`}
                             items={[
+                              {
+                                label: t('llm.debug.open'),
+                                testId: `llm-debug-${row.id}`,
+                                onClick: () => {
+                                  setEditorTarget(null);
+                                  setDebugId(row.id ?? null);
+                                },
+                              },
                               {
                                 label: t('database.action.delete'),
                                 danger: true,

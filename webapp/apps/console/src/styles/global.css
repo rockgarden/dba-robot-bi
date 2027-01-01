@@ -9065,3 +9065,12 @@ select.s2-input-lg {
   border-left: 1px solid var(--s2-color-border);
   box-shadow: var(--s2-shadow-lg);
 }
+
+/* 编辑台内嵌调试:平铺分区,顶部分隔线,不套卡片 */
+.s2-llm-debug-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--s2-color-border);
+}

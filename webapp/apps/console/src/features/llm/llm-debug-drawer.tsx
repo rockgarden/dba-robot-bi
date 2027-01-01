@@ -11,6 +11,8 @@ import { debugConnection, type ChatModelDebugReq, type ChatModelDebugResp } from
 interface Props {
   request: ChatModelDebugReq;
   onClose: () => void;
+  /** 编辑台内嵌形态:平铺分区,不套卡片/编辑台宽度。 */
+  inline?: boolean;
 }
 
 /** errorType 枚举 → 中文标签(契约 11 类;NONE=成功无错误)。 */
@@ -28,7 +30,7 @@ const ERROR_TYPE_LABELS: Record<string, string> = {
   UNKNOWN_ERROR: '未知错误',
 };
 
-export default function LlmDebugDrawer({ request, onClose }: Props) {
+export default function LlmDebugDrawer({ request, onClose, inline }: Props) {
   const message = useMessage();
   const [prompt, setPrompt] = useState('');
   const [debugging, setDebugging] = useState(false);
@@ -54,7 +56,7 @@ export default function LlmDebugDrawer({ request, onClose }: Props) {
 
   return (
     <div
-      className="s2-card s2-editor s2-llm-debug-panel"
+      className={inline ? 's2-llm-debug-inline' : 's2-card s2-editor s2-llm-debug-panel'}
       role="dialog"
       aria-label={t('llm.debug.open')}
       data-testid="llm-debug-drawer"

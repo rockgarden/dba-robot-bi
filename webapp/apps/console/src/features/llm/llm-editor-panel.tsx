@@ -594,7 +594,7 @@ export default function LlmEditorPanel({ target, onSaved, onClose }: Props) {
 
       {debugOpen && (
         <Suspense fallback={null}>
-          <DebugDrawer request={buildDebugReq()} onClose={() => setDebugOpen(false)} />
+          <DebugDrawer inline request={buildDebugReq()} onClose={() => setDebugOpen(false)} />
         </Suspense>
       )}
     </aside>
