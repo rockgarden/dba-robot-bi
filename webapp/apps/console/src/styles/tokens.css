@@ -90,3 +90,38 @@
   --s2-shadow-lg: 0 8px 24px rgb(0 0 0 / 60%);
   --s2-overlay: rgb(0 0 0 / 52%);
 }
+
+/* 赭橙 Ember Light（配色提案 D）：暖砂中性色 + 赭橙主色，warning 改暗金避开主色 */
+:root[data-theme='ember'] {
+  color-scheme: light;
+
+  --s2-color-bg-page: #faf6f1;
+  --s2-color-bg-container: #fff;
+  --s2-color-bg-editor: #fdfaf6;
+  --s2-color-bg-subtle: #f3ece3;
+  --s2-color-text-primary: #2b2118;
+  --s2-color-text-secondary: #77675a;
+  --s2-color-border: #e8ddd0;
+  --s2-color-primary: #c2410c;
+  --s2-color-primary-fg: #fff;
+  --s2-color-primary-soft: #fdf0e7;
+  --s2-color-primary-border: #f2c4a3;
+  --s2-toggle-off: #d8c9b8;
+  --s2-line: #f2c4a3;
+  --s2-copilot-grad-end: #d97706;
+  --s2-color-error: #be123c;
+  --s2-color-error-soft: #fdeef2;
+  --s2-color-error-border: #f3b8c6;
+  --s2-color-success: #3f7d20;
+  --s2-color-success-soft: #f2f8ec;
+  --s2-color-success-border: #c4dfae;
+  --s2-color-warning: #8a5a00;
+  --s2-color-warning-soft: #fdf6e3;
+  --s2-color-warning-border: #ecd9a0;
+  --s2-color-accent: #6d28d9;
+  --s2-color-accent-soft: #f3eefd;
+  --s2-color-accent-border: #d3bdf5;
+  --s2-shadow: 0 1px 2px rgb(43 33 24 / 5%);
+  --s2-shadow-lg: 0 8px 24px rgb(43 33 24 / 12%);
+  --s2-overlay: rgb(43 33 24 / 34%);
+}

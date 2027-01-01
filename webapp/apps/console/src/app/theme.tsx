@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
-export type ThemeName = 'light' | 'dark';
+export type ThemeName = 'light' | 'ember' | 'dark';
 
 const THEME_STORAGE_KEY = 's2-console-theme';
 
@@ -14,7 +14,8 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function readInitialTheme(): ThemeName {
   // 与 index.html 内联脚本保持同一判定：仅依据持久化偏好，默认 light
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'dark' || saved === 'ember' ? saved : 'light';
   } catch {
     return 'light';
   }
@@ -29,7 +30,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
-      const next: ThemeName = prev === 'light' ? 'dark' : 'light';
+      const next: ThemeName = prev === 'light' ? 'dark' : prev === 'dark' ? 'ember' : 'light';
       applyTheme(next);
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next);

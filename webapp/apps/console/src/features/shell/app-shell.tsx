@@ -127,7 +127,11 @@ export default function AppShell() {
                 reportAction('shell.theme.toggle', 'success');
               }}
             >
-              {theme === 'dark' ? (
+              {theme === 'ember' ? (
+                <svg className="s2-shell-icon-flame" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2c1 3.5-1.5 5-3 6.5C7.6 9.9 6.5 11.4 6.5 13.5a5.5 5.5 0 0 0 11 0c0-1.8-.8-3.2-1.8-4.5-.4 1-1 1.7-2 2.2.3-2.9-.2-6.4-1.7-9.2z" />
+                </svg>
+              ) : theme === 'dark' ? (
                 <svg className="s2-shell-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="4.5" />
                   <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" />

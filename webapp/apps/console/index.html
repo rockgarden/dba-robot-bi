@@ -12,8 +12,9 @@
     <script>
       // 首屏不闪错主题(计划 §4.1):仅依据已持久化的用户偏好设定,默认 light。
       try {
-        if (localStorage.getItem('s2-console-theme') === 'dark') {
-          document.documentElement.dataset.theme = 'dark';
+        var savedTheme = localStorage.getItem('s2-console-theme');
+        if (savedTheme === 'dark' || savedTheme === 'ember') {
+          document.documentElement.dataset.theme = savedTheme;
         }
       } catch (e) {
         /* localStorage 不可用时保持默认主题 */
