@@ -121,7 +121,7 @@ const Copilot = forwardRef<CopilotHandle, Props>(
           className={`cu-copilot-fab${minimized ? ' cu-copilot-fab-min' : ''}`}
           role="button"
           tabIndex={0}
-          aria-label="SuperSonic Copilot 悬浮助手"
+          aria-label="Osmos Copilot 悬浮助手"
           onMouseEnter={() => setMinimized(false)}
           onClick={() => setChatVisible((v) => !v)}
           onKeyDown={(e) => {
@@ -130,18 +130,24 @@ const Copilot = forwardRef<CopilotHandle, Props>(
               setChatVisible((v) => !v);
             }
           }}
-          title="SuperSonic Copilot 悬浮助手"
+          title="Osmos Copilot 悬浮助手"
           data-testid="copilot-fab"
         >
           <span className="cu-copilot-fab-icon" aria-hidden>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M8.2 4.5C6.4 4.5 5 5.9 5 7.7V9.4C3.5 9.9 2.4 11.3 2.4 13V15.4C2.4 16.5 3.1 17.5 4.2 17.8L4.9 18C6.1 19.8 8.8 20.8 12 20.8C15.2 20.8 17.9 19.8 19.1 18L19.8 17.8C20.9 17.5 21.6 16.5 21.6 15.4V13C21.6 11.3 20.5 9.9 19 9.4V7.7C19 5.9 17.6 4.5 15.8 4.5H14.1C13.3 4.5 12.5 4.9 12 5.5C11.5 4.9 10.7 4.5 9.9 4.5H8.2ZM8.3 6.3H9.7C10.5 6.3 11.1 6.9 11.1 7.7V8.4C11.1 9.1 10.5 9.7 9.7 9.7H8.3C7.5 9.7 6.9 9.1 6.9 8.4V7.7C6.9 6.9 7.5 6.3 8.3 6.3ZM14.3 6.3H15.7C16.5 6.3 17.1 6.9 17.1 7.7V8.4C17.1 9.1 16.5 9.7 15.7 9.7H14.3C13.5 9.7 12.9 9.1 12.9 8.4V7.7C12.9 6.9 13.5 6.3 14.3 6.3ZM7.6 11.4H16.4C17.9 11.4 19 12.5 19 14V15C19 16.5 17.9 17.7 16.4 17.7H7.6C6.1 17.7 5 16.5 5 15V14C5 12.5 6.1 11.4 7.6 11.4Z"
-              />
-              <rect x="8.4" y="13" width="1.9" height="3.2" rx="0.95" />
-              <rect x="13.7" y="13" width="1.9" height="3.2" rx="0.95" />
+            <svg width="54" height="54" viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="cu-copilot-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" className="cu-copilot-grad-start" />
+                  <stop offset="1" className="cu-copilot-grad-end" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="58" fill="url(#cu-copilot-grad)" />
+              <path d="M60 4 C46 28 74 48 60 74 C50 90 56 104 60 116" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.92" />
+              <circle cx="33" cy="37" r="4" fill="#fff" opacity="0.55" />
+              <circle cx="27" cy="58" r="3" fill="#fff" opacity="0.4" />
+              <circle cx="38" cy="79" r="3.4" fill="#fff" opacity="0.5" />
+              <path d="M86 38 C87.1 51.9 87.1 51.9 98.5 55 C87.1 58.1 87.1 58.1 86 72 C84.9 58.1 84.9 58.1 73.5 55 C84.9 51.9 84.9 51.9 86 38Z" fill="#fff" />
+              <circle cx="80" cy="84" r="3" fill="#fff" opacity="0.85" />
             </svg>
           </span>
           <span
@@ -160,14 +166,14 @@ const Copilot = forwardRef<CopilotHandle, Props>(
               className="cu-copilot-popover"
               role="dialog"
               aria-modal="true"
-              aria-label="SuperSonic Copilot"
+              aria-label="Osmos Copilot"
             >
               <div className="cu-copilot-chat">
                 <Suspense
                   fallback={
                     <div className="cu-copilot-fallback">
                       <div className="cu-copilot-header">
-                        <span className="cu-copilot-title">SuperSonic Copilot</span>
+                        <span className="cu-copilot-title">Osmos Copilot</span>
                         <span className="cu-copilot-ai-tag">AI</span>
                         <span className="cu-copilot-spacer" />
                         {windowActions}

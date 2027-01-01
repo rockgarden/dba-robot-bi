@@ -177,3 +177,11 @@
   min-height: 0;
   width: 100%;
 }
+
+.cu-copilot-grad-start {
+  stop-color: var(--s2-color-primary);
+}
+
+.cu-copilot-grad-end {
+  stop-color: var(--s2-copilot-grad-end);
+}
