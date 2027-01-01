@@ -8542,11 +8542,13 @@ select.s2-input-lg {
 
 /* 我的数据弹窗对齐 mockup 2.12 */
 .s2-mydata-head {
+  flex-wrap: nowrap;
   padding-right: 48px;
 }
 
 .s2-mydata-filters {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   align-items: center;
 }
@@ -8634,14 +8636,6 @@ select.s2-input-lg {
   top: 50%;
   right: 20px;
   transform: translateY(-50%);
-}
-
-.s2-mydata-head {
-  flex-wrap: nowrap;
-}
-
-.s2-mydata-filters {
-  flex-shrink: 0;
 }
 
 .s2-mydata-subtitle {
