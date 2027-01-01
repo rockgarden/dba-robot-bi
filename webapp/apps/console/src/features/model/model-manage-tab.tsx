@@ -342,7 +342,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
               type="button"
               className="s2-btn"
               data-testid="model-relation-create"
-              onClick={() => setRelation({ mode: 'create' })}
+              onClick={() => { setSelectedNode(null); setRelation({ mode: 'create' }); }}
             >
               {t('model.canvas.relation.create')}
             </button>
@@ -363,7 +363,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
             </div>
           ) : (
             <div className="s2-model-canvas s2-model-canvas-grid" data-testid="model-canvas">
-              <div className="s2-model-canvas-stage s2-rela-stage">
+              <div className="s2-model-canvas-stage s2-rela-stage" onClick={(e) => { if (e.target === e.currentTarget) { setSelectedNode(null); setRelation(null); } }}>
                 <svg className="s2-rela-svg" width="700" height={canvasCards.height} viewBox={`0 0 700 ${canvasCards.height}`}>
                   {canvasCards.relas.map((rela) => {
                     const a = rela.fromModelId != null ? canvasCards.pos.get(rela.fromModelId) : undefined;
@@ -374,7 +374,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     const label = cond ? `${cond.leftField} ${cond.operator} ${cond.rightField}` : rela.joinType || 'join';
                     return (
                       <g key={rela.id ?? `${rela.fromModelId}-${rela.toModelId}`}
-                        className="s2-rela-edge" onClick={() => editable && setRelation({ mode: 'edit', row: rela })}>
+                        className={`s2-rela-edge${relation?.mode === 'edit' && relation.row.id === rela.id ? ' s2-rela-edge-active' : ''}`} onClick={(e) => { e.stopPropagation(); if (editable) { setSelectedNode(null); setRelation({ mode: 'edit', row: rela }); } }}>
                         <path d={`M ${x1} ${y1} C ${x1 + 70} ${y1}, ${x2 - 70} ${y2}, ${x2} ${y2}`} fill="none" />
                         <rect x={(x1 + x2) / 2 - 68} y={(y1 + y2) / 2 - 11} width="136" height="22" rx="4" />
                         <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 4} textAnchor="middle">{label}</text>
@@ -392,7 +392,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     <button key={row.id} type="button" data-testid={`model-canvas-card-${row.id}`}
                       className={`s2-rela-card${active ? ' s2-rela-card-active' : ''}${offline ? ' s2-rela-card-offline' : ''}`}
                       style={{ left: p.x, top: p.y }}
-                      onClick={() => row.id != null && setSelectedNode({ id: `model-${row.id}`, label: row.name ?? '', nodeType: 'model', modelId: row.id })}>
+                      onClick={() => { if (row.id != null) { setRelation(null); setSelectedNode({ id: `model-${row.id}`, label: row.name ?? '', nodeType: 'model', modelId: row.id }); } }}>
                       <span className="s2-rela-card-name">{row.name || '-'}</span>
                       <span className="s2-rela-card-biz">{row.bizName || '-'}</span>
                       <span className="s2-rela-card-meta">
@@ -422,16 +422,13 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                   <div className="s2-model-inspector-body" data-testid="model-node-detail">
                     <div className="s2-model-inspector-head">
                       <span className="s2-badge s2-badge-primary">
-                        {nodeTypeLabel(resolvedNodeMeta.node.nodeType)}
+                        {resolvedNodeMeta.node.nodeType === 'model'
+                          ? t('model.canvas.inspector.selected')
+                          : nodeTypeLabel(resolvedNodeMeta.node.nodeType)}
                       </span>
-                      <button
-                        type="button"
-                        className="s2-link"
-                        data-testid="model-node-detail-close"
-                        onClick={() => setSelectedNode(null)}
-                      >
-                        {t('model.canvas.inspector.backOverview')}
-                      </button>
+                      {resolvedNodeMeta.parentModelId != null && (
+                        <span className="s2-hint s2-mono">#{resolvedNodeMeta.parentModelId}</span>
+                      )}
                     </div>
                     <h3 className="s2-model-inspector-title">{resolvedNodeMeta.node.label}</h3>
                     {resolvedNodeMeta.bizName && (
@@ -446,15 +443,34 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                       </p>
                     )}
                     {resolvedNodeMeta.node.nodeType === 'model' && resolvedNodeMeta.stats && (
-                      <div className="s2-ds-card-chips">
-                        <span className="s2-badge s2-badge-muted">
-                          {t('model.canvas.node.dimensions').replace('{n}', String(resolvedNodeMeta.stats.dims))}
-                        </span>
-                        <span className="s2-badge s2-badge-muted">
-                          {t('model.canvas.node.metrics').replace('{n}', String(resolvedNodeMeta.stats.metrics))}
-                        </span>
+                      <div className="s2-inspector-stats">
+                        <div className="s2-inspector-stat">
+                          <span className="s2-hint">{t('model.canvas.inspector.dimCount')}</span>
+                          <strong>{resolvedNodeMeta.stats.dims}</strong>
+                        </div>
+                        <div className="s2-inspector-stat">
+                          <span className="s2-hint">{t('model.canvas.inspector.metricCount')}</span>
+                          <strong>{resolvedNodeMeta.stats.metrics}</strong>
+                        </div>
                       </div>
                     )}
+                    {resolvedNodeMeta.parentModel &&
+                      (resolvedNodeMeta.parentModel.databaseName || resolvedNodeMeta.parentModel.primaryKey) && (
+                        <dl className="s2-inspector-meta">
+                          {resolvedNodeMeta.parentModel.databaseName && (
+                            <div>
+                              <dt>{t('model.canvas.inspector.database')}</dt>
+                              <dd className="s2-mono">{resolvedNodeMeta.parentModel.databaseName}</dd>
+                            </div>
+                          )}
+                          {resolvedNodeMeta.parentModel.primaryKey && (
+                            <div>
+                              <dt>{t('model.canvas.inspector.primaryKey')}</dt>
+                              <dd className="s2-mono">{resolvedNodeMeta.parentModel.primaryKey}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      )}
                     {resolvedNodeMeta.parentModelId != null && (
                       <button
                         type="button"
@@ -498,7 +514,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                               type="button"
                               className="s2-model-rela-item"
                               disabled={!editable}
-                              onClick={() => editable && setRelation({ mode: 'edit', row: rela })}
+                              onClick={() => { if (editable) { setSelectedNode(null); setRelation({ mode: 'edit', row: rela }); } }}
                             >
                               <span className="s2-model-rela-pair">
                                 {fromName} → {toName}

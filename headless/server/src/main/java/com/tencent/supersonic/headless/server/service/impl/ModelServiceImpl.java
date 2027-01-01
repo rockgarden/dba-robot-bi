@@ -1264,6 +1264,7 @@ public class ModelServiceImpl implements ModelService {
         BeanUtils.copyProperties(metaFilter, modelFilter);
         List<ModelResp> modelResps =
                 ModelConverter.convertList(modelRepository.getModelList(modelFilter));
+        enrichDatabaseNameAndPrimaryKey(modelResps);
         if (modelFilter.getDataSetId() != null) {
             DataSetResp dataSetResp = dataSetService.getDataSet(modelFilter.getDataSetId());
             return modelResps.stream()
@@ -1271,6 +1272,32 @@ public class ModelServiceImpl implements ModelService {
                     .collect(Collectors.toList());
         }
         return modelResps;
+    }
+
+    /** 填充只读派生字段:数据源名称(按 databaseId 去重查询)与主键字段。 */
+    private void enrichDatabaseNameAndPrimaryKey(List<ModelResp> modelResps) {
+        Map<Long, String> databaseNames = new HashMap<>();
+        for (ModelResp modelResp : modelResps) {
+            if (modelResp.getDatabaseId() != null) {
+                String databaseName = databaseNames.computeIfAbsent(modelResp.getDatabaseId(),
+                        id -> {
+                            try {
+                                DatabaseResp database = databaseService.getDatabase(id);
+                                return database != null ? database.getName() : null;
+                            } catch (Exception e) {
+                                return null;
+                            }
+                        });
+                modelResp.setDatabaseName(databaseName);
+            }
+            if (modelResp.getModelDetail() != null
+                    && modelResp.getModelDetail().getIdentifiers() != null) {
+                modelResp.getModelDetail().getIdentifiers().stream()
+                        .filter(identifier -> "primary".equals(identifier.getType()))
+                        .findFirst()
+                        .ifPresent(identifier -> modelResp.setPrimaryKey(identifier.getBizName()));
+            }
+        }
     }
 
     @Override

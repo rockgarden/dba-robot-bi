@@ -8863,3 +8863,61 @@ select.s2-input-lg {
 .s2-rela-inline .s2-segmented {
   flex-wrap: wrap;
 }
+
+.s2-rela-edge-active path {
+  stroke: var(--s2-color-primary);
+  stroke-width: 2;
+}
+
+.s2-rela-edge-active rect {
+  stroke: var(--s2-color-primary);
+}
+
+.s2-inspector-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.s2-inspector-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--s2-color-bg-subtle);
+  border: 1px solid var(--s2-color-border);
+  border-radius: 12px;
+}
+
+.s2-inspector-stat strong {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.s2-inspector-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--s2-color-border);
+}
+
+.s2-inspector-meta div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.s2-inspector-meta dt {
+  font-size: 12px;
+  color: var(--s2-color-text-muted);
+}
+
+.s2-inspector-meta dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}

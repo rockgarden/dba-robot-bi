@@ -17,6 +17,8 @@ export type ModelRow = {
   status?: number;
   domainId?: number;
   databaseId?: number;
+  databaseName?: string;
+  primaryKey?: string;
   filterSql?: string;
   tagObjectId?: number;
   createdBy?: string;

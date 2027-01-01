@@ -25,6 +25,12 @@ public class ModelResp extends SchemaItem {
 
     private Long databaseId;
 
+    /** 数据源名称(只读派生,列表填充)。 */
+    private String databaseName;
+
+    /** 主键字段 bizName(只读派生,identifiers 中 type=primary)。 */
+    private String primaryKey;
+
     private Long tagObjectId;
 
     private ModelDetail modelDetail;
