@@ -232,12 +232,12 @@ async function installChatRoutes(
 }
 
 test.describe('P6-1 /chat 骨架', () => {
-  test('壳内深链渲染历史消息与会话侧栏,导航含智能问答', async ({ page }) => {
+  test('壳内深链渲染历史消息与会话侧栏,导航无智能问答入口', async ({ page }) => {
     await installChatRoutes(page);
     await page.goto('/chat?agentId=1');
 
     await expect(page.getByTestId('chat-root')).toBeVisible();
-    await expect(page.getByTestId('shell-nav-chat')).toBeVisible();
+    await expect(page.getByTestId('shell-nav-chat')).toHaveCount(0);
     await expect(page.getByTestId('chat-agent-list')).toBeVisible();
     await expect(page.locator('.cu-chat-header-title')).toHaveText('占位助理甲');
     await expect(page.getByTestId('chat-conversation-item')).toHaveCount(2);
