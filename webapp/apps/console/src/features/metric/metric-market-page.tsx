@@ -315,6 +315,13 @@ export function MetricMarketPage() {
     return <span className="s2-badge s2-badge-muted">{String(row.status ?? '-')}</span>;
   };
 
+  const publishBadge = (row: MetricRow) =>
+    row.isPublish === 1 ? (
+      <span className="s2-badge s2-badge-success">● {t('metricMarket.published')}</span>
+    ) : (
+      <span className="s2-badge s2-badge-muted">● {t('metricMarket.unpublished')}</span>
+    );
+
   const sensitiveBadge = (value: number | undefined) => {
     if (value == null || !(SENSITIVE_LEVELS as readonly number[]).includes(value)) {
       return <span className="s2-hint">-</span>;
@@ -345,34 +352,30 @@ export function MetricMarketPage() {
 
   const editHref = (id: number) => `/model/metric/edit/${id}`;
 
-  const actions = (row: MetricRow) =>
-    hasAdminResOf(row) && (
+  const actions = (row: MetricRow) => (
       <span className="s2-ds-actions" onClick={(event) => event.stopPropagation()}>
-        <button
-          type="button"
-          className="s2-link"
-          data-testid={`metric-market-edit-${row.id}`}
-          onClick={() => row.id != null && navigate(editHref(row.id))}
-        >
-          {t('metric.action.edit')}
+        {hasAdminResOf(row) && (
+          <button type="button" className="s2-link" data-testid={`metric-market-publish-${row.id}`}
+            disabled={busyId != null} onClick={() => void onTogglePublish(row, row.isPublish !== 1)}>
+            {row.isPublish === 1 ? t('metricMarket.action.unpublish') : t('metricMarket.action.publish')}
+          </button>
+        )}
+        <button type="button" className="s2-link" data-testid={`metric-market-explore-${row.id}`}
+          onClick={() => row.id != null && navigate(`/metric/detail/${row.id}`)}>
+          {t('metricMarket.action.explore')}
         </button>
-        <button
-          type="button"
-          className="s2-link"
-          data-testid={`metric-market-publish-${row.id}`}
-          disabled={busyId != null}
-          onClick={() => void onTogglePublish(row, row.isPublish !== 1)}
-        >
-          {row.isPublish === 1 ? t('metricMarket.action.unpublish') : t('metricMarket.action.publish')}
-        </button>
-        <button
-          type="button"
-          className="s2-link s2-link-danger"
-          data-testid={`metric-market-delete-${row.id}`}
-          onClick={() => setDeleteTarget(row)}
-        >
-          {t('metricMarket.action.delete')}
-        </button>
+        {hasAdminResOf(row) && (
+          <>
+            <button type="button" className="s2-link" data-testid={`metric-market-edit-${row.id}`}
+              onClick={() => row.id != null && navigate(editHref(row.id))}>
+              {t('metric.action.edit')}
+            </button>
+            <button type="button" className="s2-link s2-link-danger" data-testid={`metric-market-delete-${row.id}`}
+              onClick={() => setDeleteTarget(row)}>
+              {t('metricMarket.action.delete')}
+            </button>
+          </>
+        )}
       </span>
     );
 
@@ -382,7 +385,7 @@ export function MetricMarketPage() {
         title={t('metricMarket.title')}
         badge={
           <span className="s2-badge s2-badge-primary" data-testid="metric-market-total">
-            {t('metricMarket.total').replace('{count}', String(total))}
+            {t('metricMarket.total').replace('{count}', String(total)).replace('{published}', String(rows.filter((r) => r.isPublish === 1).length))}
           </span>
         }
         subtitle={t('metricMarket.subtitle')}
@@ -390,7 +393,6 @@ export function MetricMarketPage() {
           <Segmented
             value={view}
             onChange={switchView}
-            size="sm"
             testId="metric-market-view-toggle"
             ariaLabel={t('metricMarket.view.label')}
             options={[
@@ -454,7 +456,6 @@ export function MetricMarketPage() {
               setSensitiveLevel(next === '' ? '' : Number(next));
               setPage(1);
             }}
-            size="sm"
             ariaLabel={t('metric.filter.sensitive')}
             options={[
               { value: '', label: t('metric.sensitive.all') },
@@ -490,7 +491,6 @@ export function MetricMarketPage() {
               setShowFilter(next === 'onlyShowMe' || next === 'hasCollect' ? next : '');
               setPage(1);
             }}
-            size="sm"
             ariaLabel={t('metricMarket.filter.show')}
             options={[
               { value: '', label: t('metricMarket.filter.show.allShort') },
@@ -678,10 +678,9 @@ export function MetricMarketPage() {
                         }}
                       />
                     </th>
-                    <th>{t('metricMarket.col.id')}</th>
                     <th>{t('metricMarket.col.indicator')}</th>
                     <th>{t('metricMarket.col.sensitive')}</th>
-                    <th>{t('metricMarket.col.description')}</th>
+                    <th>{t('metricMarket.col.descModel')}</th>
                     <th>{t('metricMarket.col.status')}</th>
                     <th>{t('metricMarket.col.createdBy')}</th>
                     <th>{t('metricMarket.col.updatedAt')}</th>
@@ -715,7 +714,6 @@ export function MetricMarketPage() {
                           }}
                         />
                       </td>
-                      <td>{row.id ?? '-'}</td>
                       <td>
                         <button
                           type="button"
@@ -730,13 +728,15 @@ export function MetricMarketPage() {
                         >
                           {row.name || '-'}
                         </button>
-                        <div className="s2-col-desc s2-mono">{row.bizName || '-'}</div>
+                        <div className="s2-col-desc s2-mono">{row.bizName || '-'} · #{row.id}</div>
                       </td>
                       <td>{sensitiveBadge(row.sensitiveLevel)}</td>
-                      <td className="s2-col-desc">{row.description || '-'}</td>
-                      <td>{statusBadge(row)}</td>
+                      <td className="s2-col-desc">{row.description || '-'}
+                        {row.modelName != null && <div className="s2-hint">{t('metricMarket.model').replace('{name}', String(row.modelName))}</div>}
+                      </td>
+                      <td>{publishBadge(row)}</td>
                       <td>{row.createdBy || '-'}</td>
-                      <td className="s2-col-desc">{formatUpdatedAt(row)}</td>
+                      <td className="s2-col-desc">{formatUpdatedAt(row).slice(0, 16)}</td>
                       <td className="s2-col-action">{actions(row)}</td>
                     </tr>
                   ))}
