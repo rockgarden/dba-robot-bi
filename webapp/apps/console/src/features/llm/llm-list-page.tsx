@@ -164,7 +164,7 @@ export function LlmListPage() {
             <button
               type="button"
               className="s2-btn"
-              onClick={() => setEditorTarget({ mode: 'create' })}
+              onClick={() => { setDebugId(null); setEditorTarget({ mode: 'create' }); }}
             >
               {t('llm.action.create')}
             </button>
@@ -217,7 +217,7 @@ export function LlmListPage() {
                       className={active ? 's2-row-clickable s2-row-active' : 's2-row-clickable'}
                       onClick={() => {
                         if (row.id !== undefined) {
-                          setEditorTarget({ mode: 'edit', model: row });
+                          setDebugId(null); setEditorTarget({ mode: 'edit', model: row });
                         }
                       }}
                     >
@@ -236,7 +236,7 @@ export function LlmListPage() {
                           className="s2-link"
                           onClick={(event) => {
                             event.stopPropagation();
-                            setDebugId(row.id ?? null);
+                            setEditorTarget(null); setDebugId(row.id ?? null);
                           }}
                         >
                           {t('llm.debug.open')}
@@ -306,13 +306,12 @@ export function LlmListPage() {
               />
             </Suspense>
           )}
+          {debugId !== null && (
+            <Suspense fallback={null}>
+              <LlmDebugDrawer request={{ modelId: debugId }} onClose={() => setDebugId(null)} />
+            </Suspense>
+          )}
         </div>
-      )}
-
-      {debugId !== null && (
-        <Suspense fallback={null}>
-          <LlmDebugDrawer request={{ modelId: debugId }} onClose={() => setDebugId(null)} />
-        </Suspense>
       )}
 
       {jsonOpen && (

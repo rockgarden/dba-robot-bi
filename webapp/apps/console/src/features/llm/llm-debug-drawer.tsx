@@ -53,7 +53,12 @@ export default function LlmDebugDrawer({ request, onClose }: Props) {
   };
 
   return (
-    <div className="s2-sql-drawer" role="dialog" aria-label={t('llm.debug.open')} data-testid="llm-debug-drawer">
+    <div
+      className="s2-card s2-editor s2-llm-debug-panel"
+      role="dialog"
+      aria-label={t('llm.debug.open')}
+      data-testid="llm-debug-drawer"
+    >
       <header className="s2-sql-head">
         <h2 className="s2-sql-title">{t('llm.debug.title')}</h2>
         <button type="button" className="s2-link" onClick={onClose} aria-label={t('llm.close')}>

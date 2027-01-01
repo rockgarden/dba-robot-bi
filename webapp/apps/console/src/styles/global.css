@@ -9050,3 +9050,18 @@ select.s2-input-lg {
 .s2-logo-grad-end {
   stop-color: var(--s2-copilot-grad-end);
 }
+
+/* 操作列内多个链接/菜单统一间距,避免「调试更多」粘连 */
+.s2-col-action > * + * {
+  margin-left: 12px;
+}
+
+/* LLM 连接调试:右侧抽屉(与数据源 SQL 抽屉同形态),不再全屏拉伸 */
+.s2-llm-debug-drawer {
+  inset: 0 0 0 auto;
+  width: min(560px, 94vw);
+  padding: 20px;
+  border-top: 0;
+  border-left: 1px solid var(--s2-color-border);
+  box-shadow: var(--s2-shadow-lg);
+}
