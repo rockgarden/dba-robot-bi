@@ -11,11 +11,13 @@ import com.tencent.supersonic.chat.api.pojo.request.ChatParseReq;
 import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.agent.VisualConfig;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentDO;
+import com.tencent.supersonic.chat.server.persistence.dataobject.AgentMemoryCountDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentVersionDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatAppConfigDO;
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentDOMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentVersionMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatAppConfigMapper;
+import com.tencent.supersonic.chat.server.persistence.mapper.ChatMemoryMapper;
 import com.tencent.supersonic.chat.server.pojo.AgentVersionSnapshot;
 import com.tencent.supersonic.chat.server.pojo.ChatMemory;
 import com.tencent.supersonic.chat.server.service.AgentService;
@@ -69,6 +71,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
     private ChatAppConfigMapper chatAppConfigMapper;
 
     @Autowired
+    private ChatMemoryMapper chatMemoryMapper;
+
+    @Autowired
     private AgentVersionMapper agentVersionMapper;
 
     @Autowired
@@ -87,8 +92,11 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
 
     @Override
     public List<Agent> getAgents(User user, AuthType authType) {
-        return convertList(getAgentDOList()).stream()
+        // Visibility filter first: memory counts are only aggregated for agents the user can see.
+        List<Agent> visibleAgents = convertList(getAgentDOList()).stream()
                 .filter(agent -> filterByAuth(agent, user, authType)).collect(Collectors.toList());
+        enrichMemoryCounts(visibleAgents);
+        return visibleAgents;
     }
 
     private boolean filterByAuth(Agent agent, User user, AuthType authType) {
@@ -110,7 +118,39 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
 
     @Override
     public List<Agent> getAgents() {
-        return convertList(getAgentDOList());
+        List<Agent> agents = convertList(getAgentDOList());
+        enrichMemoryCounts(agents);
+        return agents;
+    }
+
+    /**
+     * Populate {@link Agent#getMemoryCount()} (all memory statuses) with one grouped query for the
+     * whole list instead of a count query per agent. Agents absent from the aggregation (zero
+     * memories) and agents without an id default to 0.
+     */
+    private void enrichMemoryCounts(List<Agent> agents) {
+        if (CollectionUtils.isEmpty(agents)) {
+            return;
+        }
+        agents.forEach(agent -> agent.setMemoryCount(0L));
+        if (chatMemoryMapper == null) {
+            return;
+        }
+        List<Integer> agentIds = agents.stream().map(Agent::getId).filter(Objects::nonNull)
+                .distinct().collect(Collectors.toList());
+        if (agentIds.isEmpty()) {
+            return;
+        }
+        List<AgentMemoryCountDO> counts = chatMemoryMapper.countByAgentIds(agentIds);
+        if (CollectionUtils.isEmpty(counts)) {
+            return;
+        }
+        Map<Integer, Long> countByAgentId = counts.stream()
+                .filter(count -> count.getAgentId() != null && count.getMemoryCount() != null)
+                .collect(Collectors.toMap(AgentMemoryCountDO::getAgentId,
+                        AgentMemoryCountDO::getMemoryCount, (first, second) -> first));
+        agents.forEach(
+                agent -> agent.setMemoryCount(countByAgentId.getOrDefault(agent.getId(), 0L)));
     }
 
     @Override
@@ -127,6 +167,7 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
             }
         }
         executeAgentExamplesAsync(agent);
+        agent.setMemoryCount(0L);
         return agent;
     }
 
@@ -137,6 +178,7 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         // superAdmin/创建人/admins/adminOrgs 语义），非 admin 更新连同版本自动同步一并拦下
         agentVersionPermissionService.requireAdmin(agent.getId(), user);
         agent.updatedBy(user.getName());
+        preserveCategoryLabelWhenOmitted(agent);
         updateById(convert(agent));
         if (agentVersionService != null && agent.getId() != null) {
             AgentVersionDO synced =
@@ -146,7 +188,29 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
             }
         }
         executeAgentExamplesAsync(agent);
+        enrichMemoryCounts(List.of(agent));
         return agent;
+    }
+
+    /**
+     * Category label is non-versioned display metadata: a full update whose visualConfig omits it
+     * (null) must not wipe the stored label. An explicit blank value still clears it (normalized
+     * to null in {@link #convert(Agent)}).
+     */
+    private void preserveCategoryLabelWhenOmitted(Agent agent) {
+        if (agent.getId() == null || agent.getVisualConfig() == null
+                || agent.getVisualConfig().getCategoryLabel() != null) {
+            return;
+        }
+        AgentDO existing = getById(agent.getId());
+        if (existing == null) {
+            return;
+        }
+        VisualConfig existingVisual =
+                JsonUtil.toObject(existing.getVisualConfig(), VisualConfig.class);
+        if (existingVisual != null) {
+            agent.getVisualConfig().setCategoryLabel(existingVisual.getCategoryLabel());
+        }
     }
 
     @Override
@@ -182,6 +246,12 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
             }
             if (agent.getVisualConfig().getShowDebugInfo() != null) {
                 mergedVisual.setShowDebugInfo(agent.getVisualConfig().getShowDebugInfo());
+            }
+            // categoryLabel: null = not provided (preserve stored label),
+            // blank = explicit clear, otherwise store the trimmed label.
+            if (agent.getVisualConfig().getCategoryLabel() != null) {
+                String categoryLabel = agent.getVisualConfig().getCategoryLabel().trim();
+                mergedVisual.setCategoryLabel(categoryLabel.isEmpty() ? null : categoryLabel);
             }
             update.set("visual_config", JsonUtil.toString(mergedVisual));
         }
@@ -232,7 +302,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
             return null;
         }
         if (version == null) {
-            return convert(agentDO);
+            Agent agent = convert(agentDO);
+            enrichMemoryCounts(List.of(agent));
+            return agent;
         }
         if (version < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Version must be positive");
@@ -248,7 +320,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Agent version not found: agentId=" + id + ", version=" + version);
         }
-        return convertWithVersion(agentDO, targetVersion);
+        Agent agent = convertWithVersion(agentDO, targetVersion);
+        enrichMemoryCounts(List.of(agent));
+        return agent;
     }
 
     @Override
@@ -549,6 +623,12 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
     private AgentDO convert(Agent agent) {
         AgentDO agentDO = new AgentDO();
         BeanUtils.copyProperties(agent, agentDO);
+        if (agent.getVisualConfig() != null
+                && agent.getVisualConfig().getCategoryLabel() != null) {
+            String categoryLabel = agent.getVisualConfig().getCategoryLabel().trim();
+            agent.getVisualConfig()
+                    .setCategoryLabel(categoryLabel.isEmpty() ? null : categoryLabel);
+        }
         agentDO.setToolConfig(agent.getToolConfig());
         agentDO.setExamples(JsonUtil.toString(agent.getExamples()));
         agentDO.setChatModelConfig(JsonUtil.toString(agent.getChatAppConfig()));

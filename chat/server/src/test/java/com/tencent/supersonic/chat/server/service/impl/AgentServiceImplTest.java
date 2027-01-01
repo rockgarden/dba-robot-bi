@@ -5,17 +5,21 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tencent.supersonic.auth.api.authentication.service.UserService;
 import com.tencent.supersonic.chat.server.agent.Agent;
+import com.tencent.supersonic.chat.server.agent.VisualConfig;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentDO;
+import com.tencent.supersonic.chat.server.persistence.dataobject.AgentMemoryCountDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.AgentVersionDO;
 import com.tencent.supersonic.chat.server.persistence.dataobject.ChatAppConfigDO;
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentDOMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.AgentVersionMapper;
 import com.tencent.supersonic.chat.server.persistence.mapper.ChatAppConfigMapper;
+import com.tencent.supersonic.chat.server.persistence.mapper.ChatMemoryMapper;
 import com.tencent.supersonic.chat.server.pojo.AgentVersionSnapshot;
 import com.tencent.supersonic.common.config.ChatModel;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
+import com.tencent.supersonic.common.pojo.enums.AuthType;
 import com.tencent.supersonic.common.service.ChatModelService;
 import com.tencent.supersonic.common.util.JsonUtil;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -27,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +39,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -332,6 +338,249 @@ public class AgentServiceImplTest {
         verify(versionMapper).delete(any());
         verify(configMapper).delete(any());
         verify(agentDOMapper).deleteById(7);
+    }
+
+    @Test
+    public void getAgentsBatchAggregatesMemoryCountsWithZeroDefault() throws Exception {
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectList(any()))
+                .thenReturn(List.of(agentDO(1), agentDO(2), agentDO(3)));
+        ChatMemoryMapper memoryMapper = Mockito.mock(ChatMemoryMapper.class);
+        // Agent 3 has no memory rows and is absent from the grouped result.
+        when(memoryMapper.countByAgentIds(any()))
+                .thenReturn(List.of(memoryCount(1, 5L), memoryCount(2, 12L)));
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "chatMemoryMapper", memoryMapper);
+
+        List<Agent> agents = service.getAgents();
+
+        assertEquals(5L, agents.get(0).getMemoryCount());
+        assertEquals(12L, agents.get(1).getMemoryCount());
+        assertEquals(0L, agents.get(2).getMemoryCount());
+        ArgumentCaptor<Collection<Integer>> ids = ArgumentCaptor.forClass(Collection.class);
+        verify(memoryMapper, Mockito.times(1)).countByAgentIds(ids.capture());
+        assertEquals(List.of(1, 2, 3), List.copyOf(ids.getValue()));
+    }
+
+    @Test
+    public void getAgentsForUserOnlyAggregatesVisibleAgents() throws Exception {
+        AgentDO visible = agentDO(1);
+        visible.setIsOpen(1);
+        AgentDO hidden = agentDO(2);
+        hidden.setIsOpen(0);
+        hidden.setCreatedBy("owner");
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectList(any())).thenReturn(List.of(visible, hidden));
+        ChatMemoryMapper memoryMapper = Mockito.mock(ChatMemoryMapper.class);
+        when(memoryMapper.countByAgentIds(any())).thenReturn(List.of(memoryCount(1, 3L)));
+        UserService userService = Mockito.mock(UserService.class);
+        when(userService.getUserAllOrgId("jack")).thenReturn(Set.of());
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "chatMemoryMapper", memoryMapper);
+        setField(service, "userService", userService);
+
+        List<Agent> agents = service.getAgents(new User(2L, "jack", "jack", "j@email", 0, null),
+                AuthType.VIEWER);
+
+        assertEquals(1, agents.size());
+        assertEquals(3L, agents.get(0).getMemoryCount());
+        ArgumentCaptor<Collection<Integer>> ids = ArgumentCaptor.forClass(Collection.class);
+        verify(memoryMapper, Mockito.times(1)).countByAgentIds(ids.capture());
+        assertEquals(List.of(1), List.copyOf(ids.getValue()));
+    }
+
+    @Test
+    public void getAgentPopulatesMemoryCountAndDefaultsToZero() throws Exception {
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(agentDO(7));
+        ChatMemoryMapper memoryMapper = Mockito.mock(ChatMemoryMapper.class);
+        when(memoryMapper.countByAgentIds(any())).thenReturn(List.of(memoryCount(7, 9L)));
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "chatMemoryMapper", memoryMapper);
+
+        assertEquals(9L, service.getAgent(7).getMemoryCount());
+
+        when(memoryMapper.countByAgentIds(any())).thenReturn(Collections.emptyList());
+        assertEquals(0L, service.getAgent(7).getMemoryCount());
+    }
+
+    @Test
+    public void categoryLabelRoundTripsThroughCreateAndConvert() throws Exception {
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+
+        Agent agent = new Agent();
+        agent.setName("sales");
+        VisualConfig visualConfig = new VisualConfig();
+        visualConfig.setCategoryLabel(" 经营分析 ");
+        visualConfig.setShowDebugInfo(true);
+        agent.setVisualConfig(visualConfig);
+
+        Agent created = service.createAgent(agent,
+                new User(2L, "jack", "jack", "j@email", 0, null));
+
+        assertEquals(0L, created.getMemoryCount());
+        assertEquals("经营分析", created.getVisualConfig().getCategoryLabel());
+        ArgumentCaptor<AgentDO> saved = ArgumentCaptor.forClass(AgentDO.class);
+        verify(agentDOMapper).insert(saved.capture());
+        assertTrue(saved.getValue().getVisualConfig()
+                .contains("\"categoryLabel\":\"经营分析\""));
+
+        // Stored JSON converts back with the label intact (legacy convert path).
+        saved.getValue().setId(7);
+        Method convert = AgentServiceImpl.class.getDeclaredMethod("convert", AgentDO.class);
+        convert.setAccessible(true);
+        Agent restored = (Agent) convert.invoke(service, saved.getValue());
+        assertEquals("经营分析", restored.getVisualConfig().getCategoryLabel());
+        assertEquals(Boolean.TRUE, restored.getVisualConfig().getShowDebugInfo());
+    }
+
+    @Test
+    public void legacyVisualConfigWithoutCategoryLabelReadsAsNull() throws Exception {
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        AgentDO agentDO = agentDO(7);
+        agentDO.setVisualConfig("{\"enableSimpleMode\":false,\"showDebugInfo\":true}");
+
+        Method convert = AgentServiceImpl.class.getDeclaredMethod("convert", AgentDO.class);
+        convert.setAccessible(true);
+        Agent agent = (Agent) convert.invoke(service, agentDO);
+
+        assertNull(agent.getVisualConfig().getCategoryLabel());
+        assertEquals(Boolean.TRUE, agent.getVisualConfig().getShowDebugInfo());
+    }
+
+    @Test
+    public void categoryLabelSurvivesVersionSnapshotConversion() throws Exception {
+        // Active-version conversion merges the snapshot promptProfile onto the stored
+        // visual_config; the non-versioned category label must be preserved.
+        VisualConfig existing = new VisualConfig();
+        existing.setCategoryLabel("财务");
+        existing.setShowDebugInfo(false);
+
+        VisualConfig merged = AgentVersionSnapshotHelper.mergePromptProfile(existing, "en-us");
+
+        assertEquals("财务", merged.getCategoryLabel());
+        assertEquals("en-us", merged.getPromptProfile());
+        assertEquals(Boolean.FALSE, merged.getShowDebugInfo());
+    }
+
+    @Test
+    public void updateNonVersionedFieldsSetsPreservesAndClearsCategoryLabel() throws Exception {
+        AgentDO existing = agentDO(7);
+        existing.setVisualConfig(
+                "{\"showDebugInfo\":true,\"categoryLabel\":\"旧分类\",\"promptProfile\":\"zh-cn\"}");
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectByIdForUpdate(7)).thenReturn(existing);
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        User jack = new User(2L, "jack", "jack", "j@email", 0, null);
+
+        // Set (trimmed), other stored visual fields preserved.
+        service.updateNonVersionedFields(agentWithCategory(" 新分类 "), jack);
+        String setJson = capturedVisualConfigJson(agentDOMapper, 1);
+        assertTrue(setJson.contains("\"categoryLabel\":\"新分类\""));
+        assertTrue(setJson.contains("\"showDebugInfo\":true"));
+        assertTrue(setJson.contains("\"promptProfile\":\"zh-cn\""));
+
+        // Omitted (null) preserves the stored label.
+        Agent omitted = new Agent();
+        omitted.setId(7);
+        VisualConfig omittedVisual = new VisualConfig();
+        omittedVisual.setShowDebugInfo(false);
+        omitted.setVisualConfig(omittedVisual);
+        service.updateNonVersionedFields(omitted, jack);
+        assertTrue(capturedVisualConfigJson(agentDOMapper, 2)
+                .contains("\"categoryLabel\":\"旧分类\""));
+
+        // Explicit blank clears the label but keeps other fields.
+        service.updateNonVersionedFields(agentWithCategory("  "), jack);
+        String clearedJson = capturedVisualConfigJson(agentDOMapper, 3);
+        assertFalse(clearedJson.contains("categoryLabel"));
+        assertTrue(clearedJson.contains("\"showDebugInfo\":true"));
+    }
+
+    @Test
+    public void updateAgentPreservesCategoryLabelWhenOmitted() throws Exception {
+        AgentDO existing = agentDO(7);
+        existing.setCreatedBy("jack");
+        existing.setVisualConfig("{\"categoryLabel\":\"经营分析\",\"showDebugInfo\":true}");
+        AgentDOMapper agentDOMapper = Mockito.mock(AgentDOMapper.class);
+        when(agentDOMapper.selectById(7)).thenReturn(existing);
+        ChatMemoryMapper memoryMapper = Mockito.mock(ChatMemoryMapper.class);
+        when(memoryMapper.countByAgentIds(any())).thenReturn(List.of(memoryCount(7, 4L)));
+
+        AgentServiceImpl service = newService(Mockito.mock(ChatAppConfigMapper.class), null);
+        setBaseMapper(service, agentDOMapper);
+        setField(service, "chatMemoryMapper", memoryMapper);
+        setField(service, "agentVersionPermissionService",
+                newPermissionService(agentDOMapper, Mockito.mock(UserService.class)));
+
+        Agent agent = new Agent();
+        agent.setId(7);
+        agent.setName("renamed");
+        VisualConfig visualConfig = new VisualConfig();
+        visualConfig.setShowDebugInfo(false);
+        agent.setVisualConfig(visualConfig);
+
+        Agent updated = service.updateAgent(agent,
+                new User(2L, "jack", "jack", "j@email", 0, null));
+
+        assertEquals("经营分析", updated.getVisualConfig().getCategoryLabel());
+        assertEquals(4L, updated.getMemoryCount());
+        ArgumentCaptor<AgentDO> saved = ArgumentCaptor.forClass(AgentDO.class);
+        verify(agentDOMapper).updateById(saved.capture());
+        assertTrue(saved.getValue().getVisualConfig()
+                .contains("\"categoryLabel\":\"经营分析\""));
+    }
+
+    private AgentDO agentDO(int id) {
+        AgentDO agentDO = new AgentDO();
+        agentDO.setId(id);
+        agentDO.setName("agent-" + id);
+        agentDO.setExamples("[]");
+        agentDO.setAdmin("[]");
+        agentDO.setViewer("[]");
+        agentDO.setAdminOrg("[]");
+        agentDO.setViewOrg("[]");
+        agentDO.setIsOpen(0);
+        return agentDO;
+    }
+
+    private AgentMemoryCountDO memoryCount(int agentId, long count) {
+        AgentMemoryCountDO memoryCount = new AgentMemoryCountDO();
+        memoryCount.setAgentId(agentId);
+        memoryCount.setMemoryCount(count);
+        return memoryCount;
+    }
+
+    private Agent agentWithCategory(String categoryLabel) {
+        Agent agent = new Agent();
+        agent.setId(7);
+        VisualConfig visualConfig = new VisualConfig();
+        visualConfig.setCategoryLabel(categoryLabel);
+        agent.setVisualConfig(visualConfig);
+        return agent;
+    }
+
+    /** Visual-config JSON bound into the n-th (1-based) update wrapper sent to the mapper. */
+    private String capturedVisualConfigJson(AgentDOMapper agentDOMapper, int invocation) {
+        ArgumentCaptor<Wrapper<AgentDO>> wrappers = ArgumentCaptor.forClass(Wrapper.class);
+        verify(agentDOMapper, Mockito.times(invocation)).update(Mockito.isNull(),
+                wrappers.capture());
+        Object json = ((com.baomidou.mybatisplus.core.conditions.AbstractWrapper<?, ?, ?>) wrappers
+                        .getAllValues().get(invocation - 1))
+                .getParamNameValuePairs()
+                .values().stream()
+                .filter(value -> value instanceof String text && text.contains("showDebugInfo"))
+                .findFirst().orElseThrow();
+        return (String) json;
     }
 
     /** 真实 AgentVersionPermissionServiceImpl 走 mock mapper，验证服务层装配出的权限语义。 */

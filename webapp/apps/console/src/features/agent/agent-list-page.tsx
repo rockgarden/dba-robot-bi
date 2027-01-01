@@ -17,7 +17,7 @@ import { AGENT_STATUS_DISABLED, AGENT_STATUS_ENABLED } from './constants';
 import { canEditAgent } from './permission';
 import { deleteAgent, getCurrentUser, getAgentList, updateAgentNonVersionedFields } from './api';
 import type { Agent } from './api';
-import { formatUpdatedAt } from './format';
+import { formatUpdatedAt, formatUpdatedAtShort } from './format';
 
 function countTools(toolConfig?: string): number {
   if (!toolConfig) {
@@ -41,8 +41,8 @@ export function AgentListPage() {
     'all',
     ['all', 'enabled', 'disabled'],
   );
-  /** 视图切换(Ⓥ):表格/卡片,默认表格。 */
-  const [view, setView] = useUrlParam<'table' | 'cards'>('view', 'table', ['table', 'cards']);
+  /** VA-F28 决策 2:默认卡片；显式 view=table 仍可分享表格状态。 */
+  const [view, setView] = useUrlParam<'table' | 'cards'>('view', 'cards', ['table', 'cards']);
   /** 两步删除确认:第一步点「删除」弹级联确认层(文案如实告知级联范围),第二步确认。 */
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -135,12 +135,12 @@ export function AgentListPage() {
   };
 
   return (
-    <div className="s2-db-page s2-wide-page">
+    <div className="s2-db-page s2-agent-list-page">
       <PageHeader
         title={t('agent.title')}
         badge={
           listQuery.isSuccess ? (
-            <span className="s2-badge s2-badge-primary">
+            <span className="s2-badge s2-badge-primary s2-agent-summary">
               {t('agent.countSummary', { n: rows.length, enabled: enabledCount })}
             </span>
           ) : undefined
@@ -149,7 +149,7 @@ export function AgentListPage() {
         actions={
           <div className="s2-db-filters">
             <input
-              className="s2-input"
+              className="s2-input s2-agent-search"
               placeholder={t('agent.search.placeholder')}
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
@@ -159,7 +159,6 @@ export function AgentListPage() {
               value={statusFilter}
               onChange={setStatusFilter}
               ariaLabel={t('agent.filter.status')}
-              size="sm"
               options={[
                 { value: 'all', label: t('agent.filter.all'), testId: 'agent-status-all' },
                 { value: 'enabled', label: t('agent.status.enabled'), testId: 'agent-status-enabled' },
@@ -170,35 +169,23 @@ export function AgentListPage() {
               value={view}
               onChange={setView}
               ariaLabel={t('agent.view.toggle')}
-              size="sm"
               options={[
                 {
-                  value: 'table',
-                  label: (
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                      <rect x="3" y="4" width="18" height="16" rx="2" />
-                      <path d="M3 10h18M9 10v10" />
-                    </svg>
-                  ),
-                  title: t('agent.view.table'),
-                  testId: 'agent-view-table',
-                },
-                {
                   value: 'cards',
-                  label: (
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                      <rect x="3" y="4" width="8" height="7" rx="1.5" />
-                      <rect x="13" y="4" width="8" height="7" rx="1.5" />
-                      <rect x="3" y="13" width="8" height="7" rx="1.5" />
-                      <rect x="13" y="13" width="8" height="7" rx="1.5" />
-                    </svg>
-                  ),
+                  label: `⊞ ${t('agent.view.cards')}`,
                   title: t('agent.view.cards'),
                   testId: 'agent-view-cards',
                 },
+                {
+                  value: 'table',
+                  label: `☰ ${t('agent.view.table')}`,
+                  title: t('agent.view.table'),
+                  testId: 'agent-view-table',
+                },
               ]}
             />
-            <button type="button" className="s2-btn" onClick={() => navigate('/agent/new')}>
+            <button type="button" className="s2-btn s2-agent-create" onClick={() => navigate('/agent/new')}>
+              <span aria-hidden="true">＋</span>
               {t('agent.action.create')}
             </button>
           </div>
@@ -258,21 +245,16 @@ export function AgentListPage() {
                       <div className="s2-agent-card-head">
                         <div className="s2-agent-card-title-wrap">
                           <span className="s2-agent-avatar" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8">
-                              <rect x="4" y="8" width="16" height="11" rx="3" />
-                              <path d="M12 4v4" />
-                              <circle cx="9" cy="13.5" r="1" fill="currentColor" />
-                              <circle cx="15" cy="13.5" r="1" fill="currentColor" />
-                            </svg>
+                            {(row.name ?? '').slice(0, 2)}
                           </span>
-                          <strong className="s2-agent-name">{row.name}</strong>
-                          {row.configVersion != null && (
-                            <span className="s2-badge s2-badge-muted">v{row.configVersion}</span>
-                          )}
+                          <span className="s2-agent-card-title-text">
+                            <strong className="s2-agent-name">{row.name}</strong>
+                            <span className="s2-agent-category">{row.visualConfig?.categoryLabel ?? ''}</span>
+                          </span>
                         </div>
                         <input
                           type="checkbox"
-                          className="s2-toggle"
+                          className="s2-toggle s2-toggle-lg"
                           role="switch"
                           aria-label={t('agent.toggle.aria', { name: row.name ?? '' })}
                           title={editable ? undefined : t('agent.toggle.noPerm')}
@@ -284,21 +266,45 @@ export function AgentListPage() {
                       </div>
                       <p className="s2-agent-card-desc">{row.description}</p>
                       <div className="s2-agent-card-chips">
+                        {row.configVersion != null ? (
+                          <span className="s2-badge s2-badge-success">
+                            {t('agent.version.active', { version: row.configVersion })}
+                          </span>
+                        ) : (
+                          <span className="s2-badge s2-badge-muted">{t('agent.version.unpublished')}</span>
+                        )}
                         <span className="s2-badge s2-badge-muted">
                           {t('agent.toolsCount', { n: toolCount })}
                         </span>
-                        <span className={`s2-badge ${isPublic ? 's2-badge-success' : 's2-badge-primary'}`}>
+                        <span className="s2-badge s2-badge-muted">
+                          {t('agent.memoryCount', { n: row.memoryCount ?? 0 })}
+                        </span>
+                        <span className={`s2-badge ${isPublic ? 's2-badge-primary' : 's2-badge-warning'}`}>
                           {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
                         </span>
                       </div>
                       <div className="s2-agent-card-foot">
-                        <span className="s2-hint">
-                          {row.updatedBy ?? '-'} · {formatUpdatedAt(row.updatedAt)}
+                        <span className="s2-agent-updated">
+                          {row.updatedBy ?? '-'} · {formatUpdatedAtShort(row.updatedAt)}
                         </span>
                         <div className="s2-agent-card-actions">
                           <button
                             type="button"
-                            className="s2-link"
+                            className="s2-btn s2-btn-secondary s2-agent-card-action"
+                            disabled={!enabled}
+                            title={enabled ? undefined : t('agent.action.dialogueDisabled')}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (row.id !== undefined && enabled) {
+                                navigate(`/chat?agentId=${row.id}`);
+                              }
+                            }}
+                          >
+                            {t('agent.action.dialogue')}
+                          </button>
+                          <button
+                            type="button"
+                            className="s2-btn s2-agent-card-action s2-agent-card-configure"
                             onClick={(event) => {
                               event.stopPropagation();
                               if (row.id !== undefined) {
@@ -310,15 +316,16 @@ export function AgentListPage() {
                           </button>
                           <button
                             type="button"
-                            className="s2-link s2-link-danger"
-                            title={editable ? undefined : t('agent.toggle.noPerm')}
+                            className="s2-btn s2-btn-secondary s2-agent-card-delete"
+                            aria-label={t('agent.action.deleteIcon')}
+                            title={editable ? t('agent.delete.label') : t('agent.toggle.noPerm')}
                             disabled={!editable || deletingId === row.id}
                             onClick={(event) => {
                               event.stopPropagation();
                               setDeleteTarget(row);
                             }}
                           >
-                            {t('agent.delete.label')}
+                            ✕
                           </button>
                         </div>
                       </div>
@@ -336,17 +343,15 @@ export function AgentListPage() {
                   </button>
                 </div>
               ) : (
-                <table className="s2-table">
+                <table className="s2-table s2-agent-table">
                 <thead>
                   <tr>
-                    <th className="s2-col-id">ID</th>
-                    <th>{t('agent.col.name')}</th>
-                    <th>{t('agent.col.description')}</th>
-                    <th>{t('agent.col.capabilities')}</th>
-                    <th>{t('agent.col.status')}</th>
-                    <th>{t('agent.col.updatedBy')}</th>
-                    <th>{t('agent.col.updatedAt')}</th>
-                    <th className="s2-col-action">{t('agent.col.action')}</th>
+                    <th className="s2-agent-col-name">{t('agent.col.nameDescription')}</th>
+                    <th className="s2-agent-col-capability">{t('agent.col.capabilities')}</th>
+                    <th className="s2-agent-col-scope">{t('agent.col.scope')}</th>
+                    <th className="s2-agent-col-status">{t('agent.col.status')}</th>
+                    <th className="s2-agent-col-updated">{t('agent.col.updatedInfo')}</th>
+                    <th className="s2-agent-col-action">{t('agent.col.action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -365,26 +370,34 @@ export function AgentListPage() {
                           }
                         }}
                       >
-                        <td className="s2-col-id">{row.id}</td>
-                        <td className="s2-agent-name">{row.name}</td>
-                        <td className="s2-col-desc">{row.description}</td>
-                        <td>
+                        <td className="s2-agent-col-name">
+                          <div className="s2-agent-table-name">{row.name}</div>
+                          <div className="s2-agent-table-desc">{row.description}</div>
+                        </td>
+                        <td className="s2-agent-col-capability">
                           <div className="s2-agent-card-chips">
-                            {row.configVersion != null && (
-                              <span className="s2-badge s2-badge-muted">v{row.configVersion}</span>
+                            {row.configVersion != null ? (
+                              <span className="s2-badge s2-badge-success">v{row.configVersion}</span>
+                            ) : (
+                              <span className="s2-badge s2-badge-muted">{t('agent.version.unpublished')}</span>
                             )}
                             <span className="s2-badge s2-badge-muted">
-                              {t('agent.toolsCount', { n: toolCount })}
-                            </span>
-                            <span className={`s2-badge ${isPublic ? 's2-badge-success' : 's2-badge-primary'}`}>
-                              {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
+                              {t('agent.capabilityCount', {
+                                tools: toolCount,
+                                memories: row.memoryCount ?? 0,
+                              })}
                             </span>
                           </div>
                         </td>
-                        <td>
+                        <td className="s2-agent-col-scope">
+                          <span className={`s2-badge ${isPublic ? 's2-badge-primary' : 's2-badge-warning'}`}>
+                            {isPublic ? t('agent.scope.public') : t('agent.scope.restricted')}
+                          </span>
+                        </td>
+                        <td className="s2-agent-col-status">
                           <input
                             type="checkbox"
-                            className="s2-toggle"
+                            className="s2-toggle s2-toggle-lg"
                             role="switch"
                             aria-label={t('agent.toggle.aria', { name: row.name ?? '' })}
                             title={editable ? undefined : t('agent.toggle.noPerm')}
@@ -393,25 +406,51 @@ export function AgentListPage() {
                             onClick={(event) => event.stopPropagation()}
                             onChange={(event) => void onToggle(row, event.target.checked)}
                           />
-                          <span className="s2-status-text">
-                            {enabled ? t('agent.status.enabled') : t('agent.status.disabled')}
-                          </span>
                         </td>
-                        <td>{row.updatedBy ?? '-'}</td>
-                        <td>{formatUpdatedAt(row.updatedAt)}</td>
-                        <td className="s2-col-action">
-                          <button
-                            type="button"
-                            className="s2-link s2-link-danger"
-                            title={editable ? undefined : t('agent.toggle.noPerm')}
-                            disabled={!editable || deletingId === row.id}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setDeleteTarget(row);
-                            }}
-                          >
-                            {t('agent.delete.label')}
-                          </button>
+                        <td className="s2-agent-col-updated">
+                          {row.updatedBy ?? '-'} · {formatUpdatedAt(row.updatedAt)}
+                        </td>
+                        <td className="s2-agent-col-action">
+                          <div className="s2-agent-table-actions">
+                            <button
+                              type="button"
+                              className="s2-link s2-agent-table-dialogue"
+                              disabled={!enabled}
+                              title={enabled ? undefined : t('agent.action.dialogueDisabled')}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                if (row.id !== undefined && enabled) {
+                                  navigate(`/chat?agentId=${row.id}`);
+                                }
+                              }}
+                            >
+                              {t('agent.action.dialogue')}
+                            </button>
+                            <button
+                              type="button"
+                              className="s2-link"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                if (row.id !== undefined) {
+                                  navigate(`/agent/${row.id}`);
+                                }
+                              }}
+                            >
+                              {t('agent.action.configure')}
+                            </button>
+                            <button
+                              type="button"
+                              className="s2-link s2-link-danger"
+                              title={editable ? undefined : t('agent.toggle.noPerm')}
+                              disabled={!editable || deletingId === row.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDeleteTarget(row);
+                              }}
+                            >
+                              {t('agent.delete.label')}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

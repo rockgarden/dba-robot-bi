@@ -79,7 +79,8 @@ export const agentFixtures: Agent[] = [
     promptProfile: '',
     debugEnabled: false,
     chatAppConfig: agent1ChatAppConfig,
-    visualConfig: { enableSimpleMode: false, showDebugInfo: true, promptProfile: '' },
+    visualConfig: { enableSimpleMode: false, showDebugInfo: true, promptProfile: '', categoryLabel: '经营分析' },
+    memoryCount: 12,
     // p3-3:工具卡列表/未知类型只读透传(死类型 NL2SQL_RULE 历史脏数据,序列化剥离)与
     // 数据集/插件绑定全占位(红线:零真实 SQL/业务值)。
     toolConfig: JSON.stringify({
@@ -104,6 +105,8 @@ export const agentFixtures: Agent[] = [
     enableFeedback: 0,
     examples: [],
     updatedAt: '2026-12-26T10:00:00',
+    visualConfig: { categoryLabel: '客户服务' },
+    memoryCount: 8,
   },
   {
     id: 3,
@@ -117,6 +120,8 @@ export const agentFixtures: Agent[] = [
     configVersion: 2,
     enableSearch: 1,
     updatedAt: '2026-12-25T10:00:00',
+    visualConfig: { categoryLabel: '运维数据' },
+    memoryCount: 4,
   },
   {
     id: AGENT_FORBIDDEN_ID,
@@ -130,6 +135,8 @@ export const agentFixtures: Agent[] = [
     configVersion: 1,
     enableSearch: 1,
     updatedAt: '2026-12-24T10:00:00',
+    visualConfig: { categoryLabel: '指标分析' },
+    memoryCount: 5,
   },
 ];
 

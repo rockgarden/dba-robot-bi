@@ -45,7 +45,7 @@ describe('parseTools(签字用例 1 前半:容错与归一)', () => {
 
   it('未知类型只读透传 id/name/type(不猜测不丢名)', () => {
     const tools = parseTools('{"tools":[{"id":"t9","name":"旧工具","type":"NL2SQL_RULE"}]}');
-    expect(tools).toEqual([{ id: 't9', name: '旧工具', type: 'NL2SQL_RULE', unknown: true }]);
+    expect(tools).toEqual([{ id: 't9', name: '旧工具', type: 'NL2SQL_RULE', unknown: true, raw: { id: 't9', name: '旧工具', type: 'NL2SQL_RULE' } }]);
   });
 
   it('缺 id 的已知类型补新 id(不中断)', () => {
@@ -67,14 +67,14 @@ describe('serializeTools(签字用例 1 后半:键集白名单防历史脏数据
     expect(Object.keys(body.tools[0]).sort()).toEqual(['dataSetIds', 'exampleQuestions', 'id', 'name', 'type']);
   });
 
-  it('PLUGIN 恰 {id,name,type,plugins};未知类型整体剥离', () => {
+  it('PLUGIN 恰 {id,name,type,plugins};未知类型原样保留', () => {
     const body = JSON.parse(
       serializeTools([
         pluginTool,
-        { id: 't9', name: '旧工具', type: 'NL2SQL_RULE', unknown: true },
+        { id: 't9', name: '旧工具', type: 'NL2SQL_RULE', unknown: true, raw: { id: 't9', name: '旧工具', type: 'NL2SQL_RULE', dataSetIds: [11] } },
       ]),
     );
-    expect(body).toEqual({ tools: [{ id: 't2', name: '第三方插件', type: 'PLUGIN', plugins: [7] }] });
+    expect(body).toEqual({ tools: [{ id: 't2', name: '第三方插件', type: 'PLUGIN', plugins: [7] }, { id: 't9', name: '旧工具', type: 'NL2SQL_RULE', dataSetIds: [11] }] });
     expect(Object.keys(body.tools[0]).sort()).toEqual(['id', 'name', 'plugins', 'type']);
   });
 
@@ -121,6 +121,14 @@ describe('normalizeToolsForCompare/buildToolsDirty(签字用例 2:顺序无关�
     expect(buildToolsDirty('', [])).toBe(false);
     expect(buildToolsDirty('not json{', [])).toBe(false);
     expect(buildToolsDirty(undefined, [pluginTool])).toBe(true);
+  });
+
+  it('类型切换中间态缺专属字段不抛(PLUGIN 无 plugins / DATASET 无 dataSetIds)', () => {
+    const pluginMissing = { id: 't9', name: '新工具', type: 'PLUGIN' } as unknown as ToolDraft;
+    const datasetMissing = { id: 't9', name: '新工具', type: 'DATASET' } as unknown as ToolDraft;
+    expect(buildToolsDirty(undefined, [pluginMissing])).toBe(true);
+    expect(buildToolsDirty(undefined, [datasetMissing])).toBe(true);
+    expect(serializeTools([pluginMissing])).toContain('"plugins":[]');
   });
 
   it('newToolId 两次调用不重复', () => {

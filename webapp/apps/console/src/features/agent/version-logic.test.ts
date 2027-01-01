@@ -162,7 +162,7 @@ describe('buildCreateVersionPayload(9 键白名单/透传/备注)', () => {
     expect(payload).not.toHaveProperty('remark');
   });
 
-  it('p3-3:toolsDraft 提供时 toolConfig=白名单序列化(根恰 {tools};未知类型剥离)', () => {
+  it('p3-3:toolsDraft 提供时 toolConfig=白名单序列化(根恰 {tools};历史类型原样保留)', () => {
     const agent = {
       ...agentWith({}, ''),
       toolConfig: '{"tools":[{"id":"old","name":"旧","type":"NL2SQL_RULE"}],"simpleMode":true}',

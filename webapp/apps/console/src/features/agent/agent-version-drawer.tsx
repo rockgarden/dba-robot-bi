@@ -16,6 +16,7 @@ import {
 } from './api';
 import type { AgentLlmOption, AgentVersionDiff, AgentVersionSnapshot } from './api';
 import { formatDiffValue, QA_FIELD_LABELS } from './version-logic';
+import { formatUpdatedAt } from './format';
 import type { FieldDiff } from './version-logic';
 
 export type AgentVersionDrawerProps = {
@@ -164,7 +165,7 @@ export function AgentVersionDrawer(props: AgentVersionDrawerProps) {
                       {row.remark && <span className="s2-hint">{row.remark}</span>}
                     </div>
                     <div className="s2-hint">
-                      {row.createdBy ?? 'system'} · {row.createdAt ?? ''}
+                      {row.createdBy ?? 'system'} · {formatUpdatedAt(row.createdAt)}
                     </div>
                   </div>
                   <div className="s2-qa-version-actions">

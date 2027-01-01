@@ -54,6 +54,8 @@ function renderTab(overrides?: Partial<Parameters<typeof AgentQaTab>[0]>) {
     onPlannerPreset: vi.fn(),
     onResetVersioned: vi.fn(),
     onSaveActivate: vi.fn(),
+    versionEditable: true,
+    activeVersion: 1,
     ...overrides,
   };
   return render(
@@ -81,25 +83,25 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     expect(screen.getByTestId('agent-qa-scene-DATA_INTERPRETER')).toBeInTheDocument();
     // 编辑器默认选中 S2SQL_PARSER;「已自定义」为状态标记,不含 prompt 内容
     expect(await screen.findByText('已自定义')).toBeInTheDocument();
-    expect(screen.getByLabelText('语义SQL解析 自定义提示词')).toBeInTheDocument();
+    expect(screen.getByLabelText('语义SQL解析 提示词模板')).toBeInTheDocument();
   });
 
   it('QUERY_PLANNER 主场景:无提示词编辑器,拦截开关可编辑', async () => {
     renderTab();
     await selectScene('QUERY_PLANNER');
     expect(await screen.findByLabelText('拦截非数据查询与超范围问题')).toBeInTheDocument();
-    expect(screen.queryByLabelText('意图与问题规划 自定义提示词')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('意图与问题规划 提示词模板')).not.toBeInTheDocument();
   });
 
   it('搜索过滤场景卡片;仅看已启用过滤禁用场景', async () => {
     const user = userEvent.setup();
     renderTab();
     await screen.findByTestId('agent-qa-scene-S2SQL_PARSER');
-    await user.type(screen.getByLabelText('搜索场景名称'), '修正');
+    await user.type(screen.getByLabelText('搜索场景，如：SQL / 改写 / 图表'), '修正');
     expect(screen.getByTestId('agent-qa-scene-S2SQL_CORRECTOR')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-qa-scene-S2SQL_PARSER')).not.toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText('搜索场景名称'));
+    await user.clear(screen.getByLabelText('搜索场景，如：SQL / 改写 / 图表'));
     await user.click(screen.getByLabelText('仅看已启用'));
     expect(screen.getByTestId('agent-qa-scene-S2SQL_PARSER')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-qa-scene-S2SQL_CORRECTOR')).not.toBeInTheDocument();
@@ -110,7 +112,7 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     const user = userEvent.setup();
     renderTab({ onBatchApply });
     await screen.findByTestId('agent-qa-scene-S2SQL_PARSER');
-    await user.selectOptions(screen.getByLabelText('选择应用模型'), '2');
+    await user.selectOptions(screen.getByLabelText('选择目标应用模型'), '2');
     await user.click(screen.getByRole('button', { name: '应用到已启用场景' }));
     expect(onBatchApply).toHaveBeenCalledWith(2, 'enabled');
     await user.click(screen.getByRole('button', { name: '应用到全部场景' }));
@@ -123,7 +125,7 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     renderTab({ onPlannerPreset });
     await screen.findByTestId('agent-qa-scene-S2SQL_PARSER');
     // SMALL_TALK 属条件分支组,默认折叠,先展开
-    await user.click(screen.getByRole('button', { name: /条件分支与旁路/ }));
+    await user.click(screen.getByRole('button', { name: /分支与旁路/ }));
     await selectScene('SMALL_TALK');
     expect(await screen.findByText('「闲聊与能力引导」依赖尚未就绪')).toBeInTheDocument();
     await user.click(screen.getByTestId('agent-qa-planner-preset'));
@@ -138,7 +140,7 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     const user = userEvent.setup();
     renderTab({ dirtyKeys: ['S2SQL_PARSER'], onResetVersioned });
     expect(screen.getByTestId('agent-qa-scene-S2SQL_PARSER').querySelector('.s2-qa-dirty-dot')).toBeInTheDocument();
-    expect(screen.getByText('问答配置有未保存修改(1 个场景)')).toBeInTheDocument();
+    expect(screen.getByText(/问答配置有未保存修改\(1 个场景\)/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '撤销修改' }));
     expect(onResetVersioned).toHaveBeenCalledTimes(1);
   });
@@ -188,7 +190,7 @@ describe('问答配置页签(流水线/场景卡片/编辑器)', () => {
     await user.click(await screen.findByTestId('agent-qa-var-question'));
     expect(onPatchApp).toHaveBeenCalledWith('S2SQL_PARSER', { prompt: '占位{{question}}' });
 
-    const textarea = screen.getByLabelText('语义SQL解析 自定义提示词') as HTMLTextAreaElement;
+    const textarea = screen.getByLabelText('语义SQL解析 提示词模板') as HTMLTextAreaElement;
     textarea.focus();
     textarea.setSelectionRange(1, 1);
     await user.click(screen.getByTestId('agent-qa-var-schema'));

@@ -48,8 +48,10 @@
 }
 
 .switch-md .switch-thumb {
-  width: 18px;
-  height: 18px;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
 }
 
 .switch-sm.switch-checked .switch-thumb {
@@ -67,7 +69,7 @@
   padding: 2px;
   background: var(--s2-color-bg-subtle);
   border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
+  border-radius: var(--s2-radius-control);
 }
 
 .segmented-item {
@@ -77,7 +79,7 @@
   padding: 4px 10px;
   font-size: var(--s2-fs-body-s);
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.45;
   color: var(--s2-color-text-secondary);
   white-space: nowrap;
   cursor: pointer;
@@ -102,7 +104,8 @@
 }
 
 .segmented-active {
-  color: var(--s2-color-primary);
+  font-weight: 600;
+  color: var(--s2-color-text-primary);
   background: var(--s2-color-bg-container);
   box-shadow: var(--s2-shadow);
 }
@@ -117,13 +120,13 @@
 }
 
 .segmented-active .segmented-count {
-  color: var(--s2-color-primary);
+  color: var(--s2-color-text-primary);
   background: var(--s2-color-primary-soft);
 }
 
 .page-header {
-  padding: 16px 20px;
-  margin-bottom: 14px;
+  padding: 20px;
+  margin-bottom: 0;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
   border-radius: var(--s2-radius-xl);
@@ -156,14 +159,14 @@
   margin: 0;
   font-size: var(--s2-fs-title);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--s2-color-text-primary);
 }
 
 .page-header-subtitle {
   margin: 0;
-  font-size: var(--s2-fs-caption);
-  line-height: 1.5;
+  font-size: var(--s2-fs-body-s);
+  line-height: 1.45;
   color: var(--s2-color-text-secondary);
 }
 
@@ -282,7 +285,7 @@
   white-space: normal;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
+  border-radius: var(--s2-radius-control);
   box-shadow: var(--s2-shadow-lg);
   transform: translateX(-50%);
 }
@@ -300,7 +303,7 @@
   padding: 4px 8px;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
+  border-radius: var(--s2-radius-control);
 }
 
 .tag-box:focus-within {
@@ -357,7 +360,7 @@
   overflow-y: auto;
   background: var(--s2-color-bg-container);
   border: 1px solid var(--s2-color-border);
-  border-radius: var(--s2-radius-card);
+  border-radius: var(--s2-radius-control);
   box-shadow: var(--s2-shadow-lg);
 }
 

@@ -15,3 +15,11 @@ export function formatUpdatedAt(value: string | number | null | undefined): stri
     `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
   );
 }
+
+/** 列表卡片短时间（MM-DD HH:mm）；表格仍使用完整时间。 */
+export function formatUpdatedAtShort(value: string | number | null | undefined): string {
+  if (value === undefined || value === null || value === '') return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}

@@ -41,7 +41,8 @@
   --s2-overlay: rgb(28 25 23 / 34%);
   --s2-space-page: 24px;
   --s2-shell-bar-h: 52px;
-  --s2-radius-card: 8px;
+  --s2-radius-control: 8px;
+  --s2-radius-card: 12px;
   --s2-radius-xl: 12px;
   --s2-radius-2xl: 16px;
   --s2-radius-pill: 999px;

@@ -4,7 +4,7 @@
 // DatasetTool 扩展 dataSetIds:number[]+exampleQuestions:string[],PluginTool 扩展 plugins:number[]。
 // 后端 AgentToolType 枚举仅 DATASET("Text2SQL数据集")/PLUGIN("第三方插件")(getToolTypes 两键);
 // 旧前端 type.ts 的 NL2SQL_RULE/NL2SQL_LLM 与 queryTypes 分支是死载体(后端类无 queryModes 字段)——
-// 序列化按白名单剥离未知类型与多余键(签字点 2:防历史脏数据泄入);展示侧未知类型只读透传原 type。
+// 已知类型按白名单序列化;历史未知类型原样保留,仅显式删除/转换才改变(决策 5)。
 export type KnownToolType = 'DATASET' | 'PLUGIN';
 
 export type DatasetToolDraft = {
@@ -30,6 +30,7 @@ export type UnknownToolDraft = {
   name: string;
   type: string;
   unknown: true;
+  raw: Record<string, unknown>;
 };
 
 export type ToolDraft = AgentToolDraft | UnknownToolDraft;
@@ -104,7 +105,7 @@ export function parseTools(toolConfig: string | null | undefined): ToolDraft[] {
     } else if (raw.type === 'PLUGIN') {
       drafts.push({ id, name, type: 'PLUGIN', plugins: toIdArray(raw.plugins) });
     } else if (typeof raw.type === 'string') {
-      drafts.push({ id, name, type: raw.type, unknown: true });
+      drafts.push({ id, name, type: raw.type, unknown: true, raw: { ...raw } });
     }
   }
   return drafts;
@@ -128,15 +129,13 @@ function toPayload(tool: AgentToolDraft): Record<string, unknown> {
 }
 
 /**
- * 草稿数组 → 工具体数组(仅已知类型)。基本信息保存原样保留 tools(raw 透传)不经过此函数;
- * 只有工具页签编辑并入的版本管道/新建体施加白名单(签字点 2)。
+ * 草稿数组 → 工具体数组。已知类型施加白名单;历史未知类型原样保留。
  */
 export function toolsToPayloads(tools: ToolDraft[]): Record<string, unknown>[] {
-  const known = tools.filter((tool): tool is AgentToolDraft => !('unknown' in tool));
-  return known.map(toPayload);
+  return tools.map((tool) => ('unknown' in tool ? { ...tool.raw } : toPayload(tool)));
 }
 
-/** 草稿数组 → toolConfig JSON 串(根恰 {tools};仅已知类型入体)。 */
+/** 草稿数组 → toolConfig JSON 串(根恰 {tools})。 */
 export function serializeTools(tools: ToolDraft[]): string {
   return JSON.stringify({ tools: toolsToPayloads(tools) });
 }
@@ -145,12 +144,12 @@ export function serializeTools(tools: ToolDraft[]): string {
 function normalizeToolForCompare(tool: ToolDraft): Record<string, unknown> {
   const base = { id: tool.id, name: tool.name.trim(), type: tool.type };
   if ('unknown' in tool) {
-    return base;
+    return { ...base, raw: tool.raw };
   }
   if (tool.type === 'DATASET') {
-    return { ...base, dataSetIds: [...tool.dataSetIds].sort((a, b) => a - b), exampleQuestions: tool.exampleQuestions };
+    return { ...base, dataSetIds: toIdArray(tool.dataSetIds).sort((a, b) => a - b), exampleQuestions: toStrArray(tool.exampleQuestions) };
   }
-  return { ...base, plugins: [...tool.plugins].sort((a, b) => a - b) };
+  return { ...base, plugins: toIdArray(tool.plugins).sort((a, b) => a - b) };
 }
 
 /** 对比归一(数组):工具数组重排不误报(按 type+id 稳定排序)。 */

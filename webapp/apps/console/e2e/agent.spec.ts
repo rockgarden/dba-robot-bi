@@ -275,24 +275,32 @@ async function openAgentTab(page: Page, tabName: RegExp, testid: string) {
   await expect(page.getByTestId(testid)).toBeVisible({ timeout: 15_000 });
 }
 
-test('用例 1(p3-1):/agent 渲染 4 行、徽标计数;搜索本地过滤;非 admin 行禁用', async ({ page }) => {
+test('用例 1(p3-1):/agent 默认卡片渲染 4 个、徽标计数;搜索本地过滤;非 admin 卡片禁用;列表视图保留对话入口', async ({ page }) => {
   await installAgentRoutes(page);
   await page.goto('/agent');
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByTestId('agent-cards')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('table')).toHaveCount(0);
   for (const name of ['数据分析师', '客服助手', '运维巡检助理', '指标解读助手']) {
     await expect(page.getByText(name)).toBeVisible();
   }
-  await expect(page.getByText('共 4 个助理')).toBeVisible();
+  await expect(page.getByText('共 4 个 · 3 个已启用')).toBeVisible();
   const switches = page.getByRole('switch');
   await expect(switches).toHaveCount(4);
-  // id 3 非 admin 行:开关与删除均禁用
-  const row3 = page.getByText('运维巡检助理').locator('xpath=ancestor::tr');
-  await expect(row3.getByRole('switch')).toBeDisabled();
-  await expect(row3.getByRole('button', { name: '删除' })).toBeDisabled();
+  // id 3 非 admin 卡片:开关与删除均禁用;已禁用助理(id 2)对话入口禁用
+  const card3 = page.getByTestId('agent-card-3');
+  await expect(card3.getByRole('switch')).toBeDisabled();
+  await expect(card3.getByRole('button', { name: '删除助理' })).toBeDisabled();
+  await expect(page.getByTestId('agent-card-2').getByRole('button', { name: '对话', exact: true })).toBeDisabled();
+  await expect(page.getByTestId('agent-card-1').getByRole('button', { name: '对话', exact: true })).toBeEnabled();
   // 搜索本地过滤
-  await page.getByLabel('搜索助理名称或描述').fill('客服');
+  await page.getByLabel('搜索助理名称或描述…').fill('客服');
   await expect(page.getByText('数据分析师')).not.toBeVisible();
   await expect(page.getByText('客服助手')).toBeVisible();
+  await page.getByLabel('搜索助理名称或描述…').fill('');
+  // 列表视图同样保留对话/配置/删除入口
+  await page.getByTestId('agent-view-table').click();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('button', { name: '对话', exact: true })).toHaveCount(4);
 });
 
 test('用例 3(p3-1):新建 → 模板合并(prompt 置空)→ 跳 /agent/{id}', async ({ page }) => {
@@ -310,7 +318,7 @@ test('用例 3(p3-1):新建 → 模板合并(prompt 置空)→ 跳 /agent/{id}',
   await expect(form).toBeVisible({ timeout: 15_000 });
   await form.getByLabel('助理名称').fill('巡检助理');
   await form.getByLabel('描述').fill('自动巡检');
-  await form.getByRole('button', { name: '添加示例' }).click();
+  await form.getByRole('button', { name: '＋ 新增示例问题' }).click();
   await form.getByLabel('示例问题 1').fill('昨天失败了几单');
   await page.getByTestId('agent-basic-save').click();
   await expect(page.getByText('助理已创建,初始版本 v1')).toBeVisible({ timeout: 15_000 });
@@ -372,27 +380,27 @@ test('用例 6(p3-1):删除两步确认文案含级联范围;成功刷新;403 �
   await installAgentRoutes(page);
   await page.goto('/agent');
   // 成功档:删除「客服助手」
-  const row2 = page.getByText('客服助手').locator('xpath=ancestor::tr');
-  await row2.getByRole('button', { name: '删除' }).click();
+  const card2 = page.getByTestId('agent-card-2');
+  await card2.getByRole('button', { name: '删除助理' }).click();
   const modal = page.getByTestId('agent-delete-modal');
   await expect(modal).toBeVisible({ timeout: 15_000 });
   await expect(modal).toContainText('版本记录');
   await expect(modal).toContainText('记忆数据保留');
   await modal.getByRole('button', { name: '确认删除' }).click();
   await expect(page.getByText('删除成功')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('共 3 个助理')).toBeVisible();
+  await expect(page.getByText('共 3 个 · 3 个已启用')).toBeVisible();
   await expect(page.getByText('客服助手')).toHaveCount(0);
 
   // 失败档:id 4(注入桩)→ 403 message + 列表不变
-  const row4 = page.getByText('指标解读助手').locator('xpath=ancestor::tr');
-  await row4.getByRole('button', { name: '删除' }).click();
+  const card4 = page.getByTestId('agent-card-4');
+  await card4.getByRole('button', { name: '删除助理' }).click();
   const modal4 = page.getByTestId('agent-delete-modal');
   await expect(modal4).toBeVisible({ timeout: 15_000 });
   await modal4.getByRole('button', { name: '确认删除' }).click();
   await expect(page.getByText('无操作权限(fixture 模拟)')).toBeVisible({ timeout: 15_000 });
-  // strict 模式:级联确认文案内也含该名,此处定位表格单元格
-  await expect(page.getByRole('cell', { name: '指标解读助手', exact: true })).toBeVisible();
-  await expect(page.getByText('共 3 个助理')).toBeVisible();
+  // strict 模式:级联确认文案内也含该名,此处定位卡片
+  await expect(page.getByTestId('agent-card-4')).toBeVisible();
+  await expect(page.getByText('共 3 个 · 3 个已启用')).toBeVisible();
 });
 
 test('用例 7(p3-1):深链 /agent/2 直达详情回填;qa 页签可切换;/agent 回列表', async ({ page }) => {
@@ -402,7 +410,7 @@ test('用例 7(p3-1):深链 /agent/2 直达详情回填;qa 页签可切换;/agen
   await expect(form.getByLabel('助理名称')).toHaveValue('客服助手', { timeout: 15_000 });
   await expect(page.getByRole('tab', { name: /问答配置/ })).toBeEnabled();
   await page.getByRole('button', { name: '返回' }).click();
-  await expect(page.getByText('共 4 个助理')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('共 4 个 · 3 个已启用')).toBeVisible({ timeout: 15_000 });
 });
 
 // ---- p3-2 CI 用例 4/5/6/7/8/10(§6)----
@@ -423,7 +431,7 @@ test('用例 4(p3-2):qa 页签渲染——阶段序号 01-04+场景开关状态;
   await expect(page.getByTestId('agent-qa-scene-DATA_INTERPRETER')).toBeVisible();
   await page.getByLabel('仅看已启用').uncheck();
   // 搜索定位场景
-  await page.getByLabel('搜索场景名称').fill('修正');
+  await page.getByLabel('搜索场景，如：SQL / 改写 / 图表').fill('修正');
   await expect(page.getByTestId('agent-qa-scene-S2SQL_CORRECTOR')).toBeVisible();
   await expect(page.getByTestId('agent-qa-scene-S2SQL_PARSER')).toHaveCount(0);
   // 版本条:无改动时保存按钮禁用,生效版本 v1
@@ -442,7 +450,7 @@ test('用例 5(p3-2):改场景 prompt → 保存并生效 → 整包契约+成�
   await openQaTab(page);
   // 默认选中 S2SQL_PARSER,在提示词编辑器输入(占位文本;断言只看结构不比对内容)
   const editor = page.getByTestId('agent-qa-editor');
-  await editor.getByLabel('语义SQL解析 自定义提示词').fill('e2e 占位提示词');
+  await editor.getByLabel('语义SQL解析 提示词模板').fill('e2e 占位提示词');
   const activate = page.getByTestId('agent-qa-save-activate');
   await expect(activate).toHaveText(/保存并生效\(1\)/);
   await activate.click();
@@ -479,7 +487,7 @@ test('用例 6(p3-2):存候选——填 remark→activate:false→「线上仍�
   await openQaTab(page);
   await page.getByTestId('agent-qa-scene-DATA_INTERPRETER').click();
   await page.getByLabel('结果数据解读 启用开关').click();
-  await page.getByLabel('版本备注(可选,≤200 字)').fill('调参实验');
+  await page.getByLabel('实验备注（可选，如 模型B+SC3）').fill('调参实验');
   await page.getByTestId('agent-qa-save-candidate').click();
   await expect(page.getByText('已存为候选版本(线上仍为当前生效版本)')).toBeVisible({ timeout: 15_000 });
   // 生效版本不推进;抽屉新行 v4(fixture 已有 v1-v3)= 候选快照 + 备注,按备注唯一定位
@@ -577,7 +585,7 @@ test('用例 10(p3-2):批量设置模型——应用到已启用场景→整包�
     }
   });
   await openQaTab(page);
-  await page.getByLabel('选择应用模型').selectOption('2');
+  await page.getByLabel('选择目标应用模型').selectOption('2');
   await page.getByRole('button', { name: '应用到已启用场景' }).click();
   await page.getByTestId('agent-qa-save-activate').click();
   await expect(page.getByText('已保存并生效')).toBeVisible({ timeout: 15_000 });
@@ -593,14 +601,14 @@ test('用例 10(p3-2):批量设置模型——应用到已启用场景→整包�
   }
 });
 
-test('用例 12(p3-2):卡片视图——切换渲染卡片、点击进详情;对话测试按钮零渲染', async ({ page }) => {
+test('用例 12(p3-2):默认卡片视图——渲染卡片与对话入口、点击进详情;列表页无对话测试按钮', async ({ page }) => {
   await installAgentRoutes(page);
   await page.goto('/agent');
-  await page.getByTestId('agent-view-cards').click();
   const cards = page.getByTestId('agent-cards');
   await expect(cards).toBeVisible({ timeout: 15_000 });
   await expect(cards.locator('.s2-agent-card')).toHaveCount(4);
   await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '对话', exact: true })).toHaveCount(4);
   await expect(page.getByText('对话测试')).toHaveCount(0);
   await page.getByTestId('agent-card-1').click();
   await expect(page.getByTestId('agent-basic-form')).toBeVisible({ timeout: 15_000 });
@@ -609,28 +617,31 @@ test('用例 12(p3-2):卡片视图——切换渲染卡片、点击进详情;对
 
 // ---- p3-3 用例 13-18(§6:工具转正/记忆/权限/预览)----
 
-test('用例 13(p3-3):工具页签——卡片透出;编辑台选中回填;工具 dirty 计数进版本条', async ({ page }) => {
+test('用例 13(p3-3):工具页签——卡片透出;默认选中回填;工具 dirty 在编辑器页脚提示随版本保存', async ({ page }) => {
   await installAgentRoutes(page);
   await openAgentTab(page, /工具配置/, 'agent-tools-tab');
-  // 卡片:类型 label/名称/绑定数据集名/示例数;历史未知类型透传原 type 与只读标记
+  // 卡片:类型 label/名称/绑定数据集名/示例数;历史类型只读保留,不伪装成可编辑类型
   const dsCard = page.getByTestId('agent-tools-card-tool-ds-1');
   await expect(dsCard).toContainText('Text2SQL数据集');
   await expect(dsCard).toContainText('销售数据问答');
-  await expect(dsCard).toContainText('销售数据集、客服数据集');
-  await expect(dsCard).toContainText('示例 2 条');
-  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('NL2SQL_RULE');
-  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('历史类型,不提供编辑');
-  // 版本条在 tools 页签可见;无改动保存禁用
-  await expect(page.getByTestId('agent-qa-versionbar')).toContainText('当前生效 v1');
-  await expect(page.getByTestId('agent-qa-save-activate')).toBeDisabled();
-  // 选中回填:编辑台名称与数据集勾选态
-  await dsCard.click();
-  await expect(page.getByLabel('工具名称')).toHaveValue('销售数据问答');
+  await expect(dsCard).toContainText('销售数据集');
+  await expect(dsCard).toContainText('客服数据集');
+  await expect(dsCard).toContainText('2 条示例');
+  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('规则Text2SQL');
+  await expect(page.getByTestId('agent-tools-card-tool-legacy-1')).toContainText('历史类型 · 只读');
+  // 工具页签不展示完整 QA 版本卡;编辑器页脚说明整包版本保存且无改动时保存禁用
+  await expect(page.getByTestId('agent-qa-versionbar')).toHaveCount(0);
+  const toolEditor = page.getByTestId('agent-tools-editor');
+  await expect(toolEditor).toContainText('工具配置与问答配置整包版本保存');
+  await expect(toolEditor.getByRole('button', { name: '保存并生效', exact: true })).toBeDisabled();
+  // 默认选中第一项并回填:编辑台名称与数据集勾选态
+  await expect(page.getByLabel('名称')).toHaveValue('销售数据问答');
   await expect(page.getByLabel('销售数据集')).toBeChecked();
   await expect(page.getByLabel('客服数据集')).toBeChecked();
-  // 取消勾选 → 工具 dirty 计 1(qa 无改动)
+  // 取消勾选 → 工具 dirty,页脚明确待随版本保存且保存入口启用
   await page.getByLabel('客服数据集').uncheck();
-  await expect(page.getByTestId('agent-qa-save-activate')).toHaveText(/保存并生效\(1\)/);
+  await expect(toolEditor).toContainText('工具变更待随版本保存');
+  await expect(toolEditor.getByRole('button', { name: '保存并生效', exact: true })).toBeEnabled();
 });
 
 test('用例 14(p3-3):工具+qa 同 dirty 计数合并;保存并生效→body.toolConfig 白名单序列化', async ({ page }) => {
@@ -642,9 +653,8 @@ test('用例 14(p3-3):工具+qa 同 dirty 计数合并;保存并生效→body.to
     }
   });
   await openAgentTab(page, /工具配置/, 'agent-tools-tab');
-  await page.getByTestId('agent-tools-card-tool-ds-1').click();
   await page.getByLabel('客服数据集').uncheck();
-  await expect(page.getByTestId('agent-qa-save-activate')).toHaveText(/保存并生效\(1\)/);
+  await expect(page.getByTestId('agent-tools-editor')).toContainText('工具变更待随版本保存');
   // qa 同步 dirty → 计数合并为 2
   await page.getByRole('tab', { name: /问答配置/ }).click();
   await page.getByTestId('agent-qa-scene-DATA_INTERPRETER').click();
@@ -658,17 +668,17 @@ test('用例 14(p3-3):工具+qa 同 dirty 计数合并;保存并生效→body.to
   expect(body).toMatchObject({ agentId: 1, activate: true });
   // qa 变更在位:场景 enable 已翻转(只看布尔,不看 prompt 内容)
   expect((body.chatAppConfig as Record<string, { enable?: boolean }>).DATA_INTERPRETER!.enable).toBe(false);
-  // toolConfig 白名单序列化:根恰 {tools};未知历史类型剥离;DatasetTool 键集恰五键
+  // toolConfig 序列化:根恰 {tools};已知类型白名单,历史类型原样保留不静默删除
   const toolConfig = JSON.parse(body.toolConfig as string) as { tools: Array<Record<string, unknown>> };
   expect(Object.keys(toolConfig)).toEqual(['tools']);
-  expect(toolConfig.tools).toHaveLength(2);
-  expect(toolConfig.tools.map((tool) => tool.type)).toEqual(['DATASET', 'PLUGIN']);
+  expect(toolConfig.tools).toHaveLength(3);
+  expect(toolConfig.tools.map((tool) => tool.type)).toEqual(['DATASET', 'PLUGIN', 'NL2SQL_RULE']);
   expect(Object.keys(toolConfig.tools[0]!).sort()).toEqual(['dataSetIds', 'exampleQuestions', 'id', 'name', 'type']);
   expect(toolConfig.tools[0]!.dataSetIds).not.toContain(12);
   expect(Object.keys(toolConfig.tools[1]!).sort()).toEqual(['id', 'name', 'plugins', 'type']);
 });
 
-test('用例 15(p3-3):记忆页签——分页/筛选/行编辑恰可编键/ENABLED 锁定/批量删除两步/无版本条', async ({ page }) => {
+test('用例 15(p3-3):记忆页签——分页/筛选/默认审核面板/行编辑恰可编键/ENABLED 锁定/批量删除两步/无版本条', async ({ page }) => {
   await installAgentRoutes(page);
   const updateBodies: Record<string, unknown>[] = [];
   const deleteBodies: Array<{ ids?: number[] }> = [];
@@ -688,13 +698,16 @@ test('用例 15(p3-3):记忆页签——分页/筛选/行编辑恰可编键/ENAB
   // 无版本条(记忆非版本化);默认 pageSize=5 服务端分页
   await expect(page.getByTestId('agent-qa-versionbar')).toHaveCount(0);
   await expect(page.getByText('第 1/2 页,共 7 条')).toBeVisible();
-  // ENABLED 行(倒序首行)锁定:保存禁用
-  await page.getByRole('button', { name: '编辑' }).nth(0).click();
-  await expect(page.getByTestId('agent-memory-edit-save')).toBeDisabled();
-  // 模态头部 ✕ 的 aria-label 也是「取消」,按 footer 次级按钮样式唯一定位
-  await page.getByTestId('agent-memory-edit-modal').locator('button.s2-btn-secondary').click();
-  // 行编辑(未筛选态第二行=可编):保存体恰可编键(无 question 键;内容零断言)
-  await page.getByRole('button', { name: '编辑' }).nth(1).click();
+  // 默认选中倒序首行(ENABLED)并展示审核面板:问题/SQL/评估锁定,但可改状态后保存
+  const panel = page.getByTestId('agent-memory-edit-modal');
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('已启用状态下不可直接修改用户问题、Schema/SQL 与评估结果（问题与 SQL 锁定）');
+  await expect(panel.getByLabel('用户问题')).toBeDisabled();
+  await expect(panel.getByLabel('语义 S2SQL')).toBeDisabled();
+  await expect(panel.getByLabel('管理员评估意见')).toBeDisabled();
+  await expect(page.getByTestId('agent-memory-edit-save')).toBeEnabled();
+  // 行编辑(未筛选态第二行=可编):点击表格行切换审核面板;保存体恰可编键(无 question 键;内容零断言)
+  await page.getByTestId('agent-memory-table').locator('tbody tr').nth(1).click();
   const modal = page.getByTestId('agent-memory-edit-modal');
   await expect(modal).toBeVisible();
   await page.getByTestId('agent-memory-edit-save').click();
@@ -751,7 +764,9 @@ test('用例 16(p3-3):权限页签——isOpen 联动隐藏;保存体恰六键;�
   );
   expect(permBodies[0]!.isOpen).toBe(0);
   // 权限 dirty → 返回触发离开守卫;留在当前页(头部 banner 与页签各有「未保存」徽标,限定页签)
-  await page.getByTestId('agent-perm-viewers').getByLabel('Tom').check();
+  const viewersPicker = page.getByTestId('agent-perm-viewers');
+  await viewersPicker.getByLabel('按个人（使用者） 搜索人员').fill('tom');
+  await viewersPicker.getByRole('option', { name: /Tom/ }).click();
   await expect(page.getByTestId('agent-permission-tab').getByText('未保存')).toBeVisible();
   await page.getByRole('button', { name: '返回' }).click();
   const leave = page.getByTestId('agent-leave-modal');
@@ -768,7 +783,7 @@ test('用例 17(p3-3):Ⓛ 预览卡随基本信息实时同步;标签按开关�
   await expect(preview).toContainText('数据分析师');
   await expect(preview).toContainText('面向业务用户的数据问答与分析');
   await expect(preview).toContainText('上月销售额是多少');
-  await expect(preview.getByText('开', { exact: true })).toBeVisible();
+  await expect(preview.getByText('输入联想：开')).toBeVisible();
   // visualConfig.showDebugInfo=true 且非精简模式:模式标签三元互斥,显示「显示调试信息」
   await expect(preview.getByText('显示调试信息')).toBeVisible();
   await expect(preview.getByText('精简模式')).toHaveCount(0);
@@ -776,11 +791,11 @@ test('用例 17(p3-3):Ⓛ 预览卡随基本信息实时同步;标签按开关�
   // 实时同步:名称/示例/联想开关
   await page.getByLabel('助理名称').fill('数据分析师x');
   await expect(preview).toContainText('数据分析师x');
-  await page.getByRole('button', { name: '添加示例' }).click();
-  await page.getByLabel('示例问题 1').fill('占位e2e示例');
+  await page.getByRole('button', { name: '＋ 新增示例问题' }).click();
+  await page.getByLabel('示例问题 2').fill('占位e2e示例');
   await expect(preview).toContainText('占位e2e示例');
   await page.getByLabel('开启输入联想').uncheck();
-  await expect(preview.getByText('关', { exact: true })).toBeVisible();
+  await expect(preview.getByText('输入联想：关')).toBeVisible();
 });
 
 test('用例 18(p3-3):非 admin 三页签只读降级——编辑台禁用/无操作列/权限禁用/无版本条', async ({ page }) => {
@@ -794,9 +809,8 @@ test('用例 18(p3-3):非 admin 三页签只读降级——编辑台禁用/无�
   // 工具页签:无新增/删除,编辑台输入禁用
   await page.getByRole('tab', { name: /工具配置/ }).click();
   await expect(page.getByTestId('agent-tools-tab')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: '新增工具' })).toHaveCount(0);
-  await page.getByTestId('agent-tools-card-tool-ds-1').click();
-  await expect(page.getByLabel('工具名称')).toBeDisabled();
+  await expect(page.getByRole('button', { name: '＋ 新增工具' })).toHaveCount(0);
+  await expect(page.getByLabel('名称')).toBeDisabled();
   // 记忆页签:无操作列/新增/批量删除/勾选列
   await page.getByRole('tab', { name: /记忆管理/ }).click();
   await expect(page.getByTestId('agent-memory-table')).toBeVisible({ timeout: 15_000 });

@@ -10,9 +10,9 @@ import { request } from '../../api/client';
 export type { Organization, User, UserItem } from '../../shared/api/auth-api';
 export { getCurrentUser, getOrganizationTree, getUserList } from '../../shared/api/auth-api';
 
+export type VisualConfig = components['schemas']['VisualConfig'];
 export type Agent = components['schemas']['Agent'];
 export type ChatApp = components['schemas']['ChatApp'];
-export type VisualConfig = components['schemas']['VisualConfig'];
 
 /**
  * getModelAppList 契约为弱类型(嵌套 additionalProperties:object,任务包 §0.b-1),

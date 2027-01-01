@@ -44,7 +44,8 @@ function renderAt(path: string) {
 }
 
 describe('助理详情骨架(p3-2 qa 页签启用;p3-3 五页签全启用)', () => {
-  it('五页签壳:基本信息/问答/工具/记忆/权限全可用;promptProfile 转正为下拉;版本条可见', async () => {
+  it('五页签壳:基本信息/问答/工具/记忆/权限全可用;promptProfile 转正为下拉;版本卡仅 QA 可见', async () => {
+    const user = userEvent.setup();
     renderAt('/agent/2');
     expect(await screen.findByRole('tab', { name: '基本信息' })).toBeEnabled();
     // p3-3:工具/记忆/权限三页签启用(非新建态);qa 页签启用断言置版本条就绪之后(竞态)
@@ -55,7 +56,8 @@ describe('助理详情骨架(p3-2 qa 页签启用;p3-3 五页签全启用)', () 
     const promptProfile = await screen.findByTestId('agent-prompt-profile');
     expect(promptProfile).toBeEnabled();
     expect(promptProfile).toHaveValue('');
-    // 版本条(编辑态+admin):生效版本/存候选/保存并生效/版本管理
+    expect(screen.queryByTestId('agent-qa-versionbar')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /问答配置/ }));
     const bar = await screen.findByTestId('agent-qa-versionbar');
     expect(bar).toHaveTextContent('当前生效 v1');
     expect(screen.getByTestId('agent-qa-save-candidate')).toBeDisabled();
@@ -88,11 +90,11 @@ describe('用例 4:详情回填与保存(仅非版本化字段)', () => {
     const form = await screen.findByTestId('agent-basic-form');
     expect((form.querySelector('input[aria-label="助理名称"]') as HTMLInputElement).value).toBe('客服助手');
     expect((screen.getByLabelText('开启输入联想') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '保存修改' })).toBeDisabled();
 
     await user.type(screen.getByLabelText('描述'), '(改)');
-    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
-    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByRole('button', { name: '保存修改' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '保存修改' }));
 
     await waitFor(() => expect(bodies).toHaveLength(1));
     const body = bodies[0]!;
@@ -112,7 +114,7 @@ describe('用例 4:详情回填与保存(仅非版本化字段)', () => {
     expect(body).not.toHaveProperty('promptProfile');
     expect(body).not.toHaveProperty('chatAppConfig');
     // 基线重置:dirty 消失,保存再度禁用
-    await waitFor(() => expect(screen.getByRole('button', { name: '保存' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '保存修改' })).toBeDisabled());
     expect(screen.queryByText('未保存')).not.toBeInTheDocument();
   });
 });
@@ -155,7 +157,7 @@ describe('用例 3:新建(场景模板合并,prompt 置空)', () => {
 
     await user.type(form.querySelector('input[aria-label="助理名称"]')!, '巡检助理');
     await user.type(screen.getByLabelText('描述'), '自动巡检');
-    await user.click(screen.getByRole('button', { name: '添加示例' }));
+    await user.click(screen.getByRole('button', { name: '＋ 新增示例问题' }));
     await user.type(screen.getByLabelText('示例问题 1'), '昨天失败了几单');
     await user.click(screen.getByTestId('agent-basic-save'));
 
@@ -222,6 +224,7 @@ describe('p3-2 问答配置页签与版本闭环(阅读型用例)', () => {
     );
     renderAt('/agent/1');
     await screen.findByTestId('agent-basic-form');
+    await user.click(screen.getByRole('tab', { name: /问答配置/ }));
     expect(await screen.findByTestId('agent-qa-versionbar')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /问答配置/ }));
     const scene = await screen.findByTestId('agent-qa-scene-S2SQL_PARSER');
@@ -313,7 +316,8 @@ describe('p3-2 版本闭环(变更型用例,置后)', () => {
     const user = userEvent.setup();
     renderAt('/agent/1');
     await screen.findByTestId('agent-basic-form');
-    await user.click(screen.getByTestId('agent-qa-version-manage'));
+    await user.click(screen.getByRole('tab', { name: /问答配置/ }));
+    await user.click(await screen.findByTestId('agent-qa-version-manage'));
     expect(await screen.findByTestId('agent-version-drawer')).toBeInTheDocument();
     const activates = screen.getAllByRole('button', { name: '设为生效' });
     await user.click(activates[0]!); // v2

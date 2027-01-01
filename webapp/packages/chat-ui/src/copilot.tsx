@@ -13,6 +13,7 @@ import {
 } from 'react';
 import type { ChatHandle } from './chat';
 import type { AgentType, SendMsgParamsType } from './types';
+import './copilot.css';
 
 const LazyChat = lazy(() => import('./chat').then((m) => ({ default: m.Chat })));
 

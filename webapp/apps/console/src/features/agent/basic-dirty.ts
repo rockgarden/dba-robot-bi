@@ -12,7 +12,9 @@ import type { ToolDraft } from './tools-logic';
 export type BasicFields = {
   name: string;
   description: string;
+  categoryLabel: string;
   enableSearch: boolean;
+  enableFeedback: boolean;
   simpleMode: boolean;
   debugMode: boolean;
   examples: string[];
@@ -59,9 +61,11 @@ export function toBasicFields(agent: Agent): BasicFields {
   return {
     name: agent.name ?? '',
     description: agent.description ?? '',
+    categoryLabel: agent.visualConfig?.categoryLabel ?? '',
     enableSearch: agent.enableSearch !== 0,
-    simpleMode: flags.simpleMode,
-    debugMode: flags.debugMode,
+    enableFeedback: agent.enableFeedback === 1,
+    simpleMode: agent.visualConfig?.enableSimpleMode ?? flags.simpleMode,
+    debugMode: agent.visualConfig?.showDebugInfo ?? flags.debugMode,
     examples: agent.examples ?? [],
   };
 }
@@ -70,7 +74,9 @@ export function isBasicDirty(baseline: BasicFields, current: BasicFields): boole
   return (
     baseline.name !== current.name ||
     baseline.description !== current.description ||
+    baseline.categoryLabel !== current.categoryLabel ||
     baseline.enableSearch !== current.enableSearch ||
+    baseline.enableFeedback !== current.enableFeedback ||
     baseline.simpleMode !== current.simpleMode ||
     baseline.debugMode !== current.debugMode ||
     JSON.stringify(baseline.examples) !== JSON.stringify(current.examples)
@@ -80,7 +86,7 @@ export function isBasicDirty(baseline: BasicFields, current: BasicFields): boole
 /**
  * 保存体(编辑态):仅非版本化字段;visualConfig 只回传展示开关(后端逐字段合并,
  * 传入的 visualConfig.promptProfile 不会被持久化——显式不携带,对齐用例 4「不含 promptProfile」);
- * enableFeedback 本页签不编辑,回传原值保持;admins/viewers 等 null 跳过由后端保持原值。
+ * enableFeedback 与 categoryLabel 均为非版本化字段;admins/viewers 等 null 跳过由后端保持原值。
  */
 export function buildNonVersionedPayload(
   id: number,
@@ -93,10 +99,11 @@ export function buildNonVersionedPayload(
     name: current.name,
     description: current.description,
     enableSearch: current.enableSearch ? 1 : 0,
-    enableFeedback: agent.enableFeedback === 1 ? 1 : 0,
+    enableFeedback: current.enableFeedback ? 1 : 0,
     visualConfig: {
       enableSimpleMode: flags.simpleMode,
       showDebugInfo: flags.debugMode,
+      categoryLabel: current.categoryLabel.trim(),
     },
     // p3-3:tools 原样保留(parseToolConfig 的 raw 数组透传,未知类型也不动)——本页签不编辑
     // 工具,防 P3-2 时代「重写 toolConfig 丢 tools」的静默数据丢失;白名单归整只发生在工具页签
@@ -158,7 +165,7 @@ export function buildCreateAgentPayload(
     name: form.name.trim(),
     description: form.description,
     enableSearch: form.enableSearch ? 1 : 0,
-    enableFeedback: 0,
+    enableFeedback: form.enableFeedback ? 1 : 0,
     examples: form.examples.filter((question) => question.trim().length > 0),
     toolConfig: JSON.stringify({
       tools: toolsDraft ? toolsToPayloads(toolsDraft) : [],
@@ -169,6 +176,7 @@ export function buildCreateAgentPayload(
       enableSimpleMode: flags.simpleMode,
       showDebugInfo: flags.debugMode,
       promptProfile: qaDraft?.promptProfile ?? '',
+      categoryLabel: form.categoryLabel.trim(),
     },
     chatAppConfig,
     isOpen: 0,
@@ -180,7 +188,9 @@ export function emptyBasicFields(): BasicFields {
   return {
     name: '',
     description: '',
+    categoryLabel: '',
     enableSearch: true,
+    enableFeedback: false,
     simpleMode: false,
     debugMode: true,
     examples: [],

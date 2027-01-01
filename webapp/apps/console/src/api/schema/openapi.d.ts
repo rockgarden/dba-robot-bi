@@ -3638,6 +3638,8 @@ export interface components {
             id?: number;
             /** Format: int32 */
             isOpen?: number;
+            /** Format: int64 */
+            memoryCount?: number;
             name?: string;
             promptProfile?: string;
             /** Format: int32 */
@@ -7023,6 +7025,7 @@ export interface components {
             taskStatusList?: string[];
         };
         VisualConfig: {
+            categoryLabel?: string;
             enableSimpleMode?: boolean;
             promptProfile?: string;
             showDebugInfo?: boolean;

@@ -24,14 +24,14 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function renderPage() {
+function renderPage(entry = '/agent?view=table') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return render(
     <ToastProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/agent']}>
+        <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/agent" element={<AgentListPage />} />
             <Route path="/agent/:agentId" element={<AgentDetailPage />} />
@@ -64,7 +64,7 @@ describe('助理列表', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('数据分析师');
-    await user.type(screen.getByLabelText('搜索助理名称或描述'), '客服');
+    await user.type(screen.getByLabelText('搜索助理名称或描述…'), '客服');
     expect(screen.queryByText('数据分析师')).not.toBeInTheDocument();
     expect(screen.getByText('客服助手')).toBeInTheDocument();
   });
@@ -84,11 +84,15 @@ describe('助理列表', () => {
     expect(screen.getByText('数据分析师')).toBeInTheDocument();
   });
 
-  it('p3-2 卡片视图(Ⓥ):切换后渲染卡片,点击进详情;置于变更型用例前(有状态副本)', async () => {
+  it('VA-F28 默认卡片视图:分类/记忆/版本齐备,禁用助理对话不可用,点击进详情', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderPage('/agent');
     await screen.findByText('数据分析师');
-    await user.click(screen.getByTestId('agent-view-cards'));
+    expect(screen.getByText('经营分析')).toBeInTheDocument();
+    expect(screen.getByText('12 条记忆')).toBeInTheDocument();
+    expect(screen.getByText('v3 生效中')).toBeInTheDocument();
+    const disabledCard = screen.getByTestId('agent-card-2');
+    expect(disabledCard.querySelectorAll('button')[0]).toBeDisabled();
     const cards = await screen.findByTestId('agent-cards');
     expect(cards.querySelectorAll('.s2-agent-card')).toHaveLength(4);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

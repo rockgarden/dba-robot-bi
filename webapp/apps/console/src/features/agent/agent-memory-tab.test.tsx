@@ -1,6 +1,6 @@
 // 记忆管理页签组件测试(切片 p3-3;MSW 服务端分页/筛选真实语义;签字用例 15 单测半场;
 // 红线:断言不含 question/dbSchema/s2sql 值,telemetry payload 零记忆内容)。
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '../../shared/ui/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -62,7 +62,7 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     await waitForTable();
     await user.selectOptions(screen.getByLabelText('按状态筛选'), 'PENDING');
     await waitFor(() => expect(screen.getByText('第 1/1 页,共 3 条')).toBeInTheDocument());
-    await user.type(screen.getByLabelText('搜索用户问题'), '占位问题六');
+    await user.type(screen.getByLabelText('搜索用户问题或 S2SQL…'), '占位问题六');
     await waitFor(() => expect(screen.getByText('第 1/1 页,共 1 条')).toBeInTheDocument());
   });
 
@@ -79,7 +79,7 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     renderTab();
     await waitForTable();
     // 首行(501)为 ENABLED 锁定行,选第二行(可编辑)
-    await user.click(screen.getAllByRole('button', { name: '编辑' })[1]!);
+    await user.click(within(screen.getByTestId('agent-memory-table')).getAllByRole('row')[2]!);
     const modal = screen.getByTestId('agent-memory-edit-modal');
     expect(modal).toBeInTheDocument();
     await user.click(screen.getByTestId('agent-memory-edit-save'));
@@ -100,9 +100,9 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     renderTab();
     await waitForTable();
     // 首行=501(ENABLED,更新时间倒序)
-    await user.click(screen.getAllByRole('button', { name: '编辑' })[0]!);
-    expect(screen.getByText('已启用记忆锁定编辑;先切换为待定或已禁用再修改')).toBeInTheDocument();
-    expect(screen.getByTestId('agent-memory-edit-save')).toBeDisabled();
+    await user.click(within(screen.getByTestId('agent-memory-table')).getAllByRole('row')[1]!);
+    expect(screen.getByText(/已启用状态下不可直接修改/)).toBeInTheDocument();
+    expect(screen.getByTestId('agent-memory-edit-save')).toBeEnabled();
     expect(screen.getByLabelText('管理员评估意见')).toBeDisabled();
   });
 
@@ -144,7 +144,7 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     await user.click(screen.getByTestId('agent-memory-create'));
     const save = screen.getByTestId('agent-memory-create-save');
     expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText('用户问题'), '占位新问题');
+    await user.type(within(screen.getByTestId('agent-memory-create-modal')).getByLabelText('用户问题'), '占位新问题');
     expect(save).toBeEnabled();
     await user.click(save);
     await waitFor(() =>
@@ -175,7 +175,7 @@ describe('记忆页签(服务端分页/筛选/行编辑/批量删除)', () => {
     );
     renderTab();
     await waitForTable();
-    await user.click(screen.getAllByRole('button', { name: '编辑' })[1]!);
+    await user.click(within(screen.getByTestId('agent-memory-table')).getAllByRole('row')[2]!);
     await user.click(screen.getByTestId('agent-memory-edit-save'));
     await waitFor(() => expect(telemetryBodies.length).toBeGreaterThan(0));
     for (const body of telemetryBodies) {

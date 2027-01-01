@@ -525,11 +525,15 @@ for (const theme of THEMES) {
         await expect(page.getByTestId('login-title')).toBeVisible();
         await assertViewHealth(page, theme);
 
-        // 2. /agent (table + cards)
+        // 2. /agent (默认卡片 + 列表)
         await page.goto('/agent');
         await expect(page.getByText('占位智能助理')).toBeVisible();
+        await expect(page.getByTestId('agent-card-1')).toBeVisible();
         await assertViewHealth(page, theme);
-        await page.getByRole('button', { name: /卡片/ }).click();
+        await page.getByTestId('agent-view-table').click();
+        await expect(page.getByRole('table')).toBeVisible();
+        await assertViewHealth(page, theme);
+        await page.getByTestId('agent-view-cards').click();
         await expect(page.getByTestId('agent-card-1')).toBeVisible();
         await assertViewHealth(page, theme);
 
@@ -545,7 +549,7 @@ for (const theme of THEMES) {
         await page.goto('/database');
         await expect(page.getByText('占位主库')).toBeVisible();
         await assertViewHealth(page, theme);
-        await page.getByRole('button', { name: 'SQL 查询' }).click();
+        await page.getByRole('button', { name: 'SQL 编辑' }).click();
         await expect(page.locator('.s2-sql-drawer')).toBeVisible();
         await assertViewHealth(page, theme);
         await page.keyboard.press('Escape');

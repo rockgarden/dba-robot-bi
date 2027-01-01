@@ -79,6 +79,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "memoryCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -10367,6 +10371,9 @@
       },
       "VisualConfig": {
         "properties": {
+          "categoryLabel": {
+            "type": "string"
+          },
           "enableSimpleMode": {
             "type": "boolean"
           },

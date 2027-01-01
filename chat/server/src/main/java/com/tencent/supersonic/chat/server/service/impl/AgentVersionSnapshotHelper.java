@@ -93,8 +93,9 @@ public final class AgentVersionSnapshotHelper {
     }
 
     /**
-     * Merge snapshot `promptProfile` onto existing VisualConfig while preserving UI display flags
-     * (`defaultShowType`, `enableSimpleMode`, `showDebugInfo`).
+     * Merge snapshot `promptProfile` onto existing VisualConfig while preserving non-versioned
+     * display metadata (`enableSimpleMode`, `showDebugInfo`, `categoryLabel`). Category label is
+     * explicitly saved outside the version bundle, so version activation/conversion must not drop it.
      */
     public static VisualConfig mergePromptProfile(VisualConfig existingVisualConfig,
             String snapshotPromptProfile) {
@@ -102,6 +103,7 @@ public final class AgentVersionSnapshotHelper {
         if (existingVisualConfig != null) {
             merged.setEnableSimpleMode(existingVisualConfig.getEnableSimpleMode());
             merged.setShowDebugInfo(existingVisualConfig.getShowDebugInfo());
+            merged.setCategoryLabel(existingVisualConfig.getCategoryLabel());
         }
         merged.setPromptProfile(normalizePromptProfile(snapshotPromptProfile, null));
         return merged;

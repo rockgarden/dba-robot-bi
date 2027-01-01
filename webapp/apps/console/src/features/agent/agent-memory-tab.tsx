@@ -2,7 +2,7 @@
 // + 新增模态 + 批量删除两步;无版本条(旧版同款,记忆非版本化);非 admin 只读降级(UI 统一,
 // 后端接口无 agent 级鉴权=现状挂账,任务包 §0.b-4/§8)。
 // 红线:question/dbSchema/s2sql 内容只进 DOM 与保存请求体,不进遥测(只上报固定事件名)。
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMessage } from '../../shared/ui/toast';
 import { registerMessages, t } from '../../shared/i18n';
@@ -83,6 +83,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
   const [creating, setCreating] = useState<CreateFormState | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [autoSelect, setAutoSelect] = useState(true);
 
   const pageQuery = useQuery({
     queryKey: ['agent', 'memory', agentId, current, pageSize, question, status, llmReviewRet, humanReviewRet],
@@ -110,12 +111,30 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
   });
   const counts = statusCountsQuery.data;
 
+  useEffect(() => {
+    if (autoSelect && !editing && rows.length > 0) {
+      const row = rows[0]!;
+      setEditing({
+        row,
+        form: {
+          status: (row.status as MemoryStatus) ?? MEMORY_STATUS_PENDING,
+          humanReviewRet: (row.humanReviewRet as MemoryReviewResult | undefined) ?? null,
+          humanReviewCmt: row.humanReviewCmt ?? '',
+          dbSchema: row.dbSchema ?? '',
+          s2sql: row.s2sql ?? '',
+        },
+      });
+    }
+  }, [autoSelect, editing, rows]);
+
   const pageIds = useMemo(() => rows.map((row) => row.id).filter((id): id is number => id !== undefined), [rows]);
   const allChecked = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
 
   const resetFilters = (patch: Partial<{ current: number; question: string; status: string; llmReviewRet: string; humanReviewRet: string }>) => {
     setCurrent(1);
     setSelectedIds([]);
+    setEditing(null);
+    setAutoSelect(true);
     if (patch.question !== undefined) setQuestion(patch.question);
     if (patch.status !== undefined) setStatus(patch.status);
     if (patch.llmReviewRet !== undefined) setLlmReviewRet(patch.llmReviewRet);
@@ -171,6 +190,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
       reportAction('agent.memory_edit', 'success', Date.now() - start);
       void message.success(t('agent.memory.edit.success'));
       setEditing(null);
+      setAutoSelect(false);
       await refresh();
     } catch (error) {
       reportAction('agent.memory_edit', 'fail', Date.now() - start);
@@ -230,20 +250,26 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
     }
   };
 
-  const renderReview = (value: string | undefined) =>
-    value ? (
-      <span className={value === MEMORY_REVIEW_POSITIVE ? 's2-badge s2-badge-success' : 's2-badge s2-badge-warning'}>
-        {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
-      </span>
-    ) : (
-      <span className="s2-hint">—</span>
-    );
+  const renderReview = (value: string | undefined, prefix: string) => (
+    <span
+      className={`s2-badge s2-memory-review-badge ${
+        value === MEMORY_REVIEW_POSITIVE
+          ? 's2-badge-success'
+          : value === MEMORY_REVIEW_NEGATIVE
+            ? 's2-badge-error'
+            : 's2-badge-muted'
+      }`}
+    >
+      {prefix} {value ? (value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')) : t('agent.memory.review.unset')}
+    </span>
+  );
+  const formatMemoryTime = (value?: string) => (value ? value.replace('T', ' ').slice(0, 16) : '—');
 
   const statusBadgeClass = (st?: string) =>
     st === MEMORY_STATUS_ENABLED
       ? 's2-badge s2-badge-success'
       : st === MEMORY_STATUS_DISABLED
-        ? 's2-badge s2-badge-muted'
+        ? 's2-badge s2-badge-error'
         : 's2-badge s2-badge-warning';
 
   const statusLabel = (st?: string) =>
@@ -258,89 +284,75 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
       {!editable && <p className="s2-hint">{t('agent.memory.readonly')}</p>}
 
       <div className="s2-card s2-memory-header" data-testid="agent-memory-filters">
-        <div className="s2-memory-header-top">
-          <div>
-            <h2 className="s2-qa-title">{t('agent.memory.title')}</h2>
-            <p className="s2-hint">{t('agent.memory.hint')}</p>
-          </div>
+        <Segmented
+          value={status}
+          onChange={(next) => resetFilters({ status: next })}
+          options={[
+            { value: '', label: `${t('agent.memory.filter.allStatus')} (${counts?.total ?? 0})` },
+            { value: MEMORY_STATUS_PENDING, label: `${t('agent.memory.status.pending')} (${counts?.pending ?? 0})` },
+            { value: MEMORY_STATUS_ENABLED, label: `${t('agent.memory.status.enabled')} (${counts?.enabled ?? 0})` },
+            { value: MEMORY_STATUS_DISABLED, label: `${t('agent.memory.status.disabled')} (${counts?.disabled ?? 0})` },
+          ]}
+        />
+        <select
+          className="s2-sr-only"
+          aria-label={t('agent.memory.filter.status')}
+          value={status}
+          onChange={(event) => resetFilters({ status: event.target.value })}
+        >
+          <option value="">{t('agent.memory.filter.allStatus')}</option>
+          {STATUS_VALUES.map((value) => (
+            <option key={value} value={value}>
+              {t(`agent.memory.status.${MEMORY_STATUS_LABEL_KEYS[value]}`)}
+            </option>
+          ))}
+        </select>
+        <p className="s2-memory-hint">{t('agent.memory.hint')}</p>
+        <div className="s2-memory-filter-inputs">
+          <input
+            className="s2-input s2-memory-search"
+            type="search"
+            placeholder={t('agent.memory.filter.question')}
+            aria-label={t('agent.memory.filter.question')}
+            value={question}
+            onChange={(event) => resetFilters({ question: event.target.value })}
+          />
+          <select
+            className="s2-input s2-memory-filter-llm"
+            aria-label={t('agent.memory.filter.llmReview')}
+            value={llmReviewRet}
+            onChange={(event) => resetFilters({ llmReviewRet: event.target.value })}
+          >
+            <option value="">{t('agent.memory.filter.allLlm')}</option>
+            {REVIEW_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
+              </option>
+            ))}
+          </select>
+          <select
+            className="s2-input s2-memory-filter-human"
+            aria-label={t('agent.memory.filter.humanReview')}
+            value={humanReviewRet}
+            onChange={(event) => resetFilters({ humanReviewRet: event.target.value })}
+          >
+            <option value="">{t('agent.memory.filter.allHuman')}</option>
+            {REVIEW_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
+              </option>
+            ))}
+          </select>
           {editable && (
             <button
               type="button"
-              className="s2-btn"
+              className="s2-btn s2-memory-create"
               data-testid="agent-memory-create"
-              onClick={() =>
-                setCreating({ question: '', dbSchema: '', s2sql: '', status: MEMORY_STATUS_PENDING })
-              }
+              onClick={() => setCreating({ question: '', dbSchema: '', s2sql: '', status: MEMORY_STATUS_PENDING })}
             >
-              {t('agent.memory.create')}
+              ＋ {t('agent.memory.create')}
             </button>
           )}
-        </div>
-
-        <div className="s2-memory-header-controls">
-          <div className="s2-memory-status-group">
-            <Segmented
-              value={status}
-              onChange={(next) => resetFilters({ status: next })}
-              size="sm"
-              options={[
-                { value: '', label: t('agent.memory.filter.allStatus'), count: counts?.total },
-                { value: MEMORY_STATUS_PENDING, label: t('agent.memory.status.pending'), count: counts?.pending },
-                { value: MEMORY_STATUS_ENABLED, label: t('agent.memory.status.enabled'), count: counts?.enabled },
-                { value: MEMORY_STATUS_DISABLED, label: t('agent.memory.status.disabled'), count: counts?.disabled },
-              ]}
-            />
-            <select
-              className="s2-sr-only"
-              aria-label={t('agent.memory.filter.status')}
-              value={status}
-              onChange={(event) => resetFilters({ status: event.target.value })}
-            >
-              <option value="">{t('agent.memory.filter.allStatus')}</option>
-              {STATUS_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {t(`agent.memory.status.${MEMORY_STATUS_LABEL_KEYS[value]}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="s2-memory-filter-inputs">
-            <input
-              className="s2-input s2-qa-search"
-              type="search"
-              placeholder={t('agent.memory.filter.question')}
-              aria-label={t('agent.memory.filter.question')}
-              value={question}
-              onChange={(event) => resetFilters({ question: event.target.value })}
-            />
-            <select
-              className="s2-input"
-              aria-label={t('agent.memory.filter.llmReview')}
-              value={llmReviewRet}
-              onChange={(event) => resetFilters({ llmReviewRet: event.target.value })}
-            >
-              <option value="">{t('agent.memory.filter.allLlm')}</option>
-              {REVIEW_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
-                </option>
-              ))}
-            </select>
-            <select
-              className="s2-input"
-              aria-label={t('agent.memory.filter.humanReview')}
-              value={humanReviewRet}
-              onChange={(event) => resetFilters({ humanReviewRet: event.target.value })}
-            >
-              <option value="">{t('agent.memory.filter.allHuman')}</option>
-              {REVIEW_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       </div>
 
@@ -352,7 +364,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
           <div className="s2-memory-batch-actions">
             <button
               type="button"
-              className="s2-btn s2-btn-secondary"
+              className="s2-btn s2-btn-secondary s2-btn-sm"
               data-testid="agent-memory-batch-enable"
               disabled={busy}
               onClick={() => void onBatchStatus(MEMORY_STATUS_ENABLED)}
@@ -361,7 +373,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
             </button>
             <button
               type="button"
-              className="s2-btn s2-btn-secondary"
+              className="s2-btn s2-btn-secondary s2-btn-sm"
               data-testid="agent-memory-batch-disable"
               disabled={busy}
               onClick={() => void onBatchStatus(MEMORY_STATUS_DISABLED)}
@@ -370,7 +382,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
             </button>
             <button
               type="button"
-              className="s2-btn s2-btn-danger"
+              className="s2-btn s2-btn-danger s2-btn-sm"
               data-testid="agent-memory-batch-delete"
               disabled={busy}
               onClick={() => setDeleteOpen(true)}
@@ -402,7 +414,14 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
             </div>
           ) : (
             <div className="s2-card s2-table-wrap">
-              <table className="s2-table" data-testid="agent-memory-table">
+              <table className="s2-table s2-memory-table" data-testid="agent-memory-table">
+                <colgroup>
+                  {editable && <col className="s2-memory-col-check" />}
+                  <col />
+                  <col className="s2-memory-col-review" />
+                  <col className="s2-memory-col-status" />
+                  <col className="s2-memory-col-updated" />
+                </colgroup>
                 <thead>
                   <tr>
                     {editable && (
@@ -425,7 +444,6 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                     <th scope="col">{t('agent.memory.col.review')}</th>
                     <th scope="col">{t('agent.memory.col.status')}</th>
                     <th scope="col">{t('agent.memory.col.updatedAt')}</th>
-                    {editable && <th scope="col">{t('agent.memory.col.action')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -468,30 +486,16 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                         </td>
                         <td>
                           <div className="s2-memory-review-pair">
-                            {renderReview(row.llmReviewRet)}
-                            {renderReview(row.humanReviewRet)}
+                            {renderReview(row.llmReviewRet, 'LLM')}
+                            {renderReview(row.humanReviewRet, '人工')}
                           </div>
                         </td>
                         <td>
-                          <span className={statusBadgeClass(row.status)}>
-                            {statusLabel(row.status)}
+                          <span className={`${statusBadgeClass(row.status)} s2-memory-status-badge`}>
+                            ● {statusLabel(row.status)}
                           </span>
                         </td>
-                        <td>
-                          {row.updatedBy ? `${row.updatedBy} · ` : ''}
-                          {row.updatedAt ?? '—'}
-                        </td>
-                        {editable && (
-                          <td onClick={(event) => event.stopPropagation()}>
-                            <button
-                              type="button"
-                              className="s2-link"
-                              onClick={() => openReview(row)}
-                            >
-                              {t('agent.memory.edit')}
-                            </button>
-                          </td>
-                        )}
+                        <td className="s2-memory-updated">{formatMemoryTime(row.updatedAt)}</td>
                       </tr>
                     );
                   })}
@@ -547,144 +551,133 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
 
         <aside className="s2-memory-inspector">
           {editing ? (
-            <div className="s2-card s2-memory-panel" data-testid="agent-memory-edit-modal">
-              <header className="s2-sql-head">
-                <div className="s2-memory-panel-title">
-                  <h3 className="s2-sql-title">{t('agent.memory.editModal.title')}</h3>
-                  <span className={statusBadgeClass(editing.row.status)}>
-                    {statusLabel(editing.row.status)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="s2-link"
-                  onClick={() => setEditing(null)}
-                  aria-label={t('database.action.cancel')}
-                >
-                  ✕
-                </button>
+            <div className="s2-memory-panel" data-testid="agent-memory-edit-modal">
+              <header className="s2-memory-panel-head">
+                <span className="s2-badge s2-badge-primary s2-memory-panel-badge">{t('agent.memory.editModal.title')}</span>
+                <span className="s2-memory-panel-id">#{editing.row.id}</span>
+                <Segmented
+                  value={editing.form.status}
+                  onChange={(next) =>
+                    setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, status: next } } : prev))
+                  }
+                  className="s2-memory-status-segmented"
+                  options={STATUS_VALUES.map((value) => ({
+                    value,
+                    label: t(`agent.memory.status.${MEMORY_STATUS_LABEL_KEYS[value]}`),
+                  }))}
+                />
               </header>
-
-              <p className="s2-memory-panel-question">{editing.row.question}</p>
-
-              {editing.row.status === MEMORY_STATUS_ENABLED && (
-                <p className="s2-alert-warn" role="note">{t('agent.memory.editModal.locked')}</p>
-              )}
-
-              <div className="s2-memory-llm-block">
-                <span className="s2-field-label">{t('agent.memory.llmBlock')}</span>
-                <div className="s2-memory-review-pair">
-                  {renderReview(editing.row.llmReviewRet)}
-                  {editing.row.llmReviewCmt && <span className="s2-hint">{editing.row.llmReviewCmt}</span>}
-                </div>
-              </div>
-
-              <div className="s2-field-row">
+              <div className="s2-memory-panel-body">
+                {editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED && (
+                  <p className="s2-memory-locked" role="note">{t('agent.memory.editModal.locked')}</p>
+                )}
                 <label className="s2-field">
-                  <span className="s2-field-label">{t('agent.memory.col.status')}</span>
-                  <select
-                    className="s2-input"
-                    aria-label={t('agent.memory.col.status')}
-                    value={editing.form.status}
-                    disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
-                    onChange={(event) =>
-                      setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, status: event.target.value as MemoryStatus } } : prev))
-                    }
-                  >
-                    {STATUS_VALUES.map((value) => (
-                      <option key={value} value={value}>
-                        {t(`agent.memory.status.${MEMORY_STATUS_LABEL_KEYS[value]}`)}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="s2-field-label"><span className="s2-required" aria-hidden="true">*</span>{t('agent.memory.field.question')}</span>
+                  <input
+                    className="s2-input s2-input-lg s2-memory-question-input"
+                    aria-label={t('agent.memory.field.question')}
+                    value={editing.row.question ?? ''}
+                    readOnly
+                    disabled={editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED}
+                  />
                 </label>
                 <label className="s2-field">
-                  <span className="s2-field-label">{t('agent.memory.col.humanReview')}</span>
-                  <select
-                    className="s2-input"
-                    aria-label={t('agent.memory.col.humanReview')}
-                    value={editing.form.humanReviewRet ?? ''}
-                    disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
-                    onChange={(event) =>
-                      setEditing((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              form: {
-                                ...prev.form,
-                                humanReviewRet: (event.target.value || null) as MemoryReviewResult | null,
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  >
-                    <option value="">{t('agent.memory.review.unset')}</option>
-                    {REVIEW_VALUES.map((value) => (
-                      <option key={value} value={value}>
-                        {value === MEMORY_REVIEW_POSITIVE ? t('agent.memory.review.positive') : t('agent.memory.review.negative')}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="s2-basic-label-row">
+                    <span className="s2-field-label">{t('agent.memory.field.s2sql')}</span>
+                    <span className="s2-basic-count">{t('agent.memory.monoHint')}</span>
+                  </span>
+                  <textarea
+                    className="s2-memory-code-textarea s2-mono"
+                    rows={4}
+                    aria-label={t('agent.memory.field.s2sql')}
+                    value={editing.form.s2sql}
+                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                    onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, s2sql: event.target.value } } : prev))}
+                  />
                 </label>
+                <label className="s2-field">
+                  <span className="s2-field-label">{t('agent.memory.field.dbSchema')}</span>
+                  <textarea
+                    className="s2-memory-code-textarea s2-mono"
+                    rows={3}
+                    aria-label={t('agent.memory.field.dbSchema')}
+                    value={editing.form.dbSchema}
+                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                    onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, dbSchema: event.target.value } } : prev))}
+                  />
+                </label>
+                <section className="s2-memory-eval-block">
+                  <div className="s2-memory-eval-head">
+                    <span>{t('agent.memory.llmBlock')}</span>
+                    {renderReview(editing.row.llmReviewRet, '')}
+                  </div>
+                  <p className="s2-memory-llm-comment">{editing.row.llmReviewCmt || '—'}</p>
+                  <div className="s2-memory-eval-head s2-memory-human-head">
+                    <span>{t('agent.memory.humanBlock')}</span>
+                    <span className="s2-memory-human-actions">
+                      <button
+                        type="button"
+                        className={editing.form.humanReviewRet === MEMORY_REVIEW_POSITIVE ? 's2-memory-review-btn s2-memory-review-btn-positive' : 's2-memory-review-btn'}
+                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                        onClick={() => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewRet: MEMORY_REVIEW_POSITIVE } } : prev))}
+                      >
+                        ✓ {t('agent.memory.review.positive')}
+                      </button>
+                      <button
+                        type="button"
+                        className={editing.form.humanReviewRet === MEMORY_REVIEW_NEGATIVE ? 's2-memory-review-btn s2-memory-review-btn-negative' : 's2-memory-review-btn'}
+                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                        onClick={() => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewRet: MEMORY_REVIEW_NEGATIVE } } : prev))}
+                      >
+                        ✕ {t('agent.memory.review.negative')}
+                      </button>
+                    </span>
+                  </div>
+                  <div className="s2-memory-human-comment">
+                    <textarea
+                      className="s2-input s2-memory-comment-textarea"
+                      rows={2}
+                      aria-label={t('agent.memory.field.humanReviewCmt')}
+                      placeholder={t('agent.memory.field.humanReviewCmt')}
+                      value={editing.form.humanReviewCmt}
+                      disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                      onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewCmt: event.target.value } } : prev))}
+                    />
+                  </div>
+                </section>
+                <p className="s2-memory-created-updated">
+                  {t('agent.memory.createdUpdated', {
+                    created: formatMemoryTime(editing.row.createdAt),
+                    updated: formatMemoryTime(editing.row.updatedAt),
+                  })}
+                </p>
               </div>
-
-              <label className="s2-field">
-                <span className="s2-field-label">{t('agent.memory.field.humanReviewCmt')}</span>
-                <input
-                  className="s2-input"
-                  aria-label={t('agent.memory.field.humanReviewCmt')}
-                  value={editing.form.humanReviewCmt}
-                  disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
-                  onChange={(event) =>
-                    setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewCmt: event.target.value } } : prev))
-                  }
-                />
-              </label>
-              <label className="s2-field">
-                <span className="s2-field-label">{t('agent.memory.field.dbSchema')}</span>
-                <textarea
-                  className="s2-input s2-textarea s2-mono"
-                  rows={3}
-                  aria-label={t('agent.memory.field.dbSchema')}
-                  value={editing.form.dbSchema}
-                  disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
-                  onChange={(event) =>
-                    setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, dbSchema: event.target.value } } : prev))
-                  }
-                />
-              </label>
-              <label className="s2-field">
-                <span className="s2-field-label">{t('agent.memory.field.s2sql')}</span>
-                <textarea
-                  className="s2-input s2-textarea s2-mono"
-                  rows={4}
-                  aria-label={t('agent.memory.field.s2sql')}
-                  value={editing.form.s2sql}
-                  disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
-                  onChange={(event) =>
-                    setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, s2sql: event.target.value } } : prev))
-                  }
-                />
-              </label>
-
-              <footer className="s2-editor-foot">
-                <button
-                  type="button"
-                  className="s2-btn s2-btn-secondary"
-                  disabled={busy}
-                  onClick={() => setEditing(null)}
-                >
-                  {t('database.action.cancel')}
+              <footer className="s2-memory-panel-foot">
+                {editable && editing.row.id !== undefined && (
+                  <button
+                    type="button"
+                    className="s2-memory-delete-link"
+                    disabled={busy}
+                    onClick={() => {
+                      setSelectedIds([editing.row.id!]);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    {t('database.action.delete')}
+                  </button>
+                )}
+                <span className="s2-memory-foot-spacer" />
+                <button type="button" className="s2-btn s2-btn-secondary" disabled={busy} onClick={() => openReview(editing.row)}>
+                  {t('agent.memory.reset')}
                 </button>
                 <button
                   type="button"
                   className="s2-btn"
                   data-testid="agent-memory-edit-save"
-                  disabled={!editable || busy || editing.row.status === MEMORY_STATUS_ENABLED}
+                  disabled={!editable || busy}
                   onClick={() => void onSaveEdit()}
                 >
-                  {busy ? t('agent.editor.saving') : t('agent.editor.save')}
+                  {busy ? t('agent.editor.saving') : t('agent.memory.save')}
                 </button>
               </footer>
             </div>
@@ -720,10 +713,10 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
             </header>
             <div className="s2-modal-body">
               <label className="s2-field">
-                <span className="s2-field-label">{t('agent.memory.col.question')} *</span>
+                <span className="s2-field-label">{t('agent.memory.field.question')} *</span>
                 <input
                   className="s2-input"
-                  aria-label={t('agent.memory.col.question')}
+                  aria-label={t('agent.memory.field.question')}
                   value={creating.question}
                   disabled={busy}
                   onChange={(event) => setCreating((prev) => (prev ? { ...prev, question: event.target.value } : prev))}

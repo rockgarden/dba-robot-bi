@@ -14,6 +14,7 @@ import {
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import './chat.css';
+import './copilot.css';
 import { MessageContainer } from './components/message-container';
 import { Footer } from './components/footer';
 import MobileAgents from './components/mobile-agents';

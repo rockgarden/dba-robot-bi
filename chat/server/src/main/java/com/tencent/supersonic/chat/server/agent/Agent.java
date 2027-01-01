@@ -43,6 +43,11 @@ public class Agent extends RecordInfo {
     private Integer isOpen = 0;
     /** Loaded immutable configuration version from s2_agent_version (active or evaluation-pinned). */
     private Integer configVersion;
+    /**
+     * Read-only derived count of all s2_chat_memory rows for this agent (every status),
+     * batch-aggregated on list/detail reads. Not persisted on s2_agent and ignored on writes.
+     */
+    private Long memoryCount = 0L;
 
     public List<String> getTools(AgentToolType type) {
         Map<String, Object> map = JSONObject.parseObject(toolConfig, Map.class);

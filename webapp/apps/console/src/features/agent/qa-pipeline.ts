@@ -13,12 +13,12 @@ export type QaPipelineGroup = {
 export const CHAT_APP_PIPELINE_GROUPS: QaPipelineGroup[] = [
   {
     title: '问题理解',
-    description: '按需补全多轮对话上下文',
+    description: '补全多轮上下文',
     appKeys: ['REWRITE_MULTI_TURN'],
   },
   {
     title: '意图与问题规划',
-    description: '识别查询意图、消歧追问、判断数据范围并按需拆解',
+    description: '识别意图、澄清歧义、判断范围、按需拆解',
     appKeys: [
       'QUERY_PLANNER',
       'INTENT_ANALYSIS',
@@ -29,12 +29,12 @@ export const CHAT_APP_PIPELINE_GROUPS: QaPipelineGroup[] = [
   },
   {
     title: 'SQL 生成与修正',
-    description: '生成语义 SQL,并按需修正语义或物理 SQL',
+    description: '生成语义 SQL 并按需修正',
     appKeys: ['S2SQL_PARSER', 'S2SQL_CORRECTOR', 'PHYSICAL_SQL_CORRECTOR'],
   },
   {
     title: '结果与回答',
-    description: '整理查询结果并生成面向用户的回答',
+    description: '解读结果并生成回答',
     appKeys: ['DATA_INTERPRETER', 'UNIT_COMPLETION_PARSER'],
   },
 ];

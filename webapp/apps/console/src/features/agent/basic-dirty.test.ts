@@ -77,7 +77,9 @@ describe('buildNonVersionedPayload', () => {
     const current = {
       name: '新名称',
       description: '新描述',
+      categoryLabel: '经营分析',
       enableSearch: true,
+      enableFeedback: true,
       simpleMode: false,
       debugMode: true,
       examples: ['  ', '问题1'],
@@ -100,6 +102,7 @@ describe('buildNonVersionedPayload', () => {
     expect((payload.visualConfig as Record<string, unknown>)).toEqual({
       enableSimpleMode: false,
       showDebugInfo: true,
+      categoryLabel: '经营分析',
     });
     // p3-3:tools 原样保留(raw 透传,未知类型 timeRangeCalculate 不丢)
     expect(JSON.parse(payload.toolConfig as string)).toEqual({
@@ -107,9 +110,9 @@ describe('buildNonVersionedPayload', () => {
       simpleMode: false,
       debugMode: true,
     });
-    // 空白示例被过滤;enableFeedback 本页签不编辑,回传原值
+    // 空白示例被过滤;enableFeedback 由基本信息页签编辑
     expect(payload.examples).toEqual(['问题1']);
-    expect(payload.enableFeedback).toBe(0);
+    expect(payload.enableFeedback).toBe(1);
   });
 
   it('精简模式联动:保存体 debugMode 强制 false(与表单隐藏一致)', () => {
@@ -120,7 +123,7 @@ describe('buildNonVersionedPayload', () => {
       simpleMode: true,
       debugMode: false,
     });
-    expect(payload.visualConfig).toEqual({ enableSimpleMode: true, showDebugInfo: false });
+    expect(payload.visualConfig).toEqual({ enableSimpleMode: true, showDebugInfo: false, categoryLabel: '' });
   });
 
   it('p3-3:无 toolConfig 的助理保存后 tools 为空数组(不写 undefined)', () => {
@@ -139,7 +142,9 @@ describe('buildCreateAgentPayload', () => {
     const form = {
       name: '  新助理  ',
       description: '描述',
+      categoryLabel: '客户服务',
       enableSearch: true,
+      enableFeedback: true,
       simpleMode: false,
       debugMode: true,
       examples: ['示例A', ''],
@@ -149,7 +154,8 @@ describe('buildCreateAgentPayload', () => {
       dataInterpreter: { name: '数据解读', enable: undefined, prompt: 'LEAK_TOO' },
     });
     expect(payload.name).toBe('新助理');
-    expect(payload.enableFeedback).toBe(0);
+    expect(payload.enableFeedback).toBe(1);
+    expect(payload.visualConfig?.categoryLabel).toBe('客户服务');
     expect(payload.isOpen).toBe(0);
     expect(payload.examples).toEqual(['示例A']);
     expect(JSON.parse(payload.toolConfig ?? '{}')).toEqual({
@@ -163,14 +169,17 @@ describe('buildCreateAgentPayload', () => {
     expect(JSON.stringify(payload)).not.toContain('LEAK_TOO');
   });
 
-  it('p3-3:toolsDraft 提供时经白名单入体(未知类型剥离);缺省空 tools', () => {
+  it('p3-3:toolsDraft 提供时已知类型白名单、历史类型原样保留;缺省空 tools', () => {
     const form = { ...emptyBasicFields(), name: '新助理' };
     const payload = buildCreateAgentPayload(form, {}, undefined, [
       { id: 't1', name: ' 问答 ', type: 'DATASET', dataSetIds: [3, 3], exampleQuestions: [' q '] },
-      { id: 't2', name: '旧工具', type: 'NL2SQL_RULE', unknown: true },
+      { id: 't2', name: '旧工具', type: 'NL2SQL_RULE', unknown: true, raw: { id: 't2', name: '旧工具', type: 'NL2SQL_RULE', dataSetIds: [11] } },
     ]);
     expect(JSON.parse(payload.toolConfig ?? '{}')).toEqual({
-      tools: [{ id: 't1', name: '问答', type: 'DATASET', dataSetIds: [3], exampleQuestions: ['q'] }],
+      tools: [
+        { id: 't1', name: '问答', type: 'DATASET', dataSetIds: [3], exampleQuestions: ['q'] },
+        { id: 't2', name: '旧工具', type: 'NL2SQL_RULE', dataSetIds: [11] },
+      ],
       simpleMode: false,
       debugMode: true,
     });

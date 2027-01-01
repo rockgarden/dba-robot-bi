@@ -293,9 +293,12 @@ export const agentHandlers = [
       id: nextId,
       status: 1,
       configVersion: 1,
+      memoryCount: 0,
       createdBy: CURRENT_USER_NAME,
     });
-    return HttpResponse.json(envelope({ ...body, id: nextId, status: 1, configVersion: 1 }));
+    return HttpResponse.json(
+      envelope({ ...body, id: nextId, status: 1, configVersion: 1, memoryCount: 0 }),
+    );
   }),
   http.post('/api/chat/agent/updateNonVersionedFields', async ({ request }) => {
     const body = (await request.json()) as Partial<Agent>;
@@ -304,7 +307,29 @@ export const agentHandlers = [
     }
     const index = agentRows.findIndex((row) => row.id === body.id);
     if (index >= 0) {
-      agentRows[index] = { ...agentRows[index], ...body };
+      const current = agentRows[index]!;
+      const visualConfig = body.visualConfig
+        ? {
+            ...current.visualConfig,
+            ...Object.fromEntries(
+              Object.entries(body.visualConfig).filter(([, value]) => value !== null && value !== undefined),
+            ),
+            // VA-F28:分类标签空字符串表示显式清空；null/缺失表示不修改。
+            ...(body.visualConfig.categoryLabel === ''
+              ? { categoryLabel: undefined }
+              : body.visualConfig.categoryLabel !== undefined &&
+                  body.visualConfig.categoryLabel !== null
+                ? { categoryLabel: body.visualConfig.categoryLabel.trim() }
+                : {}),
+          }
+        : current.visualConfig;
+      agentRows[index] = {
+        ...current,
+        ...Object.fromEntries(Object.entries(body).filter(([, value]) => value !== null && value !== undefined)),
+        visualConfig,
+        // memoryCount 为后端只读派生字段，写入时忽略。
+        memoryCount: current.memoryCount,
+      };
     }
     return HttpResponse.json(envelope(true));
   }),

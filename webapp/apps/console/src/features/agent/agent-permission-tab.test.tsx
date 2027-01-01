@@ -40,11 +40,12 @@ describe('权限页签(显式保存/开关联动/选择器)', () => {
     renderPerm({ onPatch });
     // Jack 仅在使用者侧勾选,管理员侧未勾选;在管理员选择器内勾选 Jack
     const adminsPicker = screen.getByTestId('agent-perm-admins');
-    await user.click(within(adminsPicker).getByLabelText('Jack'));
+    await user.type(within(adminsPicker).getByLabelText('按个人（管理员） 搜索人员'), 'jack');
+    await user.click(within(adminsPicker).getByRole('option', { name: /Jack/ }));
     expect(onPatch).toHaveBeenCalledWith({ admins: ['admin', 'jack'] });
-    await user.type(within(adminsPicker).getByLabelText('管理员 搜索人员'), 'tom');
-    expect(within(adminsPicker).getByLabelText('Tom')).toBeInTheDocument();
-    expect(within(adminsPicker).queryByLabelText('Jack')).not.toBeInTheDocument();
+    await user.type(within(adminsPicker).getByLabelText('按个人（管理员） 搜索人员'), 'tom');
+    expect(within(adminsPicker).getByRole('option', { name: /Tom/ })).toBeInTheDocument();
+    expect(within(adminsPicker).queryByRole('option', { name: /Jack/ })).not.toBeInTheDocument();
   });
 
   it('isOpen 公开开关联动:开→viewers/viewOrgs 区块隐藏(签字用例 16)', () => {
@@ -90,6 +91,7 @@ describe('权限页签(显式保存/开关联动/选择器)', () => {
     const user = userEvent.setup();
     renderPerm({ onPatch });
     const adminOrgsPicker = screen.getByTestId('agent-perm-admin-orgs');
+    await user.click(within(adminOrgsPicker).getByRole('button', { name: /选择组织/ }));
     await user.click(within(adminOrgsPicker).getByLabelText('Hr'));
     expect(onPatch).toHaveBeenCalledWith({ adminOrgs: ['11'] });
   });
@@ -113,6 +115,7 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
         description="面向业务用户的数据问答与分析"
         examples={['占位示例一', ' 占位示例二 ', '']}
         enableSearch
+        enableFeedback
         simpleMode
         debugMode
         summary={null}
@@ -123,7 +126,7 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
     expect(screen.getByText('面向业务用户的数据问答与分析')).toBeInTheDocument();
     expect(screen.getByText('占位示例一')).toBeInTheDocument();
     expect(screen.getByText('占位示例二')).toBeInTheDocument();
-    expect(screen.getByText('开')).toBeInTheDocument();
+    expect(screen.getByText('输入联想：开')).toBeInTheDocument();
     expect(screen.getByText('结果需用户确认')).toBeInTheDocument();
     expect(screen.getByText('精简模式')).toBeInTheDocument();
     expect(screen.queryByText('显示调试信息')).not.toBeInTheDocument();
@@ -136,6 +139,7 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
         description=""
         examples={[]}
         enableSearch={false}
+        enableFeedback={false}
         simpleMode={false}
         debugMode
         summary={null}
@@ -143,7 +147,8 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
       />,
     );
     expect(screen.getByText('显示调试信息')).toBeInTheDocument();
-    expect(screen.getByText('关')).toBeInTheDocument();
+    expect(screen.getByText('输入联想：关')).toBeInTheDocument();
+    expect(screen.queryByText('结果需用户确认')).not.toBeInTheDocument();
   });
 
   it('Ⓚ 摘要:全员公开 | 指定范围(n 管理员 · m 使用者);前往按钮回调切页签', async () => {
@@ -155,6 +160,7 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
         description=""
         examples={[]}
         enableSearch
+        enableFeedback
         simpleMode={false}
         debugMode
         summary={{ open: false, adminsCount: 2, viewersCount: 3 }}
@@ -171,6 +177,7 @@ describe('Ⓛ 用户端预览卡 + Ⓚ 权限摘要卡(签字用例 17 单测半
         description=""
         examples={[]}
         enableSearch
+        enableFeedback
         simpleMode={false}
         debugMode
         summary={{ open: true, adminsCount: 0, viewersCount: 0 }}
