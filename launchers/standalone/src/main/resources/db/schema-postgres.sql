@@ -555,3 +555,4 @@ CREATE TABLE IF NOT EXISTS s2_chat_debug_trace (
     create_time timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_debug_trace_question ON s2_chat_debug_trace (question_id);
+CREATE INDEX IF NOT EXISTS idx_s2_chat_memory_agent ON s2_chat_memory (agent_id);

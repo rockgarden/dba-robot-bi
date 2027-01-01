@@ -385,7 +385,7 @@ export function MetricMarketPage() {
         title={t('metricMarket.title')}
         badge={
           <span className="s2-badge s2-badge-primary" data-testid="metric-market-total">
-            {t('metricMarket.total').replace('{count}', String(total)).replace('{published}', String(rows.filter((r) => r.isPublish === 1).length))}
+            {t('metricMarket.total').replace('{count}', String(total))}
           </span>
         }
         subtitle={t('metricMarket.subtitle')}

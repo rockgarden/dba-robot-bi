@@ -3,7 +3,7 @@
 // 替代 legacy window.location.reload 硬刷;画布=只读概览(getDomainSchemaRela 树+modelRela join 边,
 // viewInfo 存量快照不叠加以免重复——任务包 §9 注记),点击模型节点开详情卡,点击 join 边开关系抽屉;
 // 创建/编辑统一走两步向导模态(legacy ModelCreateFormModal 175 行死代码不迁,类型卡在向导内)。
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -289,8 +289,10 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
     };
   }, [selectedNode, modelById, schemaByModelId]);
 
+  const canvasAutoRef = useRef(false);
   useEffect(() => {
-    if (view === 'canvas' && !selectedNode && rows[0]?.id != null) {
+    if (view === 'canvas' && !canvasAutoRef.current && !selectedNode && rows[0]?.id != null) {
+      canvasAutoRef.current = true;
       setSelectedNode({ id: `model-${rows[0].id}`, label: rows[0].name ?? '', nodeType: 'model', modelId: rows[0].id });
     }
   }, [view, selectedNode, rows]);
@@ -298,14 +300,14 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
   const canvasCards = useMemo(() => {
     const relas = relaQuery.data ?? [];
     const targetIds = new Set(relas.map((r) => r.toModelId));
-    const left = rows.filter((r) => !targetIds.has(r.id));
-    const right = rows.filter((r) => targetIds.has(r.id));
+    const left = visible.filter((r) => !targetIds.has(r.id));
+    const right = visible.filter((r) => targetIds.has(r.id));
     const pos = new Map<number, { x: number; y: number }>();
     left.forEach((r, i) => { if (r.id != null) pos.set(r.id, { x: 16, y: 16 + i * 120 }); });
     right.forEach((r, i) => { if (r.id != null) pos.set(r.id, { x: 430, y: 76 + i * 120 }); });
     const height = Math.max(left.length * 120 + 32, right.length * 120 + 92, 372);
     return { relas, pos, height };
-  }, [rows, relaQuery.data]);
+  }, [visible, relaQuery.data]);
 
   const nodeTypeLabel = (type: CanvasNodeDatum['nodeType']) =>
     t(`model.canvas.legend.${type}` as 'model.canvas.legend.model');
@@ -380,7 +382,7 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
                     );
                   })}
                 </svg>
-                {rows.map((row) => {
+                {visible.map((row) => {
                   const p = row.id != null ? canvasCards.pos.get(row.id) : undefined;
                   if (!p) return null;
                   const stats = row.id != null ? schemaByModelId.get(row.id) : undefined;

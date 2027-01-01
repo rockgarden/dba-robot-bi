@@ -130,8 +130,10 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
 
   const rangeLabel = (row: DataSetRow) => {
     const agg = aggregateFromRow(row);
-    if (agg.period === 'YEAR') return t('domain.ds.range.recentYear');
     if (!agg.unit) return t('domain.ds.range.unlimited');
+    if (agg.period === 'YEAR') return t('domain.ds.range.recentYears', { n: agg.unit });
+    if (agg.period === 'MONTH') return t('domain.ds.range.recentMonths', { n: agg.unit });
+    if (agg.period === 'WEEK') return t('domain.ds.range.recentWeeks', { n: agg.unit });
     return t('domain.ds.range.recentDays', { n: agg.unit });
   };
   const chips = (row: DataSetRow, compact = false) => {
@@ -250,7 +252,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
         <div className="s2-ds-cards">
           {visible.map((row) => (
               <div key={row.id} className="s2-ds-card" data-testid={`dataset-card-${row.id}`}
-                onClick={() => row.id != null && navigate(`/model/dataset/${domainId}/${row.id}`)}>
+                onClick={() => editable && row.id != null && navigate(`/model/dataset/${domainId}/${row.id}`)}>
                 <div className="s2-ds-card-head">
                   <div className="s2-ds-card-title-wrap">
                     <span className="s2-ds-card-name">{row.name || '-'}</span>
@@ -291,7 +293,7 @@ export function DataSetTab({ domainId, editable }: DataSetTabProps) {
             <tbody>
               {visible.map((row) => (
                 <tr key={row.id} data-testid={`dataset-row-${row.id}`}
-                  onClick={() => row.id != null && navigate(`/model/dataset/${domainId}/${row.id}`)}>
+                  onClick={() => editable && row.id != null && navigate(`/model/dataset/${domainId}/${row.id}`)}>
                   <td className="s2-col-id">{row.id}</td>
                   <td><span className="s2-ds-table-name">{row.name || '-'}</span>
                     {row.bizName && <code className="s2-mono s2-ds-bizname">{row.bizName}</code>}</td>

@@ -1,6 +1,6 @@
 # 切片任务包：VA-F28 `/agent` 高精度样板二次对齐
 
-- **状态**：样板实施完成，待确认推广范围（2027-01-01）；未 commit、未 push
+- **状态**：样板实施完成，待确认推广范围（2027-01-01）；已 commit，未 push
 - **基线**：`webapp-refactor` @ `4a4845a01d96a76703184ba1720caa7a0e6dce73`
 - **视觉真源**：`docs/ui/supersonic_redesign_mockup.html` 助理列表与详情段
 - **差异基线**：同视口、同主题、同数据采集的 mockup/webapp 截图、几何与 computed style 对照

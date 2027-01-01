@@ -2,7 +2,7 @@
 // 组件选型:延续 P2-1/P2-2 决策——不引入新 antd 组件(保 vendor-antd 155KB 预算),
 // 表格/过滤为原生元素 + token 样式;message 走 App.useApp()。
 // p2-3:行点击 → 编辑台;删除走 usages 预检(有引用禁删并列 agents);调试/批量编辑入口。
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
 import { useUrlParam } from '../../shared/ui/use-url-state';
@@ -49,8 +49,10 @@ export function LlmListPage() {
   const listQuery = useQuery({ queryKey: ['llm', 'list'], queryFn: getChatModelJsonConfig });
   const rows = useMemo(() => listQuery.data ?? [], [listQuery.data]);
 
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
-    if (window.innerWidth > 1024 && !editorTarget && rows[0]) {
+    if (!autoSelectedRef.current && window.innerWidth > 1024 && !editorTarget && rows[0]) {
+      autoSelectedRef.current = true;
       setEditorTarget({ mode: 'edit', model: rows[0] });
     }
   }, [editorTarget, rows]);

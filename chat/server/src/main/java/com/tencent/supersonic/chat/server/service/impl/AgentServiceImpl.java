@@ -198,8 +198,9 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
      * to null in {@link #convert(Agent)}).
      */
     private void preserveCategoryLabelWhenOmitted(Agent agent) {
-        if (agent.getId() == null || agent.getVisualConfig() == null
-                || agent.getVisualConfig().getCategoryLabel() != null) {
+        if (agent.getId() == null
+                || (agent.getVisualConfig() != null
+                        && agent.getVisualConfig().getCategoryLabel() != null)) {
             return;
         }
         AgentDO existing = getById(agent.getId());
@@ -209,7 +210,11 @@ public class AgentServiceImpl extends ServiceImpl<AgentDOMapper, AgentDO> implem
         VisualConfig existingVisual =
                 JsonUtil.toObject(existing.getVisualConfig(), VisualConfig.class);
         if (existingVisual != null) {
-            agent.getVisualConfig().setCategoryLabel(existingVisual.getCategoryLabel());
+            if (agent.getVisualConfig() == null) {
+                agent.setVisualConfig(existingVisual);
+            } else {
+                agent.getVisualConfig().setCategoryLabel(existingVisual.getCategoryLabel());
+            }
         }
     }
 

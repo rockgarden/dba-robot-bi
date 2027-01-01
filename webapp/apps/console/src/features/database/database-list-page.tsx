@@ -3,7 +3,7 @@
 // vendor-antd(首屏),懒加载页新增组件会顶爆已签字的 155KB 预算(size 门禁实测拦截过)。
 // 表格/过滤控件按 Mockup 的原生元素 + token 样式实现;message 走已入包的 App.useApp。
 // p2-2:行点击 → 编辑台联动(懒加载独立 chunk);无编辑权限行不进编辑台(§5 口径)。
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessage } from '../../shared/ui/toast';
 import { PageHeader } from '../../shared/ui/page-header';
 import { useUrlParam } from '../../shared/ui/use-url-state';
@@ -61,8 +61,10 @@ export function DatabaseListPage() {
     }
   }, [listQuery.isError]);
 
+  const autoSelectedRef = useRef(false);
   useEffect(() => {
-    if (window.innerWidth > 1024 && !editorTarget && editableRows[0]?.id !== undefined) {
+    if (!autoSelectedRef.current && window.innerWidth > 1024 && !editorTarget && editableRows[0]?.id !== undefined) {
+      autoSelectedRef.current = true;
       setEditorTarget({ mode: 'edit', id: editableRows[0].id });
     }
   }, [editorTarget, editableRows]);

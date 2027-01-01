@@ -568,7 +568,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                 />
               </header>
               <div className="s2-memory-panel-body">
-                {editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED && (
+                {editing.row.status === MEMORY_STATUS_ENABLED && (
                   <p className="s2-memory-locked" role="note">{t('agent.memory.editModal.locked')}</p>
                 )}
                 <label className="s2-field">
@@ -578,7 +578,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                     aria-label={t('agent.memory.field.question')}
                     value={editing.row.question ?? ''}
                     readOnly
-                    disabled={editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED}
+                    disabled={editing.row.status === MEMORY_STATUS_ENABLED}
                   />
                 </label>
                 <label className="s2-field">
@@ -591,7 +591,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                     rows={4}
                     aria-label={t('agent.memory.field.s2sql')}
                     value={editing.form.s2sql}
-                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED)}
                     onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, s2sql: event.target.value } } : prev))}
                   />
                 </label>
@@ -602,7 +602,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                     rows={3}
                     aria-label={t('agent.memory.field.dbSchema')}
                     value={editing.form.dbSchema}
-                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                    disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED)}
                     onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, dbSchema: event.target.value } } : prev))}
                   />
                 </label>
@@ -618,7 +618,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                       <button
                         type="button"
                         className={editing.form.humanReviewRet === MEMORY_REVIEW_POSITIVE ? 's2-memory-review-btn s2-memory-review-btn-positive' : 's2-memory-review-btn'}
-                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED)}
                         onClick={() => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewRet: MEMORY_REVIEW_POSITIVE } } : prev))}
                       >
                         ✓ {t('agent.memory.review.positive')}
@@ -626,7 +626,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                       <button
                         type="button"
                         className={editing.form.humanReviewRet === MEMORY_REVIEW_NEGATIVE ? 's2-memory-review-btn s2-memory-review-btn-negative' : 's2-memory-review-btn'}
-                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                        disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED)}
                         onClick={() => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewRet: MEMORY_REVIEW_NEGATIVE } } : prev))}
                       >
                         ✕ {t('agent.memory.review.negative')}
@@ -640,7 +640,7 @@ export function AgentMemoryTab({ agentId, editable }: AgentMemoryTabProps) {
                       aria-label={t('agent.memory.field.humanReviewCmt')}
                       placeholder={t('agent.memory.field.humanReviewCmt')}
                       value={editing.form.humanReviewCmt}
-                      disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED && editing.form.status === MEMORY_STATUS_ENABLED)}
+                      disabled={!editable || busy || (editing.row.status === MEMORY_STATUS_ENABLED)}
                       onChange={(event) => setEditing((prev) => (prev ? { ...prev, form: { ...prev.form, humanReviewCmt: event.target.value } } : prev))}
                     />
                   </div>

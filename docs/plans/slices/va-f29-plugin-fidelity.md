@@ -1,6 +1,6 @@
 # VA-F29 /plugin 高精度对齐（推广第一页）
 
-状态：实施中（2027-01-01）。样板 VA-F28 已确认，本页为推广第一页。
+状态：已完成（2027-01-01）。样板 VA-F28 已确认，本页为推广第一页。
 视觉真源：`docs/ui/supersonic_redesign_mockup.html` §2.6 viewPlugin。
 精度标准：同 VA-F28 决策 1，关键几何误差 ≤2px，字号/行高/圆角/语义色精确。
 
@@ -38,7 +38,7 @@
   WEB_PAGE 调用地址与高度保留，编辑台高于 mockup（页面 scrollHeight 1286 vs 932）；
   数据集选择器按主题域分组（标签列 56px + chips）。
 - 门禁：typecheck、lint（0 errors，8 既有 warnings）、plugin 单测 12、build、size、
-  e2e/plugin.spec.ts 7 项全过。未 commit、未 push。
+  e2e/plugin.spec.ts 7 项全过。已 commit，未 push。
 - 2027-01-01 Ryan 反馈绑定区排版：数据集选择器改为工具栏（默认 chip + 搜索 + 已选计数）
   + 限高滚动区（184px），主题域为整行分组标题（名称 + 个数/已选数），chips 全宽换行；
   数据集再多也不撑高编辑台，靠搜索定位。用 32 个数据集的采集图验证。

@@ -619,3 +619,4 @@ CREATE TABLE IF NOT EXISTS `s2_chat_debug_trace`
     PRIMARY KEY (`id`)
 );
 CREATE INDEX IF NOT EXISTS `idx_debug_trace_question` ON `s2_chat_debug_trace` (`question_id`);
+CREATE INDEX IF NOT EXISTS idx_s2_chat_memory_agent ON `s2_chat_memory` (`agent_id`);

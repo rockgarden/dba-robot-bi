@@ -8498,3 +8498,23 @@ select.s2-input-lg {
   font-weight: 600;
   color: var(--s2-color-primary);
 }
+
+/* 审核修复:恢复维度/指标编辑器视图切换选中态 */
+.s2-view-toggle {
+  display: flex;
+  gap: 0;
+}
+
+.s2-view-toggle .s2-btn:first-child {
+  border-right: none;
+  border-radius: var(--s2-radius-card) 0 0 var(--s2-radius-card);
+}
+
+.s2-view-toggle .s2-btn:last-child {
+  border-radius: 0 var(--s2-radius-card) var(--s2-radius-card) 0;
+}
+
+.s2-view-btn-active {
+  color: var(--s2-color-primary);
+  border-color: var(--s2-color-primary);
+}
