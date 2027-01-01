@@ -407,7 +407,18 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
               </div>
 
               <aside className="s2-model-canvas-inspector" data-testid="model-canvas-inspector">
-                {resolvedNodeMeta ? (
+                {relation ? (
+                  <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
+                    <ModelRelationDrawer
+                      inline
+                      domainId={domainId}
+                      mode={relation.mode}
+                      baseline={relation.mode === 'edit' ? relation.row : undefined}
+                      models={rows}
+                      onClose={() => setRelation(null)}
+                    />
+                  </Suspense>
+                ) : resolvedNodeMeta ? (
                   <div className="s2-model-inspector-body" data-testid="model-node-detail">
                     <div className="s2-model-inspector-head">
                       <span className="s2-badge s2-badge-primary">
@@ -617,17 +628,6 @@ export function ModelManageTab({ domainId, editable }: ModelManageTabProps) {
         </Suspense>
       )}
 
-      {relation && (
-        <Suspense fallback={<p className="s2-empty">{t('common.loading')}</p>}>
-          <ModelRelationDrawer
-            domainId={domainId}
-            mode={relation.mode}
-            baseline={relation.mode === 'edit' ? relation.row : undefined}
-            models={rows}
-            onClose={() => setRelation(null)}
-          />
-        </Suspense>
-      )}
     </section>
   );
 }

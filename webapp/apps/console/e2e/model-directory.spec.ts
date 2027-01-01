@@ -533,7 +533,7 @@ test.describe('语义建模 /model 模型管理', () => {
     await page.getByTestId('model-rela-left').selectOption('uid_key');
     await page.getByTestId('model-rela-right').selectOption('user_key');
     await page.getByTestId('model-rela-operator').selectOption('>');
-    await page.getByTestId('model-rela-join').selectOption('inner join');
+    await page.getByTestId('model-rela-join').getByRole('button', { name: 'inner join' }).click();
     await page.getByTestId('model-relation-save').click();
     await expect.poll(() => capture.relaSaves.at(-1)).toEqual({
       id: undefined,

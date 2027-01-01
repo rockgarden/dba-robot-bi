@@ -25,6 +25,8 @@ export type ModelRelationDrawerProps = {
   /** 画布所在域的模型列表(两端模型下拉)。 */
   models: ModelRow[];
   onClose: () => void;
+  /** inline=渲染进画布右侧 inspector，不用遮罩抽屉。 */
+  inline?: boolean;
 };
 
 // 抽屉独立 chunk:模型域字典随本模块加载懒注册(幂等)。
@@ -39,7 +41,7 @@ type RelaDraft = {
   operator: string;
 };
 
-export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose }: ModelRelationDrawerProps) {
+export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose, inline }: ModelRelationDrawerProps) {
   const message = useMessage();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<RelaDraft>(() => {
@@ -149,10 +151,14 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
     }
   };
 
-  return (
-    <div className="s2-drawer-mask" data-testid="model-relation-drawer">
-      <aside className="s2-drawer" role="dialog" aria-modal="true" aria-label={mode === 'create' ? t('model.rela.title.create') : t('model.rela.title.edit')}>
-        <p className="s2-sql-title">{mode === 'create' ? t('model.rela.title.create') : t('model.rela.title.edit')}</p>
+  const content = (
+    <>
+
+        <div className="s2-rela-drawer-head">
+          <h2 className="s2-acct-title">{mode === 'create' ? t('model.rela.title.create') : t('model.rela.title.edit')}</h2>
+          <button type="button" className="s2-acct-close" aria-label={t('database.action.cancel')} disabled={saving} onClick={onClose}>×</button>
+        </div>
+        <div className="s2-rela-drawer-body">
 
         <div className="s2-field">
           <label className="s2-field-label" htmlFor="model-rela-source">{t('model.rela.source')}</label>
@@ -171,6 +177,7 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
           </select>
         </div>
 
+        <div className="s2-rela-arrow" aria-hidden="true">↓</div>
         <div className="s2-field">
           <label className="s2-field-label" htmlFor="model-rela-target">{t('model.rela.target')}</label>
           <select
@@ -188,6 +195,10 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
           </select>
         </div>
 
+
+
+
+        <div className="s2-rela-cond">
         <div className="s2-field">
           <label className="s2-field-label" htmlFor="model-rela-left">{t('model.rela.leftField')}</label>
           <select
@@ -204,7 +215,20 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
           </select>
           {errors.leftField && <p className="s2-field-error">{t('model.rela.leftField.required')}</p>}
         </div>
-
+        <div className="s2-field">
+          <label className="s2-field-label" htmlFor="model-rela-operator">{t('model.rela.operator')}</label>
+          <select
+            id="model-rela-operator"
+            className="s2-input"
+            data-testid="model-rela-operator"
+            value={draft.operator}
+            onChange={(event) => setDraft({ ...draft, operator: event.target.value })}
+          >
+            {RELA_OPERATORS.map((operator) => (
+              <option key={operator} value={operator}>{operator}</option>
+            ))}
+          </select>
+        </div>
         <div className="s2-field">
           <label className="s2-field-label" htmlFor="model-rela-right">{t('model.rela.rightField')}</label>
           <select
@@ -221,51 +245,29 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
           </select>
           {errors.rightField && <p className="s2-field-error">{t('model.rela.rightField.required')}</p>}
         </div>
-
-        <div className="s2-field">
-          <label className="s2-field-label" htmlFor="model-rela-operator">{t('model.rela.operator')}</label>
-          <select
-            id="model-rela-operator"
-            className="s2-input"
-            data-testid="model-rela-operator"
-            value={draft.operator}
-            onChange={(event) => setDraft({ ...draft, operator: event.target.value })}
-          >
-            {RELA_OPERATORS.map((operator) => (
-              <option key={operator} value={operator}>{operator}</option>
-            ))}
-          </select>
         </div>
-
         <div className="s2-field">
           <label className="s2-field-label" htmlFor="model-rela-join">{t('model.rela.joinType')}</label>
-          <select
-            id="model-rela-join"
-            className="s2-input"
-            data-testid="model-rela-join"
-            value={draft.joinType}
-            onChange={(event) => setDraft({ ...draft, joinType: event.target.value })}
-          >
+          <div className="s2-segmented" data-testid="model-rela-join" role="group" aria-label={t('model.rela.joinType')}>
             {RELA_JOIN_TYPES.map((joinType) => (
-              <option key={joinType} value={joinType}>{joinType}</option>
+              <button
+                key={joinType}
+                type="button"
+                className={draft.joinType === joinType ? 's2-segmented-item s2-segmented-active' : 's2-segmented-item'}
+                onClick={() => setDraft({ ...draft, joinType })}
+              >
+                {joinType}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
 
-        <div className="s2-editor-foot">
-          <button
-            type="button"
-            className="s2-btn"
-            data-testid="model-relation-save"
-            disabled={saving}
-            onClick={() => void submit()}
-          >
-            {saving ? t('model.wizard.saving') : t('database.action.confirm')}
-          </button>
+        </div>
+        <div className="s2-rela-drawer-foot">
           {mode === 'edit' && !confirmDelete && (
             <button
               type="button"
-              className="s2-btn s2-btn-danger"
+              className="s2-link s2-link-danger s2-rela-delete"
               data-testid="model-relation-delete"
               onClick={() => setConfirmDelete(true)}
             >
@@ -274,12 +276,21 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
           )}
           <button
             type="button"
-            className="s2-btn s2-btn-secondary"
+            className="s2-btn s2-btn-secondary s2-btn-sm"
             data-testid="model-relation-close"
             disabled={saving}
             onClick={onClose}
           >
             {t('database.action.cancel')}
+          </button>
+          <button
+            type="button"
+            className="s2-btn s2-btn-sm"
+            data-testid="model-relation-save"
+            disabled={saving}
+            onClick={() => void submit()}
+          >
+            {saving ? t('model.wizard.saving') : t('database.action.confirm')}
           </button>
         </div>
 
@@ -317,6 +328,19 @@ export function ModelRelationDrawer({ domainId, mode, baseline, models, onClose 
             </div>
           </Modal>
         )}
+    </>
+  );
+  if (inline) {
+    return (
+      <div className="s2-rela-inline" data-testid="model-relation-drawer" role="dialog" aria-label={mode === 'create' ? t('model.rela.title.create') : t('model.rela.title.edit')}>
+        {content}
+      </div>
+    );
+  }
+  return (
+    <div className="s2-drawer-mask" data-testid="model-relation-drawer">
+      <aside className="s2-drawer" role="dialog" aria-modal="true" aria-label={mode === 'create' ? t('model.rela.title.create') : t('model.rela.title.edit')}>
+        {content}
       </aside>
     </div>
   );
