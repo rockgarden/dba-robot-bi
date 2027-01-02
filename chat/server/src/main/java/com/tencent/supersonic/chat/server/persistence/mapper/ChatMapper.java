@@ -15,6 +15,8 @@ public interface ChatMapper {
 
     Boolean updateChatName(Long chatId, String chatName, String lastTime, String creator);
 
+    Boolean updateChatNameIfPlaceholder(Long chatId, String chatName, String placeholderName);
+
     Boolean updateLastQuestion(Long chatId, String lastQuestion, String lastTime);
 
     Boolean updateConversionIsTop(Long chatId, int isTop);

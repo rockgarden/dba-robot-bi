@@ -33,6 +33,9 @@ import java.util.stream.Collectors;
 @Service
 public class ChatManageServiceImpl implements ChatManageService {
 
+    private static final String PLACEHOLDER_CHAT_NAME = "新问答对话";
+    private static final int CHAT_TITLE_MAX_LENGTH = 30;
+
     @Autowired
     private ChatRepository chatRepository;
     @Autowired
@@ -57,7 +60,9 @@ public class ChatManageServiceImpl implements ChatManageService {
 
     @Override
     public List<ChatDO> getAll(String userName, Integer agentId) {
-        return chatRepository.getAll(userName, agentId);
+        List<ChatDO> chats = chatRepository.getAll(userName, agentId);
+        backfillPlaceholderChatNames(chats);
+        return chats;
     }
 
     @Override
@@ -166,6 +171,8 @@ public class ChatManageServiceImpl implements ChatManageService {
         updateQuery(chatQueryDO);
         chatRepository.updateLastQuestion(chatExecuteReq.getChatId().longValue(),
                 chatExecuteReq.getQueryText(), getCurrentTime());
+        updateChatNameIfPlaceholder(chatExecuteReq.getChatId().longValue(),
+                chatExecuteReq.getQueryText());
         return chatQueryDO;
     }
 
@@ -199,6 +206,46 @@ public class ChatManageServiceImpl implements ChatManageService {
     private String getCurrentTime() {
         SimpleDateFormat tempDate = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         return tempDate.format(new java.util.Date());
+    }
+
+    private void updateChatNameIfPlaceholder(Long chatId, String question) {
+        String title = buildChatTitle(question);
+        if (!title.isEmpty()) {
+            chatRepository.updateChatNameIfPlaceholder(chatId, title, PLACEHOLDER_CHAT_NAME);
+        }
+    }
+
+    private void backfillPlaceholderChatNames(List<ChatDO> chats) {
+        for (ChatDO chatDO : chats) {
+            if (isCustomChatName(chatDO.getChatName())) {
+                continue;
+            }
+            List<QueryResp> queries = chatQueryRepository.getChatQueries(chatDO.getChatId().intValue());
+            if (CollectionUtils.isEmpty(queries)) {
+                continue;
+            }
+            updateChatNameIfPlaceholder(chatDO.getChatId(), firstQuestionText(queries));
+        }
+    }
+
+    private boolean isCustomChatName(String chatName) {
+        return chatName != null && !chatName.trim().isEmpty() && !PLACEHOLDER_CHAT_NAME.equals(chatName);
+    }
+
+    private String firstQuestionText(List<QueryResp> queries) {
+        return queries.stream()
+                .filter(queryResp -> queryResp.getQueryText() != null)
+                .min(Comparator.comparing(QueryResp::getQuestionId))
+                .map(QueryResp::getQueryText)
+                .orElse("");
+    }
+
+    private String buildChatTitle(String question) {
+        String flat = question == null ? "" : question.replaceAll("\\s+", " ").trim();
+        if (flat.length() <= CHAT_TITLE_MAX_LENGTH) {
+            return flat;
+        }
+        return flat.substring(0, CHAT_TITLE_MAX_LENGTH) + "…";
     }
 
     @Override

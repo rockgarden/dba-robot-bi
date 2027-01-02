@@ -42,6 +42,13 @@
           and creator = #{creator}
     </update>
 
+    <update id="updateChatNameIfPlaceholder">
+        update s2_chat
+        set chat_name=#{chatName}
+        where chat_id = #{chatId}
+          and (chat_name is null or chat_name = '' or chat_name = #{placeholderName})
+    </update>
+
     <update id="updateLastQuestion">
         update s2_chat
         set last_time = #{lastTime}

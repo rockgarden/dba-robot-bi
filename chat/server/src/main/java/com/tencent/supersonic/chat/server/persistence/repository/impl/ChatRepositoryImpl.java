@@ -38,6 +38,11 @@ public class ChatRepositoryImpl implements ChatRepository {
     }
 
     @Override
+    public Boolean updateChatNameIfPlaceholder(Long chatId, String chatName, String placeholderName) {
+        return chatMapper.updateChatNameIfPlaceholder(chatId, chatName, placeholderName);
+    }
+
+    @Override
     public Boolean updateLastQuestion(Long chatId, String lastQuestion, String lastTime) {
         return chatMapper.updateLastQuestion(chatId, lastQuestion, lastTime);
     }
