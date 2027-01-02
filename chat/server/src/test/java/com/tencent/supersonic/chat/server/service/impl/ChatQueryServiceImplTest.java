@@ -262,7 +262,9 @@ class ChatQueryServiceImplTest {
             QueryResult result = executingService.executeDecomposed(request);
 
             assertEquals("parse-1", result.getTextResult());
-            assertEquals("parse-2", result.getRelatedResults().get(0).getTextResult());
+            assertEquals(2, result.getRelatedResults().size());
+            assertEquals("parse-1", result.getRelatedResults().get(0).getTextResult());
+            assertEquals("parse-2", result.getRelatedResults().get(1).getTextResult());
             assertEquals(2, secondParse.getId());
             assertEquals("SUCCEEDED", result.getDecompositionStatus());
             assertEquals(QueryOverallStatus.SUCCESS, result.getOverallStatus());
@@ -363,8 +365,9 @@ class ChatQueryServiceImplTest {
 
             QueryResult result = executingService.executeDecomposed(request);
 
-            assertEquals(1, result.getRelatedResults().size());
+            assertEquals(2, result.getRelatedResults().size());
             assertEquals(2, result.getRelatedResults().get(0).getSubQuestionId());
+            assertEquals(1, result.getRelatedResults().get(1).getSubQuestionId());
             assertEquals("SUCCEEDED", result.getDecompositionStatus());
         } finally {
             executor.shutdownNow();
@@ -400,9 +403,10 @@ class ChatQueryServiceImplTest {
             QueryResult result = executingService.executeDecomposed(request);
 
             assertEquals("PARTIAL", result.getDecompositionStatus());
-            assertEquals(2, result.getRelatedResults().size());
+            assertEquals(3, result.getRelatedResults().size());
             assertEquals(2, result.getRelatedResults().get(0).getSubQuestionId());
-            assertEquals(3, result.getRelatedResults().get(1).getSubQuestionId());
+            assertEquals(1, result.getRelatedResults().get(1).getSubQuestionId());
+            assertEquals(3, result.getRelatedResults().get(2).getSubQuestionId());
         } finally {
             executor.shutdownNow();
         }
@@ -898,9 +902,10 @@ class ChatQueryServiceImplTest {
             QueryResult result = executingService.executeDecomposed(request);
 
             assertEquals("PARTIAL", result.getDecompositionStatus());
-            assertEquals(1, result.getRelatedResults().size());
+            assertEquals(2, result.getRelatedResults().size());
             assertEquals(QueryState.INVALID, result.getRelatedResults().get(0).getQueryState());
             assertTrue(result.getRelatedResults().get(0).getErrorMsg().contains("multiple rows"));
+            assertEquals(QueryState.SUCCESS, result.getRelatedResults().get(1).getQueryState());
             verify(executingService, never()).parse(any(ChatParseReq.class));
         } finally {
             executor.shutdownNow();
@@ -1115,9 +1120,10 @@ class ChatQueryServiceImplTest {
 
             assertEquals("SUCCEEDED", result.getDecompositionStatus());
             assertEquals(1, result.getSubQuestionId());
-            assertEquals(2, result.getRelatedResults().size());
-            assertEquals(2, result.getRelatedResults().get(0).getSubQuestionId());
-            assertEquals(3, result.getRelatedResults().get(1).getSubQuestionId());
+            assertEquals(3, result.getRelatedResults().size());
+            assertEquals(1, result.getRelatedResults().get(0).getSubQuestionId());
+            assertEquals(2, result.getRelatedResults().get(1).getSubQuestionId());
+            assertEquals(3, result.getRelatedResults().get(2).getSubQuestionId());
             verify(contextService, times(1)).updateContext(chatContext);
             verify(manageService, times(1)).saveQueryResult(any(ChatExecuteReq.class), any(QueryResult.class));
         } finally {
@@ -1202,8 +1208,11 @@ class ChatQueryServiceImplTest {
                     result.getRequirementOutcomes().get(1).getState());
             assertEquals(1, result.getSubQuestionId());
             assertEquals(QueryState.SUCCESS, result.getQueryState());
-            assertEquals(1, result.getRelatedResults().size());
-            QueryResult outOfScopeResult = result.getRelatedResults().get(0);
+            assertEquals(2, result.getRelatedResults().size());
+            QueryResult primaryRef = result.getRelatedResults().get(0);
+            assertEquals(1, primaryRef.getSubQuestionId());
+            assertEquals(QueryState.SUCCESS, primaryRef.getQueryState());
+            QueryResult outOfScopeResult = result.getRelatedResults().get(1);
             assertEquals(2, outOfScopeResult.getSubQuestionId());
             assertNull(outOfScopeResult.getSubQuestionDataSetId());
             assertEquals(QueryState.INVALID, outOfScopeResult.getQueryState());

@@ -1181,7 +1181,15 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         if (!CollectionUtils.isEmpty(primary.getRelatedResults())) {
             relatedResults.addAll(primary.getRelatedResults());
         }
-        branchResults.stream().filter(result -> result != primary).forEach(relatedResults::add);
+        for (QueryResult result : branchResults) {
+            if (result != primary) {
+                relatedResults.add(result);
+                continue;
+            }
+            QueryResult primaryRef = new QueryResult();
+            org.springframework.beans.BeanUtils.copyProperties(primary, primaryRef);
+            relatedResults.add(primaryRef);
+        }
         primary.setRelatedResults(relatedResults);
         primary.setDecompositionStatus(complete ? "SUCCEEDED" : "PARTIAL");
         List<RequirementOutcome> outcomes =
