@@ -71,7 +71,8 @@ export function MoreMenu({ label, items, testId }: { label: string; items: MoreM
   if (items.length === 0) return null;
   // 单动作不套「更多」(用户指定):仅一个操作时直接平铺按钮,与其它行内动作同级
   if (items.length === 1) {
-    const item = items[0];
+    const item = items.at(0);
+    if (!item) return null;
     return (
       <button
         type="button"
