@@ -154,6 +154,7 @@ export const zhCNDomain = {
   'domain.perm.isOpen.hint': '公开后,所有用户将可使用主题域下低/中敏感度资源,高敏感度资源需通过资源列表进行授权',
   'domain.perm.field.viewers': '可见个人',
   'domain.perm.field.viewOrgs': '可见组织',
+  'domain.perm.orgHint': '组织授权需接入组织源后生效',
   'domain.perm.scope.open': '全员公开',
   'domain.perm.scope.restricted': '受限访问',
   'domain.perm.readonly': '当前主题域无编辑权限,仅可查看',

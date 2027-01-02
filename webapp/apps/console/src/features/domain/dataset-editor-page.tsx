@@ -104,6 +104,19 @@ export function DatasetEditorPage() {
   /** dirty 离开守卫的挂起动作(← 返回/取消)。 */
   const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
 
+  // 路由切换至另一数据集或主题域时清空草稿、快照与搜索状态，避免短暂回显旧记录。
+  // 必须声明在下方草稿回填 effect 之前(同轮 commit 按声明顺序执行):若后置,
+  // 缓存命中挂载时回填会被重置清掉,而 react-query 结构共享使 data 引用不再变化、
+  // 回填不会二次触发 → 永久停在「加载中」(同会话二次进同一数据集必现)。
+  useEffect(() => {
+    setDraft(mode === 'create' ? emptyEditorDraft() : null);
+    setErrors({});
+    setSyncedSnapshots(undefined);
+    setFieldSearch('');
+    setModelId(undefined);
+    setPendingNav(null);
+  }, [validDomainId, datasetIdRaw, mode]);
+
   useEffect(() => {
     if (mode === 'create') {
       setDraft(emptyEditorDraft());
@@ -230,15 +243,6 @@ export function DatasetEditorPage() {
 
   const [fieldSearch, setFieldSearch] = useState('');
 
-  // 路由切换至另一数据集或主题域时清空草稿、快照与搜索状态，避免短暂回显旧记录
-  useEffect(() => {
-    setDraft(mode === 'create' ? emptyEditorDraft() : null);
-    setErrors({});
-    setSyncedSnapshots(undefined);
-    setFieldSearch('');
-    setModelId(undefined);
-    setPendingNav(null);
-  }, [validDomainId, datasetIdRaw, mode]);
   const dimList = useMemo(() => dimQuery.data?.list ?? [], [dimQuery.data]);
   const metricList = useMemo(() => metricQuery.data?.list ?? [], [metricQuery.data]);
   const fieldName = useMemo(() => {

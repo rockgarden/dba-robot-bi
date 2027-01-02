@@ -97,6 +97,8 @@ export function DomainPermissionTab(props: DomainPermissionTabProps) {
   const orgPicker = (key: 'adminOrgs' | 'viewOrgs', label: string, testId: string) => (
     <div className="s2-field" data-testid={testId}>
       <span className="s2-field-label">{label}</span>
+      {/* 组织授权走 getUserAllOrgId 判权,默认适配器返回空集——无组织源时该分支不生效 */}
+      <p className="s2-hint">{t('domain.perm.orgHint')}</p>
       <div className="s2-perm-picker">
         {flatOrgs.length === 0 ? (
           <span className="s2-hint">{t('domain.perm.person.empty')}</span>

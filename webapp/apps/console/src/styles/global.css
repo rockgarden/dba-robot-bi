@@ -10,6 +10,12 @@ body,
   min-height: 100vh;
 }
 
+/* 滚动条槽位常驻：高页面滚动条出现/消失时不再挤压视口宽度，
+   居中顶栏与内容 ±7px 回中抖动就此根除（短页面右侧留 15px 空槽，无滚动条画出）。 */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: var(--s2-color-bg-page);
   color: var(--s2-color-text-primary);
@@ -169,9 +175,10 @@ a:focus-visible,
 }
 
 /* 宽表格/编辑器页：放开 1480px 可读上限，铺满视口（保留页边距） */
+/* 编辑台类页面与全站同宽:1480+24 对齐 .s2-db-page 与顶栏
+   (此前 max-width:none 整页通铺,与顶栏/列表页宽度不统一) */
 .s2-db-page.s2-wide-page {
-  max-width: none;
-  padding: var(--s2-space-page) 32px;
+  padding: var(--s2-space-page) 24px 80px;
 }
 
 .s2-db-toolbar {
@@ -276,7 +283,7 @@ select.s2-input {
 
 .s2-col-action {
   width: 140px;
-  text-align: right;
+  text-align: left; /* 操作按钮在操作列内左对齐(用户指定,全部列表一致) */
 }
 
 /* 4 操作列(模型表:编辑/启停/详情/删除);140px 会把 2 字链接挤到逐字竖排折行(走查 P2-10) */
@@ -6828,9 +6835,10 @@ select.s2-input-lg {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1280px;
+  /* 与 .s2-db-page/.s2-shell-bar-inner 同规格(1480+24 水平边距),内容边缘与顶栏对齐 */
+  max-width: 1480px;
   margin: 0 auto;
-  padding: var(--s2-space-page) 16px 96px;
+  padding: var(--s2-space-page) 24px 96px;
 }
 
 .s2-system-toolbar {
@@ -7895,7 +7903,7 @@ select.s2-input-lg {
   flex-wrap: nowrap;
   gap: 10px;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start; /* 与操作列左对齐口径一致(用户指定) */
   white-space: nowrap;
 }
 
@@ -9025,6 +9033,15 @@ select.s2-input-lg {
 
 .s2-more-menu .s2-more-danger {
   color: var(--s2-color-error);
+}
+
+/* portal 版菜单：fixed 挂 body（逃逸表格 overflow 裁剪），右对齐=左缘取锚点右缘再平移自身宽度 */
+.s2-more-menu-fixed {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 1000; /* 高于内容层/抽屉，低于 s2-modal-mask(1120) */
+  transform: translateX(-100%);
 }
 
 @media (width >= 1024px) {

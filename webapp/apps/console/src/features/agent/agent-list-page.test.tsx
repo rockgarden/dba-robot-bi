@@ -135,14 +135,15 @@ describe('助理列表', () => {
     await waitFor(() => expect(toggle.checked).toBe(true));
   });
 
-  it('用例 8:非 admin 行操作列禁用;admins/创建人行可操作', async () => {
+  it('用例 8:非 admin 行无删除入口(单删除动作直出,无菜单);admins/创建人行可操作', async () => {
     renderPage();
     await screen.findByText('数据分析师');
     const rows = document.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(4);
+    // 删除动作单项直出(s2-link-danger);无编辑权限行连删除入口都不渲染
     expect(rows[0]!.querySelector('.s2-link-danger')).toBeEnabled();
     expect(rows[1]!.querySelector('.s2-link-danger')).toBeEnabled();
-    expect(rows[2]!.querySelector('.s2-link-danger')).toBeDisabled();
+    expect(rows[2]!.querySelector('.s2-link-danger')).toBeNull();
     expect(rows[3]!.querySelector('.s2-link-danger')).toBeEnabled();
   });
 
