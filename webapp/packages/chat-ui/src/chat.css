@@ -185,6 +185,104 @@
   color: var(--s2-color-text-secondary);
 }
 
+/* ---- 会话问题下拉（question-list.tsx，portal 到 body 固定定位）---- */
+.cu-qlist-trigger[aria-expanded='true'] {
+  border-color: var(--s2-color-primary);
+  color: var(--s2-color-primary);
+}
+
+.cu-qlist-panel {
+  position: fixed;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: 320px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--s2-color-border);
+  border-radius: 10px;
+  background: var(--s2-color-bg-container);
+  box-shadow: var(--s2-shadow-lg);
+}
+
+.cu-qlist-head {
+  padding: 6px 10px 4px;
+  color: var(--s2-color-text-secondary);
+  font-size: 11px;
+}
+
+.cu-qlist-empty {
+  padding: 10px;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cu-qlist-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cu-qlist-item:hover {
+  background: var(--s2-color-bg-subtle);
+}
+
+.cu-qlist-item-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--s2-color-text-primary);
+  font-size: 12px;
+}
+
+.cu-qlist-item-time {
+  flex-shrink: 0;
+  color: var(--s2-color-text-secondary);
+  font-size: 11px;
+}
+
+.cu-qlist-locate {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--s2-color-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cu-qlist-locate:hover {
+  color: var(--s2-color-primary);
+  background: var(--s2-color-primary-soft);
+}
+
+/* 定位闪烁：问题消息被下拉定位时的高亮引导 */
+.cu-qlist-flash {
+  animation: cu-qlist-flash 1.5s ease;
+}
+
+@keyframes cu-qlist-flash {
+  0%,
+  60% {
+    background: var(--s2-color-primary-soft);
+  }
+
+  100% {
+    background: transparent;
+  }
+}
+
 /* ---- 消息区 ---- */
 .cu-messages {
   flex: 1;

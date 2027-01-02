@@ -17,6 +17,7 @@ import './chat.css';
 import './copilot.css';
 import { MessageContainer } from './components/message-container';
 import { Footer } from './components/footer';
+import { QuestionList } from './components/question-list';
 import MobileAgents from './components/mobile-agents';
 import { Conversation, type ConversationHandle } from './components/conversation';
 import { AgentList } from './components/agent-list';
@@ -436,6 +437,13 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat(
                     </button>
                   )}
                   <span className="cu-chat-header-title">{currentAgent?.name}</span>
+                  {currentConversation && (
+                    <QuestionList
+                      chatId={currentConversation.chatId}
+                      messageList={messageList}
+                      onReAsk={sendMsg}
+                    />
+                  )}
                 </div>
                 <div className="cu-chat-header-right">
                   {currentAgent && (

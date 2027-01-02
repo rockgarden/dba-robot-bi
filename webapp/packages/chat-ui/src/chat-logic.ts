@@ -403,6 +403,17 @@ export function canDeleteConversation(total: number): boolean {
   return total > 1;
 }
 
+/** 问题下拉"定位"可用性：在已加载消息中匹配问题文本（仅 QUESTION 消息），
+ *  同题重复提问取最后一条（最新回答更可能是用户要回看的）。未命中返回 undefined。 */
+export function matchLoadedQuestionId(
+  messages: MessageItem[],
+  question: string,
+): string | number | undefined {
+  return messages
+    .filter((item) => item.type === MessageTypeEnum.QUESTION && item.msg === question)
+    .at(-1)?.id;
+}
+
 // ---- 输入联想（ChatFooter）----
 
 /** 联想选项归一：'/' 前缀 → 助理项；否则搜索推荐项（ChatFooter option 组装）。 */

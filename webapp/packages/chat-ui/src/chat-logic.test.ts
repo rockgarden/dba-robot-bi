@@ -26,6 +26,7 @@ import {
   isStillStreaming,
   jsonParse,
   matchAgentByMention,
+  matchLoadedQuestionId,
   mergeHistoryPage,
   mergeSummaryPoll,
   parseFailTip,
@@ -389,5 +390,37 @@ describe('splitRenderColumns', () => {
       referenceColumn: undefined,
     });
     expect(splitRenderColumns(undefined)).toEqual({ columns: [], referenceColumn: undefined });
+  });
+});
+
+describe('matchLoadedQuestionId', () => {
+  const q = (id: string | number, msg: string) => ({
+    id,
+    type: MessageTypeEnum.QUESTION,
+    msg,
+  });
+
+  it('命中唯一匹配返回其消息 id', () => {
+    const list = [q('a', '占位问题一'), q('b', '占位问题二')];
+    expect(matchLoadedQuestionId(list as never, '占位问题二')).toBe('b');
+  });
+
+  it('同题重复提问取最后一条（最新回答优先回看）', () => {
+    const list = [q('old', '占位问题一'), q('new', '占位问题一')];
+    expect(matchLoadedQuestionId(list as never, '占位问题一')).toBe('new');
+  });
+
+  it('未加载/不存在的问题返回 undefined', () => {
+    expect(matchLoadedQuestionId([q('a', '占位问题一')] as never, '占位问题三')).toBeUndefined();
+    expect(matchLoadedQuestionId([] as never, '占位问题一')).toBeUndefined();
+  });
+
+  it('跳过非 QUESTION 消息（欢迎态/回答态）', () => {
+    const list = [
+      { id: 'hello', type: MessageTypeEnum.AGENT_LIST, msg: '占位问题一' },
+      q('a', '占位问题二'),
+    ];
+    expect(matchLoadedQuestionId(list as never, '占位问题一')).toBeUndefined();
+    expect(matchLoadedQuestionId(list as never, '占位问题二')).toBe('a');
   });
 });
