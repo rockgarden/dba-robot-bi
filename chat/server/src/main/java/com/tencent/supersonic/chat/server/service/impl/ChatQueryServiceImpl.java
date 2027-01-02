@@ -44,12 +44,14 @@ import com.tencent.supersonic.common.jsqlparser.SqlAddHelper;
 import com.tencent.supersonic.common.jsqlparser.SqlRemoveHelper;
 import com.tencent.supersonic.common.jsqlparser.SqlReplaceHelper;
 import com.tencent.supersonic.common.jsqlparser.SqlSelectHelper;
+import com.tencent.supersonic.common.jsqlparser.SqlValidHelper;
 import com.tencent.supersonic.common.pojo.ChatApp;
 import com.tencent.supersonic.common.pojo.ChatModelConfig;
 import com.tencent.supersonic.common.pojo.QueryColumn;
 import com.tencent.supersonic.common.pojo.User;
 import com.tencent.supersonic.common.pojo.exception.InvalidArgumentException;
 import com.tencent.supersonic.common.pojo.enums.FilterOperatorEnum;
+import com.tencent.supersonic.common.pojo.enums.QueryType;
 import com.tencent.supersonic.common.util.DateUtils;
 import com.tencent.supersonic.common.util.JsonUtil;
 import com.tencent.supersonic.headless.api.pojo.CrossDataSetSynthesisSpec;
@@ -93,6 +95,7 @@ import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.statement.select.GroupByElement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 import org.apache.commons.beanutils.BeanUtils;
@@ -2012,6 +2015,7 @@ public class ChatQueryServiceImpl implements ChatQueryService {
     private void handleLLMQueryMode(ChatQueryDataReq chatQueryDataReq, SemanticQuery semanticQuery,
             DataSetSchema dataSetSchema, User user) throws Exception {
         SemanticParseInfo parseInfo = semanticQuery.getParseInfo();
+        addDrillDownDimensions(chatQueryDataReq, parseInfo, dataSetSchema);
         String rebuiltS2SQL;
         if (checkMetricReplace(chatQueryDataReq, parseInfo)) {
             log.info("rebuild S2SQL with adjusted metrics!");
@@ -2028,6 +2032,113 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         SemanticQueryReq semanticQueryReq = semanticQuery.buildSemanticQueryReq();
         SemanticTranslateResp explain = semanticLayerService.translate(semanticQueryReq, user);
         parseInfo.getSqlInfo().setQuerySQL(explain.getQuerySQL());
+    }
+
+    private void addDrillDownDimensions(ChatQueryDataReq chatQueryDataReq,
+            SemanticParseInfo parseInfo, DataSetSchema dataSetSchema) {
+        Set<SchemaElement> requestDimensions = chatQueryDataReq.getDimensions();
+        if (!QueryType.AGGREGATE.equals(parseInfo.getQueryType())
+                || CollectionUtils.isEmpty(requestDimensions)) {
+            return;
+        }
+        SqlInfo sqlInfo = parseInfo.getSqlInfo();
+        if (Objects.isNull(sqlInfo) || StringUtils.isBlank(sqlInfo.getCorrectedS2SQL())
+                || SqlValidHelper.isComplexSQL(sqlInfo.getCorrectedS2SQL())) {
+            return;
+        }
+        String correctorSql = sqlInfo.getCorrectedS2SQL();
+        Set<String> selectFields = SqlSelectHelper.gePureSelectFields(correctorSql).stream()
+                .map(SqlSelectHelper::normalizeIdentifier).collect(Collectors.toSet());
+        Set<String> groupByFields = SqlSelectHelper.getGroupByFields(correctorSql).stream()
+                .map(SqlSelectHelper::normalizeIdentifier).collect(Collectors.toSet());
+        Set<String> parsedDimensionNames = parseInfo.getDimensions().stream()
+                .map(SchemaElement::getName).collect(Collectors.toSet());
+        List<String> addFields = new ArrayList<>();
+        List<SchemaElement> addDimensions = new ArrayList<>();
+        for (SchemaElement requestDimension : requestDimensions) {
+            SchemaElement schemaDimension = matchSchemaDimension(requestDimension, dataSetSchema);
+            if (Objects.isNull(schemaDimension) || StringUtils.isBlank(schemaDimension.getName())) {
+                continue;
+            }
+            Set<String> candidates = dimensionIdentities(schemaDimension);
+            if (candidates.stream().anyMatch(selectFields::contains)
+                    || candidates.stream().anyMatch(groupByFields::contains)
+                    || candidates.stream().anyMatch(parsedDimensionNames::contains)) {
+                continue;
+            }
+            addFields.add(quoteField(schemaDimension.getName()));
+            addDimensions.add(schemaDimension);
+        }
+        if (addFields.isEmpty()) {
+            return;
+        }
+        String rebuiltS2SQL = SqlAddHelper.addFieldsToSelect(correctorSql, addFields);
+        rebuiltS2SQL = addFieldsToGroupBy(rebuiltS2SQL, addFields);
+        sqlInfo.setCorrectedS2SQL(rebuiltS2SQL);
+        sqlInfo.setParsedS2SQL(rebuiltS2SQL);
+        parseInfo.getDimensions().addAll(addDimensions);
+        log.info("addDrillDownDimensions:{}", addFields);
+    }
+
+    private String addFieldsToGroupBy(String sql, List<String> fields) {
+        Select select = SqlSelectHelper.getSelect(sql);
+        if (Objects.isNull(select)) {
+            return sql;
+        }
+        for (PlainSelect plainSelect : SqlSelectHelper.getPlainSelect(select)) {
+            if (Objects.isNull(plainSelect)) {
+                continue;
+            }
+            GroupByElement groupByElement = plainSelect.getGroupBy();
+            if (Objects.isNull(groupByElement)) {
+                groupByElement = new GroupByElement();
+                plainSelect.setGroupByElement(groupByElement);
+            }
+            for (String field : fields) {
+                groupByElement.addGroupByExpression(new Column(field));
+            }
+        }
+        return select.toString();
+    }
+
+    private SchemaElement matchSchemaDimension(SchemaElement requestDimension,
+            DataSetSchema dataSetSchema) {
+        for (SchemaElement schemaDimension : dataSetSchema.getDimensions()) {
+            if (StringUtils.equals(requestDimension.getName(), schemaDimension.getName())
+                    || StringUtils.equals(requestDimension.getName(),
+                            schemaDimension.getBizName())
+                    || StringUtils.equals(requestDimension.getBizName(),
+                            schemaDimension.getName())
+                    || StringUtils.equals(requestDimension.getBizName(),
+                            schemaDimension.getBizName())) {
+                return schemaDimension;
+            }
+            if (schemaDimension.getAlias() != null
+                    && (schemaDimension.getAlias().contains(requestDimension.getName())
+                            || schemaDimension.getAlias()
+                                    .contains(requestDimension.getBizName()))) {
+                return schemaDimension;
+            }
+        }
+        return null;
+    }
+
+    private Set<String> dimensionIdentities(SchemaElement dimension) {
+        Set<String> identities = new LinkedHashSet<>();
+        if (StringUtils.isNotBlank(dimension.getName())) {
+            identities.add(dimension.getName());
+        }
+        if (StringUtils.isNotBlank(dimension.getBizName())) {
+            identities.add(dimension.getBizName());
+        }
+        if (dimension.getAlias() != null) {
+            dimension.getAlias().stream().filter(StringUtils::isNotBlank).forEach(identities::add);
+        }
+        return identities;
+    }
+
+    private String quoteField(String name) {
+        return "`" + name + "`";
     }
 
     private void handleRuleQueryMode(SemanticQuery semanticQuery, DataSetSchema dataSetSchema,

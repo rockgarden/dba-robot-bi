@@ -38,6 +38,13 @@ import com.tencent.supersonic.headless.api.pojo.SubQuestion;
 import com.tencent.supersonic.headless.api.pojo.request.QueryFilter;
 import com.tencent.supersonic.headless.api.pojo.request.QueryFilters;
 import com.tencent.supersonic.headless.api.pojo.response.QueryState;
+import com.tencent.supersonic.common.pojo.enums.FilterOperatorEnum;
+import com.tencent.supersonic.common.pojo.enums.QueryType;
+import com.tencent.supersonic.headless.api.pojo.request.QueryNLReq;
+import com.tencent.supersonic.headless.api.pojo.request.SemanticQueryReq;
+import com.tencent.supersonic.headless.api.pojo.response.SemanticTranslateResp;
+import com.tencent.supersonic.headless.chat.query.SemanticQuery;
+import com.tencent.supersonic.headless.server.facade.service.SemanticLayerService;
 import com.tencent.supersonic.headless.api.pojo.response.SubQuestionGroup;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -136,6 +143,176 @@ class ChatQueryServiceImplTest {
         assertTrue(updated.contains("部门 = 'sales'"));
         assertFalse(updated.contains("2026-10-01"));
         assertFalse(updated.contains("2026-10-31"));
+    }
+
+    @Test
+    void drillSkipsDimensionAlreadyPresentInRealNaming() {
+        String sql = "SELECT `部门`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2026-12-19' GROUP BY `部门`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+
+        drill(parseInfo, drillRequest(dimension("部门", "department")),
+                schemaWithDimensions(dimension("部门", "department")));
+
+        assertEquals(sql, parseInfo.getSqlInfo().getCorrectedS2SQL());
+        assertTrue(parseInfo.getDimensions().isEmpty());
+    }
+
+    @Test
+    void drillAppendsDimensionToSelectAndGroupBy() throws Exception {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "WHERE `数据日期` >= '2026-12-19' GROUP BY `数据日期`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+
+        drill(parseInfo, drillRequest(dimension("部门", "department")),
+                schemaWithDimensions(dimension("部门", "department"),
+                        dimension("数据日期", "data_date")));
+
+        String updated = parseInfo.getSqlInfo().getCorrectedS2SQL();
+        assertEquals(updated, parseInfo.getSqlInfo().getParsedS2SQL());
+        assertEquals(2, countOccurrences(updated, "`部门`"));
+        String selectPart = updated.substring(0, updated.toUpperCase().indexOf(" GROUP BY "));
+        assertTrue(selectPart.contains("`部门`"));
+        assertTrue(selectPart.contains("`数据日期`"));
+        String groupPart = updated.substring(updated.toUpperCase().indexOf(" GROUP BY "));
+        assertTrue(groupPart.contains("`部门`"));
+        assertTrue(groupPart.contains("`数据日期`"));
+        assertEquals(1, parseInfo.getDimensions().size());
+        assertEquals("部门", parseInfo.getDimensions().iterator().next().getName());
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:h2:mem:drill_down_test;MODE=MySQL");
+                Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE 超音数数据集 (部门 VARCHAR, 访问次数 INT, 数据日期 DATE)");
+            statement.execute("INSERT INTO 超音数数据集 VALUES ('sales', 2, DATE '2026-12-20'), "
+                    + "('rd', 3, DATE '2026-12-20')");
+            try (ResultSet results = statement.executeQuery(updated)) {
+                assertTrue(results.next());
+                assertNotNull(results.getString("部门"));
+                assertTrue(results.next());
+                assertFalse(results.next());
+            }
+        }
+    }
+
+    @Test
+    void drillPreservesFunctionGroupByExpressions() {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "GROUP BY `数据日期`, YEAR(`数据日期`)";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+
+        drill(parseInfo, drillRequest(dimension("部门", "department")),
+                schemaWithDimensions(dimension("部门", "department")));
+
+        String updated = parseInfo.getSqlInfo().getCorrectedS2SQL();
+        String groupPart = updated.substring(updated.toUpperCase().indexOf(" GROUP BY "));
+        assertTrue(groupPart.contains("YEAR(`数据日期`)"));
+        assertTrue(groupPart.contains("`数据日期`"));
+        assertTrue(groupPart.contains("`部门`"));
+        assertEquals(2, countOccurrences(updated, "`部门`"));
+    }
+
+    @Test
+    void drillResolvesDimensionByBizNameAndUsesSchemaName() {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "GROUP BY `数据日期`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+        ChatQueryDataReq request = new ChatQueryDataReq();
+        request.setDimensions(new LinkedHashSet<>(Collections.singletonList(
+                SchemaElement.builder().bizName("department").build())));
+
+        drill(parseInfo, request, schemaWithDimensions(dimension("部门", "department")));
+
+        String updated = parseInfo.getSqlInfo().getCorrectedS2SQL();
+        assertTrue(updated.contains("`部门`"));
+        assertFalse(updated.contains("`department`"));
+        assertEquals(1, parseInfo.getDimensions().size());
+        assertEquals("部门", parseInfo.getDimensions().iterator().next().getName());
+    }
+
+    @Test
+    void drillIsNoOpForDetailQuery() {
+        String sql = "SELECT `数据日期`, `部门` FROM `超音数数据集`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.DETAIL);
+
+        drill(parseInfo, drillRequest(dimension("用户名", "user_name")),
+                schemaWithDimensions(dimension("部门", "department"),
+                        dimension("用户名", "user_name")));
+
+        assertEquals(sql, parseInfo.getSqlInfo().getCorrectedS2SQL());
+        assertTrue(parseInfo.getDimensions().isEmpty());
+    }
+
+    @Test
+    void drillIsNoOpWhenSqlMissing() {
+        SemanticParseInfo parseInfo = new SemanticParseInfo();
+        parseInfo.setQueryType(QueryType.AGGREGATE);
+
+        drill(parseInfo, drillRequest(dimension("部门", "department")),
+                schemaWithDimensions(dimension("部门", "department")));
+
+        assertNull(parseInfo.getSqlInfo().getCorrectedS2SQL());
+        assertTrue(parseInfo.getDimensions().isEmpty());
+    }
+
+    @Test
+    void drillIgnoresDimensionOutsideSchema() {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "GROUP BY `数据日期`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+
+        drill(parseInfo, drillRequest(dimension("不存在的维度", "missing_dim")),
+                schemaWithDimensions(dimension("部门", "department")));
+
+        assertEquals(sql, parseInfo.getSqlInfo().getCorrectedS2SQL());
+        assertTrue(parseInfo.getDimensions().isEmpty());
+    }
+
+    @Test
+    void drillIsIdempotentOnRepeatedRequest() {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "GROUP BY `数据日期`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+        ChatQueryDataReq request = drillRequest(dimension("部门", "department"));
+        DataSetSchema schema = schemaWithDimensions(dimension("部门", "department"));
+
+        drill(parseInfo, request, schema);
+        drill(parseInfo, request, schema);
+
+        assertEquals(2, countOccurrences(parseInfo.getSqlInfo().getCorrectedS2SQL(), "`部门`"));
+        assertEquals(1, parseInfo.getDimensions().size());
+    }
+
+    @Test
+    void handleLLMQueryModeAppliesDrillBeforeFilterReplacement() throws Exception {
+        String sql = "SELECT `数据日期`, SUM(`访问次数`) AS `总访问次数` FROM `超音数数据集` "
+                + "WHERE `用户名` IN ('tom', 'lucy') GROUP BY `数据日期`";
+        SemanticParseInfo parseInfo = parseInfoWithSql(sql, QueryType.AGGREGATE);
+        ChatQueryDataReq request = drillRequest(dimension("部门", "department"));
+        QueryFilter filter = new QueryFilter();
+        filter.setName("用户名");
+        filter.setOperator(FilterOperatorEnum.IN);
+        filter.setValue(Collections.singletonList("jack"));
+        request.setDimensionFilters(new LinkedHashSet<>(Collections.singletonList(filter)));
+        DataSetSchema schema = schemaWithDimensions(dimension("部门", "department"));
+        SemanticQuery semanticQuery = mock(SemanticQuery.class);
+        when(semanticQuery.getParseInfo()).thenReturn(parseInfo);
+        when(semanticQuery.buildSemanticQueryReq()).thenReturn(new QueryNLReq());
+        SemanticLayerService semanticLayerService = mock(SemanticLayerService.class);
+        ReflectionTestUtils.setField(service, "semanticLayerService", semanticLayerService);
+        SemanticTranslateResp explain = new SemanticTranslateResp();
+        explain.setQuerySQL("SELECT translated");
+        when(semanticLayerService.translate(any(SemanticQueryReq.class), any(User.class)))
+                .thenReturn(explain);
+
+        ReflectionTestUtils.invokeMethod(service, "handleLLMQueryMode",
+                request, semanticQuery, schema, User.getDefaultUser());
+
+        String updated = parseInfo.getSqlInfo().getCorrectedS2SQL();
+        assertEquals(2, countOccurrences(updated, "`部门`"));
+        assertTrue(updated.contains("'jack'"));
+        verify(semanticLayerService, times(1))
+                .translate(any(SemanticQueryReq.class), any(User.class));
+        assertEquals("SELECT translated", parseInfo.getSqlInfo().getQuerySQL());
     }
 
     @Test
@@ -1460,5 +1637,44 @@ class ChatQueryServiceImplTest {
         parse.setDataSet(SchemaElement.builder().dataSetId(dataSetId).build());
         parse.getProperties().put("subQuestionId", subQuestionId);
         return parse;
+    }
+
+    private SemanticParseInfo parseInfoWithSql(String sql, QueryType queryType) {
+        SemanticParseInfo parseInfo = new SemanticParseInfo();
+        parseInfo.setQueryType(queryType);
+        parseInfo.getSqlInfo().setCorrectedS2SQL(sql);
+        return parseInfo;
+    }
+
+    private void drill(SemanticParseInfo parseInfo, ChatQueryDataReq request,
+            DataSetSchema schema) {
+        ReflectionTestUtils.invokeMethod(service, "addDrillDownDimensions",
+                request, parseInfo, schema);
+    }
+
+    private ChatQueryDataReq drillRequest(SchemaElement... dimensions) {
+        ChatQueryDataReq request = new ChatQueryDataReq();
+        request.setDimensions(new LinkedHashSet<>(Arrays.asList(dimensions)));
+        return request;
+    }
+
+    private DataSetSchema schemaWithDimensions(SchemaElement... dimensions) {
+        DataSetSchema schema = mock(DataSetSchema.class);
+        when(schema.getDimensions()).thenReturn(new LinkedHashSet<>(Arrays.asList(dimensions)));
+        return schema;
+    }
+
+    private SchemaElement dimension(String name, String bizName) {
+        return SchemaElement.builder().name(name).bizName(bizName).build();
+    }
+
+    private int countOccurrences(String text, String token) {
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(token, index)) >= 0) {
+            count++;
+            index += token.length();
+        }
+        return count;
     }
 }
