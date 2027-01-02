@@ -1,6 +1,15 @@
 # 提示词管理架构改进方案与实施记录
 
-> **文档状态**：**已完成落地（Phase 1 + Phase 2 + Phase 3 + Phase 4-Lite 增强版）**，基于 `refactor` 分支实施并通过全量回归验收（后端 172 项定向单测 + Python 契约/评测校验 + 本地 Java 服务实测 + 前端 TypeScript 校验 0 错误）。
+> **计划执行状态**：已实施并持续演进（正文为 2026-12-05 快照，旧数字与旧前端路径已过时）
+>
+> - **文档状态**：已完成落地（Phase 1 + 2 + 3 + 4-Lite），并在 HEAD 持续演进
+> - **制定/修订日期**：2026-12-05 制定；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：全仓业务提示词外置化、Markdown + YAML Front-Matter 单一事实源、分层解析/契约校验/安全渲染、热重载、多语言 Profile、Agent 级 `promptProfile`（含 `auto`）与 Python 评测同源
+> - **约束**：正文中的模板数、测试数、旧前端路径与鉴权表述均为 2026-12-05 历史口径；实现以 HEAD 为准，本次复核未重跑 Maven 全量测试
+>
+> **执行核对（2027-01-02）**：核心引擎与 `/prompt/catalog`、`/prompt/preview`、`/prompt/reload` 接口均在（`PromptRegistry`、`PromptSnapshot`、`PromptContractValidator`、`PromptRenderer` 等）；Agent 级 `promptProfile`（含 `auto`）与新版 console 下拉已落地。模板由制定时 27 项/81 文件扩为 30 项（28 提示词 + 2 片段），`default`/`zh-cn`/`en-us` 各 30 个 `.md`，合计 90 个；新增 `QUERY_CLARIFICATION`、`CROSS_DATASET_SYNTHESIS`、`ENTITY_BRIDGE_MATCH`，`MODEL_SMART_SAVE` 由 `MODEL_FIELD_NAME` 替代。鉴权现为 `catalog` 允许登录用户读取、`preview`/`reload` 仅超级管理员（`PromptControllerTest` 固化）；旧 `AgentForm.tsx` 已随 P7 删除，新 console 由 `agent-detail-page.tsx`/`agent-qa-tab.tsx` 承接。`PromptRegistryContractTest` 已枚举 30 项但文件头注释仍写 28 项；`check_prompt_sync.py --profile zh-cn/en-us` 同源契约校验通过；原“172 项定向单测”为历史统计，本次未重跑 Maven。
 >
 > **最终确认的架构决策**：
 >

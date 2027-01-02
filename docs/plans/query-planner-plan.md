@@ -1,17 +1,28 @@
 # 意图与问题规划统一节点（Query Planner）执行计划
 
-> **文档状态**：已结合第四轮静态核查修订（基于 `refactor` 分支 `693d35fb7`），按以下默认决策实施：
+> **计划执行状态**：部分实施（Phase 0–3 已落地；Phase 4 真实模型质量/延迟验收未完成）
+>
+> - **文档状态**：部分实施（Phase 0–3 已实施、Phase 4 未验收）；原为第四轮静态核查修订，基于 `refactor` 分支 `693d35fb7`
+> - **制定/修订日期**：2026-12-04 制定；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：意图与问题规划统一节点 `QueryPlanner`（`QUERY_PLANNER`）的 Phase 0–4 实施与验收；旧 `INTENT_ANALYSIS` / `QUERY_DECOMPOSE_NECESSITY` / `QUERY_DECOMPOSE` 保留兼容
+> - **约束**：Phase 0–3 已实施并提交；Phase 4 未验收；计划中的默认值、类名与旧前端路径已与 HEAD 漂移（见下方“实施与验收现状”）
+>
+> **执行核对（2027-01-02）**：Phase 0–2 后端已实现并提交（`7a6afcdd9` 起；Phase 0 断言修正并入该提交，不是独立提交），Phase 3 已在新 console 落地；Phase 4 仅有离线重放工具与部分指标，因无真实模型质量/延迟结果与人工标注而未验收。实现相对计划有三处漂移：`QUERY_PLANNER` 自 `6fab6dcbc` 起默认启用（计划写默认关闭）、新增默认启用的 `QUERY_CLARIFICATION`、`AuthorizedScope` 三态枚举与 `PlannerConfigResolver` 未以独立类落地（逻辑内联）。计划原指向的旧 `AgentForm.tsx` / `chat-sdk` 已随 P7 删除。
+>
+> **制定时默认决策（保留）**：
 >
 > 1. **配置 Key 策略**（默认采用）：新增统一主场景 `QUERY_PLANNER`，保留 `INTENT_ANALYSIS` / `QUERY_DECOMPOSE_NECESSITY` / `QUERY_DECOMPOSE` 作为老 Agent 兼容与高级 Prompt 覆写项。
 > 2. **实施节奏**（默认采用）：按 `Phase 0 -> Phase 1A -> Phase 1B -> Phase 2` 完成后端验收后，再推进前端 `Phase 3` 与端到端 `Phase 4`。
 
-## 本次实施与待验收
+## 实施与验收现状（截至 2027-01-02，HEAD 7c724b4de）
 
-- 已接入 `QueryPlan` / `QueryPlanner` 统一入口，迁入意图分析、逐需求召回、覆盖与必要性判断、拆解规划及校验；`NL2SQLParser` 保留兼容调用入口和子问题解析执行，并实现主开关、单数据集多步、授权和旁路保护。
-- 本次改动尚未拆分 Git 提交；若需要按阶段独立回滚，需先按 Phase 拆分和验证提交。
-- 后端定向回归 **122 项通过**，含启动模块的离线 Maven 打包通过；前端生产构建和 Chat SDK 展示测试（6 项）通过，`git diff --check` 通过。全量 TypeScript 检查仍报仓库其他文件错误，修改的 `AgentForm.tsx` 未报告错误。
-- 离线评估的 `legacy` / `planner` 桩模型自检通过，不能作为真实模型质量或延迟验收；后端验证命令使用 `-pl launchers/standalone -am -Dsurefire.failIfNoSpecifiedTests=false` 并包含本计划的定向测试类及 `QueryReqConverterTest`。
-- 未配置真实模型离线评估文件，也未重启共享服务；误拦、漏拆、误拆、最终覆盖率和 P50/P95 门槛仍待真实模型及人工标注验证。
+- **Phase 0–2 后端**：`QueryPlan`/`QueryPlanner` 已接入 `NL2SQLParser` 与统一配置契约，旧 `INTENT_ANALYSIS`、`QUERY_DECOMPOSE_NECESSITY`、`QUERY_DECOMPOSE` 保留兼容；Phase 0 的前置断言修正并入 `7a6afcdd9`（未独立提交），各阶段提交仍交叉捆绑，无法按 Phase 精确独立回滚。
+- **Phase 3 前端**：新 console 已落地（`qa-pipeline.ts` 第二阶段“意图与问题规划”，`agent-qa-tab.tsx` 的 `QUERY_PLANNER` 主场景、无独立提示词编辑器、拦截开关、依赖回退，`qa-dependency.ts`），提交见 `202b081a4`、`4901f616a`；旧 `AgentForm.tsx` 与 `chat-sdk` 已随 P7（`9cd8c9308`）删除，原 Phase 3 文件链接失效。
+- **实现漂移**：`QUERY_PLANNER` 自 `6fab6dcbc` 起默认 `enable(true).intercept(true)`（计划写默认 `enable(false)`），且该路径不受 `<2` 数据集跳过限制；`QUERY_CLARIFICATION` 为新增且默认启用的场景；计划中的 `AuthorizedScope` 枚举与 `PlannerConfigResolver` 类未落地，兼容与授权逻辑内联于 `QueryPlanner`/`NL2SQLParser`。
+- **Phase 4 未验收**：`evaluate.py` 已支持 `--mode legacy|planner`，但仅是提示词离线重放（两种模式只差候选数下限 2/1），不是线上 `QueryPlanner` 端到端；已有冻结问题集 `seed_cases.json`（10 例/9 类）与 `seed_intent_cases.json`（7 例）及漏拆/误拆/意图/覆盖率指标，但缺“正常数据查询误拦率”与 P50/P95，计划五类门槛（误拦 ≤1%、漏拆/误拆 ≤5%、覆盖率 ≥95%、P50 ≤1.5s、P95 ≤3.5s）未编码为断言；无真实模型报告、人工标注或线上灰度记录，`outputs/` 被 gitignore。
+- **测试口径**：原“后端定向回归 122 项、Chat SDK 展示测试 6 项”为历史数字；当前相关测试类源码静态盘点约 245 个 `@Test`（`QueryPlannerTest` 47、`NL2SQLParserTest` 82、`ChatQueryServiceImplTest` 54 等），本次只读复核未重跑 Maven，不作“全绿”结论。
 
 ---
 

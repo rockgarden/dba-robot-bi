@@ -1,7 +1,15 @@
 # 多事实表分治聚合（Multi-Fact Split-Aggregate-Join）设计与执行计划
 
-> 状态：**已落地完成并通过全套单元 / DuckDB / H2 端到端对账验证**  
-> 更新时间：2026-12-07
+> **计划执行状态**：已实施（历史验收结论；后续另有增强）
+>
+> - **文档状态**：已落地完成并通过单元 / DuckDB / H2 端到端对账验证（历史验收结论，2026-12-07）
+> - **制定/修订日期**：2026-12-07 制定（实现同提交 `882490baf`）；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：多事实表分治聚合（Split-Aggregate-Join）设计与实现——修复明细级 JOIN 扇出与同名时间列漏过滤，配套候选按需回退、Prompt 规则、单位补全及结果解读误报
+> - **约束**：核心实现以 `882490baf`（2026-12-07）交付，历史结论为“已落地完成”；本次只读复核确认代码与测试在 HEAD 存在，未重跑 Maven；后续增强不在原计划范围
+>
+> **执行核对（2027-01-02）**：`TranslatorConfig` 的 `s2.translator.multi-fact.split.enable` 当前默认 `true`；`OntologyQueryParser` 已接入 `MultiFactSqlRewriter`，`MultiFactQueryPlanner`/`MultiFactSqlRewriter`、以结构化 `isMultiFactRewritten` 跳过物理修正、`preMetricExprSql`/`metricExprMap` 快照、Prompt Rule 5、单位识别与 `detectSemanticMetricExpansionHint` 均在。测试数量已过时：`MultiFactSqlRewriterTest` 13 项（文档写 11）、`DataInterpretProcessorTest` 16 项（写 10）、`UnitCompletionSqlGenStrategyTest` 7 项（写 4）。后续 `2c331ac0b` 等又加入 `ParentGrainFanOutRewriterTest`（9 项）及父粒度扇出/跨事实分组阻断两个默认开关，原 §4/§6.1 需同步。
 
 ---
 

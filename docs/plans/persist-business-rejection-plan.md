@@ -1,6 +1,15 @@
 # 持久化确定性业务拒答结果（Persist Business Rejection）
 
-> **文档状态**：已实施并提交（`edca008da`），待端到端验证。
+> **计划执行状态**：已实施，待端到端验证（后续已泛化到全部短路解析持久化）
+>
+> - **文档状态**：已实施并提交（`edca008da`），待端到端验证；原“仅业务拒答 / parseAndExecute 返回前”的描述已落后，现为短路解析统一持久化
+> - **制定/修订日期**：2026-12-11 制定（实现早于文档：`edca008da`，2026-12-03）；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：将确定性业务拒答结果（`OUT_OF_SCOPE` / `NON_DATA_QUERY`）持久化到问答历史，刷新后可回放；拆解子请求不重复写父历史
+> - **约束**：实现 `edca008da` 已存在；`OUT_OF_SCOPE` / `NON_DATA_QUERY` 刷新回放的端到端验证仍未闭环；后续泛化与现行契约见 `docs/agent-q&a-pipeline.md` BR-019
+>
+> **执行核对（2027-01-02）**：`edca008da`（2026-12-03）首次实现拒答落库，核心逻辑保留至今；后续 `6e57d1122`、`50e67b3ce` 已将其泛化为全部短路解析持久化（`NON_DATA_QUERY` / `OUT_OF_SCOPE` / 主动澄清 `NEED_CLARIFICATION`），改用 `ChatParseResp.isShortCircuit()` 并补 `NON_DATA_QUERY` 的 `textResult` 兜底。`ChatQueryServiceImplTest` 覆盖拒答落库、子请求跳过与主动澄清；仍缺 `OUT_OF_SCOPE` / `NON_DATA_QUERY` 刷新回放的端到端记录（`clarification_integration_test.py` CLR-01 仅为澄清脚本且无执行报告），空 `queryId` 跳过分支暂无专门断言。
 
 ## 背景与问题
 

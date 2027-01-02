@@ -1,8 +1,15 @@
 # 字典文件生成、发布与加载治理执行计划
 
-> **状态**：待评审，未实施。本文件只定义执行方案，不包含功能性代码改动。  
-> **更新时间**：2026-12-25  
-> **适用范围**：`headless-chat`、`headless-server`、`headless-api`、词典运行时资源及数据库 schema。
+> **计划执行状态**：未实施（方案待评审）
+>
+> - **文档状态**：待评审，未实施；本文件只定义执行方案，不包含功能性代码改动
+> - **制定/修订日期**：2026-12-25 制定（原“更新时间”）；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：`headless-chat`、`headless-server`、`headless-api`、词典运行时资源及数据库 schema 的字典生成、发布、加载、映射、触发与迁移回滚
+> - **约束**：待评审，未实施，不含功能性代码改动；计划定义的 manifest/catalog/Snapshot、稳定 key、完成状态与隔离校验等均尚未实现
+>
+> **执行核对（2027-01-02）**：计划各项均无代码、DDL、测试或提交：`DictionaryArtifactStore`/`Catalog`/`RuntimeSnapshot`/`Reconciler`、manifest/catalog/generation/fingerprint/quarantine 及新 runtime 目录零命中。旧流程仍在（字典项文件名仍为数字式 `modelId/itemId`、目录扫描加载、运行目录覆盖、任务无条件成功并回写 `dimValueMaps`，三套 schema 未改）。计划正文写受跟踪 `dic_value_*` 文件 137 个，当前实际 133 个，需勘误。
 
 ## 1. 背景、目标与边界
 

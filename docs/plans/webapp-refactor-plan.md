@@ -1,10 +1,15 @@
 # SuperSonic Webapp 前端重构计划
 
-- 状态：**已收官（P7 于 2026-12-28 完工，旧版已下线）**；原稿=建议稿 v3.1 供评审（已纳入 D2、D5 决策）。复盘见文末 §12
-- 日期：2026-12-26
-- 依据：当前 `refactor` 分支（`5de25ed7a`）、`webapp/` 源码、`launchers/common` Web 配置、`assembly/bin` 构建脚本、`docs/ui/supersonic_redesign_mockup.html`（`54c1a1edb` 版）
-- 范围：`webapp/packages/supersonic-fe`、`webapp/packages/chat-sdk` 及新控制台；新旧分流所需的少量 Spring 配置；不包含后端业务模型重设计
-- 开发模式：**AI 编码代理实现为主，人工负责规格、评审、验收与发布决策**
+> **计划执行状态**：已实施并收官（P7 于 2026-12-28 完工，旧版已下线）
+>
+> - **文档状态**：已收官；原稿=建议稿 v3.1 供评审（已纳入 D2、D5 决策），复盘见文末 §12
+> - **制定/修订日期**：2026-12-26 制定；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：`webapp/packages/supersonic-fe`、`webapp/packages/chat-sdk` 及新控制台的重构与旧版下线，含少量 Spring 路由配置；不含后端业务模型重设计
+> - **约束**：P7 收官后旧版已删除，回退=回滚部署包；开发模式为 AI 编码代理实现为主、人工负责规格/评审/验收/发布；正文为历史计划，以 §12 复盘为准。制定时依据 `refactor` 分支 `5de25ed7a` 与 mockup `54c1a1edb` 版
+>
+> **执行核对（2027-01-02）**：`9cd8c9308`（P7）删除旧 `supersonic-fe`/`chat-sdk` 与旧启动脚本；当前 `webapp/` 仅 `apps/console`、`packages/chat-ui`。`WebConfig` 将 `/webapp/**` forward 到 `/webapp-next/index.html`，旧 `ConsoleRouteFilter`/分流配置零命中，回退=回滚部署包（`ops-runbook.md`）。P7 交付物（功能对照表、能力矩阵、安全审计、基线报告、ADR 等）均在；遗留仅为历史文档/注释未回填（如 `.github/skills/multi-dataset-query-decomposition/SKILL.md` 仍指向旧 `chat-sdk`、`run_eval.py` 优先查找已删前端的 `crypto-js` 路径、`audit-exemptions.json` 注释与审计终态不一致等），不影响收官结论。当前 E2E 151/158 中的 7 条失败源于后续 MoreMenu 重构，与 P7 收官无关。
 
 ### v3 → v3.1：D2、D5 已决
 

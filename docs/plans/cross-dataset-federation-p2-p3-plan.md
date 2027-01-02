@@ -1,10 +1,15 @@
 # 跨数据集 DuckDB 联邦计算 P2 修复与 P3 实施计划
 
-> **文档状态**：评审定稿版 v2.0（已纳入最新代码走查修订与 §8 架构裁决；未实施）  
-> **制定/修订日期**：2026-12-26  
-> **基线**：`refactor` 分支 `c5302d55f`（含 `0d25fc0a1` P1-3 指标元数据修复及 `webapp-refactor-plan.md` v3.1 前端重构基线）  
-> **范围**：P2 遗留缺陷修复与 P3「跨数据集 DuckDB 联邦计算」的契约、实现、验证和灰度方案  
-> **约束**：本文为实施契约与评审定稿方案。除已说明的历史提交与驱动实测结论外，不代表下列事项已实施或已测试通过。
+> **计划执行状态**：未实施（P2 修复项与 P3 均未开工）
+>
+> - **文档状态**：评审定稿 v2.0（已纳入最新代码走查修订与 §8 架构裁决；未实施）
+> - **制定/修订日期**：2026-12-26 制定；2027-01-02 执行状态复核
+> - **代码基线**：`webapp-refactor` @ `7c724b4de`（2027-01-02 复核；工作区另有与本计划无关的未提交下钻维度 Java 改动）
+> - **当前基线指标**：首屏 JS 合计 `124.42 KB gzip`（预算 `145 KB`）；Vitest 单测 `41 文件 / 480 用例` 全绿；Playwright E2E `151 / 158`（7 条失败为行操作 MoreMenu 重构后旧 testid/点击路径未同步）
+> - **范围**：P2 遗留缺陷修复与 P3「跨数据集 DuckDB 联邦计算」的契约、实现、验证和灰度方案
+> - **约束**：本文为实施契约与评审定稿方案；除已说明的历史提交与驱动实测结论外，不代表下列事项已实施或已测试通过。制定时基线为 `refactor` @ `c5302d55f`
+>
+> **执行核对（2027-01-02）**：P3 契约、执行、流式、评测与灰度均无代码：`CROSS_DATASET_COMPUTE`、`CrossDataSetComputePlan`、`DuckDbFederationSession`、`FederatedSqlAstValidator`、`CrossDataSetComputeOrchestrator`、`CrossDataSetPostSqlCompiler`、`lock_configuration` 及 XDS-05+ 零命中。仅计划发布前已有的 P2 旧链路存在（`bdf4b5d90`，2026-12-24：`CrossDataSetSynthesisSpec`/`EntityBridge`/`FederationExecutor`/`GrainValidator`/`SqlGenerator`，`CROSS_DATASET_SYNTHESIS_ENABLE` 默认 `true`，路径固定 `CROSS_DATASET_SYNTHESIS`）；计划内 P2 修复项均未落地：`detectMissingTimeFilterHint` 仍只检查顶层 SQL、未联合 `relatedResults`，联邦结果仍经 `ExecutionFeedbackCorrector`，`executeSubQuestionGroups` 顶层 `saveQueryResult` 未补 `finally markQuerySaved`，`STREAM_CACHE` 写库竞态仍在，无 `DuckDbFederationSession` 及 DECIMAL/HUGEINT/TIMESTAMP 保真，PG CTE 分支保留，粒度仍用正则、3+ 表锚点未改、AST 校验未引入，前端拆解摘要轮询未接。另：计划 Phase 1A/5 指向的旧 `chat-sdk` 目标文件已随 P7 删除，实施前需按新 `chat-ui`/`console` 重新定稿。
 
 ### v1.0 → v2.0 评审定稿修订摘要
 
