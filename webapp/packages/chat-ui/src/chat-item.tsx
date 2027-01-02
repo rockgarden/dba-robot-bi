@@ -23,6 +23,7 @@ import {
   isSpecialBizStatus,
   isStillStreaming,
   mergeSummaryPoll,
+  mergeRequeryData,
   parseFailTip,
   pickClarificationValue,
 } from './chat-logic';
@@ -609,6 +610,7 @@ export function ChatItem({
                   triggerResize={triggerResize}
                   isSimpleMode={isSimpleMode}
                   onMsgContentTypeChange={setItemContentType}
+                  onDataUpdate={(next) => setData((prev) => mergeRequeryData(prev, next))}
                 />
               )}
             </div>

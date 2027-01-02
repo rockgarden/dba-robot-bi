@@ -27,6 +27,7 @@ type Props = {
   forceShowTable?: boolean;
   isSimpleMode?: boolean;
   onMsgContentTypeChange?: (type: MsgContentTypeEnum) => void;
+  onDataUpdate?: (data: MsgDataType) => void;
 };
 
 export function ChatMsg({
@@ -38,6 +39,7 @@ export function ChatMsg({
   forceShowTable = false,
   isSimpleMode,
   onMsgContentTypeChange,
+  onDataUpdate,
 }: Props) {
   const { queryColumns, queryResults, chatContext, queryMode } = data || {};
   const { dimensionFilters, elementMatches } = chatContext || {};
@@ -167,6 +169,7 @@ export function ChatMsg({
       if (res.code === 200 && res.data) {
         setDataSource(res.data.queryResults);
         updateColumns(res.data.queryColumns);
+        onDataUpdate?.(res.data);
       }
     } finally {
       setLoading(false);

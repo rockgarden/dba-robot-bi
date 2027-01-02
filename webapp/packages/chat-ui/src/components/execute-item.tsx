@@ -1,7 +1,7 @@
 // 执行结果区（P6-2 对齐 legacy ExecuteItem）：
 // 加载态/错误提示/无权限说明/WARNING/MISMATCH(可展开原始结果)/耗时 tip/图表↔表格切换 +
 // 分发：PLAIN_TEXT→Markdown、WEB_SERVICE→textResult、WEB_PAGE→iframe、其余→ChatMsg 渲染器分发。
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { MsgContentTypeEnum } from '../constants';
 import { hasDataResponse } from '../chat-logic';
 import type { MsgDataType } from '../types';
@@ -22,6 +22,7 @@ export function ExecuteItem({
   triggerResize,
   isSimpleMode,
   onMsgContentTypeChange,
+  onDataUpdate,
 }: {
   executeLoading: boolean;
   executeTip: string;
@@ -33,10 +34,18 @@ export function ExecuteItem({
   triggerResize?: boolean;
   isSimpleMode?: boolean;
   onMsgContentTypeChange?: (type: string) => void;
+  onDataUpdate?: (data: MsgDataType) => void;
 }) {
   const [contentType, setContentType] = useState<MsgContentTypeEnum>();
   const [showTable, setShowTable] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
+  const chatMsgData = useMemo(
+    () =>
+      data
+        ? ({ ...data, queryColumns: data.queryColumns, queryResults: data.queryResults } as MsgDataType)
+        : undefined,
+    [data],
+  );
 
   if (executeLoading) {
     return (
@@ -72,7 +81,8 @@ export function ExecuteItem({
       <ChatMsg
         queryId={data?.queryId}
         question={question || data?.question || ''}
-        data={{ ...data, queryColumns: data.queryColumns, queryResults: data.queryResults } as MsgDataType}
+        data={chatMsgData as MsgDataType}
+        onDataUpdate={onDataUpdate}
         chartIndex={chartIndex}
         triggerResize={triggerResize}
         forceShowTable={showTable}

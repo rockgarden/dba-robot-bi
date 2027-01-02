@@ -337,6 +337,24 @@ export function mergeSummaryPoll(
   };
 }
 
+/** 重查合并：仅回写重查产出的字段，其余保留原值。 */
+export function mergeRequeryData(
+  prev: Partial<MsgDataType> | undefined,
+  next: Partial<MsgDataType>,
+): Partial<MsgDataType> {
+  if (!prev) {
+    return next;
+  }
+  return {
+    ...prev,
+    chatContext: next.chatContext ?? prev.chatContext,
+    queryColumns: next.queryColumns ?? prev.queryColumns,
+    queryResults: next.queryResults ?? prev.queryResults,
+    queryState: next.queryState ?? prev.queryState,
+    queryMode: next.queryMode ?? prev.queryMode,
+  };
+}
+
 /** 实际问句：解析上下文 llmReq 优先（ChatItem:744-747）。 */
 export function effectiveQueryText(parseInfo: ChatContextType | undefined, fallback: string): string {
   return (

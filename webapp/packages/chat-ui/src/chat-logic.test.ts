@@ -28,6 +28,7 @@ import {
   matchAgentByMention,
   matchLoadedQuestionId,
   mergeHistoryPage,
+  mergeRequeryData,
   mergeSummaryPoll,
   parseFailTip,
   pickClarificationValue,
@@ -294,6 +295,54 @@ describe('解析与执行决策', () => {
     expect(merged.queryMode).toBe('TABLE');
     const replaced = mergeSummaryPoll(base, { textSummary: 'x', queryMode: 'METRIC_CARD' });
     expect(replaced).toEqual({ textSummary: 'x', queryMode: 'METRIC_CARD' });
+  });
+  it('mergeRequeryData：白名单回写，queryId/推荐维度/解读/告警等保留原值', () => {
+    const prev = {
+      queryId: 2,
+      recommendedDimensions: [{ id: 3, name: '占位维度甲' }],
+      textSummary: '解读',
+      interpretWarning: '告警',
+      queryAuthorization: { message: '授权' },
+      queryColumns: [{ name: '旧列' }],
+      queryResults: [{ a: 1 }],
+    } as unknown as Partial<MsgDataType>;
+    const next = {
+      chatContext: { id: 1, dimensions: [{ name: '占位维度甲' }] },
+      queryColumns: [{ name: '新列' }],
+      queryResults: [{ a: 2 }],
+      queryState: 'SUCCESS',
+      queryMode: 'METRIC_CARD',
+      queryId: null,
+      recommendedDimensions: null,
+      textSummary: null,
+      interpretWarning: null,
+    } as unknown as Partial<MsgDataType>;
+    const merged = mergeRequeryData(prev, next);
+    expect(merged.queryId).toBe(2);
+    expect(merged.recommendedDimensions).toEqual([{ id: 3, name: '占位维度甲' }]);
+    expect(merged.textSummary).toBe('解读');
+    expect(merged.interpretWarning).toBe('告警');
+    expect(merged.queryAuthorization).toEqual({ message: '授权' });
+    expect(merged.queryColumns).toEqual([{ name: '新列' }]);
+    expect(merged.queryResults).toEqual([{ a: 2 }]);
+    expect(merged.queryState).toBe('SUCCESS');
+    expect(prev.queryColumns).toEqual([{ name: '旧列' }]);
+  });
+  it('mergeRequeryData：白名单字段为 null/缺省时回退原值，prev 为空直通 next', () => {
+    const prev = {
+      queryState: 'SUCCESS',
+      queryMode: 'TABLE',
+      chatContext: { id: 9 },
+    } as unknown as Partial<MsgDataType>;
+    const merged = mergeRequeryData(prev, {
+      queryState: null,
+      queryColumns: [{ name: '新列' }],
+    } as unknown as Partial<MsgDataType>);
+    expect(merged.queryState).toBe('SUCCESS');
+    expect(merged.queryMode).toBe('TABLE');
+    expect(merged.queryColumns).toEqual([{ name: '新列' }]);
+    const next = { queryId: 7, queryResults: [] } as Partial<MsgDataType>;
+    expect(mergeRequeryData(undefined, next)).toBe(next);
   });
   it('effectiveQueryText：llmReq > CONTEXT > 回退原文', () => {
     expect(
