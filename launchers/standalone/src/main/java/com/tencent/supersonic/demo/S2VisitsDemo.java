@@ -127,6 +127,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         for (DomainResp domainResp : domainList) {
             if (domainResp.getBizName().equalsIgnoreCase("supersonic")) {
                 log.info("Already exist domain:supersonic, no need to run demo");
+                ensureDatasetToolName(AGENT_NAME, "超音数数据查询");
                 return false;
             }
         }
@@ -147,6 +148,7 @@ public class S2VisitsDemo extends S2BaseDemo {
         ToolConfig toolConfig = new ToolConfig();
         DatasetTool datasetTool = new DatasetTool();
         datasetTool.setId("1");
+        datasetTool.setName("超音数数据查询");
         datasetTool.setType(AgentToolType.DATASET);
         datasetTool.setDataSetIds(Lists.newArrayList(dataSetId));
         toolConfig.getTools().add(datasetTool);

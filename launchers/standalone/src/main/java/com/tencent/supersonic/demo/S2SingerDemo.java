@@ -78,6 +78,7 @@ public class S2SingerDemo extends S2BaseDemo {
         for (DomainResp domainResp : domainList) {
             if (domainResp.getBizName().equalsIgnoreCase("singer")) {
                 log.info("Already exist domain:singer, no need to run demo");
+                ensureDatasetToolName(AGENT_NAME, "歌手数据查询");
                 return false;
             }
         }
@@ -199,6 +200,7 @@ public class S2SingerDemo extends S2BaseDemo {
         ToolConfig toolConfig = new ToolConfig();
         DatasetTool datasetTool = new DatasetTool();
         datasetTool.setId("1");
+        datasetTool.setName("歌手数据查询");
         datasetTool.setType(AgentToolType.DATASET);
         datasetTool.setDataSetIds(Lists.newArrayList(dataSetId));
         toolConfig.getTools().add(datasetTool);

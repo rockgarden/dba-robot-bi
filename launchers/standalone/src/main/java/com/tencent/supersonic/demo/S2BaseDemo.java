@@ -2,12 +2,17 @@ package com.tencent.supersonic.demo;
 
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.core.env.Environment;
 
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+
 import com.tencent.supersonic.auth.api.authorization.service.AuthService;
+import com.tencent.supersonic.chat.server.agent.Agent;
 import com.tencent.supersonic.chat.server.service.AgentService;
 import com.tencent.supersonic.chat.server.service.ChatManageService;
 import com.tencent.supersonic.chat.server.service.ChatQueryService;
@@ -112,6 +117,38 @@ public abstract class S2BaseDemo implements CommandLineRunner {
     protected abstract void doRun();
 
     protected abstract boolean checkNeedToRun();
+
+    /** 为存量 agent 中未命名的 DATASET 工具补 toolName（幂等）。 */
+    protected void ensureDatasetToolName(String agentName, String toolName) {
+        try {
+            for (Agent agent : agentService.getAgents()) {
+                if (!agentName.equals(agent.getName()) || StringUtils.isBlank(agent.getToolConfig())) {
+                    continue;
+                }
+                JSONObject toolConfigJson = JSONObject.parseObject(agent.getToolConfig());
+                JSONArray tools = toolConfigJson == null ? null : toolConfigJson.getJSONArray("tools");
+                if (tools == null) {
+                    continue;
+                }
+                boolean updated = false;
+                for (int i = 0; i < tools.size(); i++) {
+                    JSONObject toolObj = tools.getJSONObject(i);
+                    if (toolObj != null && "DATASET".equalsIgnoreCase(toolObj.getString("type"))
+                            && StringUtils.isBlank(toolObj.getString("name"))) {
+                        toolObj.put("name", toolName);
+                        updated = true;
+                    }
+                }
+                if (updated) {
+                    agent.setToolConfig(toolConfigJson.toJSONString());
+                    agentService.updateAgent(agent, defaultUser);
+                    log.info("Backfilled dataset tool name '{}' to existing agent '{}'", toolName, agentName);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to backfill dataset tool name for agent '{}': {}", agentName, e.getMessage());
+        }
+    }
 
     protected MetricResp getMetric(String bizName, ModelResp model) {
         return demoSupport.getMetric(bizName, model);

@@ -45,6 +45,7 @@ public class S2MultiDataSetQueryDemo extends S2BaseDemo {
         ToolConfig toolConfig = new ToolConfig();
         DatasetTool datasetTool = new DatasetTool();
         datasetTool.setId("1");
+        datasetTool.setName("多数据集查询");
         datasetTool.setType(AgentToolType.DATASET);
         List<Long> dataSetIds = dataSetService.getDataSets(
                 Lists.newArrayList("超音数数据集", "企业数据集", "歌手数据集", S2DeptBudgetDemo.DATASET_NAME),
@@ -76,6 +77,7 @@ public class S2MultiDataSetQueryDemo extends S2BaseDemo {
         List<Agent> agents = agentService.getAgents();
         for (Agent existing : agents) {
             if (AGENT_NAME.equals(existing.getName())) {
+                ensureDatasetToolName(AGENT_NAME, "多数据集查询");
                 ensureDeptBudgetDataSetAttached(existing);
                 return false;
             }
